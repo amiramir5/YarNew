@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   Search,
   Home,
@@ -10,7 +10,7 @@ import {
   BarChart3,
   CalendarDays,
   Sparkles,
-  Heart,
+  Users,
   Settings,
   Activity,
   Download,
@@ -64,7 +64,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     { id: 'view-plan', label: 'برنامه روزانه و چک‌لیست', icon: CalendarCheck, group: 'صفحات', run: () => onNavigate('plan') },
     { id: 'view-stats', label: 'تحلیل هفتگی و سهم دروس', icon: BarChart3, group: 'صفحات', run: () => onNavigate('stats') },
     { id: 'view-monthly', label: 'گزارش ماهانه و تقویم', icon: CalendarDays, group: 'صفحات', run: () => onNavigate('monthly') },
-    { id: 'view-couple', label: 'رقابت دونفره زنده', icon: Heart, group: 'صفحات', run: () => onNavigate('couple') },
+    { id: 'view-couple', label: 'فضای مطالعه اشتراکی (پارتنر درسی)', icon: Users, group: 'صفحات', run: () => onNavigate('couple') },
     { id: 'view-ai', label: 'دستیار هوش مصنوعی و آزمون‌ساز', icon: Sparkles, group: 'صفحات', run: () => onNavigate('ai') },
     { id: 'view-settings', label: 'تنظیمات و اطلاعات پایه', icon: Settings, group: 'صفحات', run: () => onNavigate('settings') },
     { id: 'view-diag', label: 'سلامت سیستم و پایگاه داده', icon: Activity, group: 'صفحات', run: () => onNavigate('diag') },
@@ -84,8 +84,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-lg bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in zoom-in-95 duration-150">
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200 dark:border-slate-800">
+      <div className="relative z-10 w-full max-w-lg bg-white dark:bg-[#191B1F] rounded-2xl shadow-2xl border border-[var(--border-hairline)] overflow-hidden animate-in zoom-in-95 duration-150">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--border-hairline)]">
           <Search className="w-5 h-5 text-slate-400 shrink-0" />
           <input
             type="text"
@@ -95,7 +95,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             autoFocus
             className="w-full bg-transparent text-sm font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none text-right"
           />
-          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
+          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F0EFEA] dark:bg-[#202328] text-slate-500 border border-[var(--border-hairline)]">
             Esc
           </kbd>
         </div>

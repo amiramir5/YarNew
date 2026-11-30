@@ -4,17 +4,14 @@ import {
   Play,
   RotateCcw,
   CheckCircle2,
-  Clock,
-  Sparkles,
-  HelpCircle,
-  AlertTriangle,
 } from 'lucide-react';
-import { SUBJECTS, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
+import { getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
 import { calcKonkoorPercent, faNum, fmtClock, fmtPercent, studyDayKey, toInt } from '../../lib/jalali';
 import { Exam, Session } from '../../types';
 import { uid } from '../../lib/storage';
 import { playSound, triggerHaptic } from '../../lib/audio';
 import { Subject3DIcon } from '../common/Subject3DIcon';
+import achievementTrophyImg from '../../assets/illustrations/achievement-trophy.jpg';
 
 interface SimulatorViewProps {
   onSaveExam: (exam: Exam, session: Session) => void;
@@ -31,14 +28,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
   const [questionCount, setQuestionCount] = useState(30);
   const [allocatedMinutes, setAllocatedMinutes] = useState(35);
 
-  // Active Sim State
   const [isActive, setIsActive] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [correct, setCorrect] = useState(0);
   const [wrong, setWrong] = useState(0);
   const [blank, setBlank] = useState(30);
   const [isFinished, setIsFinished] = useState(false);
-  const [finishedExam, setFinishedExam] = useState<Exam | null>(null);
+  const [, setFinishedExam] = useState<Exam | null>(null);
 
   useEffect(() => {
     let interval: any = null;
@@ -134,54 +130,56 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
   );
 
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-200">
+    <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
       <div>
-        <h2 className="text-lg font-black text-slate-900 dark:text-white">
-          شبیه‌ساز زمان‌دار آزمون‌های کنکور
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          تمرین در شرایط پرفشار زمانی با محاسبه لحظه‌ای درصد و نمره منفی
+        <span className="inline-block text-[11px] font-bold text-[#2557D6] dark:text-[#5B8AF5] mb-0.5">
+          سنجش زمان‌دار
+        </span>
+        <h1 className="text-xl sm:text-2xl font-black text-[#141619] dark:text-[#F3F4F6]">
+          شبیه‌ساز آزمون کنکور
+        </h1>
+        <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-0.5">
+          تمرین در شرایط زمانی واقعی با محاسبه لحظه‌ای درصد و نمره منفی
         </p>
       </div>
 
       {!isActive && !isFinished ? (
-        /* Setup Box */
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-xs max-w-xl mx-auto space-y-5">
-          <div className="flex items-center gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400">
+        <div className="editorial-card p-5 sm:p-6 max-w-xl mx-auto space-y-5">
+          <div className="flex items-center gap-3 pb-3 border-b border-[var(--border-hairline)]">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Hourglass className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-sm text-slate-900 dark:text-slate-100">
+              <h2 className="font-extrabold text-sm text-[#141619] dark:text-[#F3F4F6]">
                 تنظیمات پارت شبیه‌ساز
-              </h3>
-              <p className="text-xs text-slate-400">
-                درس، تعداد سوالات و زمان مجاز را تعیین کنید.
+              </h2>
+              <p className="text-xs text-[#767C86] dark:text-[#8E95A2]">
+                درس، تعداد سوالات و زمان مجاز را مشخص کنید.
               </p>
             </div>
           </div>
 
           <form onSubmit={handleStart} className="space-y-4 text-xs">
             <div>
-              <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">
+              <label className="block font-bold text-[#4B515A] dark:text-[#B4BAC4] mb-1.5">
                 درس آزمون
               </label>
               <select
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium"
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-bold focus:outline-none focus:border-[#2557D6]"
               >
-                <optgroup label="دروس اختصاصی کنکور سراسری (۴ تخصصی + زمین‌شناسی)">
+                <optgroup label="دروس اختصاصی کنکور">
                   {KONKOOR_SUBJECTS.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.icon3d} {s.name}
+                      {s.name}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="دروس عمومی (امتحانات نهایی)">
+                <optgroup label="دروس عمومی (نهایی)">
                   {FINAL_SUBJECTS.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.icon3d} {s.name}
+                      {s.name}
                     </option>
                   ))}
                 </optgroup>
@@ -190,8 +188,8 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">
-                  تعداد سوالات دفترچه
+                <label className="block font-bold text-[#4B515A] dark:text-[#B4BAC4] mb-1.5">
+                  تعداد سوالات
                 </label>
                 <input
                   type="number"
@@ -199,13 +197,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                   max="100"
                   value={questionCount}
                   onChange={(e) => setQuestionCount(toInt(e.target.value, 30))}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-center"
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-center font-bold focus:outline-none focus:border-[#2557D6]"
                   dir="ltr"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">
+                <label className="block font-bold text-[#4B515A] dark:text-[#B4BAC4] mb-1.5">
                   زمان مجاز (دقیقه)
                 </label>
                 <input
@@ -214,7 +212,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                   max="240"
                   value={allocatedMinutes}
                   onChange={(e) => setAllocatedMinutes(toInt(e.target.value, 35))}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-center"
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-center font-bold focus:outline-none focus:border-[#2557D6]"
                   dir="ltr"
                 />
               </div>
@@ -222,51 +220,51 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
 
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full h-11 rounded-xl neu-btn-primary font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Play className="w-4 h-4 fill-white" />
+              <Play className="w-4 h-4 fill-current" />
               <span>شروع شبیه‌ساز زمان‌دار</span>
             </button>
           </form>
         </div>
       ) : isActive ? (
-        /* Active Running Simulation */
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 sm:p-8 shadow-xl max-w-xl mx-auto space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
+        <div className="editorial-card p-5 sm:p-7 max-w-xl mx-auto space-y-5">
+          <div className="flex items-center justify-between pb-3.5 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2.5">
-              <Subject3DIcon subject={subject} size="sm" />
+              <div className="w-9 h-9 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] flex items-center justify-center">
+                <Subject3DIcon subject={subject} size="sm" />
+              </div>
               <div>
-                <span className="font-extrabold text-sm text-slate-800 dark:text-slate-200 block">
+                <span className="font-extrabold text-sm text-[#141619] dark:text-[#F3F4F6] block">
                   {getSubject(subject).name} — {faNum(questionCount)} سوال
                 </span>
-                <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">
+                <span className="text-[11px] text-[#2557D6] dark:text-[#5B8AF5] font-bold">
                   {getSubject(subject).categoryLabel || 'درس'}
                 </span>
               </div>
             </div>
-            <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
-              آزمون در جریان است
+            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/12 text-amber-600 dark:text-amber-400">
+              در حال اجرا
             </span>
           </div>
 
           {/* Countdown Display */}
-          <div className="text-center py-6 px-4 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800">
-            <span className="text-xs text-slate-400 font-bold block mb-1">
+          <div className="text-center py-6 px-4 editorial-card-subtle">
+            <span className="text-[11px] text-[#767C86] dark:text-[#8E95A2] font-bold block mb-1">
               زمان باقی‌مانده
             </span>
             <span
-              className={`font-black text-5xl font-mono tracking-tight ${
+              className={`font-black text-5xl font-mono tracking-tight tabular-nums ${
                 remainingSeconds < 300
-                  ? 'text-rose-600 animate-pulse'
-                  : 'text-slate-900 dark:text-white'
+                  ? 'text-rose-600 dark:text-rose-400 animate-pulse'
+                  : 'text-[#141619] dark:text-[#F3F4F6]'
               }`}
               dir="ltr"
             >
               {fmtClock(remainingSeconds)}
             </span>
 
-            {/* Progress Bar */}
-            <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mt-4">
+            <div className="w-full h-2 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden mt-4">
               <div
                 className="h-full bg-amber-500 transition-all duration-300"
                 style={{ width: `${progressFraction * 100}%` }}
@@ -276,13 +274,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
 
           {/* Live Answer Counts */}
           <div className="space-y-3">
-            <h4 className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
-              پاسخنامه زنده (تعداد را با پیشروی وارد کنید)
-            </h4>
+            <h3 className="text-xs font-extrabold text-[#4B515A] dark:text-[#B4BAC4]">
+              پاسخنامه زنده
+            </h3>
 
             <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-              <div className="p-3 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/40 dark:bg-blue-950/20">
-                <span className="block font-bold text-blue-700 dark:text-blue-300 mb-1">
+              <div className="p-3 rounded-xl border border-[#2557D6]/25 bg-[#2557D6]/8 dark:bg-[#5B8AF5]/12">
+                <span className="block font-bold text-[#2557D6] dark:text-[#93B4FF] mb-1">
                   درست
                 </span>
                 <input
@@ -295,13 +293,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                     setCorrect(c);
                     setBlank(Math.max(0, questionCount - c - wrong));
                   }}
-                  className="w-full text-center font-mono font-black text-lg bg-transparent text-blue-700 dark:text-blue-300 focus:outline-none"
+                  className="w-full text-center font-mono font-black text-lg bg-transparent text-[#2557D6] dark:text-[#93B4FF] focus:outline-none tabular-nums"
                   dir="ltr"
                 />
               </div>
 
-              <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/40 dark:bg-rose-950/20">
-                <span className="block font-bold text-rose-700 dark:text-rose-300 mb-1">
+              <div className="p-3 rounded-xl border border-rose-500/25 bg-rose-500/8">
+                <span className="block font-bold text-rose-600 dark:text-rose-400 mb-1">
                   غلط
                 </span>
                 <input
@@ -314,93 +312,97 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                     setWrong(w);
                     setBlank(Math.max(0, questionCount - correct - w));
                   }}
-                  className="w-full text-center font-mono font-black text-lg bg-transparent text-rose-700 dark:text-rose-300 focus:outline-none"
+                  className="w-full text-center font-mono font-black text-lg bg-transparent text-rose-600 dark:text-rose-400 focus:outline-none tabular-nums"
                   dir="ltr"
                 />
               </div>
 
-              <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800">
-                <span className="block font-bold text-slate-500 mb-1">نزده</span>
-                <span className="font-mono font-black text-lg text-slate-700 dark:text-slate-300 block">
+              <div className="p-3 rounded-xl editorial-card-subtle">
+                <span className="block font-bold text-[#767C86] dark:text-[#8E95A2] mb-1">نزده</span>
+                <span className="font-mono font-black text-lg text-[#141619] dark:text-[#F3F4F6] block tabular-nums">
                   {faNum(blank)}
                 </span>
               </div>
             </div>
 
-            {/* Current Score */}
-            <div className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900 flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-600 dark:text-slate-300">
+            <div className="p-3.5 rounded-xl editorial-card-subtle flex items-center justify-between text-xs">
+              <span className="font-bold text-[#4B515A] dark:text-[#B4BAC4]">
                 درصد لحظه‌ای با نمره منفی:
               </span>
-              <span className="text-xl font-black font-mono text-blue-600 dark:text-blue-400">
+              <span className="text-xl font-black font-mono text-[#2557D6] dark:text-[#5B8AF5] tabular-nums">
                 {fmtPercent(currentPercent)}
               </span>
             </div>
           </div>
 
-          {/* Action buttons */}
-          <div className="flex items-center gap-3 pt-2">
+          <div className="flex items-center gap-2.5 pt-1">
             <button
+              type="button"
               onClick={() => handleCompleteSimulation(false)}
-              className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              className="flex-1 h-11 rounded-xl neu-btn-primary font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>پایان و ثبت کارنامه</span>
             </button>
             <button
+              type="button"
               onClick={handleReset}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500 hover:bg-slate-100 text-xs font-bold cursor-pointer"
+              className="h-11 px-4 rounded-xl neu-btn-secondary text-xs font-bold cursor-pointer"
             >
               لغو
             </button>
           </div>
         </div>
       ) : (
-        /* Finished Screen */
-        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-8 shadow-xl max-w-xl mx-auto text-center space-y-5 animate-in zoom-in-95 duration-200">
-          <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto shadow-xs">
-            <CheckCircle2 className="w-8 h-8" />
+        <div className="editorial-card p-6 sm:p-8 max-w-xl mx-auto text-center space-y-5 animate-in zoom-in-95 duration-200">
+          <div className="w-28 h-28 rounded-2xl overflow-hidden border border-[var(--border-hairline)] mx-auto bg-[#F7F7F5] dark:bg-[#202328]">
+            <img
+              src={achievementTrophyImg}
+              alt="پایان آزمون شبیه‌ساز"
+              className="w-full h-full object-cover dark:brightness-95"
+            />
           </div>
 
           <div>
-            <h3 className="text-lg font-black text-slate-900 dark:text-white">
+            <h2 className="text-lg font-black text-[#141619] dark:text-[#F3F4F6]">
               آزمون شبیه‌ساز با موفقیت ثبت شد!
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              کارنامه و جلسه مطالعه به صورت خودکار در سوابق و آمار شما منظور گردید.
+            </h2>
+            <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-1">
+              کارنامه و جلسه مطالعه به‌صورت خودکار در سوابق شما ثبت گردید.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 grid grid-cols-4 gap-2 text-center text-xs">
+          <div className="p-4 rounded-2xl editorial-card-subtle grid grid-cols-4 gap-2 text-center text-xs">
             <div>
-              <span className="block text-slate-400 text-[11px]">درست</span>
-              <span className="font-mono font-bold text-blue-600 dark:text-blue-400 text-lg">
+              <span className="block text-[#767C86] dark:text-[#8E95A2] text-[10.5px]">درست</span>
+              <span className="font-mono font-bold text-[#0F9D68] dark:text-[#22C58B] text-lg tabular-nums">
                 {faNum(correct)}
               </span>
             </div>
             <div>
-              <span className="block text-slate-400 text-[11px]">غلط</span>
-              <span className="font-mono font-bold text-rose-600 text-lg">
+              <span className="block text-[#767C86] dark:text-[#8E95A2] text-[10.5px]">غلط</span>
+              <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-lg tabular-nums">
                 {faNum(wrong)}
               </span>
             </div>
             <div>
-              <span className="block text-slate-400 text-[11px]">نزده</span>
-              <span className="font-mono font-bold text-slate-400 text-lg">
+              <span className="block text-[#767C86] dark:text-[#8E95A2] text-[10.5px]">نزده</span>
+              <span className="font-mono font-bold text-[#767C86] dark:text-[#8E95A2] text-lg tabular-nums">
                 {faNum(blank)}
               </span>
             </div>
             <div>
-              <span className="block text-slate-400 text-[11px]">درصد نهایی</span>
-              <span className="font-mono font-black text-blue-600 text-lg">
+              <span className="block text-[#767C86] dark:text-[#8E95A2] text-[10.5px]">درصد</span>
+              <span className="font-mono font-black text-[#2557D6] dark:text-[#5B8AF5] text-lg tabular-nums">
                 {fmtPercent(currentPercent)}
               </span>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={handleReset}
-            className="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/25 transition-colors flex items-center justify-center gap-2"
+            className="w-full h-11 rounded-xl neu-btn-primary font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
             <span>تنظیم و اجرای آزمون جدید</span>

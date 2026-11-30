@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { X, Clock, Plus, Check, Layers } from 'lucide-react';
 import {
   SUBJECTS,
@@ -83,7 +83,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative z-10 w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+      <div className="relative z-10 w-full max-w-lg bg-white dark:bg-[#191B1F] rounded-3xl p-6 shadow-2xl border border-[var(--border-hairline)] animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
@@ -116,7 +116,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                   setChapter('');
                   setGoftar('');
                 }}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500 font-medium"
+                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500 font-medium"
               >
                 <optgroup label="دروس اختصاصی کنکور سراسری (۴ تخصصی + زمین‌شناسی)">
                   {KONKOOR_SUBJECTS.map((s) => (
@@ -147,7 +147,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                     setChapter('');
                     setGoftar('');
                   }}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
                 >
                   {bookOptions.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -167,7 +167,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                     setChapter(e.target.value);
                     setGoftar('');
                   }}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
                 >
                   <option value="">— انتخاب فصل —</option>
                   {chapters.map((ch, idx) => (
@@ -193,7 +193,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                     setChapter(e.target.value);
                     setGoftar('');
                   }}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
                 >
                   <option value="">— انتخاب فصل —</option>
                   {chapters.map((ch, idx) => (
@@ -212,7 +212,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                   <select
                     value={goftar}
                     onChange={(e) => setGoftar(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
                   >
                     <option value="">— انتخاب گفتار / مبحث —</option>
                     {availableTopics.map((g, idx) => (
@@ -227,7 +227,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                     value={goftar}
                     onChange={(e) => setGoftar(e.target.value)}
                     placeholder="گفتار یا موضوع اختیاری"
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
                   />
                 )}
               </div>
@@ -243,7 +243,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
               >
                 {SESSION_TYPES.map((t, idx) => (
                   <option key={idx} value={t}>
@@ -264,7 +264,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                 value={minutes}
                 onChange={(e) => setMinutes(e.target.value)}
                 required
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500 font-mono"
+                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500 font-mono"
                 dir="ltr"
               />
             </div>
@@ -285,7 +285,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                   min="0"
                   value={correct}
                   onChange={(e) => setCorrect(e.target.value)}
-                  className="w-full px-2 py-2 text-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 font-mono font-bold text-blue-600 dark:text-blue-400"
+                  className="w-full px-2 py-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-mono font-bold text-blue-600 dark:text-blue-400"
                   dir="ltr"
                 />
               </div>
@@ -299,7 +299,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                   min="0"
                   value={wrong}
                   onChange={(e) => setWrong(e.target.value)}
-                  className="w-full px-2 py-2 text-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 font-mono font-bold text-rose-600 dark:text-rose-400"
+                  className="w-full px-2 py-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-mono font-bold text-rose-600 dark:text-rose-400"
                   dir="ltr"
                 />
               </div>
@@ -313,7 +313,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                   min="0"
                   value={blank}
                   onChange={(e) => setBlank(e.target.value)}
-                  className="w-full px-2 py-2 text-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 font-mono text-slate-500"
+                  className="w-full px-2 py-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-mono text-slate-500"
                   dir="ltr"
                 />
               </div>
@@ -330,7 +330,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="مثلاً: حل تست‌های کنکور ۹۸ تا ۱۴۰۲ فصل ۲"
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+              className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
             />
           </div>
 
@@ -338,7 +338,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-bold hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="flex-1 py-2.5 rounded-xl border border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 font-bold hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               انصراف
             </button>

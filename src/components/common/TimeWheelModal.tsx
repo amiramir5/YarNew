@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { X, Clock } from 'lucide-react';
 import { faNum } from '../../lib/jalali';
 
@@ -39,7 +39,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative z-10 w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-150">
+      <div className="relative z-10 w-full max-w-sm bg-white dark:bg-[#191B1F] rounded-3xl p-6 shadow-2xl border border-[var(--border-hairline)] animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
@@ -58,7 +58,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
         </div>
 
         {/* Big Preview */}
-        <div className="text-center py-4 px-6 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 mb-6">
+        <div className="text-center py-4 px-6 bg-[#F7F7F5] dark:bg-[#202328]/50 rounded-2xl border border-[var(--border-hairline)] mb-6">
           <span className="text-3xl font-black tracking-wider font-mono text-blue-600 dark:text-blue-400" dir="ltr">
             {faNum(String(hour).padStart(2, '0'))}:{faNum(String(minute).padStart(2, '0'))}
           </span>
@@ -72,7 +72,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 text-center">
               ساعت (۰ تا ۲۳)
             </label>
-            <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 p-1 space-y-1">
+            <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border-hairline)] p-1 space-y-1">
               {hours.map((h) => (
                 <button
                   key={h}
@@ -94,7 +94,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 text-center">
               دقیقه
             </label>
-            <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 p-1 space-y-1">
+            <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border-hairline)] p-1 space-y-1">
               {minutes.map((m) => (
                 <button
                   key={m}
@@ -115,7 +115,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="flex-1 py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             انصراف
           </button>

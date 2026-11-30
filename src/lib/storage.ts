@@ -10,8 +10,16 @@ import {
 } from '../types';
 import { DEFAULT_EXAM_DATE, DEFAULT_EXAM_TITLE } from './constants';
 import { studyDayKey } from './jalali';
+import {
+  idbPutBulk,
+  idbSetVal,
+  IDB_STORES,
+  PersistenceResult,
+  PersistenceError,
+  isQuotaError,
+} from './indexedDb';
 
-const STORAGE_KEYS = {
+export const STORAGE_KEYS = {
   SESSIONS: 'ky_sessions_v2',
   EXAMS: 'ky_exams_v2',
   MISTAKES: 'ky_mistakes_v2',
@@ -22,7 +30,7 @@ const STORAGE_KEYS = {
   CHECKLIST: 'ky_checklist_v2',
   TIMER_STATE: 'ky_timer_state_v2',
   RESOURCES: 'ky_resources_v2',
-};
+} as const;
 
 export function uid(): string {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -31,13 +39,28 @@ export function uid(): string {
   return 'ky-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
 }
 
+export const OFFICIAL_GEMINI_MODELS = [
+  'gemini-4-hydrogen',
+  'gemini-2.5-flash',
+  'gemini-2.5-pro',
+  'gemini-2.0-flash',
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
+] as const;
+
 export const ALLOWED_GEMINI_MODELS = [
+  'gemini-4-hydrogen',
   'gemini-3.8-flash',
   'gemini-3.7-flash',
   'gemini-3.6-flash',
   'gemini-3.5-flash',
   'gemini-3.5-flash-lite',
   'gemini-3.1-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.5-pro',
+  'gemini-2.0-flash',
+  'gemini-1.5-flash',
+  'gemini-1.5-pro',
 ] as const;
 
 export const ALLOWED_OPENROUTER_MODELS = [
@@ -66,7 +89,7 @@ export function getDefaultSettings(): AppSettings {
     ai: {
       provider: 'gemini',
       geminiKey: '',
-      geminiModel: 'gemini-3.5-flash',
+      geminiModel: 'gemini-4-hydrogen',
       autoRotation: true,
       proactiveEnabled: true,
       poofyMode: 'dynamic',
@@ -128,16 +151,24 @@ export function getStored<T>(key: string, defaultValue: T): T {
   }
 }
 
-export function setStored<T>(key: string, value: T): void {
-  if (typeof window === 'undefined') return;
+export function setStored<T>(key: string, value: T): PersistenceResult {
+  if (typeof window === 'undefined') return { ok: true };
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    return { ok: true };
   } catch (err: any) {
-    if (err && (err.name === 'QuotaExceededError' || err.code === 22 || err.number === -2147024882)) {
-      console.warn(`[Storage] Quota exceeded writing key ${key}. Suppressing crash and retaining state.`);
+    const quota = isQuotaError(err);
+    const pErr = new PersistenceError(err?.message || `Error writing key ${key}`, {
+      isQuota: quota,
+      key,
+      cause: err,
+    });
+    if (quota) {
+      console.warn(`[Storage] Quota exceeded writing key ${key}. State retained in memory.`);
     } else {
       console.warn(`Error writing key ${key}:`, err);
     }
+    return { ok: false, error: pErr };
   }
 }
 
@@ -151,13 +182,21 @@ export function loadSessions(customEmail?: string): Session[] {
   const legacy = getStored<Session[]>(STORAGE_KEYS.SESSIONS, []);
   if (legacy.length > 0) {
     setStored(scopedKey, legacy);
+    // T-08 fix: clear unscoped legacy key after adoption so subsequent users do not inherit it
+    if (scopedKey !== STORAGE_KEYS.SESSIONS && typeof window !== 'undefined') {
+      try { localStorage.removeItem(STORAGE_KEYS.SESSIONS); } catch {}
+    }
     return legacy;
   }
   return [];
 }
 export function saveSessions(sessions: Session[], customEmail?: string): void {
-  const scopedKey = getUserScopedKey(STORAGE_KEYS.SESSIONS, customEmail);
+  const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
+  const scopedKey = getUserScopedKey(STORAGE_KEYS.SESSIONS, email);
   setStored(scopedKey, sessions);
+  const tagged = email ? sessions.map((s) => ({ ...s, user_email: email })) : sessions;
+  idbPutBulk(IDB_STORES.SESSIONS, tagged).catch(() => {});
+  idbSetVal(scopedKey, sessions).catch(() => {});
 }
 
 export function loadExams(customEmail?: string): Exam[] {
@@ -168,13 +207,20 @@ export function loadExams(customEmail?: string): Exam[] {
   const legacy = getStored<Exam[]>(STORAGE_KEYS.EXAMS, []);
   if (legacy.length > 0) {
     setStored(scopedKey, legacy);
+    if (scopedKey !== STORAGE_KEYS.EXAMS && typeof window !== 'undefined') {
+      try { localStorage.removeItem(STORAGE_KEYS.EXAMS); } catch {}
+    }
     return legacy;
   }
   return [];
 }
 export function saveExams(exams: Exam[], customEmail?: string): void {
-  const scopedKey = getUserScopedKey(STORAGE_KEYS.EXAMS, customEmail);
+  const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
+  const scopedKey = getUserScopedKey(STORAGE_KEYS.EXAMS, email);
   setStored(scopedKey, exams);
+  const tagged = email ? exams.map((e) => ({ ...e, user_email: email })) : exams;
+  idbPutBulk(IDB_STORES.EXAMS, tagged).catch(() => {});
+  idbSetVal(scopedKey, exams).catch(() => {});
 }
 
 export function loadMistakes(customEmail?: string): MistakeCard[] {
@@ -185,13 +231,20 @@ export function loadMistakes(customEmail?: string): MistakeCard[] {
   const legacy = getStored<MistakeCard[]>(STORAGE_KEYS.MISTAKES, []);
   if (legacy.length > 0) {
     setStored(scopedKey, legacy);
+    if (scopedKey !== STORAGE_KEYS.MISTAKES && typeof window !== 'undefined') {
+      try { localStorage.removeItem(STORAGE_KEYS.MISTAKES); } catch {}
+    }
     return legacy;
   }
   return [];
 }
 export function saveMistakes(mistakes: MistakeCard[], customEmail?: string): void {
-  const scopedKey = getUserScopedKey(STORAGE_KEYS.MISTAKES, customEmail);
+  const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
+  const scopedKey = getUserScopedKey(STORAGE_KEYS.MISTAKES, email);
   setStored(scopedKey, mistakes);
+  const tagged = email ? mistakes.map((m) => ({ ...m, user_email: email })) : mistakes;
+  idbPutBulk(IDB_STORES.MISTAKES, tagged).catch(() => {});
+  idbSetVal(scopedKey, mistakes).catch(() => {});
 }
 
 export function loadPlans(customEmail?: string): DailyPlan[] {
@@ -202,13 +255,20 @@ export function loadPlans(customEmail?: string): DailyPlan[] {
   const legacy = getStored<DailyPlan[]>(STORAGE_KEYS.PLANS, []);
   if (legacy.length > 0) {
     setStored(scopedKey, legacy);
+    if (scopedKey !== STORAGE_KEYS.PLANS && typeof window !== 'undefined') {
+      try { localStorage.removeItem(STORAGE_KEYS.PLANS); } catch {}
+    }
     return legacy;
   }
   return [];
 }
 export function savePlans(plans: DailyPlan[], customEmail?: string): void {
-  const scopedKey = getUserScopedKey(STORAGE_KEYS.PLANS, customEmail);
+  const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
+  const scopedKey = getUserScopedKey(STORAGE_KEYS.PLANS, email);
   setStored(scopedKey, plans);
+  const tagged = email ? plans.map((p) => ({ ...p, user_email: email })) : plans;
+  idbPutBulk(IDB_STORES.PLANS, tagged).catch(() => {});
+  idbSetVal(scopedKey, plans).catch(() => {});
 }
 
 export function loadNotes(customEmail?: string): QuickNote[] {
@@ -219,13 +279,20 @@ export function loadNotes(customEmail?: string): QuickNote[] {
   const legacy = getStored<QuickNote[]>(STORAGE_KEYS.NOTES, []);
   if (legacy.length > 0) {
     setStored(scopedKey, legacy);
+    if (scopedKey !== STORAGE_KEYS.NOTES && typeof window !== 'undefined') {
+      try { localStorage.removeItem(STORAGE_KEYS.NOTES); } catch {}
+    }
     return legacy;
   }
   return [];
 }
 export function saveNotes(notes: QuickNote[], customEmail?: string): void {
-  const scopedKey = getUserScopedKey(STORAGE_KEYS.NOTES, customEmail);
+  const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
+  const scopedKey = getUserScopedKey(STORAGE_KEYS.NOTES, email);
   setStored(scopedKey, notes);
+  const tagged = email ? notes.map((n) => ({ ...n, user_email: email })) : notes;
+  idbPutBulk(IDB_STORES.NOTES, tagged).catch(() => {});
+  idbSetVal(scopedKey, notes).catch(() => {});
 }
 
 export function loadProgress(customEmail?: string): ProgressEntry[] {
@@ -236,13 +303,20 @@ export function loadProgress(customEmail?: string): ProgressEntry[] {
   const legacy = getStored<ProgressEntry[]>(STORAGE_KEYS.PROGRESS, []);
   if (legacy.length > 0) {
     setStored(scopedKey, legacy);
+    if (scopedKey !== STORAGE_KEYS.PROGRESS && typeof window !== 'undefined') {
+      try { localStorage.removeItem(STORAGE_KEYS.PROGRESS); } catch {}
+    }
     return legacy;
   }
   return [];
 }
 export function saveProgress(progress: ProgressEntry[], customEmail?: string): void {
-  const scopedKey = getUserScopedKey(STORAGE_KEYS.PROGRESS, customEmail);
+  const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
+  const scopedKey = getUserScopedKey(STORAGE_KEYS.PROGRESS, email);
   setStored(scopedKey, progress);
+  const tagged = email ? progress.map((p) => ({ ...p, user_email: email })) : progress;
+  idbPutBulk(IDB_STORES.PROGRESS, tagged).catch(() => {});
+  idbSetVal(scopedKey, progress).catch(() => {});
 }
 
 export function loadSettings(customEmail?: string): AppSettings {
@@ -289,9 +363,11 @@ export function loadSettings(customEmail?: string): AppSettings {
 export function saveSettings(settings: AppSettings, customEmail?: string): void {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.SETTINGS, customEmail);
   setStored(scopedKey, settings);
+  idbSetVal(scopedKey, settings).catch(() => {});
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   if (!email) {
     setStored(STORAGE_KEYS.SETTINGS, settings);
+    idbSetVal(STORAGE_KEYS.SETTINGS, settings).catch(() => {});
   }
 }
 
@@ -316,9 +392,11 @@ export function loadChecklist(customEmail?: string): Record<string, boolean> {
 export function saveChecklist(checklist: Record<string, boolean>, customEmail?: string): void {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.CHECKLIST, customEmail);
   setStored(scopedKey, checklist);
+  idbSetVal(scopedKey, checklist).catch(() => {});
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   if (!email) {
     setStored(STORAGE_KEYS.CHECKLIST, checklist);
+    idbSetVal(STORAGE_KEYS.CHECKLIST, checklist).catch(() => {});
   }
 }
 

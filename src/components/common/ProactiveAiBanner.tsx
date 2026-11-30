@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+﻿import React, { useState, useMemo, useEffect } from 'react';
 import {
   Sparkles,
   AlertTriangle,
@@ -341,7 +341,7 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
             )}
           </div>
 
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+          <span className="text-[11px] text-[#767C86] dark:text-[#8E95A2] font-medium">
             مطالعه امروز: <b>{faNum(todayMinutes)} دقیقه</b> / هدف:{' '}
             <b>{faNum(settings.dailyGoalMinutes)} دقیقه</b>
           </span>
@@ -353,19 +353,19 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
           <div className="relative w-full max-w-2xl max-h-[92vh] bg-white dark:bg-[#0b1728] rounded-3xl border border-slate-200 dark:border-blue-900/60 shadow-2xl flex flex-col overflow-hidden text-right">
             {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/60 dark:bg-slate-900/40">
+            <div className="p-4 sm:p-5 border-b border-[var(--border-hairline)] flex items-center justify-between bg-slate-50/60 dark:bg-slate-900/40">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-2xl bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
                   <CalendarCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <h3 className="text-sm sm:text-base font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-2">
                     <span>{proposedSchedule?.title || 'جدول برنامه‌ریزی متوازن روزانه'}</span>
                     <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
                       طراحی هوشمند مشاور
                     </span>
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] mt-0.5">
                     {proposedSchedule?.description || 'تنظیم خودکار پارت‌ها بر اساس اصول توازن دروس و پیش‌نیازها'}
                   </p>
                 </div>
@@ -400,15 +400,15 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
                   </div>
 
                   {/* Colorful Table */}
-                  <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
-                    <div className="bg-slate-100 dark:bg-slate-800/90 px-4 py-2.5 text-xs font-black text-slate-700 dark:text-slate-300 grid grid-cols-12 gap-2 text-right">
+                  <div className="rounded-2xl border border-[var(--border-hairline)] overflow-hidden shadow-xs">
+                    <div className="bg-[#F0EFEA] dark:bg-[#202328]/90 px-4 py-2.5 text-xs font-black text-slate-700 dark:text-slate-300 grid grid-cols-12 gap-2 text-right">
                       <div className="col-span-3 sm:col-span-3">بازه زمانی</div>
                       <div className="col-span-3 sm:col-span-3">درس</div>
                       <div className="col-span-4 sm:col-span-4">مبحث و هدف پارت</div>
                       <div className="col-span-2 sm:col-span-2 text-center">نوع فعالیت</div>
                     </div>
 
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-slate-900/60 text-xs">
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-[#191B1F]/60 text-xs">
                       {proposedSchedule.blocks.map((b, idx) => {
                         const colorMap: Record<string, string> = {
                           blue: 'bg-blue-50/80 text-blue-900 dark:bg-blue-950/40 dark:text-blue-200 border-r-4 border-r-blue-500',
@@ -458,7 +458,7 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/60 dark:bg-slate-900/40">
+            <div className="p-4 sm:p-5 border-t border-[var(--border-hairline)] flex items-center justify-between gap-3 bg-slate-50/60 dark:bg-slate-900/40">
               <div className="text-[11px] text-slate-500">
                 {acceptedSuccess ? (
                   <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1.5">
@@ -474,7 +474,7 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
                 <button
                   type="button"
                   onClick={() => setScheduleModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-[#141619] dark:text-[#F3F4F6] text-xs font-bold transition-colors cursor-pointer"
                 >
                   رد یا بستن
                 </button>

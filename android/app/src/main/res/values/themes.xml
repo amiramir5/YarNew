@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.YarNew" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/primary_blue</item>
+        <item name="android:windowBackground">@color/bg_light</item>
+    </style>
+</resources>

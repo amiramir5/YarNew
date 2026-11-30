@@ -30,6 +30,7 @@ export interface Session {
   updated_at: number;
   deleted_at: number | null;
   device_id: string;
+  user_email?: string;
   subject: string;
   book?: string; // مثلا: 'زیست ۱ (دهم)' یا 'دهم'
   chapter?: string;
@@ -49,6 +50,7 @@ export interface Exam {
   updated_at: number;
   deleted_at: number | null;
   device_id: string;
+  user_email?: string;
   subject: string;
   day: string;
   correct: number;
@@ -65,6 +67,7 @@ export interface MistakeCard {
   updated_at: number;
   deleted_at: number | null;
   device_id: string;
+  user_email?: string;
   subject: string;
   chapter?: string;
   cause: string; // مفهوم | حفظ | محاسبه | زمان | بی‌دقتی | خواندن اشتباه سؤال
@@ -168,7 +171,7 @@ export interface ProactiveAdvice {
 }
 
 export interface AppSettings {
-  theme: 'light' | 'dark';
+  theme: 'light' | 'dark' | 'system';
   examDate: string; // YYYY-MM-DD
   examTitle: string;
   dailyGoalMinutes: number;

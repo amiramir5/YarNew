@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import {
   Mail,
   Key,
@@ -201,16 +201,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-white dark:bg-[#0d1627] border border-blue-200 dark:border-blue-900/60 rounded-3xl max-w-md w-full p-6 text-right shadow-2xl space-y-4 animate-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md">
               <Mail className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-black text-base text-slate-900 dark:text-white">
+              <h3 className="font-black text-base text-[#141619] dark:text-[#F3F4F6]">
                 حساب کاربری کنکوریار
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">
                 احراز هویت امن و همگام‌سازی ابری با دیتابیس Supabase
               </p>
             </div>
@@ -333,7 +333,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="حداقل ۶ کاراکتر"
                     required
-                    className="w-full pr-9 pl-10 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-left focus:outline-hidden focus:border-blue-500"
+                    className="w-full pr-9 pl-10 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-blue-500"
                   />
                   <button
                     type="button"
@@ -358,7 +358,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="تکرار رمز عبور جدید"
                     required
-                    className="w-full pr-9 pl-10 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-left focus:outline-hidden focus:border-blue-500"
+                    className="w-full pr-9 pl-10 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-blue-500"
                   />
                   <button
                     type="button"
@@ -395,7 +395,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setName(e.target.value)}
                       placeholder="نام شما"
                       required
-                      className="w-full pr-9 pl-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-hidden focus:border-blue-500"
+                      className="w-full pr-9 pl-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] focus:outline-hidden focus:border-blue-500"
                     />
                   </div>
                 </div>
@@ -415,7 +415,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="example@gmail.com"
                     required
-                    className="w-full pr-9 pl-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-left focus:outline-hidden focus:border-blue-500"
+                    className="w-full pr-9 pl-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-blue-500"
                   />
                 </div>
               </div>
@@ -446,7 +446,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="حداقل ۶ کاراکتر"
                       required
-                      className="w-full pr-9 pl-10 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white font-mono text-left focus:outline-hidden focus:border-blue-500"
+                      className="w-full pr-9 pl-10 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-blue-500"
                     />
                     <button
                       type="button"

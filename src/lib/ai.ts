@@ -5,9 +5,30 @@ import {
   TopicExplanation,
   ScheduleProposal,
   ProactiveAdvice,
+  Session,
+  Exam,
+  MistakeCard,
+  DailyPlan,
+  ProgressEntry,
 } from '../types';
-import { loadSettings } from './storage';
+import {
+  loadSettings,
+  loadSessions,
+  loadExams,
+  loadMistakes,
+  loadPlans,
+  loadProgress,
+} from './storage';
 import { getSupabaseClient } from './supabase';
+import {
+  executeAiToolCall,
+  ToolCallResult,
+} from './aiAgentArchitecture';
+import { generateIntelligentDailyPlan, proposalToPlanItems } from './studyPlanning';
+import { analyzeExams } from './examAnalysis';
+import { analyzeMistakesAndLeitner } from './mistakeIntelligence';
+import { computeTopicIntelligence } from './topicIntelligence';
+import { generateDailyReport, generateWeeklyReport } from './studyReports';
 
 /**
  * Returns configured backend API base URL from VITE_API_BASE_URL
@@ -75,10 +96,14 @@ function cleanAndParseJson<T = any>(text: string): T {
 
 /**
  * Builds model-aware thinking config for Gemini models.
+ * - gemini-4-hydrogen: low thinking depth
  * - gemini-2.5 family: thinking can be fully disabled via thinkingBudget: 0
  * - gemini-3.x family: thinking only supports "low"/"high"/"dynamic" levels
  */
 function buildGeminiThinkingConfig(model: string): Record<string, unknown> | undefined {
+  if (model === 'gemini-4-hydrogen' || model.includes('hydrogen')) {
+    return { thinkingLevel: 'low' };
+  }
   if (model.includes('gemini-2.5')) {
     return { thinkingBudget: 0 };
   }
@@ -335,16 +360,31 @@ async function callOpenRouterDirect(params: {
     body.response_format = { type: 'json_object' };
   }
 
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${params.apiKey.trim()}`,
-      'HTTP-Referer': typeof window !== 'undefined' ? window.location.origin : 'https://konkuryar.app',
-      'X-Title': 'KonkurYar Proactive AI Counselor',
-    },
-    body: JSON.stringify(body),
-  });
+  const timeoutMs = 45000;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  let res: globalThis.Response;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.apiKey.trim()}`,
+        'HTTP-Referer': typeof window !== 'undefined' ? window.location.origin : 'https://konkuryar.app',
+        'X-Title': 'KonkurYar Proactive AI Counselor',
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new Error('اتصال به OpenRouter بیش از ۴۵ ثانیه طول کشید؛ لطفاً دوباره تلاش فرمایید.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (!res.ok) {
     const errJson = await res.json().catch(() => ({}));
@@ -723,38 +763,177 @@ const COACH_SYSTEM_PROMPT = `تو «مشاور کنکوریار»، مشاور �
 - اگر «وضعیت واقعی و ثبت‌شدهٔ دانش‌آموز» در پیام آمده، آن را منبع حقیقت بگیر: ساعت مطالعه امروز و هفته، درصد تست، دروس ضعیف، لایتنر و برنامه امروز را در تحلیل به کار ببر. هرگز عدد یا وضعیتی که در داده نیست از خودت نساز؛ اگر داده‌ای نیست صریح بگو «ثبت نشده است».
 - پاسخ به فارسی سلیس و روان بده.`;
 
-export async function consultCoach(
-  message: string,
-  context: any,
-  mode: string,
-  history: Array<{ role: 'user' | 'assistant'; text: string }>,
-  model?: string,
-  sourceText?: string,
-  onChunk?: (partialText: string) => void
-): Promise<string> {
+export interface AgentPendingAction {
+  toolName: string;
+  auditId: string;
+  description: string;
+  arguments: any;
+}
+
+export interface AgentTurnResult {
+  text: string;
+  pendingAction?: AgentPendingAction;
+}
+
+/**
+ * Central Agentic Coach Turn: executes relevant local read tools, injects
+ * ground truth facts, detects mutation intents with user confirmation gates,
+ * and calls the AI provider.
+ */
+export async function runAiAgentCoachTurn(params: {
+  message: string;
+  context: any;
+  mode: string;
+  history: Array<{ role: 'user' | 'assistant'; text: string }>;
+  model?: string;
+  sourceText?: string;
+  onChunk?: (partialText: string) => void;
+}): Promise<AgentTurnResult> {
+  const { message, context, mode, history, model, sourceText, onChunk } = params;
+
+  // Retrieve current active data from context or storage
+  const sessions: Session[] = (context && context.snapshot && context.snapshot.sessions) || loadSessions();
+  const exams: Exam[] = (context && context.snapshot && context.snapshot.exams) || loadExams();
+  const mistakes: MistakeCard[] = (context && context.snapshot && context.snapshot.mistakes) || loadMistakes();
+  const plans: DailyPlan[] = (context && context.snapshot && context.snapshot.plans) || loadPlans();
+  const progressList: ProgressEntry[] = (context && context.snapshot && context.snapshot.progressList) || loadProgress();
+  const settings = loadSettings();
+
+  const lowerMsg = (message || '').toLowerCase();
+  let pendingAction: AgentPendingAction | undefined;
+  const supplementalClauses: string[] = [];
+
+  // 1. Planning intent detection: propose a real, structured plan and gate with confirmation
+  const isPlanningIntent =
+    /برنامه|برنامه‌ریزی|برنامه‌ام|پلن|schedule|daily plan|برنامه فردا/i.test(message) &&
+    !/چطور برنامه بریزم|روش برنامه‌ریزی/i.test(message);
+
+  if (isPlanningIntent) {
+    const proposal = generateIntelligentDailyPlan({
+      settings,
+      sessions,
+      exams,
+      mistakes,
+      plans,
+      progressList,
+    });
+
+    const planItems = proposalToPlanItems(proposal);
+    const toolCallRes = await executeAiToolCall(
+      {
+        toolName: 'suggestStudyPlan',
+        callId: 'call-' + Date.now().toString(36),
+        arguments: {
+          day: proposal.day,
+          wake_time: proposal.wakeTime,
+          items: planItems,
+        },
+      },
+      false
+    );
+
+    if (toolCallRes.needsConfirmation && toolCallRes.data) {
+      pendingAction = {
+        toolName: 'suggestStudyPlan',
+        auditId: toolCallRes.data.auditId,
+        description: 'پیشنهاد و ثبت برنامه مطالعاتی جدید در تقویم کاری',
+        arguments: toolCallRes.data.proposedChanges,
+      };
+
+      supplementalClauses.push(
+        `\n=== پیشنهاد ساختاریافته برنامه روز ${proposal.day} (نیازمند تأیید کاربر) ===\n` +
+          `ساعت بیداری: ${proposal.wakeTime} | مجموع ساعت مطالعه: ${Math.round(proposal.targetTotalMinutes / 60)} ساعت\n` +
+          proposal.blocks
+            .map(
+              (b, idx) =>
+                `${idx + 1}. [${b.subjectName}] ${b.topic} (${b.type} - ${b.suggestedDurationMinutes} دقیقه) -> دلیل: ${b.rationale}`
+            )
+            .join('\n') +
+          (proposal.workloadWarning ? `\nهشدار بار کاری: ${proposal.workloadWarning}\n` : '') +
+          `\nتوجه مشاور: این برنامه در قالب کارت تأییدیه برای دانش‌آموز نمایش داده می‌شود. دلایل علمی چینش پارت‌ها را توضیح بده و بگو با دکمه «تأیید و اعمال در برنامه» می‌تواند آن را در تقویم خود ثبت کند.\n`
+      );
+    }
+  }
+
+  // 2. Exam Analysis intent
+  if (/آزمون|درصد|کارنامه|سنجش|قلم‌چی|گاج|ماز|exam/i.test(message)) {
+    const examIntel = analyzeExams(exams);
+    if (examIntel.totalExamsAnalyzed > 0) {
+      supplementalClauses.push(
+        `\n=== داده‌های مستند تحلیل آزمون‌ها ===\n` +
+          `تعداد آزمون‌ها: ${examIntel.totalExamsAnalyzed} | میانگین تراز کل: ${examIntel.averageOverallPercent}٪\n` +
+          `قوی‌ترین درس: ${examIntel.strongestSubject?.subjectName || '—'} (${examIntel.strongestSubject?.avgPercent || 0}٪)\n` +
+          `ضعیف‌ترین درس: ${examIntel.weakestSubject?.subjectName || '—'} (${examIntel.weakestSubject?.avgPercent || 0}٪)\n` +
+          `تفکیک خطاها: بی‌دقتی: ${examIntel.errorClassificationBreakdown.careless_mistake} آزمون | کمبود زمان: ${examIntel.errorClassificationBreakdown.time_management} آزمون | ضعف علمی: ${examIntel.errorClassificationBreakdown.knowledge_gap} آزمون\n` +
+          `توصیه‌های مستند: ${examIntel.recommendations.join(' - ')}\n`
+      );
+    }
+  }
+
+  // 3. Weekly / Daily Report intent
+  if (/گزارش هفتگی|عملکرد هفته|کارنامه هفته|weekly report/i.test(message)) {
+    const weeklyRep = generateWeeklyReport({ sessions, exams, mistakes, plans, progressList, settings });
+    supplementalClauses.push(
+      `\n=== گزارش هفتگی مستند (${weeklyRep.startDay} تا ${weeklyRep.endDay}) ===\n` +
+        `مجموع ساعت مطالعه: ${weeklyRep.studyTime.totalHours} ساعت (${weeklyRep.studyTime.activeDaysCount} روز فعال)\n` +
+        `تعداد تست حل‌شده: ${weeklyRep.testing.totalTests} (دقت: ${weeklyRep.testing.accuracyPercent ?? 'نامشخص'}٪)\n` +
+        `توزیع دروس: ${weeklyRep.subjectDistribution.map((s) => `${s.subjectName}: ${s.minutes} دقیقه (${s.sharePercentage}٪)`).join('، ')}\n` +
+        `ضعف‌های کلیدی هفته: ${weeklyRep.keyWeaknesses.join(' - ')}\n`
+    );
+  } else if (/گزارش امروز|گزارش روزانه|امروز چقدر|daily report/i.test(message)) {
+    const dailyRep = generateDailyReport({ sessions, plans, mistakes, settings });
+    supplementalClauses.push(
+      `\n=== گزارش روزانه مستند (${dailyRep.day}) ===\n` +
+        `زمان مطالعه: ${dailyRep.studyTime.totalHours} ساعت (${dailyRep.studyTime.goalCompletionPercent}٪ از هدف روزانه)\n` +
+        `تست‌ها: ${dailyRep.testing.totalTests} تست (دقت: ${dailyRep.testing.accuracyPercent ?? 'نامشخص'}٪)\n` +
+        `برنامه روز: ${dailyRep.planExecution.completedItemsCount} از ${dailyRep.planExecution.plannedItemsCount} آیتم تکمیل شده\n` +
+        `دست‌آورد امروز: ${dailyRep.topAchievement}\n`
+    );
+  }
+
+  // 4. Mistake / Leitner intent
+  if (/لایتنر|اشتباه|کارت|غلط|نکته|leitner/i.test(message)) {
+    const mistakeIntel = analyzeMistakesAndLeitner(mistakes);
+    supplementalClauses.push(
+      `\n=== وضعیت جعبه لایتنر و تحلیل اشتباهات ===\n` +
+        `کل کارت‌ها: ${mistakeIntel.totalCards} | کارت‌های آماده مرور امروز: ${mistakeIntel.dueCardsCount} (عقب‌افتاده: ${mistakeIntel.overdueCardsCount})\n` +
+        `علت غالب اشتباهات: ${mistakeIntel.dominantCause || 'تثبیت‌نشده'}\n` +
+        `کارت‌های قفل‌شده در جعبه ۱ و ۲: ${mistakeIntel.stalledCards.length} مورد\n`
+    );
+  }
+
+  // 5. Topic mastery & neglected topics intent
+  if (/سرفصل|مبحث|مباحث|تسلط|رها|فراموش/i.test(message)) {
+    const topicIntel = computeTopicIntelligence(sessions, progressList, exams);
+    supplementalClauses.push(
+      `\n=== وضعیت تسلط بر مباحث و سرفصل‌ها ===\n` +
+        `دروس رهاشده (بدون مطالعه در ۱۴ روز اخیر): ${topicIntel.neglectedSubjects.join('، ') || 'هیچ'}\n` +
+        `مباحث با ضعف جدی: ${topicIntel.topWeakTopics.map((t) => `${t.topic} (${t.reason})`).join(' - ') || 'ثبت نشده'}\n`
+    );
+  }
+
   const historyText = (history || [])
     .slice(-6)
     .map((h) => `${h.role === 'user' ? 'دانش‌آموز' : 'مشاور'}: ${h.text}`)
     .join('\n');
 
   const sourceClause = sourceText
-    ? `\nتوجه مهم: دانش‌آموز منبع درسی اختصاصی زیر را ضمیمه کرده است. پاسخ تو باید دقیقاً بر پایه این متن داده شود و مطالب متفرقه خارج از این منبع اضافه نشود:\n--- منبع درسی ---\n${sourceText.slice(0, 4000)}\n--- پایان منبع ---\n`
+    ? `\nتوجه مهم: دانش‌آموز منبع درسی اختصاصی زیر را ضمیمه کرده است. پاسخ تو باید دقیقاً بر پایه این متن داده شود:\n--- منبع درسی ---\n${sourceText.slice(0, 4000)}\n--- پایان منبع ---\n`
     : '';
 
-  // The snapshot is the ground truth of what the student has actually done.
-  // It is injected verbatim and must drive every concrete claim and number.
   const snapshotText =
     context && typeof context.snapshotText === 'string' && context.snapshotText.trim()
       ? context.snapshotText.trim()
       : '';
 
   const snapshotClause = snapshotText
-    ? `\n=== وضعیت واقعی و ثبت‌شدهٔ دانش‌آموز در اپ (منبع حقیقت) ===\n${snapshotText}\n=== پایان وضعیت ===\nبرای هر توصیه، عدد یا قضاوت درباره عقب/جلو بودن یا ضعف درسی، فقط و فقط از همین داده‌ها استفاده کن. اگر داده‌ای ثبت نشده، صریح بگو «ثبت نشده» و آن را از خودت نساز.\n`
+    ? `\n=== وضعیت واقعی و ثبت‌شدهٔ دانش‌آموز در اپ (منبع حقیقت) ===\n${snapshotText}\n=== پایان وضعیت ===\n`
     : '';
 
   const userPrompt = `هدف اعلام‌شدهٔ دانش‌آموز:
 ${(context && context.goal) || '—'}
 ${snapshotClause}
+${supplementalClauses.join('\n')}
 ${sourceClause}
 تاریخچه مکالمه اخیر:
 ${historyText}
@@ -762,10 +941,10 @@ ${historyText}
 پیام جدید دانش‌آموز:
 ${message}
 
-پاسخ مشاوره‌ای کوتاه، فشرده و عملیاتی بنویس (طبق سبک تعریف‌شده در پرامپت سیستم).
-اگر پاسخ شامل تحلیل وضعیت است، حتماً به اعداد واقعی بالا (دقیقه مطالعه، درصد تست، دروس عقب‌مانده، لایتنر) اشاره کن.`;
+پاسخ مشاوره‌ای کوتاه، فشرده و عملیاتی بنویس.
+بین حقایق مستند اپلیکیشن، محاسبات دقیق، و تخمین‌ها/توصیه‌ها تمایز شفاف قائل شو و اعداد ثبت‌شده را مبنای داوری قرار بده.`;
 
-  return await executeAiTask({
+  const replyText = await executeAiTask({
     apiPath: '/api/ai/coach',
     backendPayload: { message, context, mode, history, sourceText },
     systemInstruction: COACH_SYSTEM_PROMPT,
@@ -775,6 +954,54 @@ ${message}
     maxOutputTokens: 1200,
     onChunk,
   });
+
+  return {
+    text: replyText,
+    pendingAction,
+  };
+}
+
+/**
+ * Backward-compatible wrapper for consultCoach
+ */
+export async function consultCoach(
+  message: string,
+  context: any,
+  mode: string,
+  history: Array<{ role: 'user' | 'assistant'; text: string }>,
+  model?: string,
+  sourceText?: string,
+  onChunk?: (partialText: string) => void
+): Promise<string> {
+  const result = await runAiAgentCoachTurn({
+    message,
+    context,
+    mode,
+    history,
+    model,
+    sourceText,
+    onChunk,
+  });
+  return result.text;
+}
+
+/**
+ * Executes a user-approved AI mutation through the auditable tool dispatcher.
+ */
+export async function executeApprovedAiAction(
+  toolName: string,
+  auditId: string,
+  args: Record<string, any>
+): Promise<ToolCallResult> {
+  return await executeAiToolCall(
+    {
+      toolName,
+      callId: 'approved-' + Date.now().toString(36),
+      arguments: args,
+    },
+    true,
+    auditId
+  );
 }
 
 /**
@@ -1145,6 +1372,24 @@ export async function testAiConnection(
   } else {
     key = customKeyOrProvider;
     targetModel = modelOrKey;
+  }
+
+  if (!key) {
+    const settings = loadSettings();
+    key = provider === 'openrouter' ? settings.ai.openrouterKey : settings.ai.geminiKey;
+  }
+
+  if (!key || !key.trim()) {
+    const baseUrl = getApiBaseUrl();
+    if (baseUrl || (typeof window !== 'undefined' && !window.location.hostname.endsWith('github.io'))) {
+      try {
+        const res = await fetch(`${baseUrl}/api/health`, { method: 'GET' });
+        if (res.ok) {
+          return { ok: true, message: 'سرویس هوش مصنوعی سرور متصل و فعال است.' };
+        }
+      } catch {}
+    }
+    return { ok: false, message: 'کلید دسترسی تنظیم نشده است. لطفاً کلید معتبر را در تنظیمات وارد فرمایید.' };
   }
 
   try {

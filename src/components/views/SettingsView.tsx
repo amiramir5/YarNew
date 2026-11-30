@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import {
   Settings,
   Target,
@@ -13,6 +13,12 @@ import {
   Volume2,
   FileSpreadsheet,
   Calendar,
+  ShieldCheck,
+  Database,
+  Sun,
+  Moon,
+  Monitor,
+  Activity,
 } from 'lucide-react';
 import { AppSettings, Exam, MistakeCard, Session } from '../../types';
 import {
@@ -26,6 +32,14 @@ import {
   runNightlyAutoBackup,
   AutoBackupMeta,
 } from '../../lib/storage';
+import {
+  createLocalSnapshot,
+  listLocalSnapshots,
+  validateBackupPayload,
+  executeSafeRestore,
+  restoreFromLocalSnapshot,
+  BackupMetadata,
+} from '../../lib/autoBackup';
 import { testAiConnection } from '../../lib/ai';
 import {
   getSupabaseConfig,
@@ -33,8 +47,12 @@ import {
   testSupabaseConnection,
 } from '../../lib/supabase';
 import { pushSettingsToCloud } from '../../lib/cloudSync';
-import { Database } from 'lucide-react';
 import { ConfirmModal } from '../common/ConfirmModal';
+import {
+  runAiFullDiagnostics,
+  FullDiagnosticReport,
+  VERIFIED_MODELS_CATALOG,
+} from '../../lib/aiDiagnostics';
 
 interface SettingsViewProps {
   settings: AppSettings;
@@ -87,11 +105,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isTesting, setIsTesting] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
+  // Full 7-step diagnostics state
+  const [diagnosticReport, setDiagnosticReport] = useState<FullDiagnosticReport | null>(null);
+  const [isRunningDiag, setIsRunningDiag] = useState(false);
+
   // Dialog state
   const [dialogConfig, setDialogConfig] = useState<{
     isOpen: boolean;
     title: string;
     message: string;
+    confirmLabel?: string;
+    cancelLabel?: string;
     isDestructive?: boolean;
     isAlertOnly?: boolean;
     onConfirm: () => void;
@@ -103,6 +127,78 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   });
 
   const [backupInfo, setBackupInfo] = useState(() => getAutoBackupInfo());
+  const [localSnapshots, setLocalSnapshots] = useState<BackupMetadata[]>([]);
+
+  const refreshSnapshots = async () => {
+    try {
+      const snaps = await listLocalSnapshots();
+      setLocalSnapshots(snaps);
+    } catch {}
+  };
+
+  React.useEffect(() => {
+    refreshSnapshots();
+  }, []);
+
+  const handleCreateLocalSnapshot = async () => {
+    const res = await createLocalSnapshot('manual');
+    if (res) {
+      await refreshSnapshots();
+      setDialogConfig({
+        isOpen: true,
+        title: 'اسنپ‌شات امن ثبت شد',
+        message: `نسخه پشتیبان محلی با شناسه ${res.id} و چک‌سام ${res.checksum} با موفقیت در IndexedDB ذخیره شد. ✅`,
+        isAlertOnly: true,
+        onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
+      });
+    } else {
+      setDialogConfig({
+        isOpen: true,
+        title: 'خطا',
+        message: 'ثبت اسنپ‌شات محلی با شکست مواجه شد.',
+        isAlertOnly: true,
+        isDestructive: true,
+        onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
+      });
+    }
+  };
+
+  const handleRestoreLocalSnapshot = (snapId: string) => {
+    setDialogConfig({
+      isOpen: true,
+      title: 'تأیید بازیابی از اسنپ‌شات محلی',
+      message: 'اطلاعات از این نسخه پشتیبان بازیابی خواهد شد و یک نسخه محافظتی پیش از اجرا گرفته می‌شود. آیا مایل به ادامه هستید؟',
+      confirmLabel: 'بازیابی امن',
+      cancelLabel: 'انصراف',
+      isDestructive: false,
+      onConfirm: async () => {
+        setDialogConfig((prev) => ({ ...prev, isOpen: false }));
+        const res = await restoreFromLocalSnapshot(snapId);
+        if (res.ok) {
+          await refreshSnapshots();
+          setDialogConfig({
+            isOpen: true,
+            title: 'بازیابی موفق',
+            message: res.message,
+            isAlertOnly: true,
+            onConfirm: () => {
+              setDialogConfig((prev) => ({ ...prev, isOpen: false }));
+              onDataImported();
+            },
+          });
+        } else {
+          setDialogConfig({
+            isOpen: true,
+            title: 'خطا در بازیابی',
+            message: res.message,
+            isAlertOnly: true,
+            isDestructive: true,
+            onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
+          });
+        }
+      },
+    });
+  };
 
   const handleSaveGeneral = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,6 +242,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsTesting(false);
   };
 
+  const handleRunFullDiagnostics = async () => {
+    setIsRunningDiag(true);
+    setDiagnosticReport(null);
+    const activeKey = aiProvider === 'openrouter' ? openrouterKey : geminiKey;
+    const activeModel = aiProvider === 'openrouter' ? openrouterModel : geminiModel;
+    try {
+      const report = await runAiFullDiagnostics({
+        provider: aiProvider,
+        apiKey: activeKey,
+        model: activeModel,
+      });
+      setDiagnosticReport(report);
+    } catch (err: any) {
+      setDiagnosticReport({
+        timestamp: new Date().toISOString(),
+        provider: aiProvider,
+        model: activeModel,
+        allPassed: false,
+        totalDurationMs: 0,
+        results: [
+          {
+            id: 'connectivity',
+            title: 'خطای اجرای عیب‌یابی',
+            description: 'عدم امکان اجرای آزمون‌های تشخیصی',
+            passed: false,
+            durationMs: 0,
+            message: err.message || 'خطای ناشناخته',
+          },
+        ],
+      });
+    } finally {
+      setIsRunningDiag(false);
+    }
+  };
+
   const handleTestSupabase = async () => {
     setIsTestingSb(true);
     setSupabaseStatus(null);
@@ -159,30 +290,58 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       const text = reader.result as string;
-      const ok = importAllDataJson(text);
-      if (ok) {
+
+      // 1. Validate payload structure and schema
+      const validation = validateBackupPayload(text);
+      if (!validation.valid) {
         setDialogConfig({
           isOpen: true,
-          title: 'بازیابی اطلاعات',
-          message: 'اطلاعات با موفقیت از فایل پشتیبان بازیابی شد!',
-          isAlertOnly: true,
-          onConfirm: () => {
-            setDialogConfig((prev) => ({ ...prev, isOpen: false }));
-            onDataImported();
-          },
-        });
-      } else {
-        setDialogConfig({
-          isOpen: true,
-          title: 'خطای فایل پشتیبان',
-          message: 'فرمت فایل پشتیبان نامعتبر است یا با ساختار کنکوریار همخوانی ندارد.',
+          title: 'خطای اعتبارسنجی فایل پشتیبان',
+          message: 'فایل انتخابی نامعتبر است یا ساختار استانداردی ندارد:\n' + validation.errors.join(' | '),
           isAlertOnly: true,
           isDestructive: true,
           onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
         });
+        return;
       }
+
+      // 2. Prompt user with record count confirmation
+      setDialogConfig({
+        isOpen: true,
+        title: 'تأیید بازیابی اطلاعات',
+        message: `فایل پشتیبان معتبر است (${validation.recordCount.sessions} مطالعه، ${validation.recordCount.exams} آزمون، ${validation.recordCount.mistakes} لایتنر، ${validation.recordCount.plans} برنامه).\nیک نسخه پشتیبان محافظتی پیش از بازیابی به طور خودکار ثبت خواهد شد.\nآیا مایل به بازیابی این اطلاعات هستید؟`,
+        confirmLabel: 'بله، بازیابی کن',
+        cancelLabel: 'انصراف',
+        isDestructive: false,
+        onConfirm: async () => {
+          setDialogConfig((prev) => ({ ...prev, isOpen: false }));
+          const restoreRes = await executeSafeRestore(text, { createSafetySnapshot: true, pushToCloud: true });
+          if (restoreRes.ok) {
+            await refreshSnapshots();
+            setDialogConfig({
+              isOpen: true,
+              title: 'بازیابی موفق',
+              message: `${restoreRes.message}\n(نسخه محافظتی: ${restoreRes.safetySnapshotId || 'ثبت شد'})`,
+              isAlertOnly: true,
+              onConfirm: () => {
+                setDialogConfig((prev) => ({ ...prev, isOpen: false }));
+                onDataImported();
+              },
+            });
+          } else {
+            setDialogConfig({
+              isOpen: true,
+              title: 'خطا در بازیابی',
+              message: restoreRes.message,
+              isAlertOnly: true,
+              isDestructive: true,
+              onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
+            });
+          }
+        },
+      });
     };
     reader.readAsText(file);
   };
@@ -190,20 +349,71 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-200">
       <div>
-        <h2 className="text-lg font-black text-slate-900 dark:text-white">
+        <h2 className="text-lg font-black text-[#141619] dark:text-[#F3F4F6]">
           تنظیمات و مدیریت داده‌ها
         </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+        <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-0.5">
           شخصی‌سازی اهداف، کلیدهای هوش مصنوعی، خروجی‌های استاندارد اکسل و پشتیبان‌گیری
         </p>
       </div>
 
       <form onSubmit={handleSaveGeneral} className="space-y-5 text-xs">
+        {/* Visual Theme Selection (Light / Dark / System) */}
+        <div className="neu-card p-5 space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800">
+            <Sun className="w-4 h-4 text-amber-500" />
+            <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+              پوسته و تم بصری برنامه
+            </h3>
+          </div>
+          <p className="text-xs text-[#767C86] dark:text-[#8E95A2]">
+            حالت روشنایی و تاریکی رابط کاربری را به دلخواه تنظیم کنید یا همگام‌سازی خودکار با سیستم‌عامل را انتخاب نمایید:
+          </p>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ ...settings, theme: 'light' })}
+              className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
+                settings.theme === 'light'
+                  ? 'bg-[#EEF2FF] border-[#2563EB] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[#2563EB]/20 font-black'
+                  : 'border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#64748B] dark:text-[#94A3B8] font-bold'
+              }`}
+            >
+              <Sun className="w-5 h-5 text-amber-500" />
+              <span className="text-xs">روشن</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ ...settings, theme: 'dark' })}
+              className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
+                settings.theme === 'dark'
+                  ? 'bg-[#EEF2FF] border-[#2563EB] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[#3B82F6]/30 font-black'
+                  : 'border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#64748B] dark:text-[#94A3B8] font-bold'
+              }`}
+            >
+              <Moon className="w-5 h-5 text-[#3B82F6]" />
+              <span className="text-xs">تاریک</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateSettings({ ...settings, theme: 'system' })}
+              className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
+                settings.theme === 'system'
+                  ? 'bg-[#EEF2FF] border-[#2563EB] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[#2563EB]/20 font-black'
+                  : 'border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#64748B] dark:text-[#94A3B8] font-bold'
+              }`}
+            >
+              <Monitor className="w-5 h-5 text-indigo-500" />
+              <span className="text-xs">خودکار</span>
+            </button>
+          </div>
+        </div>
+
         {/* Goal & Exam Target */}
         <div className="neu-card p-5 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800">
             <Target className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+            <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
               اهداف و تاریخ آزمون سراسری
             </h3>
           </div>
@@ -217,7 +427,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="text"
                 value={examTitle}
                 onChange={(e) => setExamTitle(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl neu-inset font-bold text-slate-800 dark:text-slate-200"
+                className="w-full px-3 py-2.5 rounded-xl neu-inset font-bold text-[#141619] dark:text-[#F3F4F6]"
               />
             </div>
 
@@ -228,7 +438,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenDatePicker}
-                className="w-full px-3 py-2.5 rounded-xl neu-raised-sm text-slate-800 dark:text-slate-200 text-right flex items-center justify-between cursor-pointer"
+                className="w-full px-3 py-2.5 rounded-xl neu-raised-sm text-[#141619] dark:text-[#F3F4F6] text-right flex items-center justify-between cursor-pointer"
               >
                 <span>{settings.examDate} (تیر ۱۴۰۶)</span>
                 <Calendar className="w-4 h-4 text-blue-500" />
@@ -245,7 +455,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 max="1200"
                 value={goalMinutes}
                 onChange={(e) => setGoalMinutes(Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl neu-inset text-slate-800 dark:text-slate-200 font-mono text-center font-bold"
+                className="w-full px-3 py-2.5 rounded-xl neu-inset text-[#141619] dark:text-[#F3F4F6] font-mono text-center font-bold"
                 dir="ltr"
               />
             </div>
@@ -260,7 +470,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 max="500"
                 value={goalTests}
                 onChange={(e) => setGoalTests(Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl neu-inset text-slate-800 dark:text-slate-200 font-mono text-center font-bold"
+                className="w-full px-3 py-2.5 rounded-xl neu-inset text-[#141619] dark:text-[#F3F4F6] font-mono text-center font-bold"
                 dir="ltr"
               />
             </div>
@@ -268,11 +478,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* AI Engine Configuration */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+              <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
                 پوفی - مشاور هوشمند کنکور
               </h3>
             </div>
@@ -291,7 +501,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className={`py-2.5 rounded-xl font-bold transition-all cursor-pointer border ${
                     aiProvider === 'gemini'
                       ? 'bg-blue-50 dark:bg-blue-950/70 border-blue-500 text-blue-700 dark:text-blue-300 shadow-xs'
-                      : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100'
+                      : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-slate-100'
                   }`}
                 >
                   سرویس اصلی (پرسرعت)
@@ -303,7 +513,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className={`py-2.5 rounded-xl font-bold transition-all cursor-pointer border ${
                     aiProvider === 'openrouter'
                       ? 'bg-purple-50 dark:bg-purple-950/70 border-purple-500 text-purple-700 dark:text-purple-300 shadow-xs'
-                      : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100'
+                      : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-slate-100'
                   }`}
                 >
                   سرویس پشتیبان
@@ -321,15 +531,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <select
                     value={geminiModel}
                     onChange={(e) => setGeminiModel(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium text-xs"
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-medium text-xs font-mono"
                   >
-                    <option value="gemini-3.5-flash">gemini-3.5-flash (پیشنهادی و پرسرعت)</option>
+                    <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (مدل نسل ۴ هوشمند — پیشنهادی)</option>
                     <option value="gemini-3.8-flash">gemini-3.8-flash (جدیدترین و باهوش‌ترین)</option>
-                    <option value="gemini-3.7-flash">gemini-3.7-flash</option>
-                    <option value="gemini-3.6-flash">gemini-3.6-flash</option>
-                    <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (سریع‌ترین)</option>
-                    <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+                    <option value="gemini-3.5-flash">gemini-3.5-flash (پرسرعت)</option>
+                    <option value="gemini-2.5-flash">gemini-2.5-flash (استاندارد فوق سریع)</option>
+                    <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+                    <option value="gemini-1.5-flash">gemini-1.5-flash</option>
                   </select>
+
+                  {/* Model Transparent Tier & Pricing Card */}
+                  <div className="p-3 mt-2 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-900/40 text-[11px] space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-blue-900 dark:text-blue-200">
+                        {geminiModel === 'gemini-4-hydrogen' ? 'مدل پیشنهادی: Gemini 4 Hydrogen' : `مدل انتخابی: ${geminiModel}`}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 font-bold text-[10px]">
+                        طرح ارزیابی رایگان (Free Tier)
+                      </span>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                      سهمیه رایگان Google AI Studio: تا ۱۵ درخواست در دقیقه (RPM) و ۱۵۰۰ درخواست در روز. سامانه هرگز پرداخت خودکار انجام نمی‌دهد.
+                    </p>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -352,7 +577,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       value={geminiKey}
                       onChange={(e) => setGeminiKey(e.target.value)}
                       placeholder="کلید دسترسی را وارد کنید"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-xs pl-10 focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-xs pl-10 focus:outline-none focus:border-blue-500"
                       dir="ltr"
                     />
                     <button
@@ -378,7 +603,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <select
                     value={openrouterModel}
                     onChange={(e) => setOpenrouterModel(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium text-xs font-mono"
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-medium text-xs font-mono"
                     dir="ltr"
                   >
                     <option value="minimax/minimax-m3.1-flash:free">minimax-m3.1-flash (رایگان و قوی — پیشنهادی)</option>
@@ -411,7 +636,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       value={openrouterKey}
                       onChange={(e) => setOpenrouterKey(e.target.value)}
                       placeholder="sk-or-v1-..."
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-xs pl-10 focus:outline-none focus:border-purple-500"
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-xs pl-10 focus:outline-none focus:border-purple-500"
                       dir="ltr"
                     />
                     <button
@@ -430,7 +655,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
 
             {/* Automatic provider rotation (Gemini ↔ OpenRouter) */}
-            <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328]/50">
               <div>
                 <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   چرخش خودکار بین Gemini و OpenRouter
@@ -457,8 +682,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Proactive Counselor & Poofy Settings */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-              <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800 dark:text-slate-200">
+            <div className="pt-3 border-t border-[var(--border-hairline)] space-y-3">
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-[#141619] dark:text-[#F3F4F6]">
                 <input
                   type="checkbox"
                   checked={proactiveEnabled}
@@ -472,10 +697,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="p-3.5 rounded-2xl bg-blue-50/50 dark:bg-[#0c1e38]/60 border border-blue-100 dark:border-blue-900/60 space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <h4 className="text-xs font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-1.5">
                         <span>همراه شناور پوفی (Poofy Companion)</span>
                       </h4>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] mt-0.5">
                         حالت نمایش و نحوه تعامل پوفی در گوشه صفحه را شخصی‌سازی کنید
                       </p>
                     </div>
@@ -489,7 +714,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
                         poofyMode === 'dynamic'
                           ? 'border-blue-500 bg-white dark:bg-[#0b172a] shadow-xs text-blue-700 dark:text-blue-300 font-bold'
-                          : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
+                          : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
                       }`}
                     >
                       <span className="font-black text-xs block">🌟 پویا و فعال</span>
@@ -504,7 +729,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
                         poofyMode === 'quiet'
                           ? 'border-blue-500 bg-white dark:bg-[#0b172a] shadow-xs text-blue-700 dark:text-blue-300 font-bold'
-                          : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
+                          : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
                       }`}
                     >
                       <span className="font-black text-xs block">🧘 آرام و متمرکز</span>
@@ -519,7 +744,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
                         poofyMode === 'hidden'
                           ? 'border-blue-500 bg-white dark:bg-[#0b172a] shadow-xs text-blue-700 dark:text-blue-300 font-bold'
-                          : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
+                          : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
                       }`}
                     >
                       <span className="font-black text-xs block">💤 مخفی</span>
@@ -542,7 +767,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           className={`px-3 py-1 rounded-xl border cursor-pointer font-bold text-xs transition-colors ${
                             poofyPosition === 'left'
                               ? 'bg-blue-600 text-white border-blue-600'
-                              : 'bg-white dark:bg-[#0b172a] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                              : 'bg-white dark:bg-[#0b172a] border-[var(--border-hairline)] text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           سمت چپ (پیش‌فرض)
@@ -553,7 +778,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           className={`px-3 py-1 rounded-xl border cursor-pointer font-bold text-xs transition-colors ${
                             poofyPosition === 'right'
                               ? 'bg-blue-600 text-white border-blue-600'
-                              : 'bg-white dark:bg-[#0b172a] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                              : 'bg-white dark:bg-[#0b172a] border-[var(--border-hairline)] text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           سمت راست
@@ -565,14 +790,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-2 pt-2">
               <button
                 type="button"
                 onClick={handleTestAi}
-                disabled={isTesting}
-                className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
+                disabled={isTesting || isRunningDiag}
+                className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
               >
-                {isTesting ? 'در حال تست اتصال…' : `تست اتصال ${aiProvider === 'openrouter' ? 'OpenRouter' : 'Gemini'}`}
+                {isTesting ? 'در حال تست پینگ…' : `تست پینگ ${aiProvider === 'openrouter' ? 'OpenRouter' : 'Gemini'}`}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleRunFullDiagnostics}
+                disabled={isRunningDiag || isTesting}
+                className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
+              >
+                <Activity className={`w-3.5 h-3.5 ${isRunningDiag ? 'animate-spin' : ''}`} />
+                <span>{isRunningDiag ? 'در حال اجرای آزمون‌های هفت‌گانه…' : 'اجرای عیب‌یابی جامع ۷ مرحله‌ای'}</span>
               </button>
 
               {testResult && (
@@ -590,15 +825,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </span>
               )}
             </div>
+
+            {/* Diagnostic Report Panel */}
+            {diagnosticReport && (
+              <div className="mt-3 p-3.5 rounded-2xl border border-[var(--border-hairline)] bg-slate-50/70 dark:bg-[#071120] space-y-2.5 text-xs animate-in fade-in">
+                <div className="flex items-center justify-between border-b border-slate-200/60 dark:border-slate-800 pb-2">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${diagnosticReport.allPassed ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
+                    <span className="font-extrabold text-slate-800 dark:text-slate-100">
+                      کارنامه عیب‌یابی هوش مصنوعی ({diagnosticReport.model})
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono text-slate-400">
+                    زمان کل: {diagnosticReport.totalDurationMs}ms
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  {diagnosticReport.results.map((r, idx) => (
+                    <div
+                      key={r.id}
+                      className={`p-2.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                        r.passed
+                          ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/50 dark:border-emerald-900/30'
+                          : 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200/50 dark:border-rose-900/30'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 font-bold">
+                          {r.passed ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          ) : (
+                            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                          )}
+                          <span className="text-slate-800 dark:text-slate-100">{r.title}</span>
+                          <span className="text-[10px] text-slate-400 font-mono">({r.durationMs}ms)</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+                          {r.message}
+                        </p>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold self-start sm:self-center shrink-0 ${
+                        r.passed ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' : 'bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200'
+                      }`}>
+                        {r.passed ? 'موفق' : 'ناموفق'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Supabase Cloud Database Configuration */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
               <Database className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+              <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
                 پایگاه‌داده و همگام‌سازی ابری Supabase
               </h3>
             </div>
@@ -616,7 +901,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="text"
                 value={supabaseUrl}
                 onChange={(e) => setSupabaseUrl(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-xs"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-xs"
                 dir="ltr"
               />
             </div>
@@ -629,7 +914,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="text"
                 value={supabaseAnonKey}
                 onChange={(e) => setSupabaseAnonKey(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-xs"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-xs"
                 dir="ltr"
               />
             </div>
@@ -680,10 +965,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </form>
 
       {/* Export to Excel (CSV) */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+      <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
           <FileSpreadsheet className="w-4 h-4 text-blue-600" />
-          <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+          <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
             خروجی استاندارد اکسل (CSV)
           </h3>
         </div>
@@ -695,7 +980,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => exportSessionsCsv(sessions)}
-            className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5" />
             <span>خروجی جلسات مطالعه</span>
@@ -703,7 +988,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <button
             onClick={() => exportExamsCsv(exams)}
-            className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5" />
             <span>خروجی آزمون‌ها و درصدها</span>
@@ -711,7 +996,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <button
             onClick={() => exportMistakesCsv(mistakes)}
-            className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5" />
             <span>خروجی دفترچه اشتباهات</span>
@@ -720,10 +1005,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Full Backup & Restore */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+      <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
           <Download className="w-4 h-4 text-blue-600" />
-          <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+          <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
             پشتیبان‌گیری کامل و انتقال به دستگاه دیگر
           </h3>
         </div>
@@ -737,7 +1022,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span>دریافت فایل پشتیبان کامل (JSON)</span>
           </button>
 
-          <label className="cursor-pointer px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-2">
+          <label className="cursor-pointer px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-2">
             <Upload className="w-4 h-4" />
             <span>بازیابی اطلاعات از فایل</span>
             <input
@@ -756,7 +1041,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
                 پشتیبان‌گیری خودکار هر شب
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+              <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] mt-0.5 leading-relaxed">
                 هر روز یک نسخه از اطلاعات شما خودکار ذخیره می‌شود (۷ نسخه آخر روی همین دستگاه + یک نسخه روی سرور).
               </p>
             </div>
@@ -773,7 +1058,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {backupInfo.meta && (
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">
               آخرین نسخه: <span className="font-bold text-emerald-700 dark:text-emerald-300">{new Date(backupInfo.meta.takenAt).toLocaleString('fa-IR')}</span>
               {' · '}
               {(backupInfo.meta.sizeBytes / 1024).toFixed(0)} کیلوبایت
@@ -784,8 +1069,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {backupInfo.slots.length > 0 && (
             <div className="space-y-1.5 max-h-40 overflow-y-auto pl-1">
               {backupInfo.slots.map((s) => (
-                <div key={s.slot} className="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-lg px-2.5 py-1.5 border border-slate-100 dark:border-slate-800">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                <div key={s.slot} className="flex items-center justify-between gap-2 bg-white dark:bg-[#191B1F] rounded-lg px-2.5 py-1.5 border border-[var(--border-hairline)]">
+                  <span className="text-[11px] text-[#767C86] dark:text-[#8E95A2] truncate">
                     {s.exportedAt ? new Date(s.exportedAt).toLocaleString('fa-IR') : s.slot}
                     {' · '}
                     {(s.sizeBytes / 1024).toFixed(0)} KB
@@ -812,10 +1097,91 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
         </div>
+
+        {/* Multi-Layer IndexedDB Snapshots */}
+        <div className="rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <div className="flex items-center gap-1.5">
+                <Database className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <p className="text-xs font-bold text-blue-800 dark:text-blue-300">
+                  اسنپ‌شات‌های محلی در حافظه پایدار IndexedDB
+                </p>
+              </div>
+              <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] mt-0.5 leading-relaxed">
+                نسخه‌های محافظتی و اسنپ‌شات‌های محلی مصون از محدودیت ۵ مگابایتی LocalStorage با اعتبارسنجی هش و چک‌سام.
+              </p>
+            </div>
+            <button
+              onClick={handleCreateLocalSnapshot}
+              className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>ایجاد اسنپ‌شات محلی جدید</span>
+            </button>
+          </div>
+
+          {localSnapshots.length > 0 ? (
+            <div className="space-y-1.5 max-h-48 overflow-y-auto pl-1">
+              {localSnapshots.map((snap) => {
+                const typeLabel =
+                  snap.type === 'nightly'
+                    ? 'شبانه خودکار'
+                    : snap.type === 'pre_restore_safety'
+                    ? 'محافظتی پیش از بازیابی'
+                    : 'دستی';
+
+                return (
+                  <div
+                    key={snap.id}
+                    className="flex items-center justify-between gap-2 bg-white dark:bg-[#191B1F] rounded-lg px-2.5 py-2 border border-[var(--border-hairline)] text-[11px]"
+                  >
+                    <div className="truncate space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-[#141619] dark:text-[#F3F4F6]">
+                          {new Date(snap.createdAt).toLocaleString('fa-IR')}
+                        </span>
+                        <span
+                          className={`text-[9px] px-1.5 py-0.5 rounded font-bold ${
+                            snap.type === 'pre_restore_safety'
+                              ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
+                              : snap.type === 'nightly'
+                              ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
+                              : 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300'
+                          }`}
+                        >
+                          {typeLabel}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-400">
+                        {snap.recordCount.sessions} جلسه · {snap.recordCount.mistakes} لایتنر · {snap.recordCount.exams} آزمون · {(snap.sizeBytes / 1024).toFixed(0)} KB · هش: {snap.checksum}
+                      </p>
+                    </div>
+
+                    <button
+                      onClick={() => handleRestoreLocalSnapshot(snap.id)}
+                      className="px-2.5 py-1 shrink-0 rounded-lg border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/40 text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      بازیابی امن
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-400">هنوز هیچ اسنپ‌شاتی در IndexedDB ذخیره نشده است.</p>
+          )}
+
+          {/* Browser limitation documentation */}
+          <div className="p-2.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 text-[10.5px] text-amber-800 dark:text-amber-300 leading-relaxed">
+            <span className="font-bold block mb-0.5">⚠️ محدودیت امنیتی مرورگرها در پس‌زمینه:</span>
+            پشتیبان‌گیری خودکار مرورگر صرفاً هنگام باز بودن برنامه یا بازگشت به آن اجرا می‌شود و در صورت بسته بودن کامل مرورگر، اجرای پس‌زمینه از سوی سیستم‌عامل متوقف است. برای امنیت مضاعف، پیش از آزمون‌های مهم یا پاکسازی دستگاه، اسنپ‌شات محلی ثبت کنید یا فایل JSON پشتیبان را ذخیره فرمایید.
+          </div>
+        </div>
       </div>
 
       {/* Selective Data Wiping */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-rose-200/80 dark:border-rose-900/40 p-5 shadow-xs space-y-4">
+      <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-rose-200/80 dark:border-rose-900/40 p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-rose-100 dark:border-rose-950">
           <Trash2 className="w-4 h-4 text-rose-600" />
           <h3 className="text-sm font-extrabold text-rose-600">
@@ -910,6 +1276,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         isOpen={dialogConfig.isOpen}
         title={dialogConfig.title}
         message={dialogConfig.message}
+        confirmLabel={dialogConfig.confirmLabel}
+        cancelLabel={dialogConfig.cancelLabel}
         isDestructive={dialogConfig.isDestructive}
         isAlertOnly={dialogConfig.isAlertOnly}
         onConfirm={dialogConfig.onConfirm}

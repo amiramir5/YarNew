@@ -3,12 +3,12 @@ import {
   Flame,
   Moon,
   Sun,
+  Monitor,
   Volume2,
   VolumeX,
   Command,
-  Heart,
+  Users,
   Sparkles,
-  User,
 } from 'lucide-react';
 import { formatPersianDate, studyDayKey, faNum } from '../lib/jalali';
 import { playSound } from '../lib/audio';
@@ -41,100 +41,98 @@ export const Header: React.FC<HeaderProps> = ({
   const dateFormatted = formatPersianDate(today, 'weekday');
   const isDark = settings.theme === 'dark';
   const couple = getCoupleSettings();
-  const { name: authName, email: authEmail, role: authRole } = useAuth();
+  const { name: authName, email: authEmail } = useAuth();
   const displayName = authName || couple.myName;
   const displayEmail = authEmail || couple.myEmail;
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white/90 dark:bg-[#0B132B]/90 glass border-b border-slate-200/60 dark:border-slate-800/80 transition-colors">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 w-full editorial-glass border-b border-[var(--border-hairline)] pt-safe transition-colors">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand & Date */}
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            onClick={() => onNavigate('home')}
-            className="flex items-center gap-3 text-right focus:outline-none group cursor-pointer"
-          >
-            {/* Custom Modern KonkoorYar Emblem */}
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 flex items-center justify-center text-white shadow-md shadow-blue-600/25 ring-1 ring-white/20 group-hover:scale-105 group-hover:shadow-blue-600/40 transition-all duration-200 shrink-0 relative overflow-hidden">
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-white/20 via-transparent to-transparent pointer-events-none" />
-              <svg
-                viewBox="0 0 24 24"
-                className="w-5 h-5 text-white stroke-[2.2] fill-none stroke-current drop-shadow-xs"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                {/* Stylized Open Book & Upward Growth / Summit Peak */}
-                <path d="M2 6c3-1.5 6-1 10 1v13c-4-2-7-2-10-1V6z" />
-                <path d="M22 6c-3-1.5-6-1-10 1v13c4-2 7-2 10-1V6z" />
-                <circle cx="12" cy="4" r="1.5" className="fill-cyan-300 stroke-cyan-300" />
-                <path d="M12 7v4" className="stroke-cyan-300" />
-              </svg>
+        <button
+          type="button"
+          onClick={() => onNavigate('home')}
+          className="flex items-center gap-2.5 text-right focus:outline-none group cursor-pointer min-w-0"
+        >
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-[13px] bg-[#2557D6] dark:bg-[#4B7BF5] flex items-center justify-center text-white shadow-xs group-hover:scale-[1.03] transition-transform shrink-0">
+            <svg
+              viewBox="0 0 24 24"
+              className="w-[18px] h-[18px] text-white stroke-[2.2] fill-none stroke-current"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M2 6c3-1.5 6-1 10 1v13c-4-2-7-2-10-1V6z" />
+              <path d="M22 6c-3-1.5-6-1-10 1v13c4-2 7-2 10-1V6z" />
+              <circle cx="12" cy="4" r="1.4" className="fill-amber-300 stroke-amber-300" />
+            </svg>
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="font-black text-[15px] sm:text-base tracking-tight text-[#141619] dark:text-[#F3F4F6]">
+                کنکوریار
+              </span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#2557D6]/10 text-[#2557D6] dark:bg-[#5B8AF5]/15 dark:text-[#93B4FF]">
+                ۲.۰
+              </span>
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white">
-                  کنکوریار
-                </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                  ۲.۰
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                {dateFormatted}
-              </p>
-            </div>
-          </button>
-        </div>
+            <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] truncate">
+              {dateFormatted}
+            </p>
+          </div>
+        </button>
 
-        {/* Center / Fast Actions */}
-        <div className="hidden md:flex items-center gap-2 text-xs">
+        {/* Desktop Quick Pills */}
+        <div className="hidden lg:flex items-center gap-1.5 text-xs">
           <button
+            type="button"
             onClick={() => onNavigate('couple')}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl whitespace-nowrap transition-all cursor-pointer border ${
               activeView === 'couple'
-                ? 'neu-raised text-blue-700 dark:text-blue-300 font-extrabold'
-                : 'neu-raised-sm text-slate-600 dark:text-slate-400 hover:text-blue-600'
+                ? 'bg-[#2557D6]/10 dark:bg-[#5B8AF5]/15 border-[#2557D6]/30 text-[#2557D6] dark:text-[#93B4FF] font-extrabold'
+                : 'bg-white/70 dark:bg-[#191B1F] border-[var(--border-hairline)] text-[#4B515A] dark:text-[#B4BAC4] hover:border-[var(--border-strong)] font-semibold'
             }`}
           >
-            <Heart className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
-            <span>رقابت دونفره</span>
+            <Users className="w-3.5 h-3.5 text-[#0F9D68] dark:text-[#22C58B]" />
+            <span>فضای اشتراکی</span>
           </button>
 
           <button
+            type="button"
             onClick={() => onNavigate('ai')}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all cursor-pointer border ${
               activeView === 'ai'
-                ? 'neu-raised text-blue-700 dark:text-blue-300 font-extrabold'
-                : 'neu-raised-sm text-slate-600 dark:text-slate-400 hover:text-blue-600'
+                ? 'bg-[#2557D6]/10 dark:bg-[#5B8AF5]/15 border-[#2557D6]/30 text-[#2557D6] dark:text-[#93B4FF] font-extrabold'
+                : 'bg-white/70 dark:bg-[#191B1F] border-[var(--border-hairline)] text-[#4B515A] dark:text-[#B4BAC4] hover:border-[var(--border-strong)] font-semibold'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <Sparkles className="w-3.5 h-3.5 text-[#2557D6] dark:text-[#5B8AF5]" />
             <span>مشاور هوشمند</span>
           </button>
         </div>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Streak indicator */}
           <div
             title={`تداوم مطالعه: ${streak} روز پیوسته`}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl neu-raised-sm text-blue-700 dark:text-blue-300 text-xs font-bold"
+            className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-500/10 dark:bg-amber-400/12 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] font-extrabold tabular-nums"
           >
-            <Flame className="w-4 h-4 fill-blue-500 text-blue-500" />
+            <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0" />
             <span>{faNum(streak)} روز</span>
           </div>
 
           {/* User Account Login / Profile button */}
           {onOpenAuth && (
             <button
+              type="button"
               onClick={onOpenAuth}
               title={`حساب کاربری: ${displayName} (${displayEmail})`}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl neu-raised-sm hover:border-blue-500 text-xs font-bold transition-all cursor-pointer text-slate-800 dark:text-slate-100"
+              className="flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-xs font-bold transition-colors cursor-pointer text-[#141619] dark:text-[#F3F4F6] min-h-[36px]"
             >
-              <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-black">
+              <div className="w-6 h-6 rounded-lg bg-[#2557D6] dark:bg-[#4B7BF5] text-white flex items-center justify-center text-[10px] font-black shrink-0">
                 {displayName.slice(0, 1)}
               </div>
-              <span className="hidden lg:inline text-[11px] font-extrabold max-w-[80px] truncate">
+              <span className="hidden lg:inline text-[11px] font-bold max-w-[84px] truncate">
                 {displayName}
               </span>
             </button>
@@ -142,48 +140,57 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Sound Toggle */}
           <button
+            type="button"
             onClick={() => {
               onToggleSound();
               playSound('click', !settings.soundEnabled);
             }}
             title={settings.soundEnabled ? 'صدا فعال است' : 'صدا غیرفعال است'}
-            className="p-2 rounded-xl neu-raised-sm text-slate-600 dark:text-slate-300 hover:text-blue-600 cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-center justify-center text-[#4B515A] dark:text-[#B4BAC4] cursor-pointer transition-colors"
             aria-label="تغییر وضعیت صدا"
           >
             {settings.soundEnabled ? (
-              <Volume2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <Volume2 className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
             ) : (
-              <VolumeX className="w-4 h-4 text-slate-400" />
+              <VolumeX className="w-4 h-4 text-[#767C86] dark:text-[#8E95A2]" />
             )}
           </button>
 
-          {/* Theme Toggle: Daylight (Light Mode) / Dark Mode */}
+          {/* Theme Toggle: Light / Dark / System */}
           <button
+            type="button"
             onClick={onToggleTheme}
-            title={isDark ? 'تغییر به حالت دیلایت' : 'تغییر به حالت شب'}
-            className="p-2 px-3 rounded-xl neu-raised-sm flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-200"
+            title={
+              settings.theme === 'light'
+                ? 'پوسته فعلی: روشن (کلیک برای تاریک)'
+                : settings.theme === 'dark'
+                ? 'پوسته فعلی: تاریک (کلیک برای خودکار/سیستم)'
+                : 'پوسته فعلی: خودکار بر اساس سیستم (کلیک برای روشن)'
+            }
+            className="h-9 px-2.5 rounded-xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-center gap-1.5 cursor-pointer text-[#141619] dark:text-[#F3F4F6] transition-colors"
             aria-label="تغییر پوسته روشنایی"
           >
-            {isDark ? (
-              <Sun className="w-4 h-4 text-amber-400 fill-amber-400/20" />
+            {settings.theme === 'system' ? (
+              <Monitor className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
+            ) : isDark ? (
+              <Moon className="w-4 h-4 text-amber-400" />
             ) : (
-              <Moon className="w-4 h-4 text-blue-700" />
+              <Sun className="w-4 h-4 text-amber-500" />
             )}
             <span className="text-[11px] font-bold hidden sm:inline">
-              {isDark ? 'حالت شب' : 'دیلایت'}
+              {settings.theme === 'system' ? 'سیستم' : isDark ? 'تاریک' : 'روشن'}
             </span>
           </button>
 
           {/* Command Palette Button */}
           <button
+            type="button"
             onClick={onOpenCommandPalette}
-            className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl neu-inset text-slate-600 dark:text-slate-400 text-xs font-mono transition-colors cursor-pointer"
+            className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] border border-[var(--border-hairline)] text-[#767C86] dark:text-[#8E95A2] hover:text-[#141619] dark:hover:text-white text-xs font-mono transition-colors cursor-pointer"
             title="جستجوی سریع و ناوبری (Ctrl+K)"
           >
-            <span className="text-[11px] font-sans font-medium text-slate-500 dark:text-slate-400">
-              Ctrl+K
-            </span>
-            <Command className="w-3.5 h-3.5 text-slate-400" />
+            <span className="text-[11px] font-medium">Ctrl+K</span>
+            <Command className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

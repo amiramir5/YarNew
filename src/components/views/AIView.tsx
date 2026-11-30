@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+﻿import React, { useState, useRef, useEffect } from 'react';
 import {
   Sparkles,
   Send,
@@ -56,6 +56,9 @@ import {
   generateSlides,
   analyzeMistakes,
   consultCoach,
+  runAiAgentCoachTurn,
+  executeApprovedAiAction,
+  AgentPendingAction,
   solvePhotoQuestion,
   PhotoSolveResult,
   extractDocumentText,
@@ -122,7 +125,13 @@ export const AIView: React.FC<AIViewProps> = ({
   const [coachGoal, setCoachGoal] = useState('مطالعه روزانه ۱۰ ساعت با تمرکز روی زیست و شیمی کنکور ۱۴۰۶');
   const [chatInput, setChatInput] = useState('');
   const [chatMessages, setChatMessages] = useState<
-    Array<{ role: 'user' | 'assistant'; text: string }>
+    Array<{
+      role: 'user' | 'assistant';
+      text: string;
+      pendingAction?: AgentPendingAction;
+      actionApplied?: boolean;
+      actionRejected?: boolean;
+    }>
   >([
     {
       role: 'assistant',
@@ -418,29 +427,37 @@ export const AIView: React.FC<AIViewProps> = ({
       const draft = { role: 'assistant' as const, text: '' };
       setChatMessages((prev) => [...prev, draft]);
 
-      const reply = await consultCoach(
-        text,
+      const agentResult = await runAiAgentCoachTurn({
+        message: text,
         context,
-        mode || 'عمومی',
-        chatMessages,
-        undefined,
-        activeResource?.extracted_text,
-        (partial) => {
+        mode: mode || 'عمومی',
+        history: chatMessages,
+        model: undefined,
+        sourceText: activeResource?.extracted_text,
+        onChunk: (partial) => {
           setChatMessages((prev) => {
             if (prev.length === 0) return prev;
             const copy = [...prev];
             copy[copy.length - 1] = { role: 'assistant', text: partial };
             return copy;
           });
-        }
-      );
+        },
+      });
 
       setChatMessages((prev) => {
         const copy = [...prev];
         if (copy.length > 0 && copy[copy.length - 1].role === 'assistant') {
-          copy[copy.length - 1] = { role: 'assistant', text: reply };
+          copy[copy.length - 1] = {
+            role: 'assistant',
+            text: agentResult.text,
+            pendingAction: agentResult.pendingAction,
+          };
         } else {
-          copy.push({ role: 'assistant', text: reply });
+          copy.push({
+            role: 'assistant',
+            text: agentResult.text,
+            pendingAction: agentResult.pendingAction,
+          });
         }
         return copy;
       });
@@ -459,6 +476,45 @@ export const AIView: React.FC<AIViewProps> = ({
     } finally {
       setIsCoachLoading(false);
     }
+  };
+
+  // AI Tool Action approval/rejection handlers
+  const handleApproveAction = async (msgIndex: number, action: AgentPendingAction) => {
+    try {
+      const res = await executeApprovedAiAction(action.toolName, action.auditId, action.arguments);
+      if (res.success) {
+        setChatMessages((prev) => {
+          const copy = [...prev];
+          if (copy[msgIndex]) {
+            copy[msgIndex] = {
+              ...copy[msgIndex],
+              actionApplied: true,
+            };
+          }
+          return copy;
+        });
+        if (action.toolName === 'suggestStudyPlan' && res.data?.plan && onSavePlan) {
+          onSavePlan(res.data.plan);
+        }
+      } else {
+        alert(res.error || 'خطا در ثبت تغییرات');
+      }
+    } catch (err: any) {
+      alert(`خطا در اعمال تغییرات: ${err?.message || 'مشکلی رخ داد.'}`);
+    }
+  };
+
+  const handleRejectAction = (msgIndex: number) => {
+    setChatMessages((prev) => {
+      const copy = [...prev];
+      if (copy[msgIndex]) {
+        copy[msgIndex] = {
+          ...copy[msgIndex],
+          actionRejected: true,
+        };
+      }
+      return copy;
+    });
   };
 
   // Explain Submit
@@ -628,7 +684,7 @@ export const AIView: React.FC<AIViewProps> = ({
         <div className="flex items-center gap-3.5">
           <PoofyMascot mood="talking" size="lg" />
           <div>
-            <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
+            <h2 className="text-base font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-2 flex-wrap">
               <span>پوفی - دستیار پفکی و مشاور هوشمند کنکور</span>
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
@@ -647,7 +703,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-xs font-black text-slate-900 dark:text-white">
+                <h4 className="text-xs font-black text-[#141619] dark:text-[#F3F4F6]">
                   فعال‌سازی سریع موتور هوش مصنوعی برای پاسخ‌دهی آنی (زیر ۵ ثانیه)
                 </h4>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">
@@ -664,7 +720,7 @@ export const AIView: React.FC<AIViewProps> = ({
             <select
               value={quickProvider}
               onChange={(e) => setQuickProvider(e.target.value as any)}
-              className="px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200"
+              className="px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-xs font-bold text-[#141619] dark:text-[#F3F4F6]"
             >
               <option value="gemini">سرویس اصلی (رایگان و سریع)</option>
               <option value="openrouter">سرویس پشتیبان</option>
@@ -676,7 +732,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 value={quickKeyInput}
                 onChange={(e) => setQuickKeyInput(e.target.value)}
                 placeholder="کلید دسترسی را وارد کنید"
-                className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-xs font-mono pl-9 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-xs font-mono pl-9 text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
                 dir="ltr"
               />
               <button
@@ -701,7 +757,7 @@ export const AIView: React.FC<AIViewProps> = ({
       )}
 
       {/* Navigation Segmented Controls */}
-      <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-2xl max-w-2xl text-xs font-bold overflow-x-auto scrollbar-none">
+      <div className="flex items-center gap-1 p-1 bg-[#F0EFEA] dark:bg-[#202328]/80 rounded-2xl max-w-2xl text-xs font-bold overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveTab('coach')}
           className={`px-3 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 ${
@@ -812,17 +868,35 @@ export const AIView: React.FC<AIViewProps> = ({
 
       {/* Tab 1: AI Study Coach */}
       {activeTab === 'coach' && (
-        <div className="rounded-2xl bg-white dark:bg-[#0a1628] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-4">
+        <div className="editorial-card p-3.5 sm:p-5 space-y-3.5">
+          {/* Sleek Midnight AI Companion Strip (Matching Reference Screen 6) */}
+          <div className="rounded-2xl bg-gradient-to-l from-[#0F172A] via-[#131C31] to-[#1E1B4B] p-3.5 sm:p-4 text-white flex items-center justify-between gap-3 border border-white/10">
+            <div className="flex items-center gap-3 min-w-0">
+              <PoofyMascot mood={isCoachLoading ? 'thinking' : 'idle'} size="sm" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs sm:text-sm font-black">دستیار هوشمند کنکوریار</span>
+                  <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30">
+                    PRO
+                  </span>
+                </div>
+                <p className="text-[11px] text-blue-200/80 truncate mt-0.5">
+                  سلام! چطور می‌تونم در مطالعه امروز کمکت کنم؟
+                </p>
+              </div>
+            </div>
+          </div>
+
           {/* Goal & constraints settings */}
-          <div className="p-3.5 rounded-xl bg-blue-50/50 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/60 space-y-2">
-            <span className="text-xs font-extrabold text-blue-900 dark:text-blue-200 block">
-              هدف‌گذاری و محدودیت‌های شما برای مشاور:
+          <div className="p-3 rounded-xl editorial-card-subtle space-y-1.5">
+            <span className="text-[11px] font-extrabold text-[#0F172A] dark:text-[#F8FAFC] block">
+              هدف‌گذاری شما برای مشاور:
             </span>
             <input
               type="text"
               value={coachGoal}
               onChange={(e) => setCoachGoal(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-800 text-xs border border-blue-200 dark:border-blue-800 focus:outline-none focus:border-blue-500"
+              className="w-full h-9 px-3 rounded-lg bg-white dark:bg-[#0B1120] text-xs border border-[var(--border-hairline)] focus:outline-none focus:border-[#2563EB]"
             />
           </div>
 
@@ -843,11 +917,32 @@ export const AIView: React.FC<AIViewProps> = ({
               <span>تدوین برنامه عملیاتی این هفته</span>
             </button>
             <button
-              onClick={() => handleSendCoach(undefined, 'دقیق حساب کن از هدف و بودجه‌بندی چقدر عقب هستم؟')}
+              onClick={() => handleSendCoach(undefined, 'آزمون‌های من را به طور دقیق تحلیل کن و خطاهای بی‌دقتی یا کمبود زمان را تفکیک کن')}
               className="px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 hover:border-blue-500 bg-blue-50/30 dark:bg-blue-950/30 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <Zap className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>چقدر از بودجه‌بندی عقب یا جلو هستم؟</span>
+              <span>تحلیل آزمون‌ها و تفکیک خطاها</span>
+            </button>
+            <button
+              onClick={() => handleSendCoach(undefined, 'یک گزارش هفتگی جامع و مستند از مطالعه من ارائه کن')}
+              className="px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 hover:border-blue-500 bg-blue-50/30 dark:bg-blue-950/30 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
+            >
+              <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>گزارش هفتگی عملکرد</span>
+            </button>
+            <button
+              onClick={() => handleSendCoach(undefined, 'وضعیت جعبه لایتنر و کارت‌های قفل‌شده من را بررسی کن')}
+              className="px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 hover:border-blue-500 bg-blue-50/30 dark:bg-blue-950/30 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
+            >
+              <BrainCircuit className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>بررسی جعبه لایتنر</span>
+            </button>
+            <button
+              onClick={() => handleSendCoach(undefined, 'کدام سرفصل‌ها بیش از دو هفته است رها شده‌اند؟')}
+              className="px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 hover:border-blue-500 bg-blue-50/30 dark:bg-blue-950/30 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
+            >
+              <Compass className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>پایش سرفصل‌های رهاشده</span>
             </button>
           </div>
 
@@ -865,11 +960,54 @@ export const AIView: React.FC<AIViewProps> = ({
                   className={`max-w-[85%] p-3.5 rounded-2xl leading-relaxed text-right transition-all duration-200 ${
                     msg.role === 'user'
                       ? 'bg-blue-600 text-white rounded-tr-xs shadow-xs'
-                      : 'bg-white dark:bg-[#0d1e35] text-slate-800 dark:text-slate-200 border border-slate-200/80 dark:border-blue-900/60 rounded-tl-xs shadow-xs'
+                      : 'bg-white dark:bg-[#0d1e35] text-[#141619] dark:text-[#F3F4F6] border border-slate-200/80 dark:border-blue-900/60 rounded-tl-xs shadow-xs'
                   }`}
                 >
                   {msg.role === 'assistant' ? (
-                    <FormattedCoachMessage content={msg.text} />
+                    <>
+                      <FormattedCoachMessage content={msg.text} />
+                      {msg.pendingAction && (
+                        <div className="mt-3 pt-2 border-t border-slate-200/60 dark:border-blue-900/50">
+                          {msg.actionApplied ? (
+                            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 flex items-center gap-2 text-xs font-semibold">
+                              <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                              <span>✓ این تغییرات با تأیید شما در داده‌های برنامه ثبت گردید.</span>
+                            </div>
+                          ) : msg.actionRejected ? (
+                            <div className="p-2 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] border border-slate-300 dark:border-slate-700 text-slate-500 text-xs">
+                              این پیشنهاد رد شد و داده‌ای تغییر نکرد.
+                            </div>
+                          ) : (
+                            <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/80 space-y-2 text-xs">
+                              <div className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-200">
+                                <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                <span>پیشنهاد تغییر: {msg.pendingAction.description}</span>
+                              </div>
+                              <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
+                                هوش مصنوعی بدون تأیید صریح شما داده‌ای ذخیره نمی‌کند. آیا مایل به ثبت هستید؟
+                              </p>
+                              <div className="flex items-center gap-2 pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleApproveAction(idx, msg.pendingAction!)}
+                                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>تأیید و اعمال در برنامه</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRejectAction(idx)}
+                                  className="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium transition-colors cursor-pointer"
+                                >
+                                  <span>انصراف</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <div className="whitespace-pre-line">{msg.text}</div>
                   )}
@@ -914,17 +1052,17 @@ export const AIView: React.FC<AIViewProps> = ({
 
       {/* Tab: Colorful AI Study Schedule Table */}
       {activeTab === 'schedule' && (
-        <div className="rounded-2xl bg-white dark:bg-[#0a1628] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2.5">
               <div className="p-2 rounded-xl bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400">
                 <CalendarCheck className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+                <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
                   سازنده جدول برنامه مطالعاتی رنگی و متوازن
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">
                   تنظیم هوشمند پارت‌های ۷۵ تا ۹۰ دقیقه‌ای با تفکیک روزانه، تعادل پایه‌ها و پارت تست‌زنی
                 </p>
               </div>
@@ -946,7 +1084,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 max="16"
                 value={scheduleGoalHours}
                 onChange={(e) => setScheduleGoalHours(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-center font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-center font-bold"
               />
             </div>
 
@@ -959,7 +1097,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 value={scheduleWakeTime}
                 onChange={(e) => setScheduleWakeTime(e.target.value)}
                 placeholder="06:00"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-center font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-center font-bold"
                 dir="ltr"
               />
             </div>
@@ -971,7 +1109,7 @@ export const AIView: React.FC<AIViewProps> = ({
               <select
                 value={scheduleGradeFocus}
                 onChange={(e) => setScheduleGradeFocus(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-bold"
               >
                 <option value="ترکیب دوازدهم و پایه (پیشنهادی)">ترکیب دوازدهم و پایه (پیشنهادی کنکور)</option>
                 <option value="تمرکز روی دوازدهم و نهایی">تمرکز ویژه روی دوازدهم و نهایی</option>
@@ -996,7 +1134,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                       isSelected
                         ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
                     }`}
                   >
                     {subj}
@@ -1020,7 +1158,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 <select
                   value={scheduleSchoolStatus}
                   onChange={(e) => setScheduleSchoolStatus(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold"
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6] font-bold"
                 >
                   <option value="دوازدهم تجربی (مدرسه‌رو - ظهر به بعد در خانه)">دوازدهم تجربی (مدرسه‌رو - ظهر به بعد در خانه)</option>
                   <option value="دوازدهم تجربی (غیرحضوری / مرخصی)">دوازدهم تجربی (غیرحضوری / مطالعه تمام‌وقت)</option>
@@ -1037,7 +1175,7 @@ export const AIView: React.FC<AIViewProps> = ({
                   value={scheduleTargetExam}
                   onChange={(e) => setScheduleTargetExam(e.target.value)}
                   placeholder="مثلاً: کانون قلم‌چی - تراز ۶۵۰۰"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6]"
                 />
               </div>
             </div>
@@ -1052,7 +1190,7 @@ export const AIView: React.FC<AIViewProps> = ({
                   value={scheduleCurrentPosition}
                   onChange={(e) => setScheduleCurrentPosition(e.target.value)}
                   placeholder="مثلاً: زیست فصل ۳ دوازدهم، شیمی استوکیومتری یازدهم عقبم"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6]"
                 />
               </div>
 
@@ -1063,7 +1201,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 <select
                   value={scheduleStudyStyle}
                   onChange={(e) => setScheduleStudyStyle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-bold"
+                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6] font-bold"
                 >
                   <option value="ترکیب تست‌محور سرعتی با مرور خط‌به‌خط قیدهای کتاب درسی">ترکیب تست‌محور سرعتی با مرور خط‌به‌خط قیدهای کتاب درسی</option>
                   <option value="تست‌محور سنجشی زمان‌دار برای افزایش تراز">تست‌محور سنجشی زمان‌دار برای افزایش تراز</option>
@@ -1089,9 +1227,9 @@ export const AIView: React.FC<AIViewProps> = ({
           {/* Result: Colorful Schedule Table */}
           {scheduleResult && (
             <div className="mt-4 space-y-4 animate-in fade-in">
-              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850/80 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850/80 border border-[var(--border-hairline)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
-                  <h4 className="text-sm font-black text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <h4 className="text-sm font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-2">
                     <span>{scheduleResult.title || 'برنامه متوازن روزانه'}</span>
                     <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
                       بیداری: {scheduleResult.wake_time || scheduleWakeTime}
@@ -1126,10 +1264,10 @@ export const AIView: React.FC<AIViewProps> = ({
               </div>
 
               {/* Colorful Table */}
-              <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div className="overflow-x-auto rounded-2xl border border-[var(--border-hairline)] shadow-xs">
                 <table className="w-full text-right border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-100/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-700">
+                    <tr className="bg-slate-100/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border-b border-[var(--border-hairline)]">
                       <th className="p-3 w-32 font-mono">بازه زمانی</th>
                       <th className="p-3 w-28">درس</th>
                       <th className="p-3">موضوع و گفتار آموزشی</th>
@@ -1185,7 +1323,7 @@ export const AIView: React.FC<AIViewProps> = ({
 
       {/* Tab 2: Topic Explainer */}
       {activeTab === 'explain' && (
-        <div className="rounded-2xl bg-white dark:bg-[#0a1628] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5">
+        <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5">
           <form onSubmit={handleExplainSubmit} className="space-y-3.5 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -1198,7 +1336,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     setExplainSubj(e.target.value);
                     setExplainChapter('');
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium"
+                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-medium"
                 >
                   <optgroup label="دروس اختصاصی کنکور سراسری (۴ تخصصی + زمین‌شناسی)">
                     {KONKOOR_SUBJECTS.map((s) => (
@@ -1224,7 +1362,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 <select
                   value={explainChapter}
                   onChange={(e) => setExplainChapter(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6]"
                 >
                   <option value="">— انتخاب فصل یا وارد کردن مبحث دلخواه در پایین —</option>
                   {(SUBJECT_CHAPTERS[explainSubj] || []).map((ch, idx) => (
@@ -1245,7 +1383,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 value={explainCustom}
                 onChange={(e) => setExplainCustom(e.target.value)}
                 placeholder="مثلاً: جهش‌های کوچک و جهش‌های کروموزومی در ژنتیک دوازدهم"
-                className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6]"
               />
             </div>
 
@@ -1276,7 +1414,7 @@ export const AIView: React.FC<AIViewProps> = ({
 
           {/* Explanation Output */}
           {explainResult && (
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#0a1628] border border-blue-100 dark:border-blue-900/50 space-y-4 animate-in fade-in text-xs leading-relaxed shadow-xs">
+            <div className="p-5 rounded-2xl bg-white dark:bg-[#191B1F] border border-blue-100 dark:border-blue-900/50 space-y-4 animate-in fade-in text-xs leading-relaxed shadow-xs">
               <h3 className="text-base font-black text-blue-900 dark:text-blue-300">
                 {explainResult.title}
               </h3>
@@ -1287,7 +1425,7 @@ export const AIView: React.FC<AIViewProps> = ({
               {/* Key points */}
               {explainResult.key_points?.length > 0 && (
                 <div className="space-y-2.5 pt-2">
-                  <h4 className="font-extrabold text-slate-900 dark:text-white">
+                  <h4 className="font-extrabold text-[#141619] dark:text-[#F3F4F6]">
                     نکات کلیدی و مفهومی:
                   </h4>
                   {explainResult.key_points.map((kp, idx) => (
@@ -1351,13 +1489,13 @@ export const AIView: React.FC<AIViewProps> = ({
 
       {/* Tab: Photo Question Solver (Strictly Iranian Textbook Aligned) */}
       {activeTab === 'photo' && (
-        <div className="rounded-2xl bg-white dark:bg-[#0a1628] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5 animate-in fade-in">
+        <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5 animate-in fade-in">
           <div>
-            <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-sm font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-2">
               <Camera className="w-4 h-4 text-blue-600" />
               <span>حل و تحلیل تخصصی عکس تست و کتاب درسی</span>
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-1">
               تصویر سوال، تست کنکور یا شکل کتاب را آپلود کنید تا هوش مصنوعی ۱۰۰٪ مطابق خط‌به‌خط کتاب‌های درسی رسمی ایران (پایه‌های دهم، یازدهم و دوازدهم) آن را تحلیل، حل تشریحی و دام‌شناسی کند.
             </p>
           </div>
@@ -1375,7 +1513,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     setPhotoChapter('');
                     setPhotoGoftar('');
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium"
+                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6] font-medium"
                 >
                   <optgroup label="دروس اختصاصی کنکور سراسری">
                     {KONKOOR_SUBJECTS.map((s) => (
@@ -1404,7 +1542,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     setPhotoChapter(e.target.value);
                     setPhotoGoftar('');
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium"
+                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6] font-medium"
                 >
                   <option value="">— تشخیص خودکار یا انتخاب فصل —</option>
                   {(SUBJECT_CHAPTERS[photoSubj] || []).map((ch, idx) => (
@@ -1424,7 +1562,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     value={photoGoftar}
                     onChange={(e) => setPhotoGoftar(e.target.value)}
                     disabled={!photoChapter}
-                    className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium disabled:opacity-50"
+                    className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6] font-medium disabled:opacity-50"
                   >
                     <option value="">— گفتار فصل یا تشخیص خودکار —</option>
                     {getGoftarsForChapter(photoChapter).map((g, idx) => (
@@ -1499,7 +1637,7 @@ export const AIView: React.FC<AIViewProps> = ({
                       </div>
 
                       <div className="space-y-2 flex-1 text-right">
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                        <span className="text-xs font-bold text-[#141619] dark:text-[#F3F4F6] block">
                           جهت و زاویه تصویر سوال:
                         </span>
                         <p className="text-[11px] text-slate-500 leading-relaxed">
@@ -1511,7 +1649,7 @@ export const AIView: React.FC<AIViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRotatePhoto(-90)}
-                            className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                            className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-[var(--border-hairline)] hover:border-blue-500 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
                           >
                             <RotateCcw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                             <span>۹۰- درجه</span>
@@ -1520,7 +1658,7 @@ export const AIView: React.FC<AIViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRotatePhoto(90)}
-                            className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                            className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-[var(--border-hairline)] hover:border-blue-500 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
                           >
                             <RotateCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                             <span>۹۰+ درجه</span>
@@ -1529,7 +1667,7 @@ export const AIView: React.FC<AIViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRotatePhoto(180)}
-                            className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-500 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
+                            className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-[var(--border-hairline)] hover:border-blue-500 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
                           >
                             <RefreshCw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                             <span>۱۸۰ درجه</span>
@@ -1562,7 +1700,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 onChange={(e) => setPhotoCustom(e.target.value)}
                 placeholder="در صورت تمایل متن تست یا شماره سوال را اینجا بنویسید…"
                 rows={2}
-                className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6]"
               />
             </div>
 
@@ -1594,7 +1732,7 @@ export const AIView: React.FC<AIViewProps> = ({
           {/* Photo Solve Output Cards */}
           {photoResult && (
             <div className="p-5 rounded-2xl bg-white dark:bg-[#071324] border border-blue-200 dark:border-blue-900/60 space-y-4 animate-in fade-in shadow-xs text-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
                 <span className="font-extrabold text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
                   <BookOpen className="w-4 h-4 text-blue-600" />
                   <span>مرجع رسمی کتاب درسی: {photoResult.book_reference}</span>
@@ -1605,16 +1743,16 @@ export const AIView: React.FC<AIViewProps> = ({
               </div>
 
               {photoResult.transcribed_question && (
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 font-medium">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/80 border border-[var(--border-hairline)] font-medium">
                   <span className="text-[10px] text-slate-400 block mb-1">متن استخراج‌شده سوال:</span>
-                  <p className="text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">
+                  <p className="text-[#141619] dark:text-[#F3F4F6] leading-relaxed whitespace-pre-wrap">
                     {photoResult.transcribed_question}
                   </p>
                 </div>
               )}
 
               <div>
-                <h4 className="font-black text-slate-900 dark:text-white mb-1.5">
+                <h4 className="font-black text-[#141619] dark:text-[#F3F4F6] mb-1.5">
                   پاسخ تشریحی و استناد به خط کتاب:
                 </h4>
                 <p className="text-slate-700 dark:text-slate-300 leading-relaxed bg-blue-50/40 dark:bg-blue-950/20 p-3.5 rounded-xl border border-blue-100 dark:border-blue-900/40">
@@ -1664,13 +1802,13 @@ export const AIView: React.FC<AIViewProps> = ({
 
       {/* Tab 3: Slide Deck Generator (With Chapters and Goftar Selection) */}
       {activeTab === 'slides' && (
-        <div className="rounded-2xl bg-white dark:bg-[#0a1628] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5">
+        <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5">
           <div>
-            <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-sm font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-2">
               <Presentation className="w-4 h-4 text-blue-600" />
               <span>اسلایدساز آموزشی منطبق بر کتاب‌های درسی رسمی کنکور</span>
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-1">
               اسلایدهای تدریس و خلاصه‌برداری را با تفکیک دقیق فصل و گفتارهای مصوب کنکور سراسری بسازید.
             </p>
           </div>
@@ -1688,7 +1826,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     setSlidesChapter('');
                     setSlidesGoftar('');
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium"
+                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6] font-medium"
                 >
                   <optgroup label="دروس اختصاصی کنکور سراسری (۴ تخصصی + زمین‌شناسی)">
                     {KONKOOR_SUBJECTS.map((s) => (
@@ -1717,7 +1855,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     setSlidesChapter(e.target.value);
                     setSlidesGoftar('');
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium"
+                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6] font-medium"
                 >
                   <option value="">— انتخاب فصل کتاب درسی —</option>
                   {(SUBJECT_CHAPTERS[slidesSubj] || []).map((ch, idx) => (
@@ -1738,7 +1876,7 @@ export const AIView: React.FC<AIViewProps> = ({
                   max="15"
                   value={slidesCount}
                   onChange={(e) => setSlidesCount(Number(e.target.value) || 6)}
-                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-mono text-center"
+                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6] font-mono text-center"
                   dir="ltr"
                 />
               </div>
@@ -1754,7 +1892,7 @@ export const AIView: React.FC<AIViewProps> = ({
                   value={slidesGoftar}
                   onChange={(e) => setSlidesGoftar(e.target.value)}
                   disabled={!slidesChapter}
-                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium disabled:opacity-50"
+                  className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6] font-medium disabled:opacity-50"
                 >
                   <option value="">— انتخاب گفتار فصل کتاب زیست —</option>
                   {getGoftarsForChapter(slidesChapter).map((g, idx) => (
@@ -1775,7 +1913,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 value={slidesCustom}
                 onChange={(e) => setSlidesCustom(e.target.value)}
                 placeholder="مثلاً: جمع‌بندی نکات کنکوری و قیدهای کتاب درسی"
-                className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                className="w-full px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6]"
               />
             </div>
 
@@ -1795,9 +1933,9 @@ export const AIView: React.FC<AIViewProps> = ({
           </form>
 
           {slidesResult && (
-            <div className="space-y-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+            <div className="space-y-4 pt-4 border-t border-[var(--border-hairline)]">
               <div className="flex items-center justify-between">
-                <h3 className="font-black text-sm text-slate-900 dark:text-white">
+                <h3 className="font-black text-sm text-[#141619] dark:text-[#F3F4F6]">
                   {slidesResult.deck_title}
                 </h3>
                 <button
@@ -1815,7 +1953,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     key={idx}
                     className="p-4 rounded-xl border border-blue-100 dark:border-blue-900/40 bg-blue-50/30 dark:bg-[#071324] text-xs space-y-2"
                   >
-                    <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200">
+                    <div className="flex items-center gap-2 font-bold text-[#141619] dark:text-[#F3F4F6]">
                       <span className="w-5 h-5 rounded-md bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 flex items-center justify-center font-mono">
                         {idx + 1}
                       </span>
@@ -1843,9 +1981,9 @@ export const AIView: React.FC<AIViewProps> = ({
 
       {/* Tab 4: Cognitive Mistake Analyzer */}
       {activeTab === 'mistakes' && (
-        <div className="rounded-2xl bg-white dark:bg-[#0a1628] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5">
+        <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5">
           <div>
-            <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+            <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
               تحلیل شناختی و عمیق دفترچه غلط
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -1878,7 +2016,7 @@ export const AIView: React.FC<AIViewProps> = ({
           )}
 
           {mistakesResult && (
-            <div className="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs leading-relaxed animate-in fade-in">
+            <div className="space-y-4 pt-3 border-t border-[var(--border-hairline)] text-xs leading-relaxed animate-in fade-in">
               {/* Categories */}
               {mistakesResult.categories?.length > 0 && (
                 <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 space-y-1.5">
@@ -1939,13 +2077,13 @@ export const AIView: React.FC<AIViewProps> = ({
 
       {/* Tab: Study Resources & PDF Uploads */}
       {activeTab === 'resources' && (
-        <div className="rounded-2xl bg-white dark:bg-[#0a1628] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5 animate-in fade-in">
+        <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5 animate-in fade-in">
           <div>
-            <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 className="text-sm font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-2">
               <FolderPlus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
               <span>کتابخانه منابع درسی و جزوات اختصاصی شما</span>
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+            <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-1 leading-relaxed">
               فایل‌های PDF کتاب‌های درسی رسمی، جزوات اساتید یا فصول مورد نظرتان را آپلود کنید تا هوش مصنوعی پاسخ‌ها، تحلیل تست‌ها و مشاوره‌هایش را <b>منحصراً به متن همین منابع</b> مقید کند و از افزودن مطالب خارج از کتاب خودداری نماید.
             </p>
           </div>
@@ -1988,7 +2126,7 @@ export const AIView: React.FC<AIViewProps> = ({
 
           {/* Resources List */}
           <div className="space-y-3">
-            <h4 className="text-xs font-black text-slate-800 dark:text-slate-200 flex items-center justify-between">
+            <h4 className="text-xs font-black text-[#141619] dark:text-[#F3F4F6] flex items-center justify-between">
               <span>لیست منابع آپلود شده ({resources.length} منبع)</span>
               {activeResourceId && (
                 <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
@@ -1998,7 +2136,7 @@ export const AIView: React.FC<AIViewProps> = ({
             </h4>
 
             {resources.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-slate-200/80 dark:border-slate-800">
+              <div className="p-8 text-center text-xs text-slate-400 bg-slate-50 dark:bg-slate-900/40 rounded-2xl border border-[var(--border-hairline)]">
                 هنوز هیچ منبعی آپلود نکرده‌اید. با آپلود اولین PDF، هوش مصنوعی دقیقاً بر اساس آن به شما درس خواهد داد.
               </div>
             ) : (
@@ -2012,7 +2150,7 @@ export const AIView: React.FC<AIViewProps> = ({
                       className={`p-4 rounded-2xl border transition-all text-xs space-y-3 ${
                         isActive
                           ? 'border-emerald-400 dark:border-emerald-700 bg-emerald-50/40 dark:bg-emerald-950/20 shadow-xs'
-                          : 'border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40'
+                          : 'border-[var(--border-hairline)] bg-slate-50/50 dark:bg-slate-900/40'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -2022,7 +2160,7 @@ export const AIView: React.FC<AIViewProps> = ({
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
-                              <span className="font-black text-slate-900 dark:text-white">
+                              <span className="font-black text-[#141619] dark:text-[#F3F4F6]">
                                 {res.name}
                               </span>
                               {isActive && (
@@ -2044,7 +2182,7 @@ export const AIView: React.FC<AIViewProps> = ({
                             className={`px-3 py-1.5 rounded-xl font-bold transition-colors cursor-pointer text-xs ${
                               isActive
                                 ? 'bg-emerald-600 text-white'
-                                : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 text-slate-700 dark:text-slate-300'
+                                : 'bg-white dark:bg-slate-800 border border-[var(--border-hairline)] hover:border-emerald-500 text-slate-700 dark:text-slate-300'
                             }`}
                           >
                             {isActive ? 'منبع فعال است ✓' : 'انتخاب به عنوان منبع فعال'}

@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, HelpCircle } from 'lucide-react';
 
 interface ConfirmModalProps {
@@ -33,7 +33,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       aria-labelledby="confirm-dialog-title"
       className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
     >
-      <div className="bg-white dark:bg-[#0d1627] border border-slate-200 dark:border-slate-800 rounded-3xl max-w-sm w-full p-6 text-right shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+      <div className="bg-white dark:bg-[#0d1627] border border-[var(--border-hairline)] rounded-3xl max-w-sm w-full p-6 text-right shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
         <div className="flex items-start gap-3">
           <div
             className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
@@ -55,11 +55,11 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <div>
             <h3
               id="confirm-dialog-title"
-              className="text-base font-black text-slate-900 dark:text-white"
+              className="text-base font-black text-[#141619] dark:text-[#F3F4F6]"
             >
               {title}
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed whitespace-pre-line">
+            <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-1 leading-relaxed whitespace-pre-line">
               {message}
             </p>
           </div>
@@ -82,7 +82,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             <button
               type="button"
               onClick={onCancel}
-              className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs transition-colors cursor-pointer"
+              className="flex-1 py-2.5 rounded-xl border border-[var(--border-hairline)] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs transition-colors cursor-pointer"
             >
               {cancelLabel}
             </button>

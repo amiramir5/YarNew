@@ -153,6 +153,11 @@ export async function createPairRoom(): Promise<{
     }
 
     if (data && data.pair_code) {
+      // T-09: clean previous partner state when creating a new room
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(STORAGE_KEYS.PARTNER_STATE);
+      }
+      lastMyState = null;
       saveCoupleSettings({
         pairCode: data.pair_code,
         myRole: data.role || 'husband',
@@ -190,6 +195,11 @@ export async function joinPairRoom(inviteCode: string): Promise<{
     }
 
     if (data && data.pair_code) {
+      // T-09: clean previous partner state when joining a new room
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(STORAGE_KEYS.PARTNER_STATE);
+      }
+      lastMyState = null;
       saveCoupleSettings({
         pairCode: data.pair_code,
         myRole: data.role || 'wife',
@@ -207,6 +217,10 @@ export async function joinPairRoom(inviteCode: string): Promise<{
  */
 export async function leavePairRoom(): Promise<{ ok: boolean; error?: string }> {
   const supabase = getSupabaseClient();
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(STORAGE_KEYS.PARTNER_STATE);
+  }
+  lastMyState = null;
   if (!supabase) {
     saveCoupleSettings({ pairCode: '', partnerEmail: '', partnerName: '' });
     return { ok: true };
@@ -608,7 +622,7 @@ export async function broadcastMyState(
     sessionElapsedSeconds: state.sessionElapsedSeconds !== undefined ? state.sessionElapsedSeconds : prev.sessionElapsedSeconds,
     todaySeconds: state.todaySeconds !== undefined ? state.todaySeconds : prev.todaySeconds,
     todayTests: state.todayTests !== undefined ? state.todayTests : prev.todayTests,
-    studyDay: day,
+    studyDay: state.studyDay !== undefined ? state.studyDay : (prev.studyDay || day),
     lastHeartbeat: Date.now(),
   };
 

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+﻿import React, { useState, useMemo } from 'react';
 import {
   X,
   Search,
@@ -82,19 +82,19 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
       <div className="relative w-full max-w-2xl max-h-[90vh] bg-white dark:bg-[#0b1728] rounded-3xl border border-slate-200 dark:border-blue-900/60 shadow-2xl flex flex-col overflow-hidden text-right">
         {/* Header */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900/40">
+        <div className="p-4 sm:p-5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900/40">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-2xl bg-blue-100/70 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200/50 dark:border-blue-800/50">
               <Layers className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <h3 className="text-sm sm:text-base font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-2">
                 <span>بازرسی کارت‌های مرحله {faNum(boxNumber)} لایتنر</span>
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-bold border border-blue-200/60 dark:border-blue-800/60">
                   دوره {faNum(intervalDays)} روزه
                 </span>
               </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] mt-0.5">
                 مشاهده موقت و مرور سریع تست‌های ثبت‌شده بدون ایجاد تغییر در چرخه فاصله‌دار لایتنر
               </p>
             </div>
@@ -110,7 +110,7 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
         </div>
 
         {/* Search & Filter Bar */}
-        <div className="p-3.5 sm:p-4 border-b border-slate-100 dark:border-slate-800 space-y-3 bg-white dark:bg-[#0b1728]">
+        <div className="p-3.5 sm:p-4 border-b border-[var(--border-hairline)] space-y-3 bg-white dark:bg-[#0b1728]">
           <div className="flex flex-col sm:flex-row items-center gap-2.5">
             <div className="relative flex-1 w-full">
               <input
@@ -118,7 +118,7 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="جستجوی شماره تست، منبع کتاب، مبحث یا بخشی از متن سوال…"
-                className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-blue-500"
+                className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#F7F7F5] dark:bg-[#202328]/80 border border-[var(--border-hairline)]/80 text-xs text-[#141619] dark:text-[#F3F4F6] placeholder-slate-400 focus:outline-none focus:border-blue-500"
               />
               <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
             </div>
@@ -127,7 +127,7 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
               <select
                 value={selectedSubject}
                 onChange={(e) => setSelectedSubject(e.target.value)}
-                className="w-full sm:w-44 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 text-xs text-slate-800 dark:text-slate-200 font-bold"
+                className="w-full sm:w-44 px-3 py-2.5 rounded-xl bg-[#F7F7F5] dark:bg-[#202328]/80 border border-[var(--border-hairline)]/80 text-xs text-[#141619] dark:text-[#F3F4F6] font-bold"
               >
                 <option value="all">همه دروس این مرحله</option>
                 {boxSubjects.map((sId) => {
@@ -142,7 +142,7 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 px-1">
+          <div className="flex items-center justify-between text-[11px] text-[#767C86] dark:text-[#8E95A2] px-1">
             <span>
               نمایش <b>{faNum(filteredCards.length)}</b> کارت از مجموع{' '}
               <b>{faNum(cards.filter((c) => c.box === boxNumber && !c.deleted_at).length)}</b> کارت
@@ -169,14 +169,14 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
               return (
                 <div
                   key={card.id}
-                  className="p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-slate-900/40 hover:border-blue-300 dark:hover:border-blue-800 transition-colors space-y-2.5"
+                  className="p-3.5 sm:p-4 rounded-2xl border border-[var(--border-hairline)]/80 bg-slate-50/60 dark:bg-slate-900/40 hover:border-blue-300 dark:hover:border-blue-800 transition-colors space-y-2.5"
                 >
                   <div className="flex items-start justify-between gap-2.5 flex-wrap">
                     <div className="flex items-center gap-2.5">
                       <Subject3DIcon subject={subj} size="sm" />
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-black text-slate-900 dark:text-slate-100">
+                          <span className="text-xs font-black text-[#141619] dark:text-[#F3F4F6]">
                             {subj.name}
                           </span>
                           {card.chapter && (
@@ -213,7 +213,7 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
                   </div>
 
                   {/* Question snippet / text */}
-                  <div className="p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-line">
+                  <div className="p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700 text-xs text-[#141619] dark:text-[#F3F4F6] leading-relaxed whitespace-pre-line">
                     {isExpanded ? card.question : card.question.slice(0, 180)}
                     {card.question.length > 180 && !isExpanded && '...'}
                   </div>
@@ -256,10 +256,10 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="p-3.5 sm:p-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end bg-slate-50/50 dark:bg-slate-900/40">
+        <div className="p-3.5 sm:p-4 border-t border-[var(--border-hairline)] flex items-center justify-end bg-slate-50/50 dark:bg-slate-900/40">
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold transition-colors cursor-pointer"
+            className="px-5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-[#141619] dark:text-[#F3F4F6] text-xs font-bold transition-colors cursor-pointer"
           >
             بستن پنجره بازرسی
           </button>

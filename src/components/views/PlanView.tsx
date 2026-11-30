@@ -19,10 +19,11 @@ import {
   getWeekDays,
   studyDayKey,
 } from '../../lib/jalali';
-import { SUBJECTS, SUBJECT_CHAPTERS, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
+import { SUBJECT_CHAPTERS, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
 import { uid } from '../../lib/storage';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { Subject3DIcon } from '../common/Subject3DIcon';
+import emptyPlannerImg from '../../assets/illustrations/empty-planner.jpg';
 
 interface PlanViewProps {
   plans: DailyPlan[];
@@ -54,7 +55,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const today = studyDayKey();
   const weekDays = getWeekDays(today);
 
-  // Today's plan
   const todayPlan =
     plans.find((p) => !p.deleted_at && p.day === today) || {
       id: uid(),
@@ -67,15 +67,11 @@ export const PlanView: React.FC<PlanViewProps> = ({
       deleted_at: null,
     };
 
-  // Plan Items State
+  const [mobileTab, setMobileTab] = useState<'tasks' | 'progress' | 'notes'>('tasks');
   const [newTaskText, setNewTaskText] = useState('');
-
-  // Progress Logger State
   const [progSubject, setProgSubject] = useState('bio');
   const [progChapter, setProgChapter] = useState('');
   const [progNote, setProgNote] = useState('');
-
-  // Quick Note State
   const [newNoteText, setNewNoteText] = useState('');
 
   const completedCount = todayPlan.items.filter((it) => it.done).length;
@@ -85,45 +81,29 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const handleToggleItem = (index: number) => {
     const updatedItems = [...todayPlan.items];
     updatedItems[index].done = !updatedItems[index].done;
-
-    onSavePlan({
-      ...todayPlan,
-      items: updatedItems,
-      updated_at: Date.now(),
-    });
+    onSavePlan({ ...todayPlan, items: updatedItems, updated_at: Date.now() });
   };
 
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskText.trim()) return;
-
     const updatedItems: PlanItem[] = [
       ...todayPlan.items,
       { id: uid(), text: newTaskText.trim(), done: false },
     ];
-
-    onSavePlan({
-      ...todayPlan,
-      items: updatedItems,
-      updated_at: Date.now(),
-    });
-
+    onSavePlan({ ...todayPlan, items: updatedItems, updated_at: Date.now() });
     setNewTaskText('');
   };
 
   const handleDeleteItem = (index: number) => {
     const updatedItems = todayPlan.items.filter((_, i) => i !== index);
-    onSavePlan({
-      ...todayPlan,
-      items: updatedItems,
-      updated_at: Date.now(),
-    });
+    onSavePlan({ ...todayPlan, items: updatedItems, updated_at: Date.now() });
   };
 
   const handleAddProgressEntry = (e: React.FormEvent) => {
     e.preventDefault();
     const now = Date.now();
-    const entry: ProgressEntry = {
+    onAddProgress({
       id: uid(),
       created_at: now,
       updated_at: now,
@@ -133,18 +113,15 @@ export const PlanView: React.FC<PlanViewProps> = ({
       subject: progSubject,
       chapter: progChapter || 'مبحث عمومی',
       note: progNote.trim(),
-    };
-
-    onAddProgress(entry);
+    });
     setProgNote('');
   };
 
   const handleAddQuickNote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNoteText.trim()) return;
-
     const now = Date.now();
-    const noteObj: QuickNote = {
+    onAddNote({
       id: uid(),
       created_at: now,
       updated_at: now,
@@ -153,16 +130,12 @@ export const PlanView: React.FC<PlanViewProps> = ({
       day: today,
       text: newNoteText.trim(),
       ts: now,
-    };
-
-    onAddNote(noteObj);
+    });
     setNewNoteText('');
   };
 
-  // Performance today summary
   const todaySessions = sessions.filter((s) => !s.deleted_at && s.day === today);
-  const totalSeconds = todaySessions.reduce((sum, s) => sum + s.seconds, 0);
-  const totalMinutes = Math.round(totalSeconds / 60);
+  const totalMinutes = Math.round(todaySessions.reduce((sum, s) => sum + s.seconds, 0) / 60);
   const totalCorrect = todaySessions.reduce((sum, s) => sum + s.correct, 0);
   const totalWrong = todaySessions.reduce((sum, s) => sum + s.wrong, 0);
   const totalBlank = todaySessions.reduce((sum, s) => sum + s.blank, 0);
@@ -173,153 +146,158 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const todayNotesList = notes.filter((n) => !n.deleted_at && n.day === today);
 
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-200">
-      <div>
-        <h2 className="text-lg font-black text-slate-900 dark:text-white">
-          برنامه روزانه و چک‌لیست مطالعه
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          تنظیم ساعت بیدارباش، اولویت‌های روز و ثبت پیشرفت فصول کنکور
-        </p>
-      </div>
-
-      {/* Week Calendar Strip */}
-      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4 shadow-xs">
-        <div className="flex items-center justify-between mb-3 text-xs font-bold text-slate-600 dark:text-slate-400">
-          <span>تقویم هفته جاری</span>
-          <span className="text-blue-600 dark:text-blue-400">
+    <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
+      {/* Compact Header */}
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h1 className="text-base sm:text-xl font-black text-[#141619] dark:text-[#F3F4F6]">
+            برنامه روزانه
+          </h1>
+          <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">
             {formatPersianDate(today, 'weekday')}
-          </span>
+          </p>
         </div>
 
-        <div className="grid grid-cols-7 gap-2">
-          {weekDays.map((wd) => {
-            const isToday = wd.iso === today;
-            const hasStudy = sessions.some((s) => !s.deleted_at && s.day === wd.iso);
-
-            return (
-              <div
-                key={wd.iso}
-                className={`py-3 px-1 rounded-xl text-center flex flex-col items-center gap-1 transition-colors ${
-                  isToday
-                    ? 'bg-blue-600 text-white font-black shadow-xs'
-                    : 'bg-slate-50 dark:bg-slate-800/40 text-slate-700 dark:text-slate-300'
-                }`}
-              >
-                <span className="text-[11px] opacity-80">{wd.weekdayName}</span>
-                <span className="font-mono text-sm font-bold">{faNum(wd.dayNum)}</span>
-                <span
-                  className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
-                    isToday
-                      ? 'bg-white'
-                      : hasStudy
-                      ? 'bg-blue-500'
-                      : 'bg-transparent'
-                  }`}
-                />
-              </div>
-            );
-          })}
-        </div>
+        <button
+          type="button"
+          onClick={() => onOpenTimeWheelModal(todayPlan.wake_time || '06:00')}
+          className="h-8 px-3 rounded-xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] text-[11px] font-bold text-[#141619] dark:text-[#F3F4F6] flex items-center gap-1.5 cursor-pointer shrink-0"
+        >
+          <Clock className="w-3.5 h-3.5 text-[#2557D6] dark:text-[#5B8AF5]" />
+          <span>بیدارباش: {faNum(todayPlan.wake_time || '۰۶:۰۰')}</span>
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Wake-up Time & Checklist */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
-                <CalendarCheck className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-                چک‌لیست اهداف امروز
-              </h3>
-            </div>
-
-            {/* Wake Up Time Button */}
-            <button
-              onClick={() => onOpenTimeWheelModal(todayPlan.wake_time || '06:00')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 text-blue-800 dark:text-blue-300 text-xs font-bold hover:bg-blue-100 transition-colors cursor-pointer"
+      {/* Compact 7-Day Pill Selector (Matching Reference Screen 3) */}
+      <div className="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+        {weekDays.map((wd) => {
+          const isToday = wd.iso === today;
+          const hasStudy = sessions.some((s) => !s.deleted_at && s.day === wd.iso);
+          return (
+            <div
+              key={wd.iso}
+              className={`flex-1 min-w-[46px] py-2 px-1.5 rounded-full text-center flex flex-col items-center gap-0.5 transition-all ${
+                isToday
+                  ? 'bg-[#2563EB] dark:bg-[#3B82F6] text-white font-black shadow-sm'
+                  : 'bg-white dark:bg-[#131C31] border border-[var(--border-hairline)] text-[#475569] dark:text-[#94A3B8]'
+              }`}
             >
-              <Clock className="w-3.5 h-3.5" />
-              <span>بیدارباش: {faNum(todayPlan.wake_time || '۰۶:۰۰')}</span>
-            </button>
+              <span className="text-[10px] truncate max-w-full">{wd.weekdayName}</span>
+              <span className="font-mono text-[11px] font-bold tabular-nums">{faNum(wd.dayNum)}</span>
+              {hasStudy && !isToday && <span className="w-1 h-1 rounded-full bg-[#10B981]" />}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Mobile Compact Segmented Tabs */}
+      <div className="lg:hidden p-1 rounded-xl bg-[#F0EFEA] dark:bg-[#191B1F] border border-[var(--border-hairline)] grid grid-cols-3 gap-1 text-[11px] font-bold">
+        {[
+          { id: 'tasks' as const, label: `اهداف (${faNum(totalCount)})` },
+          { id: 'progress' as const, label: `فصول (${faNum(todayProgressList.length)})` },
+          { id: 'notes' as const, label: 'یادداشت و خلاصه' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setMobileTab(t.id)}
+            className={`py-2 rounded-lg transition-all cursor-pointer truncate px-1 ${
+              mobileTab === t.id
+                ? 'bg-white dark:bg-[#252830] text-[#141619] dark:text-[#F3F4F6] shadow-xs'
+                : 'text-[#767C86] dark:text-[#8E95A2]'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Daily Checklist */}
+        <div className={`lg:col-span-6 editorial-card p-3.5 sm:p-4 space-y-3 ${mobileTab !== 'tasks' ? 'hidden lg:block' : ''}`}>
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
+            <div className="flex items-center gap-2">
+              <CalendarCheck className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
+              <h2 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+                چک‌لیست اهداف امروز
+              </h2>
+            </div>
+            <span className="text-[11px] font-mono font-bold text-[#2557D6] dark:text-[#5B8AF5] tabular-nums">
+              {faNum(completedCount)}/{faNum(totalCount)} ({fmtPercent(progressFraction)})
+            </span>
           </div>
 
-          {/* Checklist Progress Bar */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>میزان پیشرفت اهداف</span>
-              <span className="font-bold font-mono text-blue-600 dark:text-blue-400">
-                {faNum(completedCount)} از {faNum(totalCount)} ({fmtPercent(progressFraction)})
-              </span>
-            </div>
-            <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-              <div
-                className="h-full bg-blue-600 rounded-full transition-all duration-300"
-                style={{ width: `${progressFraction}%` }}
-              />
-            </div>
+          <div className="w-full h-1.5 rounded-full bg-[#F0EFEA] dark:bg-[#202328] overflow-hidden">
+            <div
+              className="h-full bg-[#2557D6] dark:bg-[#4B7BF5] rounded-full transition-all duration-300"
+              style={{ width: `${progressFraction}%` }}
+            />
           </div>
 
-          {/* Items list */}
-          <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+          <div className="space-y-1.5 max-h-64 overflow-y-auto">
             {todayPlan.items.length === 0 ? (
-              <div className="text-center py-6 text-xs text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
-                هنوز هدفی برای امروز ننوشته‌اید. با فرم زیر اضافه کنید.
+              <div className="editorial-card-subtle p-4 text-center flex items-center gap-3 text-right">
+                <img
+                  src={emptyPlannerImg}
+                  alt="برنامه روزانه خالی"
+                  className="w-16 h-16 rounded-xl object-cover border border-[var(--border-hairline)] shrink-0 dark:brightness-95"
+                />
+                <div>
+                  <p className="text-xs font-bold text-[#141619] dark:text-[#F3F4F6]">
+                    برنامه امروز خالی است
+                  </p>
+                  <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] mt-0.5">
+                    اولین هدف را اضافه کن یا از AI پیشنهاد بگیر.
+                  </p>
+                </div>
               </div>
             ) : (
               todayPlan.items.map((item, idx) => (
                 <div
-                  key={item.id}
-                  className={`p-3 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+                  key={item.id || idx}
+                  className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
                     item.done
-                      ? 'bg-slate-50/60 dark:bg-slate-800/30 border-slate-200/60 dark:border-slate-800 opacity-60'
-                      : 'bg-white dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 shadow-xs'
+                      ? 'bg-[#F7F7F5] dark:bg-[#202328]/60 border-[var(--border-hairline)] opacity-60'
+                      : 'bg-white dark:bg-[#202328] border-[var(--border-hairline)]'
                   }`}
                 >
                   <button
+                    type="button"
                     onClick={() => handleToggleItem(idx)}
-                    className="flex items-center gap-2.5 text-right flex-1 cursor-pointer"
+                    className="flex items-center gap-2 text-right flex-1 cursor-pointer min-w-0"
                   >
                     {item.done ? (
-                      <CheckCircle2 className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-[#0F9D68] shrink-0" />
                     ) : (
-                      <Circle className="w-4 h-4 text-slate-400 shrink-0" />
+                      <Circle className="w-4 h-4 text-[#767C86] shrink-0" />
                     )}
                     <span
-                      className={`text-xs ${
-                        item.done
-                          ? 'line-through text-slate-400'
-                          : 'text-slate-800 dark:text-slate-200 font-medium'
+                      className={`text-xs truncate ${
+                        item.done ? 'line-through text-[#767C86]' : 'text-[#141619] dark:text-[#F3F4F6] font-semibold'
                       }`}
                     >
                       {item.text}
                     </span>
                   </button>
-
-                  <AnimatedDeleteButton
-                    onDelete={() => handleDeleteItem(idx)}
-                    size="sm"
-                    title="حذف هدف"
-                  />
+                  <AnimatedDeleteButton onDelete={() => handleDeleteItem(idx)} size="sm" title="حذف هدف" />
                 </div>
               ))
             )}
           </div>
 
-          {/* Add Item Input */}
-          <form onSubmit={handleAddItem} className="flex items-center gap-2 pt-2">
+          <form onSubmit={handleAddItem} className="flex items-center gap-2">
             <input
               type="text"
               value={newTaskText}
               onChange={(e) => setNewTaskText(e.target.value)}
-              placeholder="هدف جدید… مثلاً: حل ۵۰ تست نوسان فیزیک"
-              className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+              placeholder="هدف جدید… مثلاً: ۵۰ تست نوسان"
+              className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-xs text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-[#2557D6]"
             />
             <button
               type="submit"
-              className="p-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-xl neu-btn-primary flex items-center justify-center shrink-0 cursor-pointer"
+              aria-label="افزودن هدف"
             >
               <Plus className="w-4 h-4" />
             </button>
@@ -328,142 +306,90 @@ export const PlanView: React.FC<PlanViewProps> = ({
           <button
             type="button"
             onClick={onAiSuggestPlan}
-            className="w-full py-2.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-950/30 hover:bg-blue-100 text-blue-800 dark:text-blue-300 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full h-9 rounded-xl neu-btn-secondary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer text-[#2557D6] dark:text-[#5B8AF5]"
           >
-            <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-            <span>دریافت پیشنهاد هوشمند برنامه مطالعه با AI</span>
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>پیشنهاد برنامه هوشمند با AI</span>
           </button>
         </div>
 
-        {/* Progress Tracker (پیشرفت درسی) */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        {/* Progress Tracker */}
+        <div className={`lg:col-span-6 editorial-card p-3.5 sm:p-4 space-y-3 ${mobileTab !== 'progress' ? 'hidden lg:block' : ''}`}>
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
-                <BookOpen className="w-4 h-4" />
-              </div>
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-                ثبت پیشرفت فصول درسی امروز
-              </h3>
+              <BookOpen className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
+              <h2 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+                ثبت پیشرفت فصول
+              </h2>
             </div>
-            <span className="text-[11px] text-slate-400">راهنمای مشاور هوشمند</span>
           </div>
 
-          <form onSubmit={handleAddProgressEntry} className="space-y-3 text-xs">
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">
-                  درس
-                </label>
-                <select
-                  value={progSubject}
-                  onChange={(e) => {
-                    setProgSubject(e.target.value);
-                    setProgChapter('');
-                  }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium"
-                >
-                  <optgroup label="دروس اختصاصی کنکور سراسری (۴ تخصصی + زمین‌شناسی)">
-                    {KONKOOR_SUBJECTS.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.icon3d} {s.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="دروس عمومی (امتحانات نهایی)">
-                    {FINAL_SUBJECTS.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.icon3d} {s.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
-              </div>
+          <form onSubmit={handleAddProgressEntry} className="space-y-2.5 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={progSubject}
+                onChange={(e) => {
+                  setProgSubject(e.target.value);
+                  setProgChapter('');
+                }}
+                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-bold"
+              >
+                <optgroup label="دروس اختصاصی">
+                  {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </optgroup>
+                <optgroup label="دروس عمومی">
+                  {FINAL_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </optgroup>
+              </select>
 
-              <div>
-                <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">
-                  فصل / مبحث
-                </label>
-                <select
-                  value={progChapter}
-                  onChange={(e) => setProgChapter(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-                >
-                  <option value="">— انتخاب فصل —</option>
-                  {(SUBJECT_CHAPTERS[progSubject] || []).map((ch, idx) => (
-                    <option key={idx} value={ch}>
-                      {ch}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                value={progChapter}
+                onChange={(e) => setProgChapter(e.target.value)}
+                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6]"
+              >
+                <option value="">— انتخاب فصل —</option>
+                {(SUBJECT_CHAPTERS[progSubject] || []).map((ch, idx) => (
+                  <option key={idx} value={ch}>{ch}</option>
+                ))}
+              </select>
             </div>
 
-            <div>
-              <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">
-                توضیح کوتاه پیشرفت
-              </label>
+            <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={progNote}
                 onChange={(e) => setProgNote(e.target.value)}
-                placeholder="مثلاً: تست‌های سخت فصل گوارش تمام شد و نکات در خلاصه وارد گردید"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                placeholder="توضیح کوتاه پیشرفت…"
+                className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6]"
               />
+              <button
+                type="submit"
+                className="h-9 px-3.5 rounded-xl neu-btn-primary font-bold flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>ثبت</span>
+              </button>
             </div>
-
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>ثبت پیشرفت این مبحث</span>
-            </button>
           </form>
 
-          {/* Today's logged progress list */}
-          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)] max-h-48 overflow-y-auto">
             {todayProgressList.length === 0 ? (
-              <p className="text-center py-4 text-xs text-slate-400">
-                امروز پیشرفتی ثبت نشده است.
-              </p>
+              <p className="text-center py-3 text-xs text-[#767C86]">امروز پیشرفتی ثبت نشده است.</p>
             ) : (
               todayProgressList.map((p) => {
                 const subj = getSubject(p.subject);
                 return (
-                  <div
-                    key={p.id}
-                    className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex items-start justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <div key={p.id} className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                       <Subject3DIcon subject={subj} size="xs" />
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-bold text-xs text-slate-800 dark:text-slate-200 truncate">
-                            {subj.name} — {p.chapter}
-                          </span>
-                          <span
-                            className={`text-[9px] px-1.5 py-0.2 rounded-md font-bold ${
-                              subj.category === 'konkoor'
-                                ? 'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                            }`}
-                          >
-                            {subj.categoryLabel || 'درس'}
-                          </span>
-                        </div>
-                        {p.note && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                            {p.note}
-                          </p>
-                        )}
+                        <span className="font-bold text-xs text-[#141619] dark:text-[#F3F4F6] block truncate">
+                          {subj.name} — {p.chapter}
+                        </span>
+                        {p.note && <p className="text-[10.5px] text-[#767C86] truncate">{p.note}</p>}
                       </div>
                     </div>
-                    <AnimatedDeleteButton
-                      onDelete={() => onDeleteProgress(p.id)}
-                      size="sm"
-                      title="حذف پیشرفت"
-                    />
+                    <AnimatedDeleteButton onDelete={() => onDeleteProgress(p.id)} size="sm" title="حذف" />
                   </div>
                 );
               })
@@ -472,16 +398,13 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
       </div>
 
-      {/* Quick Notes & Today's Summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Quick Notes */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
-              <StickyNote className="w-4 h-4" />
-            </div>
-            <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-              یادداشت‌های سریع امروز
+      {/* Quick Notes & End of Day Summary */}
+      <div className={`grid grid-cols-1 lg:grid-cols-2 gap-4 ${mobileTab !== 'notes' ? 'hidden lg:grid' : ''}`}>
+        <div className="editorial-card p-3.5 sm:p-4 space-y-3">
+          <div className="flex items-center gap-2 pb-2 border-b border-[var(--border-hairline)]">
+            <StickyNote className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
+            <h3 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+              یادداشت‌های سریع
             </h3>
           </div>
 
@@ -490,75 +413,48 @@ export const PlanView: React.FC<PlanViewProps> = ({
               type="text"
               value={newNoteText}
               onChange={(e) => setNewNoteText(e.target.value)}
-              placeholder="نکته، ایده یا تذکر برای امروز…"
-              className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500"
+              placeholder="نکته یا تذکر…"
+              className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-xs"
             />
-            <button
-              type="submit"
-              className="p-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer"
-            >
+            <button type="submit" className="w-9 h-9 rounded-xl neu-btn-primary flex items-center justify-center shrink-0 cursor-pointer">
               <Plus className="w-4 h-4" />
             </button>
           </form>
 
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {todayNotesList.length === 0 ? (
-              <p className="text-center py-4 text-xs text-slate-400">
-                یادداشتی برای امروز ثبت نشده است.
-              </p>
+              <p className="text-center py-2.5 text-xs text-[#767C86]">یادداشتی ثبت نشده است.</p>
             ) : (
               todayNotesList.map((note) => (
-                <div
-                  key={note.id}
-                  className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex items-center justify-between gap-2"
-                >
-                  <span className="text-xs text-slate-700 dark:text-slate-300 font-medium">
-                    {note.text}
-                  </span>
-                  <AnimatedDeleteButton
-                    onDelete={() => onDeleteNote(note.id)}
-                    size="sm"
-                    title="حذف یادداشت"
-                  />
+                <div key={note.id} className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between gap-2">
+                  <span className="text-xs text-[#141619] dark:text-[#F3F4F6]">{note.text}</span>
+                  <AnimatedDeleteButton onDelete={() => onDeleteNote(note.id)} size="sm" title="حذف" />
                 </div>
               ))
             )}
           </div>
         </div>
 
-        {/* End of Day Summary Card */}
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 shadow-xs space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <h3 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-              خلاصه کارنامه و عملکرد امروز
-            </h3>
-          </div>
-
-          <div className="space-y-3 text-xs leading-loose">
-            <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500">مجموع زمان مطالعه</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">
-                {fmtHM(totalMinutes)}
-              </span>
+        <div className="editorial-card p-3.5 sm:p-4 space-y-2.5">
+          <h3 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6] pb-2 border-b border-[var(--border-hairline)]">
+            خلاصه عملکرد امروز
+          </h3>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">
+              <span className="text-[#767C86]">مطالعه</span>
+              <span className="font-mono font-bold tabular-nums" dir="ltr">{fmtHM(totalMinutes)}</span>
             </div>
-
-            <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500">مجموع تست‌های حل‌شده</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">
-                {faNum(totalTests)} تست
-              </span>
+            <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">
+              <span className="text-[#767C86]">تست‌ها</span>
+              <span className="font-mono font-bold tabular-nums">{faNum(totalTests)}</span>
             </div>
-
-            <div className="flex items-center justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500">درست / غلط / نزده</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">
-                {faNum(totalCorrect)} / {faNum(totalWrong)} / {faNum(totalBlank)}
-              </span>
+            <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">
+              <span className="text-[#767C86]">درست/غلط</span>
+              <span className="font-mono font-bold tabular-nums">{faNum(totalCorrect)}/{faNum(totalWrong)}</span>
             </div>
-
-            <div className="flex items-center justify-between py-1">
-              <span className="text-slate-500">درصد نهایی با نمره منفی</span>
-              <span className="font-mono font-black text-blue-600 dark:text-blue-400 text-sm">
+            <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">
+              <span className="text-[#767C86]">درصد</span>
+              <span className="font-mono font-black text-[#2557D6] tabular-nums">
                 {totalTests > 0 ? fmtPercent(masteryPercent) : '—'}
               </span>
             </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect } from 'react';
 import { Download, X, Smartphone, CheckCircle, Share2, PlusSquare } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -106,8 +106,8 @@ export const InstallPwaBanner: React.FC = () => {
       {/* Guide Modal when direct prompt is not automatically triggered */}
       {showGuide && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 text-right space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] rounded-3xl max-w-md w-full p-6 text-right space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3">
               <div className="flex items-center gap-2">
                 <Smartphone className="w-5 h-5 text-blue-600" />
                 <h3 className="font-black text-base text-slate-800 dark:text-slate-100">
@@ -125,7 +125,7 @@ export const InstallPwaBanner: React.FC = () => {
             <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               {isIOS ? (
                 <>
-                  <p className="font-bold text-slate-800 dark:text-slate-200">
+                  <p className="font-bold text-[#141619] dark:text-[#F3F4F6]">
                     برای گوشی‌های آیفون (iOS Safari):
                   </p>
                   <ol className="list-decimal list-inside space-y-2 pr-1">
@@ -145,7 +145,7 @@ export const InstallPwaBanner: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <p className="font-bold text-slate-800 dark:text-slate-200">
+                  <p className="font-bold text-[#141619] dark:text-[#F3F4F6]">
                     برای مرورگر کروم در گوشی‌های اندروید (Chrome Android):
                   </p>
                   <ol className="space-y-2 pr-1">

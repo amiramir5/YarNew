@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Vazirmatn', monospace;
+}
+
 @variant dark (&:where(.dark, :where(.dark *)));
 
 @layer base {
@@ -7,58 +12,77 @@
     --font-sans: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
     --font-mono: 'JetBrains Mono', 'Vazirmatn', monospace;
 
-    /* Neumorphic Soft UI (Light Theme) - Crisp Pure White with Blue Accent */
-    --app-bg: #FFFFFF;
+    /* Refined Editorial × Periwinkle-Alabaster Light Theme */
+    --app-bg: #F4F6FB;
     --app-surface: #FFFFFF;
+    --app-surface-subtle: #EEF2F9;
+    --app-surface-elevated: #FFFFFF;
     --app-text: #0F172A;
+    --app-text-secondary: #475569;
     --app-text-muted: #64748B;
 
-    --neu-raised-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
-    --neu-raised-sm-shadow: 0 2px 8px -1px rgba(15, 23, 42, 0.06);
-    --neu-inset-shadow: inset 1px 1px 4px rgba(15, 23, 42, 0.05), inset -1px -1px 4px rgba(255, 255, 255, 0.8);
-    --neu-pressed-shadow: inset 2px 2px 6px rgba(15, 23, 42, 0.08);
+    --border-hairline: rgba(15, 23, 42, 0.07);
+    --border-strong: rgba(37, 99, 235, 0.22);
 
     --card-bg: #FFFFFF;
-    --card-border: rgba(226, 232, 240, 0.85);
-    --card-radius: 24px;
-    --card-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.05), 0 8px 10px -6px rgba(15, 23, 42, 0.03);
+    --card-border: rgba(15, 23, 42, 0.07);
+    --card-radius: 18px;
+    --card-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.04), 0 8px 24px -10px rgba(37, 99, 235, 0.06);
+    --card-shadow-hover: 0 4px 14px -2px rgba(15, 23, 42, 0.06), 0 12px 28px -10px rgba(37, 99, 235, 0.1);
 
-    /* Blue Accent Tokens (رنگ آبی) */
-    --btn-primary: #1D4ED8;
-    --btn-primary-hover: #1E40AF;
-    --btn-primary-text: #ffffff;
-    --btn-primary-shadow: 0 4px 14px rgba(29, 78, 216, 0.3);
-
-    --accent-blue: #2563EB;
-    --accent-blue-light: #DBEAFE;
-    --accent-border: #93C5FD;
-  }
-
-  .dark {
-    /* Neumorphic Soft UI (Dark Theme) - Deep Blue-Slate */
-    --app-bg: #0B132B;
-    --app-surface: #111D3D;
-    --app-text: #F8FAFC;
-    --app-text-muted: #94A3B8;
-
-    --neu-raised-shadow: 6px 6px 16px rgba(0, 0, 0, 0.6), -6px -6px 16px rgba(28, 45, 84, 0.35);
-    --neu-raised-sm-shadow: 4px 4px 10px rgba(0, 0, 0, 0.55), -4px -4px 10px rgba(28, 45, 84, 0.3);
-    --neu-inset-shadow: inset 3px 3px 6px rgba(0, 0, 0, 0.7), inset -3px -3px 6px rgba(28, 45, 84, 0.3);
-    --neu-pressed-shadow: inset 4px 4px 8px rgba(0, 0, 0, 0.75), inset -4px -4px 8px rgba(28, 45, 84, 0.35);
-
-    --card-bg: #111D3D;
-    --card-border: rgba(37, 99, 235, 0.22);
-    --card-radius: 24px;
-    --card-shadow: 8px 8px 20px rgba(0, 0, 0, 0.65), -8px -8px 20px rgba(28, 45, 84, 0.3);
+    --neu-raised-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
+    --neu-raised-sm-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    --neu-inset-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+    --neu-pressed-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.08);
 
     --btn-primary: #2563EB;
     --btn-primary-hover: #1D4ED8;
-    --btn-primary-text: #ffffff;
-    --btn-primary-shadow: 0 0 16px rgba(37, 99, 235, 0.45);
+    --btn-primary-text: #FFFFFF;
+    --btn-primary-shadow: 0 4px 14px -3px rgba(37, 99, 235, 0.35);
 
-    --accent-blue: #3B82F6;
+    --accent-blue: #2563EB;
+    --accent-blue-light: rgba(37, 99, 235, 0.09);
+    --accent-border: rgba(37, 99, 235, 0.24);
+    --accent-emerald: #10B981;
+    --accent-amber: #F59E0B;
+    --accent-rose: #F43F5E;
+  }
+
+  .dark {
+    /* Deep Midnight Navy-Graphite Dark Theme */
+    --app-bg: #0B1120;
+    --app-surface: #131C31;
+    --app-surface-subtle: #1A243D;
+    --app-surface-elevated: #1E2942;
+    --app-text: #F8FAFC;
+    --app-text-secondary: #CBD5E1;
+    --app-text-muted: #94A3B8;
+
+    --border-hairline: rgba(148, 163, 184, 0.11);
+    --border-strong: rgba(59, 130, 246, 0.35);
+
+    --card-bg: #131C31;
+    --card-border: rgba(148, 163, 184, 0.11);
+    --card-radius: 18px;
+    --card-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.35), 0 12px 28px -12px rgba(0, 0, 0, 0.45);
+    --card-shadow-hover: 0 6px 20px -4px rgba(0, 0, 0, 0.45);
+
+    --neu-raised-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.35);
+    --neu-raised-sm-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+    --neu-inset-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+    --neu-pressed-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.45);
+
+    --btn-primary: #3B82F6;
+    --btn-primary-hover: #2563EB;
+    --btn-primary-text: #FFFFFF;
+    --btn-primary-shadow: 0 4px 16px -4px rgba(59, 130, 246, 0.42);
+
+    --accent-blue: #60A5FA;
     --accent-blue-light: rgba(59, 130, 246, 0.15);
-    --accent-border: rgba(59, 130, 246, 0.35);
+    --accent-border: rgba(96, 165, 250, 0.32);
+    --accent-emerald: #34D399;
+    --accent-amber: #FBBF24;
+    --accent-rose: #FB7185;
   }
 
   html {
@@ -71,6 +95,7 @@
     font-feature-settings: "ss01" on, "cv01" on;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
   }
 
   html:not(.dark),
@@ -89,15 +114,20 @@
     font-family: var(--font-sans);
     min-height: 100vh;
     min-height: 100dvh;
-    line-height: 1.6;
     overscroll-behavior-y: none;
     text-rendering: optimizeLegibility;
-    transition: background-color 0.25s ease, color 0.25s ease;
+    overflow-x: clip;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  button, input, optgroup, select, textarea {
+    font-family: inherit;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    line-height: 1.5;
+    line-height: 1.4;
     font-weight: 800;
+    letter-spacing: -0.015em;
   }
 
   .tabular-nums, .mono, [data-num] {
@@ -105,16 +135,39 @@
   }
 }
 
-/* Neumorphic Core Utility Classes */
+html, body, button, input, select, textarea {
+  font-family: var(--font-sans);
+}
+
+code, kbd, samp, pre, .font-mono {
+  font-family: var(--font-mono);
+}
+
+/* ============================================================================
+   YarNew Editorial × Compact Bento Surface System
+   ============================================================================ */
+
+.editorial-card,
+.neu-card {
+  border-radius: var(--card-radius);
+  background-color: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--card-border);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.editorial-card-subtle,
+.neu-inset {
+  border-radius: 14px;
+  background-color: var(--app-surface-subtle);
+  border: 1px solid var(--border-hairline);
+}
+
 .neu-raised {
   background-color: var(--card-bg);
   box-shadow: var(--neu-raised-shadow);
   border: 1px solid var(--card-border);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.neu-raised:hover {
-  filter: brightness(1.01);
+  transition: all 0.16s ease;
 }
 
 .neu-raised-sm {
@@ -124,151 +177,115 @@
   transition: all 0.15s ease;
 }
 
-.neu-inset {
-  background-color: #F8FAFC;
-  box-shadow: var(--neu-inset-shadow);
-  border: 1px solid #E2E8F0;
-  transition: all 0.15s ease;
-}
-.dark .neu-inset {
-  background-color: rgba(13, 22, 44, 0.75);
-  border: 1px solid rgba(30, 48, 88, 0.45);
-}
-
 .neu-pressed {
   box-shadow: var(--neu-pressed-shadow) !important;
 }
 
-/* Themed Universal Neumorphic Card */
-.neu-card {
-  border-radius: var(--card-radius);
-  background-color: var(--card-bg);
-  box-shadow: var(--card-shadow);
-  border: 1px solid var(--card-border);
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Themed Primary Blue Button (Neumorphic Raised) */
 .neu-btn-primary {
-  background-color: var(--btn-primary) !important;
-  color: var(--btn-primary-text) !important;
+  background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
+  color: #FFFFFF !important;
   box-shadow: var(--btn-primary-shadow);
-  transition: all 0.15s ease;
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
 }
 .neu-btn-primary:hover {
-  background-color: var(--btn-primary-hover) !important;
+  filter: brightness(1.06);
   transform: translateY(-1px);
 }
 .neu-btn-primary:active {
-  transform: translateY(1px);
-  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, 0.4) !important;
+  transform: scale(0.98);
 }
 
-/* Neumorphic Secondary Action Button */
 .neu-btn-secondary {
   background-color: var(--card-bg);
   box-shadow: var(--neu-raised-sm-shadow);
   border: 1px solid var(--card-border);
   color: var(--app-text);
-  transition: all 0.15s ease;
+  transition: all 0.14s ease;
 }
 .neu-btn-secondary:hover {
-  filter: brightness(1.02);
+  background-color: var(--app-surface-subtle);
 }
 .neu-btn-secondary:active {
-  box-shadow: var(--neu-pressed-shadow);
+  transform: scale(0.98);
 }
 
-/* Glass & Backdrop fallback */
-.glass {
-  background: rgba(237, 234, 225, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+/* Soft Periwinkle-Indigo Hero Gradient Surface (Matching Reference) */
+.hero-periwinkle {
+  background: linear-gradient(135deg, #E8EEFF 0%, #EFF4FF 50%, #F3EFFF 100%);
+  border: 1px solid rgba(59, 130, 246, 0.16);
 }
-.dark .glass {
-  background: rgba(17, 29, 61, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+.dark .hero-periwinkle {
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.38) 0%, rgba(30, 41, 82, 0.72) 55%, rgba(49, 46, 129, 0.38) 100%);
+  border: 1px solid rgba(96, 165, 250, 0.22);
 }
 
-/* Custom Scrollbars */
+/* Editorial Glass Header & Bottom Nav */
+.glass,
+.editorial-glass {
+  background: rgba(244, 246, 251, 0.88);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+.dark .glass,
+.dark .editorial-glass {
+  background: rgba(11, 17, 32, 0.88);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(29, 78, 216, 0.25);
+  background: rgba(15, 23, 42, 0.15);
   border-radius: 9999px;
 }
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(59, 130, 246, 0.35);
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(29, 78, 216, 0.5);
-}
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(59, 130, 246, 0.65);
+  background: rgba(148, 163, 184, 0.2);
 }
 
-/* Poofy Fluffy Puffy Mascot Animations */
 @keyframes poofy-float {
-  0%, 100% {
-    transform: translateY(0px) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(1.5deg);
-  }
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
 }
 
 @keyframes poofy-breathe {
-  0%, 100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.04, 0.96);
-  }
-}
-
-@keyframes poofy-blink {
-  0%, 90%, 100% {
-    transform: scaleY(1);
-  }
-  95% {
-    transform: scaleY(0.1);
-  }
-}
-
-@keyframes poofy-wiggle {
-  0%, 100% {
-    transform: rotate(0deg);
-  }
-  25% {
-    transform: rotate(-6deg) scale(1.05);
-  }
-  75% {
-    transform: rotate(6deg) scale(1.05);
-  }
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.02); }
 }
 
 .animate-poofy-float {
-  animation: poofy-float 3.5s ease-in-out infinite;
+  animation: poofy-float 3.8s ease-in-out infinite;
 }
 
 .animate-poofy-breathe {
-  animation: poofy-breathe 4s ease-in-out infinite;
+  animation: poofy-breathe 4.2s ease-in-out infinite;
 }
 
-.animate-poofy-blink {
-  animation: poofy-blink 3.8s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
-
-.animate-poofy-wiggle {
-  animation: poofy-wiggle 0.6s ease-in-out;
-  transform-origin: center;
-}
-

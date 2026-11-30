@@ -66,6 +66,10 @@ import {
   CoupleMemberState,
 } from './lib/coupleSync';
 import { requestAppWakeLock, releaseAppWakeLock } from './lib/wakeLock';
+import { reconcileStartupData } from './lib/startupRecovery';
+import { restoreDeletedMistakeCard } from './lib/leitnerProtection';
+import { createLocalSnapshot } from './lib/autoBackup';
+import { idbPut, idbDelete, IDB_STORES } from './lib/indexedDb';
 import {
   checkAuthUrl,
   isPasswordRecoveryRequested,
@@ -112,6 +116,34 @@ export default function App() {
   const [notes, setNotes] = useState<QuickNote[]>(() => loadNotes());
   const [progressList, setProgressList] = useState<ProgressEntry[]>(() => loadProgress());
   const [checklist, setChecklist] = useState<Record<string, boolean>>(() => loadChecklist());
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  // Startup IndexedDB Reconciliation & Hydration
+  useEffect(() => {
+    let isMounted = true;
+    reconcileStartupData()
+      .then((res) => {
+        if (!isMounted) return;
+        if (res.recoveredFromIdb) {
+          setSessions(loadSessions());
+          setExams(loadExams());
+          setMistakes(loadMistakes());
+          setPlans(loadPlans());
+          setNotes(loadNotes());
+          setProgressList(loadProgress());
+          setChecklist(loadChecklist());
+          setSettings(loadSettings());
+        }
+        setIsHydrated(true);
+      })
+      .catch((err) => {
+        console.warn('[StartupRecovery] Notice:', err);
+        if (isMounted) setIsHydrated(true);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const [activeView, setActiveView] = useState<ViewId>(() => {
     if (typeof window !== 'undefined') {
@@ -225,16 +257,34 @@ export default function App() {
     };
   }, []);
 
-  // Sync theme to root html element and body
+  // Sync theme to root html element and body with live System preference listener
   useEffect(() => {
-    if (settings.theme === 'dark') {
-      document.documentElement.classList.add('dark');
-      document.body.classList.add('dark');
-      document.documentElement.setAttribute('data-theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      document.body.classList.remove('dark');
-      document.documentElement.setAttribute('data-theme', 'light');
+    const applyTheme = () => {
+      const isSystemDark =
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const shouldBeDark =
+        settings.theme === 'dark' || (settings.theme === 'system' && isSystemDark);
+
+      if (shouldBeDark) {
+        document.documentElement.classList.add('dark');
+        document.body.classList.add('dark');
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.body.classList.remove('dark');
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    };
+
+    applyTheme();
+
+    if (settings.theme === 'system' && typeof window !== 'undefined' && window.matchMedia) {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const listener = () => applyTheme();
+      mediaQuery.addEventListener('change', listener);
+      return () => mediaQuery.removeEventListener('change', listener);
     }
   }, [settings.theme]);
 
@@ -249,13 +299,22 @@ export default function App() {
       }
 
       if (saved.status === 'running' && saved.started_at) {
-        setTimerStartedAt(saved.started_at);
-        setIsTimerRunning(true);
-        setIsTimerPaused(false);
-        const diffSecs = Math.floor(
-          ((saved.accumulated_ms || 0) + (Date.now() - saved.started_at)) / 1000
-        );
-        setElapsedSeconds(diffSecs);
+        const timeSinceStarted = Date.now() - saved.started_at;
+        // T-01/T-02 sanity cap: if timer was abandoned for more than 16 hours, pause it at accumulated time
+        if (timeSinceStarted > 16 * 60 * 60 * 1000) {
+          setIsTimerRunning(false);
+          setIsTimerPaused(true);
+          setTimerStartedAt(null);
+          setElapsedSeconds(Math.floor((saved.accumulated_ms || 0) / 1000));
+        } else {
+          setTimerStartedAt(saved.started_at);
+          setIsTimerRunning(true);
+          setIsTimerPaused(false);
+          const diffSecs = Math.floor(
+            ((saved.accumulated_ms || 0) + timeSinceStarted) / 1000
+          );
+          setElapsedSeconds(diffSecs);
+        }
       } else if (saved.status === 'paused') {
         setIsTimerRunning(false);
         setIsTimerPaused(true);
@@ -294,6 +353,7 @@ export default function App() {
   // Initial Cloud Sync — robust against restored auth session arriving after mount.
   // The old version ran once with no account loaded and silently skipped the pull forever.
   const initialSyncRanRef = useRef(false);
+  const refreshCounterRef = useRef(0);
   useEffect(() => {
     let cancelled = false;
     let attempts = 0;
@@ -327,6 +387,7 @@ export default function App() {
       try {
         const meta = runNightlyAutoBackup();
         if (meta) {
+          await createLocalSnapshot('nightly').catch(() => {});
           // Re-build the payload (keys stripped) and ship it via the outbox
           const payload = buildBackupPayload(true, false);
           if (payload) {
@@ -531,10 +592,10 @@ export default function App() {
         status: currentStatus,
         started_at: timerStartedAt,
         accumulated_ms: accumulatedMs,
-        day: studyDayKey(),
+        day: timerDay || studyDayKey(),
       });
     }
-  }, [isTimerRunning, isTimerPaused, timerStartedAt, accumulatedMs, activeSubject]);
+  }, [isTimerRunning, isTimerPaused, timerStartedAt, accumulatedMs, activeSubject, timerDay]);
 
   // Timer control handlers with immediate Supabase broadcast & DB milestone persistence
   const handleStartTimer = () => {
@@ -661,12 +722,32 @@ export default function App() {
   };
 
   const handleFinishTimer = () => {
-    if (elapsedSeconds < 5) {
+    const curNow = Date.now();
+    const liveElapsed = isTimerRunning && timerStartedAt
+      ? Math.floor((accumulatedMs + (curNow - timerStartedAt)) / 1000)
+      : elapsedSeconds;
+
+    if (liveElapsed < 5) {
       handleResetTimer();
       return;
     }
-    // Pause timer while modal is open so time doesn't jump
-    if (isTimerRunning) {
+    // Pause timer synchronously while modal is open so time doesn't jump or read stale React state
+    if (isTimerRunning && timerStartedAt) {
+      const additional = curNow - timerStartedAt;
+      const newAccum = accumulatedMs + additional;
+      setAccumulatedMs(newAccum);
+      setTimerStartedAt(null);
+      setIsTimerRunning(false);
+      setIsTimerPaused(true);
+      setElapsedSeconds(liveElapsed);
+      saveTimerState({
+        subject: activeSubject,
+        status: 'paused',
+        started_at: null,
+        accumulated_ms: newAccum,
+        day: timerDay || studyDayKey(),
+      });
+    } else if (isTimerRunning) {
       handlePauseTimer();
     }
     setFinishSessionOpen(true);
@@ -803,6 +884,33 @@ export default function App() {
     saveMistakes(updated);
   };
 
+  const handleUpdateMistake = (card: MistakeCard) => {
+    const now = Date.now();
+    const withTs: MistakeCard = { ...card, updated_at: now };
+    const updated = mistakes.map((m) => (m.id === card.id ? withTs : m));
+    setMistakes(updated);
+    saveMistakes(updated);
+    pushMistakeToCloud(withTs);
+    idbPut(IDB_STORES.MISTAKES, withTs).catch(() => {});
+  };
+
+  const handleRestoreMistake = (cardId: string) => {
+    const { updatedCards, restoredCard } = restoreDeletedMistakeCard(cardId, mistakes);
+    setMistakes(updatedCards);
+    saveMistakes(updatedCards);
+    if (restoredCard) {
+      pushMistakeToCloud(restoredCard);
+      idbPut(IDB_STORES.MISTAKES, restoredCard).catch(() => {});
+    }
+  };
+
+  const handlePermanentDeleteMistake = (cardId: string) => {
+    const updated = mistakes.filter((m) => m.id !== cardId);
+    setMistakes(updated);
+    saveMistakes(updated);
+    idbDelete(IDB_STORES.MISTAKES, cardId).catch(() => {});
+  };
+
   const handleSavePlan = (plan: DailyPlan) => {
     const idx = plans.findIndex((p) => p.id === plan.id);
     let updated: DailyPlan[];
@@ -891,6 +999,7 @@ export default function App() {
 
   const handleRefreshData = (targetEmail?: string) => {
     const email = targetEmail || getActiveUserEmail();
+    const reqId = ++refreshCounterRef.current;
     setSessions(loadSessions(email));
     setExams(loadExams(email));
     setMistakes(loadMistakes(email));
@@ -904,6 +1013,11 @@ export default function App() {
     if (email) {
       fetchCloudData(email).then((remote) => {
         if (!remote) return;
+        // T-07 guard: discard stale response if account switched while request was in-flight
+        if (reqId !== refreshCounterRef.current || getActiveUserEmail() !== email) {
+          console.info('[Sync] Discarding stale cloud sync response for switched profile:', email);
+          return;
+        }
         if (remote.sessions !== undefined) {
           setSessions((prev) => {
             const merged = mergeWithLastWriteWins(prev, remote.sessions || []);
@@ -999,14 +1113,36 @@ export default function App() {
   const todayPlan = plans.find((p) => !p.deleted_at && p.day === studyDayKey());
   const dueTasksCount = todayPlan ? todayPlan.items.filter((it) => !it.done).length : 0;
 
-  const isDark = settings.theme === 'dark';
+  const isDark =
+    settings.theme === 'dark' ||
+    (settings.theme === 'system' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  if (!isHydrated) {
+    return (
+      <div
+        className={`min-h-screen flex items-center justify-center font-sans ${
+          isDark ? 'dark bg-[#0B1120] text-[#F8FAFC]' : 'bg-[#F4F6FB] text-[#0F172A]'
+        }`}
+      >
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-9 h-9 border-[3px] border-[#2563EB] dark:border-[#60A5FA] border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8]">
+            در حال اعتبارسنجی و بازیابی امن پایگاه داده...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
       className={`min-h-screen flex flex-col font-sans transition-colors duration-200 ${
         isDark
-          ? 'dark bg-[#0B132B] text-slate-100'
-          : 'bg-white text-slate-900'
+          ? 'dark bg-[#0B1120] text-[#F8FAFC]'
+          : 'bg-[#F4F6FB] text-[#0F172A]'
       }`}
     >
       {/* Top Header */}
@@ -1015,12 +1151,18 @@ export default function App() {
         streak={streak}
         activeView={activeView}
         onNavigate={setActiveView}
-        onToggleTheme={() =>
+        onToggleTheme={() => {
+          const nextTheme =
+            settings.theme === 'light'
+              ? 'dark'
+              : settings.theme === 'dark'
+              ? 'system'
+              : 'light';
           handleUpdateSettings({
             ...settings,
-            theme: settings.theme === 'dark' ? 'light' : 'dark',
-          })
-        }
+            theme: nextTheme,
+          });
+        }}
         onToggleSound={() =>
           handleUpdateSettings({
             ...settings,
@@ -1048,7 +1190,7 @@ export default function App() {
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-5xl">
+        <main className="flex-1 min-w-0 px-3.5 pt-4 pb-24 sm:p-6 lg:p-8 lg:pb-12 max-w-5xl">
           {activeView === 'home' && (
             <HomeView
               sessions={sessions}
@@ -1120,6 +1262,9 @@ export default function App() {
               onAddMistake={handleAddMistake}
               onReviewResult={handleReviewResult}
               onDeleteMistake={handleDeleteMistake}
+              onUpdateMistake={handleUpdateMistake}
+              onRestoreMistake={handleRestoreMistake}
+              onPermanentDeleteMistake={handlePermanentDeleteMistake}
               onToggleChecklistItem={handleToggleChecklistItem}
               onOpenLightbox={setLightboxSrc}
             />
@@ -1238,6 +1383,8 @@ export default function App() {
         activeView={activeView}
         onNavigate={setActiveView}
         dueMistakesCount={dueMistakesCount}
+        dueTasksCount={dueTasksCount}
+        isTimerRunning={isTimerRunning}
       />
 
       {/* Modals */}
@@ -1248,12 +1395,18 @@ export default function App() {
           setActiveView(view);
           setCmdOpen(false);
         }}
-        onToggleTheme={() =>
+        onToggleTheme={() => {
+          const nextTheme =
+            settings.theme === 'light'
+              ? 'dark'
+              : settings.theme === 'dark'
+              ? 'system'
+              : 'light';
           handleUpdateSettings({
             ...settings,
-            theme: settings.theme === 'dark' ? 'light' : 'dark',
-          })
-        }
+            theme: nextTheme,
+          });
+        }}
         onToggleSound={() =>
           handleUpdateSettings({
             ...settings,

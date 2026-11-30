@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">یارنیو (YarNew)</string>
+    <string name="app_description">پلتفرم هوشمند مدیریت مطالعه، آزمون، لایتنر و تمرکز کنکور</string>
+    <string name="timer_notification_channel">تایمر فعال مطالعه</string>
+    <string name="timer_notification_desc">نمایش زمان و وضعیت جلسه جاری مطالعه در حال اجرا</string>
+    <string name="accessibility_service_description">سرویس کمکی یارنیو جهت تشخیص بلادرنگ برنامه‌های حواس‌پرت‌کن و نمایش صفحه قفل تمرکز در حین مطالعه فعال کنکور.</string>
+</resources>

@@ -134,7 +134,12 @@ app.use('/api/ai', async (req: Request, res: Response, next: NextFunction) => {
 
   // If no authenticated user and no personal API key provided, prompt login
   const customApiKey = req.body?.apiKey;
-  if (!authenticatedUserId && (!customApiKey || typeof customApiKey !== 'string' || customApiKey.trim().length < 10)) {
+  const isLikelyValidKey =
+    typeof customApiKey === 'string' &&
+    (customApiKey.startsWith('AIza') ||
+      customApiKey.startsWith('sk-or-') ||
+      customApiKey.trim().length >= 25);
+  if (!authenticatedUserId && !isLikelyValidKey) {
     return res.status(401).json({
       ok: false,
       error: 'برای استفاده از هوش مصنوعی وارد حساب کاربری خود شوید یا کلید معتبر در تنظیمات وارد فرمایید.',
@@ -210,12 +215,22 @@ function getGeminiClient(customKey?: string) {
   });
 }
 
-// Models configuration: process.env.GEMINI_MODEL (default 'gemini-3.5-flash'), 'gemini-3.1-flash-lite', 'gemini-2.5-flash'
+// Models configuration: unified candidate models aligned with official Google Gemini and frontend
 const CANDIDATE_MODELS = Array.from(
   new Set([
-    process.env.GEMINI_MODEL || 'gemini-3.5-flash',
-    'gemini-3.1-flash-lite',
+    process.env.GEMINI_MODEL || 'gemini-4-hydrogen',
+    'gemini-4-hydrogen',
     'gemini-2.5-flash',
+    'gemini-2.5-pro',
+    'gemini-2.0-flash',
+    'gemini-1.5-flash',
+    'gemini-1.5-pro',
+    'gemini-3.8-flash',
+    'gemini-3.7-flash',
+    'gemini-3.6-flash',
+    'gemini-3.5-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
   ])
 );
 
@@ -362,10 +377,14 @@ const DEFAULT_SYSTEM_INSTRUCTION = 'تو طراح و مدرس کنکور تجر�
 
 /**
  * Model-aware thinking config (server side).
+ * - gemini-4-hydrogen: low thinking level
  * - gemini-2.5: thinkingBudget 0 disables thinking
  * - gemini-3.x: lowest thinking level ("low")
  */
 function buildServerThinkingConfig(model: string): Record<string, unknown> | undefined {
+  if (model === 'gemini-4-hydrogen' || model.includes('hydrogen')) {
+    return { thinkingLevel: 'low' };
+  }
   if (model.includes('gemini-2.5')) {
     return { thinkingBudget: 0 };
   }
@@ -979,15 +998,16 @@ app.post('/api/ai/extract-doc', async (req: Request, res: Response) => {
 // AI API: Proactive Schedule Generator
 app.post('/api/ai/proactive-schedule', async (req: Request, res: Response) => {
   try {
-    const { goalMinutes, weakSubjects, dayName, gradeFocus, wakeTime, apiKey, model } = req.body;
+    const { goalMinutes, weakSubjects, dayName, gradeFocus, wakeTime, schoolStatus, apiKey, model } = req.body;
     const ai = getGeminiClient(apiKey);
 
     const userPrompt = `دانش‌آموز کنکور تجربی نیازمند یک جدول برنامه درسی متعادل روزانه است:
-هدف مطالعه: ${goalMinutes || 600} دقیقه (${((goalMinutes || 600) / 60).toFixed(1)} ساعت)
-دروس نیازمند تقویت: ${(weakSubjects || ['زیست', 'شیمی']).join('، ')}
+هدف مطالعه: ${goalMinutes !== undefined ? goalMinutes : 600} دقیقه (${(((goalMinutes !== undefined ? goalMinutes : 600)) / 60).toFixed(1)} ساعت)
+دروس نیازمند تقویت: ${Array.isArray(weakSubjects) && weakSubjects.length > 0 ? weakSubjects.join('، ') : 'زیست‌شناسی و شیمی'}
 روز: ${dayName || 'فردا'}
 تمرکز پایه: ${gradeFocus || 'ترکیبی دهم، یازدهم و دوازدهم'}
 ساعت بیداری پیشنهادی: ${wakeTime || '۰۶:۰۰'}
+وضعیت مدرسه: ${schoolStatus || 'تعطیل / مطالعه تمام‌وقت'}
 
 یک جدول برنامه زمانی رنگی و دقیق با بازه‌های ۷۵ تا ۹۰ دقیقه‌ای به همراه پارت تست‌زنی و مرور شبانه تنظیم کن.
 رنگ‌ها باید از میان این کلاس‌های رنگی باشند: 'blue', 'emerald', 'amber', 'purple', 'rose', 'cyan'.

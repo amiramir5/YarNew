@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+﻿import React, { useState, useMemo } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { Session } from '../../types';
 import { SUBJECTS, SUBJ_MAP, getSubject, SUBJECT_BOOK_OPTIONS, getBookTitle } from '../../lib/constants';
@@ -168,13 +168,13 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
             <PieIcon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+            <h3 className="text-sm sm:text-base font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-1.5">
               <span>توزیع زمان مطالعه</span>
               <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
                 {periodLabel}
               </span>
             </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">
               نمودار دایره‌ای سهم موضوعی کتاب‌ها و دروس
             </p>
           </div>
@@ -183,13 +183,13 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
         {/* Filters: Period Toggle & Grouping Toggle */}
         <div className="flex items-center gap-1.5 flex-wrap">
           {/* Period Toggle */}
-          <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-[11px] font-bold">
+          <div className="inline-flex p-1 rounded-xl bg-[#F0EFEA] dark:bg-[#202328]/80 text-[11px] font-bold">
             <button
               type="button"
               onClick={() => setPeriod('today')}
               className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                 period === 'today'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                  ? 'bg-white dark:bg-[#191B1F] text-blue-600 dark:text-blue-400 shadow-xs'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -200,7 +200,7 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
               onClick={() => setPeriod('week')}
               className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                 period === 'week'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                  ? 'bg-white dark:bg-[#191B1F] text-blue-600 dark:text-blue-400 shadow-xs'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -211,7 +211,7 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
               onClick={() => setPeriod('all')}
               className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                 period === 'all'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-xs'
+                  ? 'bg-white dark:bg-[#191B1F] text-blue-600 dark:text-blue-400 shadow-xs'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
@@ -220,7 +220,7 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
           </div>
 
           {/* Group Mode Toggle: Subject vs Book */}
-          <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-[11px] font-bold">
+          <div className="inline-flex p-1 rounded-xl bg-[#F0EFEA] dark:bg-[#202328]/80 text-[11px] font-bold">
             <button
               type="button"
               onClick={() => setGroupMode('subject')}
@@ -251,7 +251,7 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
 
       {/* Chart & Legend Content */}
       {chartData.slices.length === 0 ? (
-        <div className="py-8 px-4 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+        <div className="py-8 px-4 text-center rounded-2xl border border-dashed border-[var(--border-hairline)] bg-slate-50/50 dark:bg-slate-900/40">
           <div className="w-12 h-12 mx-auto mb-2 rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-500 flex items-center justify-center">
             <Clock className="w-6 h-6" />
           </div>
@@ -332,7 +332,7 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
                 <span className="text-[10px] text-slate-400 dark:text-slate-400 font-bold">
                   مجموع {periodLabel}
                 </span>
-                <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight">
+                <span className="text-base sm:text-lg font-black text-[#141619] dark:text-[#F3F4F6] tracking-tight">
                   {faNum(fmtHM(chartData.totalMinutes))}
                 </span>
                 <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400">
@@ -355,7 +355,7 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
                   className={`flex items-center justify-between p-2 rounded-xl text-xs transition-all border ${
                     isHovered
                       ? 'bg-blue-50/80 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700 shadow-xs translate-x-[-2px]'
-                      : 'bg-slate-50/60 dark:bg-slate-900/60 border-slate-100 dark:border-slate-800/80'
+                      : 'bg-slate-50/60 dark:bg-slate-900/60 border-[var(--border-hairline)]/80'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
@@ -364,7 +364,7 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
                       style={{ backgroundColor: getSliceColor(slice, idx) }}
                     />
                     <div className="truncate">
-                      <div className="font-bold text-slate-800 dark:text-slate-200 truncate flex items-center gap-1.5">
+                      <div className="font-bold text-[#141619] dark:text-[#F3F4F6] truncate flex items-center gap-1.5">
                         <Subject3DIcon subject={subj} size="xs" />
                         <span className="truncate">{slice.name}</span>
                       </div>
@@ -375,7 +375,7 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
                   </div>
 
                   <div className="text-left shrink-0">
-                    <div className="font-black text-slate-900 dark:text-white">
+                    <div className="font-black text-[#141619] dark:text-[#F3F4F6]">
                       {faNum(fmtHM(slice.minutes))}
                     </div>
                     <div className="text-[10px] font-black text-blue-600 dark:text-blue-400">

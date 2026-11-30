@@ -1,0 +1,11 @@
+<resources>
+    <color name="primary_blue">#2563EB</color>
+    <color name="primary_dark">#1D4ED8</color>
+    <color name="accent_emerald">#059669</color>
+    <color name="bg_light">#FAFAFB</color>
+    <color name="bg_dark">#0B132B</color>
+    <color name="surface_light">#FFFFFF</color>
+    <color name="surface_dark">#0C1E38</color>
+    <color name="text_primary_light">#0F172A</color>
+    <color name="text_primary_dark">#F1F5F9</color>
+</resources>
