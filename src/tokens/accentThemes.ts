@@ -237,4 +237,9 @@ export function applyAccentThemeTokens(
   root.style.setProperty('--accent-shadow', t.accentShadow);
   root.style.setProperty('--chart-accent-start', t.chartStart);
   root.style.setProperty('--chart-accent-end', t.chartEnd);
+
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeColorMeta) {
+    themeColorMeta.setAttribute('content', t.canvas);
+  }
 }

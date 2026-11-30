@@ -53,6 +53,7 @@ import {
   pushNoteToCloud,
   pushProgressToCloud,
   pushChecklistToCloud,
+  pushSettingsToCloud,
   fetchCloudData,
   fetchCloudSettings,
   mergeWithLastWriteWins,
@@ -975,6 +976,7 @@ export default function App() {
   const handleUpdateSettings = (newSettings: AppSettings) => {
     setSettings(newSettings);
     saveSettings(newSettings);
+    pushSettingsToCloud(newSettings);
   };
 
   const handleWipeCategory = (cat: 'sessions' | 'exams' | 'mistakes' | 'plans') => {
@@ -1081,6 +1083,8 @@ export default function App() {
             const merged: AppSettings = {
               ...cur,
               ...cloudSettings,
+              accentTheme: cloudSettings.accentTheme || cur.accentTheme,
+              avatarId: cloudSettings.avatarId || cur.avatarId,
               ai: {
                 ...cur.ai,
                 ...cloudSettings.ai,
