@@ -17,6 +17,7 @@ import { DailyPlan, Exam, MistakeCard, Session, ScheduleProposal, AppSettings, V
 import { studyDayKey, faNum } from '../../lib/jalali';
 import { getSubject } from '../../lib/constants';
 import { generateProactiveSchedule } from '../../lib/ai';
+import { buildScheduleStudyContext } from '../../lib/studySnapshot';
 import { PoofyMascot, PoofyMood } from './PoofyMascot';
 
 interface ProactiveAiBannerProps {
@@ -188,12 +189,21 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
         if (!todaySubjectMinutes[s]) weakSubjs.push(s);
       });
 
+      const studyContext = buildScheduleStudyContext({
+        sessions,
+        mistakes,
+        exams,
+        plans,
+        settings,
+      });
+
       const proposal = await generateProactiveSchedule({
         goalMinutes: settings.dailyGoalMinutes || 600,
         weakSubjects: weakSubjs.length ? weakSubjs : ['شیمی', 'زیست'],
         dayName: 'فردا',
         gradeFocus: 'ترکیب دوازدهم و پایه دهم/یازدهم',
         wakeTime: '06:00',
+        studyContext,
       });
       setProposedSchedule(proposal);
     } catch (err: any) {
@@ -360,75 +370,56 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
               {isGeneratingSchedule ? (
                 <div className="py-16 text-center space-y-3">
-                  <div className="w-8 h-8 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto" />
-                  <p className="text-xs text-blue-700 dark:text-blue-300 font-bold">
-                    مشاور هوشمند در حال تنظیم جدول رنگی و متعادل بر اساس نقاط قوت و ضعف شماست…
+                  <div className="w-8 h-8 border-3 border-[var(--accent)] border-t-transparent rounded-full animate-spin mx-auto" />
+                  <p className="text-xs text-[var(--accent-ink)] font-bold">
+                    مشاور هوشمند در حال تنظیم برنامه بر اساس آخرین لاگ‌های مطالعاتی شماست…
                   </p>
                 </div>
               ) : proposedSchedule ? (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between p-3 rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/50 text-xs">
-                    <span className="font-bold text-slate-700 dark:text-slate-300">
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--accent-soft)]/50 border border-[var(--border-strong)] text-xs">
+                    <span className="font-bold text-[var(--ink-primary)]">
                       ساعت بیداری پیشنهادی:
                     </span>
-                    <span className="font-black font-mono text-sm px-3 py-1 rounded-xl bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    <span className="font-black font-mono text-sm px-3 py-1 rounded-xl bg-[var(--bg-surface)] text-[var(--accent-ink)] border border-[var(--border-hairline)]" dir="ltr">
                       {proposedSchedule.wake_time}
                     </span>
                   </div>
 
-                  {/* Colorful Table */}
-                  <div className="rounded-2xl border border-[var(--border-hairline)] overflow-hidden shadow-xs">
-                    <div className="bg-[#F0EFEA] dark:bg-[#202328]/90 px-4 py-2.5 text-xs font-black text-slate-700 dark:text-slate-300 grid grid-cols-12 gap-2 text-right">
-                      <div className="col-span-3 sm:col-span-3">بازه زمانی</div>
-                      <div className="col-span-3 sm:col-span-3">درس</div>
-                      <div className="col-span-4 sm:col-span-4">مبحث و هدف پارت</div>
-                      <div className="col-span-2 sm:col-span-2 text-center">نوع فعالیت</div>
-                    </div>
+                  {/* Clean Theme-Aware Schedule Cards */}
+                  <div className="space-y-2">
+                    {proposedSchedule.blocks.map((b, idx) => {
+                      const badgeClass =
+                        b.type === 'test'
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25'
+                          : b.type === 'review'
+                          ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25'
+                          : 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border border-[var(--border-strong)]';
 
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800/80 bg-white dark:bg-[#191B1F]/60 text-xs">
-                      {proposedSchedule.blocks.map((b, idx) => {
-                        const colorMap: Record<string, string> = {
-                          blue: 'bg-blue-50/80 text-blue-900 dark:bg-blue-950/40 dark:text-blue-200 border-r-4 border-r-blue-500',
-                          purple: 'bg-purple-50/80 text-purple-900 dark:bg-purple-950/40 dark:text-purple-200 border-r-4 border-r-purple-500',
-                          emerald: 'bg-emerald-50/80 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200 border-r-4 border-r-emerald-500',
-                          amber: 'bg-amber-50/80 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200 border-r-4 border-r-amber-500',
-                          rose: 'bg-rose-50/80 text-rose-900 dark:bg-rose-950/40 dark:text-rose-200 border-r-4 border-r-rose-500',
-                          cyan: 'bg-cyan-50/80 text-cyan-900 dark:bg-cyan-950/40 dark:text-cyan-200 border-r-4 border-r-cyan-500',
-                        };
-
-                        const rowClass = colorMap[b.color] || colorMap.blue;
-
-                        return (
-                          <div
-                            key={idx}
-                            className={`px-4 py-3 grid grid-cols-12 gap-2 items-center transition-colors ${rowClass}`}
-                          >
-                            <div className="col-span-3 sm:col-span-3 font-mono font-bold text-[11px] ltr text-right">
-                              {b.time}
-                            </div>
-                            <div className="col-span-3 sm:col-span-3 font-black text-xs">
-                              {b.subject}
-                            </div>
-                            <div className="col-span-4 sm:col-span-4 font-medium text-[11px] leading-relaxed">
-                              {b.topic}
-                            </div>
-                            <div className="col-span-2 sm:col-span-2 text-center">
-                              <span
-                                className={`text-[9px] font-extrabold px-2 py-0.5 rounded-full ${
-                                  b.type === 'test'
-                                    ? 'bg-purple-200 text-purple-900 dark:bg-purple-900 dark:text-purple-200'
-                                    : b.type === 'review'
-                                    ? 'bg-amber-200 text-amber-900 dark:bg-amber-900 dark:text-amber-200'
-                                    : 'bg-blue-200 text-blue-900 dark:bg-blue-900 dark:text-blue-200'
-                                }`}
-                              >
+                      return (
+                        <div
+                          key={idx}
+                          className="yar-inset p-3 rounded-2xl flex items-start gap-3 border border-[var(--border-hairline)]"
+                        >
+                          <div className="shrink-0 px-2.5 py-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] font-mono font-bold text-[11px] text-[var(--accent-ink)]" dir="ltr">
+                            {b.time}
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-extrabold text-xs text-[var(--ink-primary)]">
+                                {b.subject}
+                              </span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeClass}`}>
                                 {b.type === 'test' ? 'تست‌زنی' : b.type === 'review' ? 'مرور' : 'مطالعه'}
                               </span>
                             </div>
+                            <p className="text-[11px] text-[var(--ink-secondary)] leading-relaxed">
+                              {b.topic}
+                            </p>
                           </div>
-                        );
-                      })}
-                    </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               ) : null}

@@ -71,7 +71,7 @@ import { LiveCameraModal } from '../common/LiveCameraModal';
 import { loadStudyResources, saveStudyResources, loadSettings, saveSettings, uid } from '../../lib/storage';
 import { studyDayKey, faNum } from '../../lib/jalali';
 import { compressImage } from '../../lib/imageUtils';
-import { buildStudySnapshot, formatSnapshotForPrompt } from '../../lib/studySnapshot';
+import { buildStudySnapshot, formatSnapshotForPrompt, buildScheduleStudyContext } from '../../lib/studySnapshot';
 
 interface AIViewProps {
   sessions: Session[];
@@ -242,6 +242,14 @@ export const AIView: React.FC<AIViewProps> = ({
     setScheduleSavedSuccess(false);
 
     try {
+      const studyContext = buildScheduleStudyContext({
+        sessions,
+        mistakes,
+        exams,
+        plans,
+        progressList,
+        settings,
+      });
       const proposal = await generateProactiveSchedule({
         goalMinutes: scheduleGoalHours * 60,
         weakSubjects: scheduleWeakSubjects.length ? scheduleWeakSubjects : ['زیست', 'شیمی'],
@@ -252,6 +260,7 @@ export const AIView: React.FC<AIViewProps> = ({
         targetExam: scheduleTargetExam,
         currentLevelAndPosition: scheduleCurrentPosition,
         studyStyle: scheduleStudyStyle,
+        studyContext,
       });
       setScheduleResult(proposal);
     } catch (err: any) {
@@ -1276,58 +1285,51 @@ export const AIView: React.FC<AIViewProps> = ({
                 )}
               </div>
 
-              {/* Colorful Table */}
-              <div className="overflow-x-auto rounded-2xl border border-[var(--border-hairline)] shadow-xs">
-                <table className="w-full text-right border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-100/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold border-b border-[var(--border-hairline)]">
-                      <th className="p-3 w-32 font-mono">بازه زمانی</th>
-                      <th className="p-3 w-28">درس</th>
-                      <th className="p-3">موضوع و گفتار آموزشی</th>
-                      <th className="p-3 w-28 text-center">نوع پارت</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                    {scheduleResult.blocks.map((block, idx) => {
-                      const colorMap: Record<string, string> = {
-                        blue: 'bg-[var(--accent-soft)]/70 hover:bg-blue-100/60 dark:bg-blue-950/30 dark:hover:bg-blue-950/50 text-blue-950 dark:text-blue-200 border-r-4 border-r-blue-500',
-                        emerald: 'bg-emerald-50/70 hover:bg-emerald-100/60 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/50 text-emerald-950 dark:text-emerald-200 border-r-4 border-r-emerald-500',
-                        purple: 'bg-purple-50/70 hover:bg-purple-100/60 dark:bg-purple-950/30 dark:hover:bg-purple-950/50 text-purple-950 dark:text-purple-200 border-r-4 border-r-purple-500',
-                        cyan: 'bg-cyan-50/70 hover:bg-cyan-100/60 dark:bg-cyan-950/30 dark:hover:bg-cyan-950/50 text-cyan-950 dark:text-cyan-200 border-r-4 border-r-cyan-500',
-                        amber: 'bg-amber-50/70 hover:bg-amber-100/60 dark:bg-amber-950/30 dark:hover:bg-amber-950/50 text-amber-950 dark:text-amber-200 border-r-4 border-r-amber-500',
-                        rose: 'bg-rose-50/70 hover:bg-rose-100/60 dark:bg-rose-950/30 dark:hover:bg-rose-950/50 text-rose-950 dark:text-rose-200 border-r-4 border-r-rose-500',
-                      };
+              {/* Clean Theme-Aware Schedule Timeline Cards */}
+              <div className="space-y-2.5">
+                {scheduleResult.blocks.map((block, idx) => {
+                  const badgeMap: Record<string, { label: string; class: string }> = {
+                    study: {
+                      label: 'آموزش و یادگیری',
+                      class: 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border border-[var(--border-strong)]',
+                    },
+                    test: {
+                      label: 'تست‌زنی و تحلیل',
+                      class: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25',
+                    },
+                    review: {
+                      label: 'مرور و تثبیت',
+                      class: 'bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25',
+                    },
+                  };
+                  const badgeInfo = badgeMap[block.type] || badgeMap.study;
 
-                      const badgeMap: Record<string, { label: string; class: string }> = {
-                        study: { label: 'آموزش و یادگیری', class: 'bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200' },
-                        test: { label: 'تست‌زنی و تحلیل', class: 'bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200' },
-                        review: { label: 'مرور و تثبیت', class: 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200' },
-                      };
-
-                      const blockColorClass = colorMap[block.color || 'blue'] || colorMap.blue;
-                      const badgeInfo = badgeMap[block.type] || badgeMap.study;
-
-                      return (
-                        <tr key={idx} className={`transition-colors ${blockColorClass}`}>
-                          <td className="p-3 font-mono font-bold text-xs" dir="ltr">
-                            {block.time}
-                          </td>
-                          <td className="p-3 font-extrabold text-xs">
-                            {block.subject}
-                          </td>
-                          <td className="p-3 font-medium text-xs leading-relaxed">
-                            {block.topic}
-                          </td>
-                          <td className="p-3 text-center">
-                            <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-extrabold ${badgeInfo.class}`}>
+                  return (
+                    <div
+                      key={idx}
+                      className="yar-inset p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border border-[var(--border-hairline)] hover:border-[var(--border-strong)] transition-colors"
+                    >
+                      <div className="flex items-start sm:items-center gap-3 min-w-0">
+                        <div className="shrink-0 px-2.5 py-1.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] font-mono font-bold text-[11px] text-[var(--accent-ink)]" dir="ltr">
+                          {block.time}
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-extrabold text-[var(--ink-primary)]">
+                              {block.subject}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeInfo.class}`}>
                               {badgeInfo.label}
                             </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          </div>
+                          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                            {block.topic}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1336,7 +1338,7 @@ export const AIView: React.FC<AIViewProps> = ({
 
       {/* Tab 2: Topic Explainer */}
       {activeTab === 'explain' && (
-        <div className="rounded-2xl bg-[var(--bg-surface)] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5">
+        <div className="yar-surface p-5 space-y-5">
           <form onSubmit={handleExplainSubmit} className="space-y-3.5 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

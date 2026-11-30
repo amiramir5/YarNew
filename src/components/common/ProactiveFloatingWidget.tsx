@@ -8,8 +8,6 @@ import {
   Volume2,
   VolumeX,
   Settings2,
-  Minimize2,
-  Maximize2,
   Compass,
   CheckCircle2,
   Flame,
@@ -49,16 +47,6 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
     text: string;
     mood: PoofyMood;
   } | null>(null);
-
-  // Minimized micro-state by default so it never occludes primary buttons/inputs
-  const [isMinimized, setIsMinimized] = useState<boolean>(() => {
-    try {
-      const saved = sessionStorage.getItem('ky_poofy_minimized');
-      return saved === null ? true : saved === 'true';
-    } catch {
-      return true;
-    }
-  });
 
   const today = studyDayKey();
   const todaySessions = useMemo(() => sessions.filter((s) => !s.deleted_at && s.day === today), [sessions, today]);
@@ -285,14 +273,6 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
     }
   }, [todayMinutes, settings.dailyGoalMinutes, today, poofyMode, isTimerRunning]);
 
-  const toggleMinimize = (min: boolean) => {
-    setIsMinimized(min);
-    try {
-      if (min) sessionStorage.setItem('ky_poofy_minimized', 'true');
-      else sessionStorage.removeItem('ky_poofy_minimized');
-    } catch {}
-  };
-
   const handleUpdateMode = (mode: 'dynamic' | 'quiet' | 'hidden') => {
     if (!onUpdateSettings) return;
     onUpdateSettings({
@@ -455,90 +435,60 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
               </button>
             </div>
 
-            {/* Minimize button */}
-            <button
-              type="button"
-              onClick={() => {
-                setIsDrawerOpen(false);
-                toggleMinimize(true);
-              }}
-              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer flex items-center gap-0.5"
-              title="مینی‌کردن پوفی"
+          </div>
+        </div>
+      )}
+
+      {/* 3. The Mascot Character Anchor (Floating Cloud Mascot) */}
+      <div
+        className="relative pointer-events-auto flex items-center gap-2"
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+      >
+        {/* Gentle Status Tag when Timer is Running or Hovered */}
+        {isTimerRunning && (
+          <div className="animate-in fade-in zoom-in-95 duration-200 px-2.5 py-1 rounded-full bg-emerald-50/90 dark:bg-emerald-950/80 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10px] font-black shadow-xs flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span>مطالعه {getSubject(activeSubject).name}</span>
+          </div>
+        )}
+
+        {/* Hover Tooltip (Cute & friendly micro-reaction) */}
+        {!isTimerRunning && isHovered && !isDrawerOpen && (
+          <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 px-2.5 py-1 rounded-full bg-[var(--bg-surface)]/95 border border-[var(--border-strong)] shadow-md text-[var(--ink-primary)] text-[10px] font-bold">
+            <span>{todayMinutes > 0 ? `مطالعه امروز: ${faNum(todayMinutes)} دقیقه ✨` : 'سلام! آماده‌ای؟ 🚀'}</span>
+          </div>
+        )}
+
+        {/* Mascot Character with Click Trigger */}
+        <div className="relative cursor-pointer group">
+          <PoofyMascot
+            mood={isTimerRunning ? 'focus' : displayedThought.mood}
+            size="md"
+            onClick={() => {
+              setMilestoneToast(null);
+              setIsDrawerOpen(!isDrawerOpen);
+            }}
+          />
+
+          {/* Due Leitner Badge */}
+          {dueMistakesCount > 0 && !isTimerRunning && (
+            <span
+              className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-on-solid)] text-[9px] font-black shadow-xs pointer-events-none"
+              title={`${dueMistakesCount} تست منتظر مرور`}
             >
-              <Minimize2 className="w-3 h-3" />
-              <span>مینی</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 3. The Mascot Character Anchor */}
-      {isMinimized ? (
-        /* Minimized micro-avatar */
-        <div className="pointer-events-auto flex items-center gap-1.5">
-          <button
-            onClick={() => toggleMinimize(false)}
-            className="p-1.5 rounded-2xl bg-white/90 dark:bg-[#0b172a]/90 backdrop-blur-md border border-[var(--border-strong)] shadow-md text-[var(--accent-ink)] hover:scale-110 transition-all cursor-pointer flex items-center gap-1 group"
-            title="بزرگ‌نمایی پوفی"
-          >
-            <PoofyMascot mood={displayedThought.mood} size="xs" />
-            <span className="text-[10px] font-black text-slate-600 dark:text-slate-300 pl-1">
-              پوفی
+              {faNum(dueMistakesCount)}
             </span>
-          </button>
-        </div>
-      ) : (
-        /* Standard Living Mascot */
-        <div
-          className="relative pointer-events-auto flex items-center gap-2"
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-        >
-          {/* Gentle Status Tag when Timer is Running or Hovered */}
-          {isTimerRunning && (
-            <div className="animate-in fade-in zoom-in-95 duration-200 px-2.5 py-1 rounded-full bg-emerald-50/90 dark:bg-emerald-950/80 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[10px] font-black shadow-xs flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>مطالعه {getSubject(activeSubject).name}</span>
-            </div>
           )}
 
-          {/* Hover Tooltip (Cute & friendly micro-reaction) */}
-          {!isTimerRunning && isHovered && !isDrawerOpen && (
-            <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 px-2.5 py-1 rounded-full bg-[var(--bg-surface)]/95 border border-[var(--border-strong)] shadow-md text-slate-800 dark:text-slate-100 text-[10px] font-bold">
-              <span>{todayMinutes > 0 ? `مطالعه امروز: ${faNum(todayMinutes)} دقیقه ✨` : 'سلام! آماده‌ای؟ 🚀'}</span>
-            </div>
+          {/* Daily Goal Completed Star */}
+          {todayMinutes >= (settings.dailyGoalMinutes || 600) && !isTimerRunning && (
+            <span className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-amber-400 text-amber-950 text-[10px] flex items-center justify-center font-black shadow-xs pointer-events-none animate-bounce">
+              ★
+            </span>
           )}
-
-          {/* Mascot Character with Click Trigger */}
-          <div className="relative cursor-pointer group">
-            <PoofyMascot
-              mood={isTimerRunning ? 'focus' : displayedThought.mood}
-              size="md"
-              onClick={() => {
-                setMilestoneToast(null);
-                setIsDrawerOpen(!isDrawerOpen);
-              }}
-            />
-
-            {/* Due Leitner Badge */}
-            {dueMistakesCount > 0 && !isTimerRunning && (
-              <span
-                className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-on-solid)] text-[9px] font-black shadow-xs pointer-events-none"
-                title={`${dueMistakesCount} تست منتظر مرور`}
-              >
-                {faNum(dueMistakesCount)}
-              </span>
-            )}
-
-            {/* Daily Goal Completed Star */}
-            {todayMinutes >= (settings.dailyGoalMinutes || 600) && !isTimerRunning && (
-              <span className="absolute -top-1 -left-1 w-4 h-4 rounded-full bg-amber-400 text-amber-950 text-[10px] flex items-center justify-center font-black shadow-xs pointer-events-none animate-bounce">
-                ★
-              </span>
-            )}
-          </div>
         </div>
-      )}
+      </div>
     </div>
   );
 };

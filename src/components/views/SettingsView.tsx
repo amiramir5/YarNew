@@ -595,8 +595,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() => setAiProvider('gemini')}
                   className={`py-2.5 rounded-xl font-bold transition-all cursor-pointer border ${
                     aiProvider === 'gemini'
-                      ? 'bg-[var(--accent-soft)] dark:bg-blue-950/70 border-[var(--accent)] text-[var(--accent-ink)] shadow-xs'
-                      : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-slate-100'
+                      ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent-ink)] shadow-xs'
+                      : 'border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
                   سرویس اصلی (پرسرعت)
@@ -637,16 +637,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </select>
 
                   {/* Model Transparent Tier & Pricing Card */}
-                  <div className="p-3 mt-2 rounded-xl bg-[var(--accent-soft)]/70 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-900/40 text-[11px] space-y-1">
+                  <div className="p-3 mt-2 rounded-xl bg-[var(--accent-soft)]/70 border border-[var(--border-strong)] text-[11px] space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-blue-900 dark:text-blue-200">
+                      <span className="font-extrabold text-[var(--accent-ink)]">
                         {geminiModel === 'gemini-4-hydrogen' ? 'مدل پیشنهادی: Gemini 4 Hydrogen' : `مدل انتخابی: ${geminiModel}`}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 font-bold text-[10px]">
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--accent-ink)] border border-[var(--border-hairline)] font-bold text-[10px]">
                         طرح ارزیابی رایگان (Free Tier)
                       </span>
                     </div>
-                    <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                    <p className="text-[var(--ink-secondary)] leading-relaxed">
                       سهمیه رایگان Google AI Studio: تا ۱۵ درخواست در دقیقه (RPM) و ۱۵۰۰ درخواست در روز. سامانه هرگز پرداخت خودکار انجام نمی‌دهد.
                     </p>
                   </div>
@@ -783,13 +783,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   type="checkbox"
                   checked={proactiveEnabled}
                   onChange={(e) => setProactiveEnabled(e.target.checked)}
-                  className="rounded-md text-[var(--accent-ink)] focus:ring-blue-500"
+                  className="rounded-md accent-[var(--accent)]"
                 />
                 <span>فعال‌سازی تحلیل هوشمند پیش‌فعال (تعادل دروس، مرور لایتنر و تارگت روزانه)</span>
               </label>
 
               {proactiveEnabled && (
-                <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)]/50 dark:bg-[#0c1e38]/60 border border-blue-100 dark:border-blue-900/60 space-y-3">
+                <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)]/45 border border-[var(--border-strong)] space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
                       <h4 className="text-xs font-black text-[var(--ink-primary)] flex items-center gap-1.5">
@@ -808,8 +808,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => setPoofyMode('dynamic')}
                       className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
                         poofyMode === 'dynamic'
-                          ? 'border-[var(--accent)] bg-white dark:bg-[#0b172a] shadow-xs text-[var(--accent-ink)] font-bold'
-                          : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
+                          ? 'border-[var(--accent)] bg-[var(--bg-surface)] shadow-xs text-[var(--accent-ink)] font-bold'
+                          : 'border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)]/70'
                       }`}
                     >
                       <span className="font-black text-xs block">🌟 پویا و فعال</span>
@@ -823,8 +823,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => setPoofyMode('quiet')}
                       className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
                         poofyMode === 'quiet'
-                          ? 'border-[var(--accent)] bg-white dark:bg-[#0b172a] shadow-xs text-[var(--accent-ink)] font-bold'
-                          : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
+                          ? 'border-[var(--accent)] bg-[var(--bg-surface)] shadow-xs text-[var(--accent-ink)] font-bold'
+                          : 'border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)]/70'
                       }`}
                     >
                       <span className="font-black text-xs block">🧘 آرام و متمرکز</span>
@@ -838,8 +838,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => setPoofyMode('hidden')}
                       className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
                         poofyMode === 'hidden'
-                          ? 'border-[var(--accent)] bg-white dark:bg-[#0b172a] shadow-xs text-[var(--accent-ink)] font-bold'
-                          : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
+                          ? 'border-[var(--accent)] bg-[var(--bg-surface)] shadow-xs text-[var(--accent-ink)] font-bold'
+                          : 'border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-surface)]/70'
                       }`}
                     >
                       <span className="font-black text-xs block">💤 مخفی</span>
@@ -851,8 +851,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                   {/* Position Option */}
                   {poofyMode !== 'hidden' && (
-                    <div className="flex items-center justify-between pt-1 border-t border-blue-100/60 dark:border-blue-900/40 text-xs">
-                      <span className="text-slate-600 dark:text-slate-300 font-bold text-[11px]">
+                    <div className="flex items-center justify-between pt-1 border-t border-[var(--border-hairline)] text-xs">
+                      <span className="text-[var(--ink-secondary)] font-bold text-[11px]">
                         موقعیت قرارگیری در صفحه:
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -861,8 +861,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           onClick={() => setPoofyPosition('left')}
                           className={`px-3 py-1 rounded-xl border cursor-pointer font-bold text-xs transition-colors ${
                             poofyPosition === 'left'
-                              ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] border-blue-600'
-                              : 'bg-white dark:bg-[#0b172a] border-[var(--border-hairline)] text-slate-600 dark:text-slate-300'
+                              ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] border-[var(--accent)]'
+                              : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
                           }`}
                         >
                           سمت چپ (پیش‌فرض)
@@ -872,8 +872,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           onClick={() => setPoofyPosition('right')}
                           className={`px-3 py-1 rounded-xl border cursor-pointer font-bold text-xs transition-colors ${
                             poofyPosition === 'right'
-                              ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] border-blue-600'
-                              : 'bg-white dark:bg-[#0b172a] border-[var(--border-hairline)] text-slate-600 dark:text-slate-300'
+                              ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] border-[var(--accent)]'
+                              : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
                           }`}
                         >
                           سمت راست
@@ -890,7 +890,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={handleTestAi}
                 disabled={isTesting || isRunningDiag}
-                className="px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)]/40 dark:hover:bg-blue-900 text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
+                className="px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft-hover)] text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
               >
                 {isTesting ? 'در حال تست پینگ…' : `تست پینگ ${aiProvider === 'openrouter' ? 'OpenRouter' : 'Gemini'}`}
               </button>
@@ -982,7 +982,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 پایگاه‌داده و همگام‌سازی ابری Supabase
               </h3>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--accent-soft)] dark:bg-blue-950 text-[var(--accent-ink)]">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--accent-soft)] text-[var(--accent-ink)]">
               PostgreSQL Realtime
             </span>
           </div>
@@ -1019,7 +1019,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={handleTestSupabase}
                 disabled={isTestingSb}
-                className="px-4 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)]/40 dark:hover:bg-blue-900 text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft-hover)] text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {isTestingSb ? 'در حال بررسی اتصال…' : 'تست اتصال Supabase'}
               </button>
@@ -1194,12 +1194,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Multi-Layer IndexedDB Snapshots */}
-        <div className="rounded-xl bg-[var(--accent-soft)]/60 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 p-3.5 space-y-3">
+        <div className="rounded-xl bg-[var(--accent-soft)]/50 border border-[var(--border-strong)] p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <div className="flex items-center gap-1.5">
                 <Database className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                <p className="text-xs font-bold text-blue-800 dark:text-blue-300">
+                <p className="text-xs font-bold text-[var(--accent-ink)]">
                   اسنپ‌شات‌های محلی در حافظه پایدار IndexedDB
                 </p>
               </div>
@@ -1242,20 +1242,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
                               : snap.type === 'nightly'
                               ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
-                              : 'bg-[var(--accent-soft)] text-blue-800 dark:text-blue-300'
+                              : 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                           }`}
                         >
                           {typeLabel}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-400">
+                      <p className="text-[10px] text-[var(--ink-muted)]">
                         {snap.recordCount.sessions} جلسه · {snap.recordCount.mistakes} لایتنر · {snap.recordCount.exams} آزمون · {(snap.sizeBytes / 1024).toFixed(0)} KB · هش: {snap.checksum}
                       </p>
                     </div>
 
                     <button
                       onClick={() => handleRestoreLocalSnapshot(snap.id)}
-                      className="px-2.5 py-1 shrink-0 rounded-lg border border-blue-300 dark:border-blue-800 text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] dark:hover:bg-blue-900/40 text-[11px] font-bold transition-colors cursor-pointer"
+                      className="px-2.5 py-1 shrink-0 rounded-lg border border-[var(--border-strong)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] text-[11px] font-bold transition-colors cursor-pointer"
                     >
                       بازیابی امن
                     </button>

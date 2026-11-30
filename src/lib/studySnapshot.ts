@@ -457,3 +457,33 @@ export function formatSnapshotForPrompt(snapshot: StudySnapshot): string {
 
   return lines.join('\n');
 }
+
+/**
+ * Formats full study snapshot + the latest 12 individual study session logs
+ * (exact book/chapter/goftar/tests) so AI schedule generation continues from
+ * where the student actually left off.
+ */
+export function buildScheduleStudyContext(input: StudySnapshotInput): string {
+  const snapshot = buildStudySnapshot(input);
+  const base = formatSnapshotForPrompt(snapshot);
+  const recentSessions = [...(input.sessions || [])]
+    .filter((s) => !s.deleted_at)
+    .sort((a, b) => (b.updated_at || b.created_at || 0) - (a.updated_at || a.created_at || 0))
+    .slice(0, 12);
+
+  if (recentSessions.length === 0) {
+    return `${base}\nآخرین لاگ‌های مطالعاتی: هنوز جلسه‌ای ثبت نشده است.`;
+  }
+
+  const logLines = recentSessions.map((s) => {
+    const subj = getSubject(s.subject)?.name || s.subject;
+    const mins = Math.max(1, Math.round((s.seconds || 0) / 60));
+    const detailParts = [s.book, s.chapter, s.goftar, s.type].filter(Boolean);
+    const detail = detailParts.length ? ` (${detailParts.join(' / ')})` : '';
+    const totalTests = (s.correct || 0) + (s.wrong || 0) + (s.blank || 0);
+    const tests = totalTests > 0 ? ` · ${faNum(totalTests)} تست` : '';
+    return `- ${s.day}: ${subj}${detail} — ${faNum(mins)} دقیقه${tests}`;
+  });
+
+  return `${base}\nآخرین لاگ‌های مطالعاتی (جدیدترین به قدیمی‌ترین):\n${logLines.join('\n')}`;
+}

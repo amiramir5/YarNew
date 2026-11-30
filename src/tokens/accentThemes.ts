@@ -238,6 +238,12 @@ export function applyAccentThemeTokens(
   root.style.setProperty('--chart-accent-start', t.chartStart);
   root.style.setProperty('--chart-accent-end', t.chartEnd);
 
+  root.style.colorScheme = mode;
+  root.style.backgroundColor = t.canvas;
+  if (document.body) {
+    document.body.style.backgroundColor = t.canvas;
+  }
+
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   if (themeColorMeta) {
     themeColorMeta.setAttribute('content', t.canvas);

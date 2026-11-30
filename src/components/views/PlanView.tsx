@@ -23,7 +23,6 @@ import { uid } from '../../lib/storage';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { Subject3DIcon } from '../common/Subject3DIcon';
 import { PersianCalendar } from '../planner/PersianCalendar';
-import emptyPlannerImg from '../../assets/illustrations/empty-planner.jpg';
 
 interface PlanViewProps {
   plans: DailyPlan[];
@@ -234,12 +233,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
           <div className="space-y-1.5 max-h-64 overflow-y-auto">
             {todayPlan.items.length === 0 ? (
-              <div className="editorial-card-subtle p-4 text-center flex items-center gap-3 text-right">
-                <img
-                  src={emptyPlannerImg}
-                  alt="برنامه روزانه خالی"
-                  className="w-16 h-16 rounded-xl object-cover border border-[var(--border-hairline)] shrink-0 dark:brightness-95"
-                />
+              <div className="yar-inset p-4 flex items-center gap-3 text-right">
+                <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center shrink-0">
+                  <CalendarCheck className="w-6 h-6" />
+                </div>
                 <div>
                   <p className="text-xs font-bold text-[var(--ink-primary)]">
                     برنامه امروز خالی است
