@@ -50,12 +50,13 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
     mood: PoofyMood;
   } | null>(null);
 
-  // Minimized micro-state for students who want maximum screen space
+  // Minimized micro-state by default so it never occludes primary buttons/inputs
   const [isMinimized, setIsMinimized] = useState<boolean>(() => {
     try {
-      return sessionStorage.getItem('ky_poofy_minimized') === 'true';
+      const saved = sessionStorage.getItem('ky_poofy_minimized');
+      return saved === null ? true : saved === 'true';
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -323,21 +324,21 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
   // Positioning classes
   const positionClass =
     poofyPosition === 'right'
-      ? 'right-4 sm:right-6 items-end'
-      : 'left-4 sm:left-6 items-start';
+      ? 'right-3 lg:right-5 items-end'
+      : 'left-3 lg:left-5 items-start';
 
   // Floating Micro-Toast (Gentle auto-toast for milestones or user curiosity)
   const showToast = milestoneToast && !isDrawerOpen;
 
   return (
     <div
-      className={`fixed bottom-20 sm:bottom-24 z-50 flex flex-col ${positionClass} select-none font-sans transition-all duration-300 pointer-events-none`}
+      className={`fixed bottom-[76px] lg:bottom-5 z-40 flex flex-col ${positionClass} select-none font-sans transition-all duration-300 pointer-events-none`}
     >
       {/* 1. Milestone Gentle Toast (Auto-dismisses in 5s, non-intrusive) */}
       {showToast && (
-        <div className="mb-2 max-w-[260px] sm:max-w-xs p-3 rounded-2xl bg-white/95 dark:bg-[#0c1e38]/95 backdrop-blur-md text-slate-800 dark:text-slate-100 border border-blue-200 dark:border-blue-900 shadow-xl shadow-blue-500/10 text-right animate-in fade-in slide-in-from-bottom-2 duration-200 pointer-events-auto">
+        <div className="mb-2 max-w-[260px] sm:max-w-xs p-3 rounded-2xl bg-[var(--bg-surface)]/95 backdrop-blur-md text-slate-800 dark:text-slate-100 border border-[var(--border-strong)] shadow-xl shadow-blue-500/10 text-right animate-in fade-in slide-in-from-bottom-2 duration-200 pointer-events-auto">
           <div className="flex items-center justify-between pb-1 mb-1 border-b border-[var(--border-hairline)] text-[10px] text-slate-400">
-            <span className="font-extrabold text-blue-600 dark:text-blue-400 flex items-center gap-1">
+            <span className="font-extrabold text-[var(--accent-ink)] flex items-center gap-1">
               <span>پوفی</span>
             </span>
             <button
@@ -355,16 +356,16 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
 
       {/* 2. Interactive Companion Dialogue Card (Opens ONLY when user clicks Poofy) */}
       {isDrawerOpen && (
-        <div className="mb-2 w-76 sm:w-84 p-4 rounded-3xl bg-white/95 dark:bg-[#0b172a]/95 backdrop-blur-md border border-blue-200 dark:border-blue-900 shadow-2xl space-y-3 text-right animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
+        <div className="mb-2 w-76 sm:w-84 p-4 rounded-3xl bg-[var(--bg-surface)]/95 backdrop-blur-md border border-[var(--border-strong)] shadow-2xl space-y-3 text-right animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
           {/* Header */}
           <div className="flex items-center justify-between pb-2 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
               <PoofyMascot mood={displayedThought.mood} size="sm" />
               <div>
-                <h4 className="text-xs font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-1">
+                <h4 className="text-xs font-black text-[var(--ink-primary)] flex items-center gap-1">
                   <span>پوفی - همراه هوشمند کنکور</span>
                 </h4>
-                <span className="text-[10px] text-blue-600 dark:text-blue-400 font-bold">
+                <span className="text-[10px] text-[var(--accent-ink)] font-bold">
                   {isTimerRunning ? 'تمرکز عمیق روی مطالعه' : 'تحلیل زنده ریتم درس‌خواندن'}
                 </span>
               </div>
@@ -379,7 +380,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
           </div>
 
           {/* Dynamic Insight Bubble */}
-          <div className="p-3 rounded-2xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/60">
+          <div className="p-3 rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-strong)]">
             <p className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-relaxed">
               {displayedThought.text}
             </p>
@@ -396,7 +397,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
                   setIsDrawerOpen(false);
                   onNavigate(thought.actionView!);
                 }}
-                className="col-span-2 p-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
+                className="col-span-2 p-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-xs"
               >
                 <span>{thought.actionLabel}</span>
                 <ArrowRight className="w-3.5 h-3.5 rotate-180" />
@@ -408,9 +409,9 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
                 setIsDrawerOpen(false);
                 onNavigate('ai');
               }}
-              className="p-2 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] hover:bg-blue-50 dark:hover:bg-blue-950 text-[#141619] dark:text-[#F3F4F6] transition-colors cursor-pointer flex items-center justify-center gap-1.5 text-[11px]"
+              className="p-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-blue-50 dark:hover:bg-blue-950 text-[var(--ink-primary)] transition-colors cursor-pointer flex items-center justify-center gap-1.5 text-[11px]"
             >
-              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
               <span>مشاور هوشمند</span>
             </button>
 
@@ -419,9 +420,9 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
                 setIsDrawerOpen(false);
                 onNavigate('timer');
               }}
-              className="p-2 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] hover:bg-blue-50 dark:hover:bg-blue-950 text-[#141619] dark:text-[#F3F4F6] transition-colors cursor-pointer flex items-center justify-center gap-1.5 text-[11px]"
+              className="p-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-blue-50 dark:hover:bg-blue-950 text-[var(--ink-primary)] transition-colors cursor-pointer flex items-center justify-center gap-1.5 text-[11px]"
             >
-              <BookOpen className="w-3.5 h-3.5 text-blue-600" />
+              <BookOpen className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
               <span>ورود به تایمر</span>
             </button>
           </div>
@@ -435,8 +436,8 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
                 onClick={() => handleUpdateMode(poofyMode === 'dynamic' ? 'quiet' : 'dynamic')}
                 className={`px-2 py-0.5 rounded-lg border cursor-pointer transition-colors ${
                   poofyMode === 'dynamic'
-                    ? 'bg-blue-50 dark:bg-blue-950 border-blue-200 text-blue-600 dark:text-blue-400 font-bold'
-                    : 'bg-[#F7F7F5] dark:bg-[#202328] border-[var(--border-hairline)] text-slate-500'
+                    ? 'bg-blue-50 dark:bg-blue-950 border-blue-200 text-[var(--accent-ink)] font-bold'
+                    : 'bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-slate-500'
                 }`}
                 title={poofyMode === 'dynamic' ? 'حالت فعال و پویا' : 'حالت آرام و ساکت'}
               >
@@ -447,7 +448,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
               <button
                 type="button"
                 onClick={() => handleUpdatePosition(poofyPosition === 'left' ? 'right' : 'left')}
-                className="px-2 py-0.5 rounded-lg border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                className="px-2 py-0.5 rounded-lg border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
                 title="تغییر جهت قرارگیری پوفی"
               >
                 {poofyPosition === 'left' ? 'جا: چپ' : 'جا: راست'}
@@ -477,7 +478,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
         <div className="pointer-events-auto flex items-center gap-1.5">
           <button
             onClick={() => toggleMinimize(false)}
-            className="p-1.5 rounded-2xl bg-white/90 dark:bg-[#0b172a]/90 backdrop-blur-md border border-blue-200 dark:border-blue-900 shadow-md text-blue-600 dark:text-blue-400 hover:scale-110 transition-all cursor-pointer flex items-center gap-1 group"
+            className="p-1.5 rounded-2xl bg-white/90 dark:bg-[#0b172a]/90 backdrop-blur-md border border-[var(--border-strong)] shadow-md text-[var(--accent-ink)] hover:scale-110 transition-all cursor-pointer flex items-center gap-1 group"
             title="بزرگ‌نمایی پوفی"
           >
             <PoofyMascot mood={displayedThought.mood} size="xs" />
@@ -503,7 +504,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
 
           {/* Hover Tooltip (Cute & friendly micro-reaction) */}
           {!isTimerRunning && isHovered && !isDrawerOpen && (
-            <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 px-2.5 py-1 rounded-full bg-white/95 dark:bg-[#0c1e38]/95 border border-blue-200 dark:border-blue-900 shadow-md text-slate-800 dark:text-slate-100 text-[10px] font-bold">
+            <div className="animate-in fade-in slide-in-from-bottom-1 duration-150 px-2.5 py-1 rounded-full bg-[var(--bg-surface)]/95 border border-[var(--border-strong)] shadow-md text-slate-800 dark:text-slate-100 text-[10px] font-bold">
               <span>{todayMinutes > 0 ? `مطالعه امروز: ${faNum(todayMinutes)} دقیقه ✨` : 'سلام! آماده‌ای؟ 🚀'}</span>
             </div>
           )}
@@ -522,7 +523,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
             {/* Due Leitner Badge */}
             {dueMistakesCount > 0 && !isTimerRunning && (
               <span
-                className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-blue-600 text-white text-[9px] font-black shadow-xs pointer-events-none"
+                className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-[var(--accent)] text-[var(--accent-on-solid)] text-[9px] font-black shadow-xs pointer-events-none"
                 title={`${dueMistakesCount} تست منتظر مرور`}
               >
                 {faNum(dueMistakesCount)}

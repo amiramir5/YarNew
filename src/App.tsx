@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { MotionConfig } from 'motion/react';
+import { applyAccentThemeTokens } from './tokens/accentThemes';
+import { PageTransition } from './components/motion/MotionPrimitives';
 import {
   AppSettings,
   Exam,
@@ -276,6 +279,8 @@ export default function App() {
         document.body.classList.remove('dark');
         document.documentElement.setAttribute('data-theme', 'light');
       }
+
+      applyAccentThemeTokens(settings.accentTheme ?? 'royal-blue', shouldBeDark ? 'dark' : 'light');
     };
 
     applyTheme();
@@ -286,7 +291,7 @@ export default function App() {
       mediaQuery.addEventListener('change', listener);
       return () => mediaQuery.removeEventListener('change', listener);
     }
-  }, [settings.theme]);
+  }, [settings.theme, settings.accentTheme]);
 
   // Restore saved timer state on mount
   useEffect(() => {
@@ -1122,14 +1127,10 @@ export default function App() {
 
   if (!isHydrated) {
     return (
-      <div
-        className={`min-h-screen flex items-center justify-center font-sans ${
-          isDark ? 'dark bg-[#0B1120] text-[#F8FAFC]' : 'bg-[#F4F6FB] text-[#0F172A]'
-        }`}
-      >
+      <div className="min-h-screen flex items-center justify-center font-sans bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-9 h-9 border-[3px] border-[#2563EB] dark:border-[#60A5FA] border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs font-bold text-[#64748B] dark:text-[#94A3B8]">
+          <div className="w-9 h-9 border-[3px] border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-xs font-bold text-[var(--ink-secondary)]">
             در حال اعتبارسنجی و بازیابی امن پایگاه داده...
           </p>
         </div>
@@ -1138,13 +1139,8 @@ export default function App() {
   }
 
   return (
-    <div
-      className={`min-h-screen flex flex-col font-sans transition-colors duration-200 ${
-        isDark
-          ? 'dark bg-[#0B1120] text-[#F8FAFC]'
-          : 'bg-[#F4F6FB] text-[#0F172A]'
-      }`}
-    >
+    <MotionConfig reducedMotion="user">
+    <div className="min-h-screen flex flex-col font-sans transition-colors duration-200 bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       {/* Top Header */}
       <Header
         settings={settings}
@@ -1190,7 +1186,8 @@ export default function App() {
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 px-3.5 pt-4 pb-24 sm:p-6 lg:p-8 lg:pb-12 max-w-5xl">
+        <main className="flex-1 min-w-0 px-3.5 pt-4 pb-32 sm:p-6 sm:pb-28 lg:p-8 lg:pb-24 max-w-5xl">
+          <PageTransition pageKey={activeView}>
           {activeView === 'home' && (
             <HomeView
               sessions={sessions}
@@ -1361,6 +1358,7 @@ export default function App() {
               onRefresh={handleRefreshData}
             />
           )}
+          </PageTransition>
         </main>
       </div>
 
@@ -1510,5 +1508,6 @@ export default function App() {
         }}
       />
     </div>
+    </MotionConfig>
   );
 }

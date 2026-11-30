@@ -170,8 +170,25 @@ export interface ProactiveAdvice {
   created_at: number;
 }
 
+export type AccentThemeId = 'royal-blue' | 'emerald' | 'amber' | 'crimson';
+
+export type AvatarId =
+  | 'scholar-boy'
+  | 'scholar-girl'
+  | 'smart-owl'
+  | 'glasses-fox'
+  | 'cozy-cat'
+  | 'happy-panda'
+  | 'cool-rabbit'
+  | 'calm-bear';
+
+export type SeasonPreference = 'auto' | 'spring' | 'summer' | 'autumn' | 'winter';
+
 export interface AppSettings {
   theme: 'light' | 'dark' | 'system';
+  accentTheme?: AccentThemeId;
+  avatarId?: AvatarId;
+  seasonPreference?: SeasonPreference;
   examDate: string; // YYYY-MM-DD
   examTitle: string;
   dailyGoalMinutes: number;

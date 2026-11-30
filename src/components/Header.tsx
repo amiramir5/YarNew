@@ -15,6 +15,8 @@ import { playSound } from '../lib/audio';
 import { AppSettings, ViewId } from '../types';
 import { getCoupleSettings } from '../lib/coupleSync';
 import { useAuth } from '../hooks/useAuth';
+import { YarLogo } from './common/YarLogo';
+import { Avatar } from './common/Avatar';
 
 interface HeaderProps {
   settings: AppSettings;
@@ -39,61 +41,48 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const today = studyDayKey();
   const dateFormatted = formatPersianDate(today, 'weekday');
-  const isDark = settings.theme === 'dark';
+  const isDark =
+    settings.theme === 'dark' ||
+    (settings.theme === 'system' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches);
   const couple = getCoupleSettings();
   const { name: authName, email: authEmail } = useAuth();
   const displayName = authName || couple.myName;
   const displayEmail = authEmail || couple.myEmail;
 
   return (
-    <header className="sticky top-0 z-40 w-full editorial-glass border-b border-[var(--border-hairline)] pt-safe transition-colors">
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
+    <header className="sticky top-0 z-40 w-full bg-[var(--bg-surface)]/92 backdrop-blur-md border-b border-[var(--border-hairline)] pt-safe transition-colors">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand & Date */}
-        <button
-          type="button"
-          onClick={() => onNavigate('home')}
-          className="flex items-center gap-2.5 text-right focus:outline-none group cursor-pointer min-w-0"
-        >
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-[13px] bg-[#2557D6] dark:bg-[#4B7BF5] flex items-center justify-center text-white shadow-xs group-hover:scale-[1.03] transition-transform shrink-0">
-            <svg
-              viewBox="0 0 24 24"
-              className="w-[18px] h-[18px] text-white stroke-[2.2] fill-none stroke-current"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M2 6c3-1.5 6-1 10 1v13c-4-2-7-2-10-1V6z" />
-              <path d="M22 6c-3-1.5-6-1-10 1v13c4-2 7-2 10-1V6z" />
-              <circle cx="12" cy="4" r="1.4" className="fill-amber-300 stroke-amber-300" />
-            </svg>
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="font-black text-[15px] sm:text-base tracking-tight text-[#141619] dark:text-[#F3F4F6]">
-                کنکوریار
-              </span>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#2557D6]/10 text-[#2557D6] dark:bg-[#5B8AF5]/15 dark:text-[#93B4FF]">
-                ۲.۰
-              </span>
-            </div>
-            <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] truncate">
-              {dateFormatted}
-            </p>
-          </div>
-        </button>
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('home')}
+            className="flex items-center gap-2.5 text-right focus:outline-none group cursor-pointer min-w-0"
+            aria-label="بازگشت به خانه"
+          >
+            <YarLogo showTagline />
+          </button>
+          <span className="hidden md:inline-block h-5 w-px bg-[var(--border-hairline)]" />
+          <p className="hidden md:block text-xs text-[var(--ink-secondary)] font-medium truncate">
+            {dateFormatted}
+          </p>
+        </div>
 
         {/* Desktop Quick Pills */}
-        <div className="hidden lg:flex items-center gap-1.5 text-xs">
+        <div className="hidden lg:flex items-center gap-2 text-xs">
           <button
             type="button"
             onClick={() => onNavigate('couple')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl whitespace-nowrap transition-all cursor-pointer border ${
               activeView === 'couple'
-                ? 'bg-[#2557D6]/10 dark:bg-[#5B8AF5]/15 border-[#2557D6]/30 text-[#2557D6] dark:text-[#93B4FF] font-extrabold'
-                : 'bg-white/70 dark:bg-[#191B1F] border-[var(--border-hairline)] text-[#4B515A] dark:text-[#B4BAC4] hover:border-[var(--border-strong)] font-semibold'
+                ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--accent-ink)] font-bold'
+                : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] font-semibold'
             }`}
           >
-            <Users className="w-3.5 h-3.5 text-[#0F9D68] dark:text-[#22C58B]" />
-            <span>فضای اشتراکی</span>
+            <Users className="w-3.5 h-3.5 text-[var(--success)]" />
+            <span>مطالعه اشتراکی</span>
           </button>
 
           <button
@@ -101,11 +90,11 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => onNavigate('ai')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all cursor-pointer border ${
               activeView === 'ai'
-                ? 'bg-[#2557D6]/10 dark:bg-[#5B8AF5]/15 border-[#2557D6]/30 text-[#2557D6] dark:text-[#93B4FF] font-extrabold'
-                : 'bg-white/70 dark:bg-[#191B1F] border-[var(--border-hairline)] text-[#4B515A] dark:text-[#B4BAC4] hover:border-[var(--border-strong)] font-semibold'
+                ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--accent-ink)] font-bold'
+                : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] font-semibold'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#2557D6] dark:text-[#5B8AF5]" />
+            <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
             <span>مشاور هوشمند</span>
           </button>
         </div>
@@ -115,9 +104,9 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Streak indicator */}
           <div
             title={`تداوم مطالعه: ${streak} روز پیوسته`}
-            className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-amber-500/10 dark:bg-amber-400/12 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] font-extrabold tabular-nums"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning)]/20 text-[var(--warning)] text-[11px] font-bold tabular-nums"
           >
-            <Flame className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0" />
+            <Flame className="w-3.5 h-3.5 fill-current shrink-0" />
             <span>{faNum(streak)} روز</span>
           </div>
 
@@ -127,12 +116,15 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenAuth}
               title={`حساب کاربری: ${displayName} (${displayEmail})`}
-              className="flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-xs font-bold transition-colors cursor-pointer text-[#141619] dark:text-[#F3F4F6] min-h-[36px]"
+              className="flex items-center gap-2 p-1 sm:px-2 sm:py-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] text-xs font-bold transition-colors cursor-pointer text-[var(--ink-primary)] min-h-[36px]"
             >
-              <div className="w-6 h-6 rounded-lg bg-[#2557D6] dark:bg-[#4B7BF5] text-white flex items-center justify-center text-[10px] font-black shrink-0">
-                {displayName.slice(0, 1)}
-              </div>
-              <span className="hidden lg:inline text-[11px] font-bold max-w-[84px] truncate">
+              <Avatar
+                name={displayName}
+                avatarId={settings.avatarId}
+                size="sm"
+                className="w-7 h-7 rounded-lg"
+              />
+              <span className="hidden lg:inline text-[11px] font-bold max-w-[88px] truncate">
                 {displayName}
               </span>
             </button>
@@ -146,13 +138,13 @@ export const Header: React.FC<HeaderProps> = ({
               playSound('click', !settings.soundEnabled);
             }}
             title={settings.soundEnabled ? 'صدا فعال است' : 'صدا غیرفعال است'}
-            className="w-9 h-9 rounded-xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-center justify-center text-[#4B515A] dark:text-[#B4BAC4] cursor-pointer transition-colors"
+            className="w-9 h-9 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] flex items-center justify-center text-[var(--ink-secondary)] cursor-pointer transition-colors"
             aria-label="تغییر وضعیت صدا"
           >
             {settings.soundEnabled ? (
-              <Volume2 className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
+              <Volume2 className="w-4 h-4 text-[var(--accent-ink)]" />
             ) : (
-              <VolumeX className="w-4 h-4 text-[#767C86] dark:text-[#8E95A2]" />
+              <VolumeX className="w-4 h-4 text-[var(--ink-muted)]" />
             )}
           </button>
 
@@ -167,15 +159,15 @@ export const Header: React.FC<HeaderProps> = ({
                 ? 'پوسته فعلی: تاریک (کلیک برای خودکار/سیستم)'
                 : 'پوسته فعلی: خودکار بر اساس سیستم (کلیک برای روشن)'
             }
-            className="h-9 px-2.5 rounded-xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-center gap-1.5 cursor-pointer text-[#141619] dark:text-[#F3F4F6] transition-colors"
+            className="h-9 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] flex items-center gap-1.5 cursor-pointer text-[var(--ink-primary)] transition-colors"
             aria-label="تغییر پوسته روشنایی"
           >
             {settings.theme === 'system' ? (
-              <Monitor className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
+              <Monitor className="w-4 h-4 text-[var(--accent-ink)]" />
             ) : isDark ? (
-              <Moon className="w-4 h-4 text-amber-400" />
+              <Moon className="w-4 h-4 text-[var(--warning)]" />
             ) : (
-              <Sun className="w-4 h-4 text-amber-500" />
+              <Sun className="w-4 h-4 text-[var(--warning)]" />
             )}
             <span className="text-[11px] font-bold hidden sm:inline">
               {settings.theme === 'system' ? 'سیستم' : isDark ? 'تاریک' : 'روشن'}
@@ -186,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] border border-[var(--border-hairline)] text-[#767C86] dark:text-[#8E95A2] hover:text-[#141619] dark:hover:text-white text-xs font-mono transition-colors cursor-pointer"
+            className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] text-xs font-mono transition-colors cursor-pointer"
             title="جستجوی سریع و ناوبری (Ctrl+K)"
           >
             <span className="text-[11px] font-medium">Ctrl+K</span>

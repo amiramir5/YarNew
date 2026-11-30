@@ -16,13 +16,13 @@ import {
   fmtHM,
   fmtPercent,
   formatPersianDate,
-  getWeekDays,
   studyDayKey,
 } from '../../lib/jalali';
 import { SUBJECT_CHAPTERS, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
 import { uid } from '../../lib/storage';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { Subject3DIcon } from '../common/Subject3DIcon';
+import { PersianCalendar } from '../planner/PersianCalendar';
 import emptyPlannerImg from '../../assets/illustrations/empty-planner.jpg';
 
 interface PlanViewProps {
@@ -53,12 +53,24 @@ export const PlanView: React.FC<PlanViewProps> = ({
   onAiSuggestPlan,
 }) => {
   const today = studyDayKey();
-  const weekDays = getWeekDays(today);
+  const [selectedDay, setSelectedDay] = useState<string>(today);
+
+  const dayStatusMap = React.useMemo(() => {
+    const map: Record<string, { total: number; completed: number }> = {};
+    for (const p of plans) {
+      if (p.deleted_at) continue;
+      map[p.day] = {
+        total: p.items.length,
+        completed: p.items.filter((i) => i.done).length,
+      };
+    }
+    return map;
+  }, [plans]);
 
   const todayPlan =
-    plans.find((p) => !p.deleted_at && p.day === today) || {
+    plans.find((p) => !p.deleted_at && p.day === selectedDay) || {
       id: uid(),
-      day: today,
+      day: selectedDay,
       wake_time: '06:00',
       items: [],
       created_at: Date.now(),
@@ -109,7 +121,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       updated_at: now,
       deleted_at: null,
       device_id: 'client',
-      day: today,
+      day: selectedDay,
       subject: progSubject,
       chapter: progChapter || 'مبحث عمومی',
       note: progNote.trim(),
@@ -127,14 +139,14 @@ export const PlanView: React.FC<PlanViewProps> = ({
       updated_at: now,
       deleted_at: null,
       device_id: 'client',
-      day: today,
+      day: selectedDay,
       text: newNoteText.trim(),
       ts: now,
     });
     setNewNoteText('');
   };
 
-  const todaySessions = sessions.filter((s) => !s.deleted_at && s.day === today);
+  const todaySessions = sessions.filter((s) => !s.deleted_at && s.day === selectedDay);
   const totalMinutes = Math.round(todaySessions.reduce((sum, s) => sum + s.seconds, 0) / 60);
   const totalCorrect = todaySessions.reduce((sum, s) => sum + s.correct, 0);
   const totalWrong = todaySessions.reduce((sum, s) => sum + s.wrong, 0);
@@ -142,56 +154,41 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const totalTests = totalCorrect + totalWrong + totalBlank;
   const masteryPercent = calcKonkoorPercent(totalCorrect, totalWrong, totalBlank);
 
-  const todayProgressList = progressList.filter((p) => !p.deleted_at && p.day === today);
-  const todayNotesList = notes.filter((n) => !n.deleted_at && n.day === today);
+  const todayProgressList = progressList.filter((p) => !p.deleted_at && p.day === selectedDay);
+  const todayNotesList = notes.filter((n) => !n.deleted_at && n.day === selectedDay);
 
   return (
     <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
       {/* Compact Header */}
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-base sm:text-xl font-black text-[#141619] dark:text-[#F3F4F6]">
+          <h1 className="text-base sm:text-xl font-black text-[var(--ink-primary)]">
             برنامه روزانه
           </h1>
-          <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">
-            {formatPersianDate(today, 'weekday')}
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            {formatPersianDate(selectedDay, 'weekday')}
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => onOpenTimeWheelModal(todayPlan.wake_time || '06:00')}
-          className="h-8 px-3 rounded-xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] text-[11px] font-bold text-[#141619] dark:text-[#F3F4F6] flex items-center gap-1.5 cursor-pointer shrink-0"
+          className="h-9 px-3 rounded-xl yar-surface text-[11px] font-bold text-[var(--ink-primary)] flex items-center gap-1.5 cursor-pointer shrink-0"
         >
-          <Clock className="w-3.5 h-3.5 text-[#2557D6] dark:text-[#5B8AF5]" />
+          <Clock className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
           <span>بیدارباش: {faNum(todayPlan.wake_time || '۰۶:۰۰')}</span>
         </button>
       </div>
 
-      {/* Compact 7-Day Pill Selector (Matching Reference Screen 3) */}
-      <div className="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-        {weekDays.map((wd) => {
-          const isToday = wd.iso === today;
-          const hasStudy = sessions.some((s) => !s.deleted_at && s.day === wd.iso);
-          return (
-            <div
-              key={wd.iso}
-              className={`flex-1 min-w-[46px] py-2 px-1.5 rounded-full text-center flex flex-col items-center gap-0.5 transition-all ${
-                isToday
-                  ? 'bg-[#2563EB] dark:bg-[#3B82F6] text-white font-black shadow-sm'
-                  : 'bg-white dark:bg-[#131C31] border border-[var(--border-hairline)] text-[#475569] dark:text-[#94A3B8]'
-              }`}
-            >
-              <span className="text-[10px] truncate max-w-full">{wd.weekdayName}</span>
-              <span className="font-mono text-[11px] font-bold tabular-nums">{faNum(wd.dayNum)}</span>
-              {hasStudy && !isToday && <span className="w-1 h-1 rounded-full bg-[#10B981]" />}
-            </div>
-          );
-        })}
-      </div>
+      {/* AI Studio Jalali Desk Calendar */}
+      <PersianCalendar
+        selectedDate={selectedDay}
+        onSelectDate={setSelectedDay}
+        dayStatusMap={dayStatusMap}
+      />
 
       {/* Mobile Compact Segmented Tabs */}
-      <div className="lg:hidden p-1 rounded-xl bg-[#F0EFEA] dark:bg-[#191B1F] border border-[var(--border-hairline)] grid grid-cols-3 gap-1 text-[11px] font-bold">
+      <div className="lg:hidden p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] grid grid-cols-3 gap-1 text-[11px] font-bold">
         {[
           { id: 'tasks' as const, label: `اهداف (${faNum(totalCount)})` },
           { id: 'progress' as const, label: `فصول (${faNum(todayProgressList.length)})` },
@@ -203,8 +200,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
             onClick={() => setMobileTab(t.id)}
             className={`py-2 rounded-lg transition-all cursor-pointer truncate px-1 ${
               mobileTab === t.id
-                ? 'bg-white dark:bg-[#252830] text-[#141619] dark:text-[#F3F4F6] shadow-xs'
-                : 'text-[#767C86] dark:text-[#8E95A2]'
+                ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                : 'text-[var(--ink-muted)]'
             }`}
           >
             {t.label}
@@ -218,19 +215,19 @@ export const PlanView: React.FC<PlanViewProps> = ({
         <div className={`lg:col-span-6 editorial-card p-3.5 sm:p-4 space-y-3 ${mobileTab !== 'tasks' ? 'hidden lg:block' : ''}`}>
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
-              <CalendarCheck className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
-              <h2 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+              <CalendarCheck className="w-4 h-4 text-[var(--accent-ink)]" />
+              <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
                 چک‌لیست اهداف امروز
               </h2>
             </div>
-            <span className="text-[11px] font-mono font-bold text-[#2557D6] dark:text-[#5B8AF5] tabular-nums">
+            <span className="text-[11px] font-mono font-bold text-[var(--accent-ink)] tabular-nums">
               {faNum(completedCount)}/{faNum(totalCount)} ({fmtPercent(progressFraction)})
             </span>
           </div>
 
-          <div className="w-full h-1.5 rounded-full bg-[#F0EFEA] dark:bg-[#202328] overflow-hidden">
+          <div className="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
             <div
-              className="h-full bg-[#2557D6] dark:bg-[#4B7BF5] rounded-full transition-all duration-300"
+              className="h-full bg-[var(--accent)] rounded-full transition-all duration-300"
               style={{ width: `${progressFraction}%` }}
             />
           </div>
@@ -244,10 +241,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   className="w-16 h-16 rounded-xl object-cover border border-[var(--border-hairline)] shrink-0 dark:brightness-95"
                 />
                 <div>
-                  <p className="text-xs font-bold text-[#141619] dark:text-[#F3F4F6]">
+                  <p className="text-xs font-bold text-[var(--ink-primary)]">
                     برنامه امروز خالی است
                   </p>
-                  <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] mt-0.5">
+                  <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
                     اولین هدف را اضافه کن یا از AI پیشنهاد بگیر.
                   </p>
                 </div>
@@ -258,8 +255,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   key={item.id || idx}
                   className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
                     item.done
-                      ? 'bg-[#F7F7F5] dark:bg-[#202328]/60 border-[var(--border-hairline)] opacity-60'
-                      : 'bg-white dark:bg-[#202328] border-[var(--border-hairline)]'
+                      ? 'bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]/60 border-[var(--border-hairline)] opacity-60'
+                      : 'bg-white dark:bg-[var(--bg-subtle)] border-[var(--border-hairline)]'
                   }`}
                 >
                   <button
@@ -274,7 +271,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                     )}
                     <span
                       className={`text-xs truncate ${
-                        item.done ? 'line-through text-[#767C86]' : 'text-[#141619] dark:text-[#F3F4F6] font-semibold'
+                        item.done ? 'line-through text-[#767C86]' : 'text-[var(--ink-primary)] font-semibold'
                       }`}
                     >
                       {item.text}
@@ -292,7 +289,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               value={newTaskText}
               onChange={(e) => setNewTaskText(e.target.value)}
               placeholder="هدف جدید… مثلاً: ۵۰ تست نوسان"
-              className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-xs text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-[#2557D6]"
+              className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
             />
             <button
               type="submit"
@@ -306,7 +303,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
           <button
             type="button"
             onClick={onAiSuggestPlan}
-            className="w-full h-9 rounded-xl neu-btn-secondary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer text-[#2557D6] dark:text-[#5B8AF5]"
+            className="w-full h-9 rounded-xl neu-btn-secondary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer text-[var(--accent-ink)]"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>پیشنهاد برنامه هوشمند با AI</span>
@@ -317,8 +314,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
         <div className={`lg:col-span-6 editorial-card p-3.5 sm:p-4 space-y-3 ${mobileTab !== 'progress' ? 'hidden lg:block' : ''}`}>
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
-              <h2 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+              <BookOpen className="w-4 h-4 text-[var(--accent-ink)]" />
+              <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
                 ثبت پیشرفت فصول
               </h2>
             </div>
@@ -332,7 +329,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   setProgSubject(e.target.value);
                   setProgChapter('');
                 }}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-bold"
+                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold"
               >
                 <optgroup label="دروس اختصاصی">
                   {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -345,7 +342,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               <select
                 value={progChapter}
                 onChange={(e) => setProgChapter(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6]"
+                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
               >
                 <option value="">— انتخاب فصل —</option>
                 {(SUBJECT_CHAPTERS[progSubject] || []).map((ch, idx) => (
@@ -360,7 +357,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                 value={progNote}
                 onChange={(e) => setProgNote(e.target.value)}
                 placeholder="توضیح کوتاه پیشرفت…"
-                className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6]"
+                className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
               />
               <button
                 type="submit"
@@ -383,7 +380,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                     <div className="flex items-center gap-2 min-w-0">
                       <Subject3DIcon subject={subj} size="xs" />
                       <div className="min-w-0">
-                        <span className="font-bold text-xs text-[#141619] dark:text-[#F3F4F6] block truncate">
+                        <span className="font-bold text-xs text-[var(--ink-primary)] block truncate">
                           {subj.name} — {p.chapter}
                         </span>
                         {p.note && <p className="text-[10.5px] text-[#767C86] truncate">{p.note}</p>}
@@ -402,8 +399,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
       <div className={`grid grid-cols-1 lg:grid-cols-2 gap-4 ${mobileTab !== 'notes' ? 'hidden lg:grid' : ''}`}>
         <div className="editorial-card p-3.5 sm:p-4 space-y-3">
           <div className="flex items-center gap-2 pb-2 border-b border-[var(--border-hairline)]">
-            <StickyNote className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
-            <h3 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+            <StickyNote className="w-4 h-4 text-[var(--accent-ink)]" />
+            <h3 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
               یادداشت‌های سریع
             </h3>
           </div>
@@ -414,7 +411,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               value={newNoteText}
               onChange={(e) => setNewNoteText(e.target.value)}
               placeholder="نکته یا تذکر…"
-              className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-xs"
+              className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-xs"
             />
             <button type="submit" className="w-9 h-9 rounded-xl neu-btn-primary flex items-center justify-center shrink-0 cursor-pointer">
               <Plus className="w-4 h-4" />
@@ -427,7 +424,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
             ) : (
               todayNotesList.map((note) => (
                 <div key={note.id} className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between gap-2">
-                  <span className="text-xs text-[#141619] dark:text-[#F3F4F6]">{note.text}</span>
+                  <span className="text-xs text-[var(--ink-primary)]">{note.text}</span>
                   <AnimatedDeleteButton onDelete={() => onDeleteNote(note.id)} size="sm" title="حذف" />
                 </div>
               ))
@@ -436,7 +433,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
 
         <div className="editorial-card p-3.5 sm:p-4 space-y-2.5">
-          <h3 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6] pb-2 border-b border-[var(--border-hairline)]">
+          <h3 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)] pb-2 border-b border-[var(--border-hairline)]">
             خلاصه عملکرد امروز
           </h3>
           <div className="grid grid-cols-2 gap-2 text-xs">
@@ -454,7 +451,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
             </div>
             <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">
               <span className="text-[#767C86]">درصد</span>
-              <span className="font-mono font-black text-[#2557D6] tabular-nums">
+              <span className="font-mono font-black text-[var(--accent-ink)] tabular-nums">
                 {totalTests > 0 ? fmtPercent(masteryPercent) : '—'}
               </span>
             </div>

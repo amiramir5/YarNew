@@ -139,16 +139,16 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
     <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
-          <h1 className="text-base sm:text-xl font-black text-[#141619] dark:text-[#F3F4F6]">
+          <h1 className="text-base sm:text-xl font-black text-[var(--ink-primary)]">
             آزمون‌ها و نتایج
           </h1>
-          <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">
+          <p className="text-[11px] text-[var(--ink-muted)]">
             ثبت کارنامه با نمره منفی و آزمون‌ساز هوشمند
           </p>
         </div>
 
         {/* Compact Segmented Tabs */}
-        <div className="p-1 rounded-xl bg-[#F0EFEA] dark:bg-[#191B1F] border border-[var(--border-hairline)] grid grid-cols-3 gap-1 text-[11px] font-bold">
+        <div className="p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] grid grid-cols-3 gap-1 text-[11px] font-bold">
           {[
             { id: 'list' as const, label: `سوابق (${faNum(sortedExams.length)})` },
             { id: 'add' as const, label: 'ثبت کارنامه' },
@@ -160,8 +160,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               onClick={() => setActiveTab(t.id)}
               className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer truncate ${
                 activeTab === t.id
-                  ? 'bg-white dark:bg-[#252830] text-[#141619] dark:text-[#F3F4F6] shadow-xs'
-                  : 'text-[#767C86] dark:text-[#8E95A2]'
+                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                  : 'text-[var(--ink-muted)]'
               }`}
             >
               {t.label}
@@ -196,7 +196,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                       <div className="flex items-center gap-2 min-w-0">
                         <Subject3DIcon subject={subj} size="xs" />
                         <div className="min-w-0">
-                          <span className="font-bold text-xs text-[#141619] dark:text-[#F3F4F6] block truncate">
+                          <span className="font-bold text-xs text-[var(--ink-primary)] block truncate">
                             {subj.name}
                           </span>
                           <span className="text-[10.5px] text-[#767C86] block">
@@ -219,7 +219,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                     </div>
 
                     <div className="flex items-center justify-between text-[10.5px] font-bold pt-1.5 border-t border-[var(--border-hairline)] tabular-nums">
-                      <span className="text-[#2557D6] dark:text-[#5B8AF5]">درست: {faNum(exam.correct)}</span>
+                      <span className="text-[var(--accent-ink)]">درست: {faNum(exam.correct)}</span>
                       <span className="text-rose-600 dark:text-rose-400">غلط: {faNum(exam.wrong)}</span>
                       <span className="text-[#767C86]">نزده: {faNum(exam.blank)}</span>
                     </div>
@@ -235,8 +235,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
       {activeTab === 'add' && (
         <div className="editorial-card p-4 sm:p-5 max-w-xl space-y-3.5">
           <div className="flex items-center gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
-            <FileCheck2 className="w-4 h-4 text-[#2557D6]" />
-            <h2 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+            <FileCheck2 className="w-4 h-4 text-[var(--accent-ink)]" />
+            <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
               ثبت کارنامه آزمون
             </h2>
           </div>
@@ -246,7 +246,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               <select
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-bold"
+                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-bold"
               >
                 <optgroup label="دروس اختصاصی">
                   {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -262,14 +262,14 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 value={duration}
                 onChange={(e) => setDuration(e.target.value)}
                 placeholder="مدت (دقیقه)"
-                className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-mono text-center font-bold"
+                className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-mono text-center font-bold"
                 dir="ltr"
               />
             </div>
 
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="p-2 rounded-xl border border-[#2557D6]/25 bg-[#2557D6]/6">
-                <span className="block text-[10px] font-bold text-[#2557D6] mb-0.5">درست</span>
+              <div className="p-2 rounded-xl border border-[#2557D6]/25 bg-[var(--accent)]/6">
+                <span className="block text-[10px] font-bold text-[var(--accent-ink)] mb-0.5">درست</span>
                 <input type="number" min="0" value={correct} onChange={(e) => setCorrect(e.target.value)} className="w-full bg-transparent font-mono font-black text-base text-center focus:outline-none" dir="ltr" />
               </div>
               <div className="p-2 rounded-xl border border-rose-500/25 bg-rose-500/6">
@@ -284,7 +284,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
 
             <div className="p-3 rounded-xl editorial-card-subtle flex items-center justify-between">
               <span className="text-[11px] font-bold">درصد ({faNum(previewTotal)} سوال):</span>
-              <span className="text-lg font-black font-mono text-[#2557D6] tabular-nums">
+              <span className="text-lg font-black font-mono text-[var(--accent-ink)] tabular-nums">
                 {previewTotal > 0 ? fmtPercent(previewPercent) : '—'}
               </span>
             </div>
@@ -294,7 +294,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="توضیحات آزمون (اختیاری)"
-              className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328]"
+              className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
             />
 
             <button
@@ -313,18 +313,18 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
       {activeTab === 'ai' && (
         <div className="editorial-card p-4 sm:p-5 max-w-xl space-y-3.5">
           <div className="flex items-center gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
-            <Sparkles className="w-4 h-4 text-[#2557D6]" />
-            <h2 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+            <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
+            <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
               آزمون‌ساز هوشمند
             </h2>
           </div>
 
-          <div className="flex rounded-xl bg-[#F0EFEA] dark:bg-[#202328] p-1 text-[11px] font-bold gap-1">
+          <div className="flex rounded-xl bg-[var(--bg-subtle)] p-1 text-[11px] font-bold gap-1">
             <button
               type="button"
               onClick={() => setAiSourceMode('textbook')}
               className={`flex-1 py-1.5 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
-                aiSourceMode === 'textbook' ? 'bg-white dark:bg-[#191B1F] shadow-xs' : 'text-[#767C86]'
+                aiSourceMode === 'textbook' ? 'bg-[var(--bg-surface)] shadow-xs' : 'text-[#767C86]'
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
@@ -334,7 +334,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               type="button"
               onClick={() => setAiSourceMode('custom_source')}
               className={`flex-1 py-1.5 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
-                aiSourceMode === 'custom_source' ? 'bg-white dark:bg-[#191B1F] shadow-xs' : 'text-[#767C86]'
+                aiSourceMode === 'custom_source' ? 'bg-[var(--bg-surface)] shadow-xs' : 'text-[#767C86]'
               }`}
             >
               <Upload className="w-3.5 h-3.5" />
@@ -350,7 +350,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                   setAiSubject(e.target.value);
                   setAiChapter('');
                 }}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-bold"
+                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-bold"
               >
                 <optgroup label="دروس اختصاصی">
                   {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -363,7 +363,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               <select
                 value={aiLevel}
                 onChange={(e) => setAiLevel(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-bold"
+                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-bold"
               >
                 <option value="آسان">آسان</option>
                 <option value="متوسط">متوسط</option>
@@ -376,7 +376,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 <select
                   value={aiChapter}
                   onChange={(e) => setAiChapter(e.target.value)}
-                  className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328]"
+                  className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
                 >
                   <option value="">— انتخاب فصل —</option>
                   {(SUBJECT_CHAPTERS[aiSubject] || []).map((ch, idx) => (
@@ -388,22 +388,22 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                   value={aiTopic}
                   onChange={(e) => setAiTopic(e.target.value)}
                   placeholder="مبحث ویژه (اختیاری)"
-                  className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328]"
+                  className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
                 />
               </>
             ) : (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-[#767C86]">متن یا فایل منبع</span>
-                  <label className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2557D6] cursor-pointer">
+                  <label className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--accent-ink)] cursor-pointer">
                     <Upload className="w-3 h-3" />
                     <span>آپلود PDF / متن</span>
                     <input type="file" accept=".pdf,.txt,.md" onChange={handleFileUpload} className="hidden" />
                   </label>
                 </div>
-                {isExtractingPdf && <p className="text-[11px] text-[#2557D6]">در حال استخراج متن PDF…</p>}
+                {isExtractingPdf && <p className="text-[11px] text-[var(--accent-ink)]">در حال استخراج متن PDF…</p>}
                 {sourceFileName && !isExtractingPdf && (
-                  <div className="text-[11px] text-[#2557D6] flex items-center gap-1">
+                  <div className="text-[11px] text-[var(--accent-ink)] flex items-center gap-1">
                     <FileText className="w-3 h-3" />
                     <span className="truncate">{sourceFileName}</span>
                   </div>
@@ -413,7 +413,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                   value={sourceText}
                   onChange={(e) => setSourceText(e.target.value)}
                   placeholder="متن جزوه یا کتاب را اینجا قرار دهید…"
-                  className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-xs"
+                  className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-xs"
                 />
               </div>
             )}
@@ -426,7 +426,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 max="15"
                 value={aiCount}
                 onChange={(e) => setAiCount(Number(e.target.value) || 5)}
-                className="w-24 h-9 px-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-mono text-center font-bold"
+                className="w-24 h-9 px-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-mono text-center font-bold"
                 dir="ltr"
               />
             </div>

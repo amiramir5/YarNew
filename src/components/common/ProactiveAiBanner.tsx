@@ -251,11 +251,11 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
       <div className="flex justify-end">
         <button
           onClick={handleReopen}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-white dark:bg-[#0c1c33] border border-blue-200 dark:border-blue-900 shadow-xs hover:shadow-md text-xs font-bold text-blue-700 dark:text-blue-300 transition-all cursor-pointer group"
-          title="باز کردن پیام پوفی"
+          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl yar-surface border border-[var(--border-strong)] text-xs font-bold text-[var(--accent-ink)] transition-all cursor-pointer"
+          title="باز کردن پیام مشاور هوشمند"
         >
-          <PoofyMascot mood="idle" size="xs" />
-          <span>مشاوره پوفی</span>
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>پیشنهاد هوشمند</span>
         </button>
       </div>
     );
@@ -263,57 +263,35 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
 
   const primaryAlert = alerts[0];
 
-  const poofyMood: PoofyMood = useMemo(() => {
-    if (!primaryAlert) return 'happy';
-    const t = primaryAlert.title || '';
-    if (t.includes('تک‌درسی') || t.includes('نامتوازن') || t.includes('عقب‌افتادگی') || t.includes('پایه')) return 'worried';
-    if (t.includes('لایتنر') || t.includes('مرور')) return 'curious';
-    return 'talking';
-  }, [primaryAlert]);
-
   return (
     <>
-      <div className="rounded-3xl border border-blue-200 dark:border-blue-900/60 bg-gradient-to-r from-blue-50/95 via-indigo-50/80 to-blue-50/95 dark:from-[#0d1f38] dark:via-[#0c1a2f] dark:to-[#0d1f38] p-4.5 shadow-sm space-y-3.5 transition-all animate-in fade-in duration-200 text-right">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center sm:items-start gap-3.5">
-            {/* The Living Poofy Mascot Character */}
-            <div
-              className="shrink-0 flex flex-col items-center cursor-pointer group transition-transform hover:scale-105"
-              onClick={() => onNavigate?.('ai')}
-              title="مشاور هوشمند پوفی - برای گفت‌وگو کلیک کنید"
-            >
-              <PoofyMascot mood={poofyMood} size="lg" />
-              <span className="text-[10px] font-black text-blue-600 dark:text-blue-400 mt-1 px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80">
-                پوفی
-              </span>
+      <div className="rounded-2xl yar-surface border-[var(--border-strong)] p-4 space-y-3 transition-all text-right">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center shrink-0 mt-0.5">
+              <Sparkles className="w-4 h-4" />
             </div>
-
-            {/* Conversational Comic Balloon from Poofy */}
-            <div className="flex-1 relative p-3.5 rounded-2xl bg-white dark:bg-[#0f2442] border border-blue-100 dark:border-blue-900/50 shadow-xs">
-              <div className="flex items-center gap-2 flex-wrap mb-1">
-                <span className="text-xs font-black text-blue-950 dark:text-blue-100 flex items-center gap-1.5">
-                  <span>پیام اختصاصی پوفی</span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/80 text-blue-900 dark:text-blue-200">
-                    همراه هوشمند کنکور
-                  </span>
+            <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-extrabold text-[var(--ink-primary)]">
+                  پیشنهاد هوشمند مطالعه
                 </span>
                 {primaryAlert && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--warning-soft)] text-[var(--warning)]">
                     {primaryAlert.title}
                   </span>
                 )}
               </div>
-
-              <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed font-medium">
+              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
                 {primaryAlert?.message ||
-                  `سلام قهرمان! تا ${settings.examTitle || 'کنکور'} فقط ${faNum(daysToExam)} روز فرصت داریم. من اینجام تا به تعادل درس‌ها، خواب منظم و مرور به موقع کمکت کنم!`}
+                  `تا ${settings.examTitle || 'کنکور'} ${faNum(daysToExam)} روز فرصت داریم. تعادل دروس و مرور لایتنر را حفظ کن.`}
               </p>
             </div>
           </div>
 
           <button
             onClick={handleDismiss}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-white dark:hover:bg-slate-800 cursor-pointer shrink-0"
+            className="p-1.5 rounded-xl text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] cursor-pointer shrink-0"
             title="بستن موقت"
           >
             <X className="w-4 h-4" />
@@ -321,29 +299,28 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
         </div>
 
         {/* Action Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-blue-200/50 dark:border-blue-900/40 text-xs">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-hairline)] text-xs">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={handleGenerateSchedule}
-              className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
             >
               <CalendarCheck className="w-3.5 h-3.5" />
-              <span>پیشنهاد جدول برنامه روزانه متوازن</span>
+              <span>پیشنهاد برنامه متوازن</span>
             </button>
 
             {primaryAlert?.actionLabel && primaryAlert.onAction && (
               <button
                 onClick={primaryAlert.onAction}
-                className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-bold hover:bg-blue-50 transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] font-bold hover:bg-[var(--accent-soft-hover)] transition-colors cursor-pointer"
               >
                 {primaryAlert.actionLabel}
               </button>
             )}
           </div>
 
-          <span className="text-[11px] text-[#767C86] dark:text-[#8E95A2] font-medium">
-            مطالعه امروز: <b>{faNum(todayMinutes)} دقیقه</b> / هدف:{' '}
-            <b>{faNum(settings.dailyGoalMinutes)} دقیقه</b>
+          <span className="text-[11px] text-[var(--ink-muted)] font-medium tabular-nums">
+            امروز: <b>{faNum(todayMinutes)} د</b> / هدف: <b>{faNum(settings.dailyGoalMinutes)} د</b>
           </span>
         </div>
       </div>

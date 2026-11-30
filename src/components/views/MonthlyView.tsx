@@ -8,6 +8,11 @@ import {
 } from 'lucide-react';
 import { Exam, Session } from '../../types';
 import {
+  AnimatedAreaTrendChart,
+  AnimatedStudyBarChart,
+} from '../charts/AnimatedCharts';
+import { StaggerGroup, StaggerItem } from '../motion/MotionPrimitives';
+import {
   daysInJMonth,
   faNum,
   fmtHM,
@@ -84,27 +89,42 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
     'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
   ];
 
+  const dailyBarData = dailyMinutes.map((mins, idx) => ({
+    label: faNum(idx + 1),
+    hours: Math.round((mins / 60) * 10) / 10,
+  }));
+
+  const weeklyTrendData = [0, 1, 2, 3].map((w) => {
+    const start = w * 7;
+    const end = w === 3 ? totalDaysInMonth : (w + 1) * 7;
+    const sumMins = dailyMinutes.slice(start, end).reduce((a, b) => a + b, 0);
+    return {
+      label: `هفته ${faNum(w + 1)}`,
+      value: Math.round((sumMins / 60) * 10) / 10,
+    };
+  });
+
   return (
-    <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+    <StaggerGroup className="space-y-4 sm:space-y-5">
+      <StaggerItem className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <span className="inline-block text-[11px] font-bold text-[#2557D6] dark:text-[#5B8AF5] mb-0.5">
+          <span className="inline-block text-[11px] font-bold text-[var(--accent-ink)] mb-0.5">
             نمای کلان
           </span>
-          <h1 className="text-xl sm:text-2xl font-black text-[#141619] dark:text-[#F3F4F6]">
+          <h1 className="text-xl sm:text-2xl font-black text-[var(--ink-primary)]">
             گزارش ماهانه و تداوم
           </h1>
-          <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-0.5">
+          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
             بررسی ماه‌به‌ماه ساعات مطالعه، تست‌ها و میانگین آزمون‌ها
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <label className="text-xs font-bold text-[#767C86] dark:text-[#8E95A2]">ماه:</label>
+          <label className="text-xs font-bold text-[var(--ink-muted)]">ماه:</label>
           <select
             value={selectedMonthKey}
             onChange={(e) => setSelectedMonthKey(e.target.value)}
-            className="h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-[#191B1F] text-xs font-bold text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-[#2557D6]"
+            className="h-9 rounded-xl yar-input px-3 text-xs font-bold"
           >
             {availableMonthKeys.map((mk) => {
               const [y, m] = mk.split('-').map(Number);
@@ -116,100 +136,100 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
             })}
           </select>
         </div>
-      </div>
+      </StaggerItem>
 
       {/* 4 KPI Tiles */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="editorial-card p-3.5 sm:p-4">
-          <div className="flex items-center justify-between text-[#767C86] dark:text-[#8E95A2] mb-1.5">
+      <StaggerItem className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="yar-surface rounded-2xl p-3.5 sm:p-4">
+          <div className="flex items-center justify-between text-[var(--ink-muted)] mb-1.5">
             <span className="text-[11px] font-bold">مطالعه ماه</span>
-            <Clock className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
+            <Clock className="w-4 h-4 text-[var(--accent-ink)]" />
           </div>
-          <div className="text-xl sm:text-2xl font-black font-mono text-[#141619] dark:text-[#F3F4F6] tabular-nums" dir="ltr">
+          <div className="text-xl sm:text-2xl font-black font-mono text-[var(--ink-primary)] tabular-nums" dir="ltr">
             {fmtHM(monthMinutes)}
           </div>
-          <span className="text-[10.5px] text-[#767C86] dark:text-[#8E95A2] mt-1 block">
+          <span className="text-[10.5px] text-[var(--ink-muted)] mt-1 block">
             {faNum(Math.round(monthMinutes / 60))} ساعت
           </span>
         </div>
 
-        <div className="editorial-card p-3.5 sm:p-4">
-          <div className="flex items-center justify-between text-[#767C86] dark:text-[#8E95A2] mb-1.5">
+        <div className="yar-surface rounded-2xl p-3.5 sm:p-4">
+          <div className="flex items-center justify-between text-[var(--ink-muted)] mb-1.5">
             <span className="text-[11px] font-bold">تست‌های ماه</span>
-            <Target className="w-4 h-4 text-amber-500" />
+            <Target className="w-4 h-4 text-[var(--warning)]" />
           </div>
-          <div className="text-xl sm:text-2xl font-black font-mono text-[#141619] dark:text-[#F3F4F6] tabular-nums">
+          <div className="text-xl sm:text-2xl font-black font-mono text-[var(--ink-primary)] tabular-nums">
             {faNum(monthTests)}
           </div>
-          <span className="text-[10.5px] text-[#767C86] dark:text-[#8E95A2] mt-1 block">
+          <span className="text-[10.5px] text-[var(--ink-muted)] mt-1 block">
             میانگین: {faNum(activeDays > 0 ? Math.round(monthTests / activeDays) : 0)} در روز
           </span>
         </div>
 
-        <div className="editorial-card p-3.5 sm:p-4">
-          <div className="flex items-center justify-between text-[#767C86] dark:text-[#8E95A2] mb-1.5">
+        <div className="yar-surface rounded-2xl p-3.5 sm:p-4">
+          <div className="flex items-center justify-between text-[var(--ink-muted)] mb-1.5">
             <span className="text-[11px] font-bold">میانگین آزمون‌ها</span>
-            <FileCheck2 className="w-4 h-4 text-[#0F9D68] dark:text-[#22C58B]" />
+            <FileCheck2 className="w-4 h-4 text-[var(--success)]" />
           </div>
-          <div className="text-xl sm:text-2xl font-black font-mono text-[#141619] dark:text-[#F3F4F6] tabular-nums">
+          <div className="text-xl sm:text-2xl font-black font-mono text-[var(--ink-primary)] tabular-nums">
             {avgExamScore !== null ? fmtPercent(avgExamScore) : '—'}
           </div>
-          <span className="text-[10.5px] text-[#767C86] dark:text-[#8E95A2] mt-1 block">
+          <span className="text-[10.5px] text-[var(--ink-muted)] mt-1 block">
             {faNum(monthExams.length)} آزمون ثبت‌شده
           </span>
         </div>
 
-        <div className="editorial-card p-3.5 sm:p-4">
-          <div className="flex items-center justify-between text-[#767C86] dark:text-[#8E95A2] mb-1.5">
+        <div className="yar-surface rounded-2xl p-3.5 sm:p-4">
+          <div className="flex items-center justify-between text-[var(--ink-muted)] mb-1.5">
             <span className="text-[11px] font-bold">روزهای فعال</span>
-            <CalendarCheck className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
+            <CalendarCheck className="w-4 h-4 text-[var(--accent-ink)]" />
           </div>
-          <div className="text-xl sm:text-2xl font-black font-mono text-[#141619] dark:text-[#F3F4F6] tabular-nums">
+          <div className="text-xl sm:text-2xl font-black font-mono text-[var(--ink-primary)] tabular-nums">
             {faNum(activeDays)} روز
           </div>
-          <span className="text-[10.5px] text-[#767C86] dark:text-[#8E95A2] mt-1 block">
+          <span className="text-[10.5px] text-[var(--ink-muted)] mt-1 block">
             از {faNum(totalDaysInMonth)} روز ماه
           </span>
         </div>
-      </div>
+      </StaggerItem>
 
-      {/* Month Days Bar Chart */}
-      <div className="editorial-card p-4 sm:p-5 space-y-4">
-        <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-hairline)]">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
-            <h2 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
-              نمودار روز به روز مطالعه
+      {/* Weekly Trend Area Chart + Month Days Bar Chart */}
+      <StaggerItem className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-5 yar-surface rounded-3xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
+            <TrendingUp className="w-4 h-4 text-[var(--accent-ink)]" />
+            <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
+              روند هفتگی ماه
             </h2>
           </div>
-          <span className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">به دقیقه</span>
+          <AnimatedAreaTrendChart
+            data={weeklyTrendData}
+            gradientId="monthlyTrendGrad"
+            strokeColor="var(--accent)"
+            unitSuffix=" ساعت"
+            tooltipSeriesLabel="مطالعه"
+            animationKey={`month-trend-${selectedMonthKey}-${monthMinutes}`}
+          />
         </div>
 
-        <div className="flex items-end justify-between gap-1 sm:gap-1.5 h-44 pt-4 pb-1 overflow-x-auto no-scrollbar">
-          {dailyMinutes.map((mins, idx) => {
-            const dayNum = idx + 1;
-            const heightPct = Math.max(4, Math.round((mins / maxMonthDayMins) * 100));
-
-            return (
-              <div
-                key={dayNum}
-                className="flex-1 min-w-[14px] flex flex-col items-center justify-end h-full gap-1 group"
-                title={`روز ${dayNum}: ${mins} دقیقه`}
-              >
-                <div className="w-full bg-[#F0EFEA] dark:bg-[#202328] rounded-md h-full flex items-end p-0.5">
-                  <div
-                    className="w-full rounded-sm bg-[#2557D6] dark:bg-[#4B7BF5] group-hover:opacity-80 transition-opacity"
-                    style={{ height: `${heightPct}%` }}
-                  />
-                </div>
-                <span className="text-[9.5px] font-mono text-[#767C86] dark:text-[#8E95A2] tabular-nums">
-                  {faNum(dayNum)}
-                </span>
-              </div>
-            );
-          })}
+        <div className="lg:col-span-7 yar-surface rounded-3xl p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-hairline)]">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-[var(--accent-ink)]" />
+              <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
+                نمودار روز به روز مطالعه
+              </h2>
+            </div>
+            <span className="text-[11px] text-[var(--ink-muted)]">بر حسب ساعت</span>
+          </div>
+          <AnimatedStudyBarChart
+            data={dailyBarData}
+            maxBarSize={14}
+            tooltipLabel="مطالعه روزانه"
+            animationKey={`month-bars-${selectedMonthKey}-${monthMinutes}`}
+          />
         </div>
-      </div>
-    </div>
+      </StaggerItem>
+    </StaggerGroup>
   );
 };

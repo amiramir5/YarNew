@@ -1,45 +1,51 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  Calendar,
-  Clock,
-  Flame,
-  Percent,
-  Play,
-  Settings as SettingsIcon,
-  Target,
+  BarChart3,
+  BookOpen,
   BookOpenCheck,
-  CalendarCheck,
-  Sparkles,
-  Users,
-  Hourglass,
+  Bot,
+  CalendarCheck2,
+  CalendarDays,
+  CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronUp,
-  Archive,
-  History,
+  Circle,
+  ClipboardCheck,
+  FileSpreadsheet,
+  Flame,
+  Play,
   Plus,
-  ArrowLeft,
-  BarChart2,
+  Settings as SettingsIcon,
+  Trophy,
+  Users,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { AppSettings, DailyPlan, Exam, MistakeCard, Session, ViewId } from '../../types';
 import {
   calcDaysLeft,
-  calcKonkoorPercent,
-  daysInJMonth,
   faNum,
-  formatPersianDate,
+  fmtClock,
   fmtHM,
-  fmtPercent,
-  isoFromJalali,
-  jalaliMonthKey,
-  jalaliPartsFromIso,
-  parseIso,
+  formatPersianDate,
+  getWeekDays,
   studyDayKey,
 } from '../../lib/jalali';
-import { getSubject } from '../../lib/constants';
-import { Subject3DIcon } from '../common/Subject3DIcon';
-import { getStoredPartnerState, getCoupleSettings, CoupleMemberState } from '../../lib/coupleSync';
+import { getCoupleSettings, getStoredPartnerState, CoupleMemberState } from '../../lib/coupleSync';
 import { ProactiveAiBanner } from '../common/ProactiveAiBanner';
-import heroStudyImg from '../../assets/illustrations/hero-study.jpg';
+import { Card } from '../ui/Card';
+import { Button } from '../ui/Button';
+import { ProgressBar } from '../ui/ProgressBar';
+import { Avatar } from '../common/Avatar';
+import {
+  AnimatedCollapse,
+  CountUpNumber,
+  StaggerGroup,
+  StaggerItem,
+} from '../motion/MotionPrimitives';
+import { AnimatedStudyBarChart } from '../charts/AnimatedCharts';
+import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
+import konkurCapImg from '../../assets/images/konkur_cap_books_3d_cutout_v2.png';
 
 interface HomeViewProps {
   sessions: Session[];
@@ -64,538 +70,570 @@ export const HomeView: React.FC<HomeViewProps> = ({
   mistakes = [],
   plans = [],
   settings,
-  streak: propStreak,
+  streak = 0,
   liveTimerSeconds,
-  isTimerRunning,
   partnerState: propPartnerState,
   onNavigate,
   onEditExamDate,
   onOpenQuickSessionModal,
   onSavePlan = () => {},
 }) => {
-  const [showPastArchive, setShowPastArchive] = useState(false);
-  const [showAnalyticsMobile, setShowAnalyticsMobile] = useState(false);
+  const [showUpcoming, setShowUpcoming] = useState(true);
+  const [showWeekly, setShowWeekly] = useState(true);
+
   const today = studyDayKey();
   const daysLeft = calcDaysLeft(settings.examDate);
-
   const coupleConfig = getCoupleSettings();
   const partnerLive = propPartnerState || getStoredPartnerState();
-  const partnerTodayMins = Math.round(partnerLive.todaySeconds / 60);
 
-  const todaySessions = (sessions || []).filter(
-    (s) => s && !s.deleted_at && s.day === today
+  const validSessions = useMemo(
+    () => (sessions || []).filter((s) => s && !s.deleted_at),
+    [sessions]
   );
 
-  const todayStaticSeconds = todaySessions.reduce((sum, s) => sum + (s.seconds || 0), 0);
+  const todaySessions = useMemo(
+    () => validSessions.filter((s) => s.day === today),
+    [validSessions, today]
+  );
+
+  const todayStaticSeconds = useMemo(
+    () => todaySessions.reduce((sum, s) => sum + (s.seconds || 0), 0),
+    [todaySessions]
+  );
   const totalTodaySeconds = todayStaticSeconds + (liveTimerSeconds || 0);
   const currentMinutes = Math.round(totalTodaySeconds / 60);
 
-  const todayTests = todaySessions.reduce(
-    (sum, s) => sum + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
-    0
+  const todayTests = useMemo(
+    () =>
+      todaySessions.reduce(
+        (sum, s) => sum + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
+        0
+      ),
+    [todaySessions]
   );
-  const todayCorrect = todaySessions.reduce((sum, s) => sum + (s.correct || 0), 0);
-  const todayWrong = todaySessions.reduce((sum, s) => sum + (s.wrong || 0), 0);
-  const todayBlank = todaySessions.reduce((sum, s) => sum + (s.blank || 0), 0);
-  const todayPercent = todayTests > 0 ? calcKonkoorPercent(todayCorrect, todayWrong, todayBlank) : 0;
 
-  const targetMinutes = settings.dailyGoalMinutes || 600;
-  const targetTests = settings.dailyGoalTests || 100;
-  const goalPercent = Math.min(100, Math.round((currentMinutes / targetMinutes) * 100));
+  const targetMinutes = settings.dailyGoalMinutes || 360;
+  const goalPercent = Math.min(100, Math.round((currentMinutes / Math.max(1, targetMinutes)) * 100));
 
-  const uniqueDays = Array.from(
-    new Set((sessions || []).filter((s) => s && !s.deleted_at).map((s) => s.day))
-  ).sort();
-  let computedStreak = 0;
-  if (uniqueDays.length > 0) {
-    let checkDay = today;
-    if (uniqueDays.includes(checkDay)) {
-      while (uniqueDays.includes(checkDay)) {
-        computedStreak++;
-        const p = parseIso(checkDay);
-        if (!p) break;
-        const d = new Date(p[0], p[1] - 1, p[2]);
-        d.setDate(d.getDate() - 1);
-        checkDay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      }
-    }
-  }
-  const streak = propStreak !== undefined ? propStreak : computedStreak;
+  const todayPlan = useMemo(
+    () => plans.find((p) => !p.deleted_at && p.day === today),
+    [plans, today]
+  );
+  const todayPlanItems = todayPlan?.items || [];
+  const completedTasksCount = todayPlanItems.filter((it) => it.done).length;
+  const planCompletionPct =
+    todayPlanItems.length > 0
+      ? Math.round((completedTasksCount / todayPlanItems.length) * 100)
+      : 0;
 
-  const weekDays: Array<{ iso: string; weekdayName: string }> = [];
-  for (let i = 6; i >= 0; i--) {
-    const p = parseIso(today);
-    if (p) {
-      const d = new Date(p[0], p[1] - 1, p[2]);
-      d.setDate(d.getDate() - i);
-      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      weekDays.push({
-        iso,
-        weekdayName: formatPersianDate(iso, 'weekday').split(' ')[0],
-      });
-    }
-  }
+  const dueMistakesCount = useMemo(
+    () => mistakes.filter((m) => !m.deleted_at && m.next_review <= today).length,
+    [mistakes, today]
+  );
 
-  const byDayMinutes: Record<string, number> = {};
-  (sessions || [])
-    .filter((s) => s && !s.deleted_at)
-    .forEach((s) => {
-      byDayMinutes[s.day] = (byDayMinutes[s.day] || 0) + Math.round((s.seconds || 0) / 60);
+  const validExamsCount = useMemo(
+    () => exams.filter((e) => !e.deleted_at).length,
+    [exams]
+  );
+
+  // Last 7 days bar chart data ordered Saturday (شنبه) -> Friday (جمعه)
+  const weeklyChartData = useMemo(() => {
+    const weekDays = getWeekDays(today);
+    return weekDays.map((wd) => {
+      const mins = validSessions
+        .filter((s) => s.day === wd.iso)
+        .reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
+      return {
+        label: wd.weekdayName,
+        hours: Math.round((mins / 60) * 10) / 10,
+      };
     });
-  byDayMinutes[today] = (byDayMinutes[today] || 0) + Math.round((liveTimerSeconds || 0) / 60);
-  const maxWeekMinutes = Math.max(targetMinutes, ...weekDays.map((w) => byDayMinutes[w.iso] || 0));
+  }, [validSessions, today]);
 
-  const todayJp = jalaliPartsFromIso(today) || [1405, 1, 1];
-  const [curJy, curJm] = todayJp;
-  const curMonthDays = Math.max(28, Math.min(31, daysInJMonth(curJy, curJm) || 30));
-  const firstDayOfMonthIso = isoFromJalali(curJy, curJm, 1);
-  const firstDayP = parseIso(firstDayOfMonthIso);
-  const firstDayDt = firstDayP ? new Date(firstDayP[0], firstDayP[1] - 1, firstDayP[2]) : new Date();
-  const firstDayJsDay = Number.isFinite(firstDayDt.getDay()) ? firstDayDt.getDay() : 0;
-  const startOffset = Math.max(0, Math.min(6, (firstDayJsDay + 1) % 7));
+  // Keep animationKey stable across live timer ticks so bars never replay/loop
+  const weeklyChartKey = useMemo(
+    () => `dash-${validSessions.length}-${todayStaticSeconds}`,
+    [validSessions.length, todayStaticSeconds]
+  );
 
-  const monthDayMap: Record<string, number> = {};
-  (sessions || [])
-    .filter((s) => s && !s.deleted_at && jalaliMonthKey(s.day) === `${curJy}-${String(curJm).padStart(2, '0')}`)
-    .forEach((s) => {
-      monthDayMap[s.day] = (monthDayMap[s.day] || 0) + Math.round((s.seconds || 0) / 60);
+  const handleTogglePlanItem = (idx: number) => {
+    if (!todayPlan) return;
+    const nextItems = todayPlan.items.map((it, i) =>
+      i === idx ? { ...it, done: !it.done } : it
+    );
+    onSavePlan({
+      ...todayPlan,
+      items: nextItems,
+      updated_at: Date.now(),
     });
-  if (jalaliMonthKey(today) === `${curJy}-${String(curJm).padStart(2, '0')}`) {
-    monthDayMap[today] = (monthDayMap[today] || 0) + Math.round((liveTimerSeconds || 0) / 60);
-  }
-
-  const getHeatLevel = (mins: number) => {
-    if (!mins || mins <= 0) return 0;
-    if (mins < 240) return 1;
-    if (mins < 420) return 2;
-    if (mins < 540) return 3;
-    if (mins <= 720) return 4;
-    return 5;
   };
 
-  const heatBgClasses = [
-    'bg-[#F0EFEA] dark:bg-[#202328] text-[#767C86] dark:text-[#6B7280]',
-    'bg-[#DBEAFE] dark:bg-[#1E2E4D] text-[#1E40AF] dark:text-[#93C5FD]',
-    'bg-[#93C5FD] dark:bg-[#254480] text-[#1E3A8A] dark:text-[#DBEAFE]',
-    'bg-[#3B82F6] dark:bg-[#3563D8] text-white',
-    'bg-[#2557D6] dark:bg-[#4B7BF5] text-white font-bold',
-    'bg-[#16338A] dark:bg-[#7BA4FF] text-white dark:text-[#111214] font-black',
+  const quickLinks: Array<{
+    id: ViewId;
+    label: string;
+    sub: string;
+    icon: React.FC<{ className?: string }>;
+    accent: string;
+  }> = [
+    {
+      id: 'plan',
+      label: 'برنامه روزانه',
+      sub: `${toPersianDigits(completedTasksCount)} از ${toPersianDigits(todayPlanItems.length)}`,
+      icon: CalendarDays,
+      accent: 'text-[var(--accent-ink)] bg-[var(--accent-soft)]',
+    },
+    {
+      id: 'mistakes',
+      label: 'دفترچه اشتباهات',
+      sub: `${toPersianDigits(dueMistakesCount)} آماده مرور`,
+      icon: BookOpenCheck,
+      accent:
+        'text-[var(--accent-ink)] bg-[color-mix(in_srgb,var(--accent-gradient-end)_15%,var(--bg-surface))] border border-[var(--accent)]/15',
+    },
+    {
+      id: 'exams',
+      label: 'آزمون‌ها و نتایج',
+      sub: `${toPersianDigits(validExamsCount)} کارنامه`,
+      icon: ClipboardCheck,
+      accent: 'text-[var(--accent-ink)] bg-[var(--accent-soft)]',
+    },
+    {
+      id: 'sim',
+      label: 'شبیه‌ساز آزمون',
+      sub: 'آزمون زمان‌دار',
+      icon: FileSpreadsheet,
+      accent:
+        'text-[var(--accent-ink)] bg-[color-mix(in_srgb,var(--accent-gradient-end)_15%,var(--bg-surface))] border border-[var(--accent)]/15',
+    },
+    {
+      id: 'stats',
+      label: 'آمار هفتگی',
+      sub: `${toPersianDigits(streak)} روز پیوسته`,
+      icon: BarChart3,
+      accent: 'text-[var(--accent-ink)] bg-[var(--accent-soft)]',
+    },
+    {
+      id: 'ai',
+      label: 'دستیار هوشمند',
+      sub: 'تحلیل و مشاوره',
+      icon: Bot,
+      accent:
+        'text-[var(--accent-ink)] bg-[color-mix(in_srgb,var(--accent-gradient-end)_15%,var(--bg-surface))] border border-[var(--accent)]/15',
+    },
   ];
 
-  const pastSessions = [...(sessions || [])]
-    .filter((s) => s && !s.deleted_at && s.day !== today)
-    .sort((a, b) => b.created_at - a.created_at);
+  const todayFormatted = formatPersianDate(today, 'weekday');
+  const examDateFormatted = formatPersianDate(settings.examDate, 'long');
+  const sharedTodaySeconds = totalTodaySeconds + (partnerLive.todaySeconds || 0);
 
   return (
-    <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
-      {/* 1. Soft Periwinkle-Indigo Hero Countdown Card */}
-      <section className="hero-periwinkle rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex items-center gap-2 text-[11px] text-[#475569] dark:text-[#94A3B8]">
-            <span className="font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-              سلام، {coupleConfig.myName}!
-            </span>
-            <span>·</span>
-            <span className="truncate">{formatPersianDate(today, 'weekday')}</span>
-          </div>
-
-          <div className="flex items-baseline gap-2 flex-wrap">
-            <span className="font-black text-2xl sm:text-3xl tracking-tight font-mono leading-none text-[#2563EB] dark:text-[#60A5FA] tabular-nums">
-              {faNum(daysLeft)}
-            </span>
-            <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] dark:text-[#F8FAFC]">
-              روز تا {settings.examTitle}
-            </span>
-            <button
-              type="button"
-              onClick={onEditExamDate}
-              className="text-[10.5px] font-bold text-[#64748B] hover:text-[#2563EB] dark:hover:text-[#60A5FA] inline-flex items-center gap-0.5 cursor-pointer"
-              title="تغییر تاریخ کنکور"
-            >
-              <SettingsIcon className="w-3 h-3" />
-              <span>تغییر</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-[#2563EB]/15 bg-white/80 dark:bg-[#131C31]/80 shrink-0 shadow-xs">
-          <img
-            src={heroStudyImg}
-            alt="میز مطالعه کنکوریار"
-            className="w-full h-full object-cover dark:brightness-95"
-          />
-        </div>
-      </section>
-
-      {/* 2. Compact Today Progress + 3-in-1 KPI Row + Primary CTA (Above the Fold!) */}
-      <section className="editorial-card p-3.5 sm:p-4 space-y-3">
-        {/* Progress Header */}
-        <div className="flex items-center justify-between text-xs">
-          <div className="flex items-center gap-1.5 font-extrabold text-[#141619] dark:text-[#F3F4F6]">
-            <Target className="w-3.5 h-3.5 text-[#2557D6] dark:text-[#5B8AF5]" />
-            <span>پیشرفت هدف امروز</span>
-          </div>
-          <span className="font-mono font-black text-[#2557D6] dark:text-[#5B8AF5] tabular-nums">
-            {fmtPercent(goalPercent)}
-          </span>
-        </div>
-
-        <div className="w-full h-2 rounded-full bg-[#F0EFEA] dark:bg-[#202328] overflow-hidden">
-          <div
-            className="h-full rounded-full transition-all duration-500 bg-[#2557D6] dark:bg-[#4B7BF5]"
-            style={{ width: `${goalPercent}%` }}
-          />
-        </div>
-
-        {/* 3 Compact KPIs side-by-side */}
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="p-2.5 rounded-xl editorial-card-subtle">
-            <span className="text-[10px] font-bold text-[#767C86] dark:text-[#8E95A2] block">
-              مطالعه امروز
-            </span>
-            <span className="text-sm sm:text-base font-black font-mono text-[#141619] dark:text-[#F3F4F6] tabular-nums block mt-0.5" dir="ltr">
-              {fmtHM(currentMinutes)}
-            </span>
-            <span className="text-[9.5px] text-[#767C86] dark:text-[#8E95A2] block">
-              از {fmtHM(targetMinutes)}
-            </span>
-          </div>
-
-          <div className="p-2.5 rounded-xl editorial-card-subtle">
-            <span className="text-[10px] font-bold text-[#767C86] dark:text-[#8E95A2] block">
-              تست امروز
-            </span>
-            <span className="text-sm sm:text-base font-black font-mono text-[#141619] dark:text-[#F3F4F6] tabular-nums block mt-0.5">
-              {faNum(todayTests)}
-            </span>
-            <span className="text-[9.5px] text-[#767C86] dark:text-[#8E95A2] block">
-              از {faNum(targetTests)}
-            </span>
-          </div>
-
-          <div className="p-2.5 rounded-xl editorial-card-subtle">
-            <span className="text-[10px] font-bold text-[#767C86] dark:text-[#8E95A2] block">
-              {todayTests > 0 ? 'تسلط امروز' : 'تداوم'}
-            </span>
-            <span className="text-sm sm:text-base font-black font-mono text-[#0F9D68] dark:text-[#22C58B] tabular-nums block mt-0.5">
-              {todayTests > 0 ? fmtPercent(todayPercent) : `${faNum(streak)} روز`}
-            </span>
-            <span className="text-[9.5px] text-[#767C86] dark:text-[#8E95A2] block flex items-center justify-center gap-0.5">
-              {todayTests > 0 ? <Percent className="w-2.5 h-2.5" /> : <Flame className="w-2.5 h-2.5 text-amber-500" />}
-              <span>{todayTests > 0 ? 'با منفی' : 'پیوسته'}</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Primary CTA + Quick Log */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate('timer')}
-            className="flex-1 h-10 rounded-xl neu-btn-primary text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Play className="w-3.5 h-3.5 fill-current" />
-            <span>{isTimerRunning ? 'ادامه پارت فعال' : 'شروع مطالعه'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenQuickSessionModal}
-            className="h-10 px-3 rounded-xl neu-btn-secondary text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#2557D6] dark:text-[#5B8AF5]" />
-            <span>ثبت دستی</span>
-          </button>
-        </div>
-      </section>
-
-      {/* 3. Compact Shared Study Live Strip */}
-      <button
-        type="button"
-        onClick={() => onNavigate('couple')}
-        className="w-full editorial-card px-3.5 py-2.5 flex items-center justify-between gap-2 text-right hover:border-[#2557D6]/30 transition-colors cursor-pointer"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#0F9D68]/12 dark:bg-[#22C58B]/15 text-[#0F9D68] dark:text-[#22C58B] flex items-center justify-center shrink-0">
-            <Users className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-extrabold text-[#141619] dark:text-[#F3F4F6] truncate">
-                {coupleConfig.partnerName}
-              </span>
-              <span
-                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  partnerLive.isStudying ? 'bg-[#0F9D68] animate-pulse' : 'bg-[#767C86]'
-                }`}
+    <StaggerGroup className="space-y-4 lg:space-y-5 pb-3 md:pb-2">
+      {/* Main Responsive Grid: Single compact flow on mobile, 12-col split on desktop */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
+        {/* Primary Column (8 cols on lg) */}
+        <div className="lg:col-span-8 space-y-4">
+          {/* Top Hero Row: Countdown + Today's Progress side-by-side on sm+ */}
+          <StaggerItem className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 scroll-mt-20">
+            {/* Konkur Countdown Card */}
+            <div className="relative overflow-hidden rounded-2xl bg-[linear-gradient(to_left,var(--accent-soft),color-mix(in_srgb,var(--accent-soft)_72%,var(--bg-surface)))] dark:bg-[linear-gradient(to_left,color-mix(in_srgb,var(--accent)_18%,var(--bg-surface)),color-mix(in_srgb,var(--accent)_26%,var(--bg-subtle)))] border border-[color-mix(in_srgb,var(--accent)_24%,var(--border-hairline))] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_6px_20px_-8px_var(--accent-shadow)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_24px_-8px_rgba(0,0,0,0.5)] p-4 flex items-center justify-between gap-3">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 yar-dot-texture opacity-70 [mask-image:linear-gradient(to_left,rgba(0,0,0,0.85),rgba(0,0,0,0.18))]"
               />
-              <span className="text-[10.5px] text-[#767C86] dark:text-[#8E95A2] truncate">
-                {partnerLive.isStudying
-                  ? partnerLive.subjectName
-                  : 'آماده پارت'}
-              </span>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-10 -left-8 w-36 h-36 rounded-full bg-white/45 dark:bg-[var(--accent)]/15 blur-2xl"
+              />
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 220 120"
+                fill="none"
+                className="pointer-events-none absolute inset-0 w-full h-full opacity-40 dark:opacity-25"
+                preserveAspectRatio="none"
+              >
+                <circle
+                  cx="36"
+                  cy="96"
+                  r="72"
+                  stroke="#FFFFFF"
+                  strokeOpacity="0.65"
+                  strokeWidth="1"
+                />
+                <circle
+                  cx="36"
+                  cy="96"
+                  r="104"
+                  stroke="var(--accent)"
+                  strokeOpacity="0.28"
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
+                />
+              </svg>
+
+              <div className="space-y-1.5 relative z-10 min-w-0">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/75 dark:bg-[color-mix(in_srgb,var(--bg-surface)_82%,transparent)] border border-[var(--accent)]/18 text-[11px] font-bold text-[var(--ink-primary)] tabular-nums shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-w-full">
+                  <CalendarDays className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+                  <span className="truncate">{todayFormatted}</span>
+                </div>
+                <div className="text-xs font-semibold text-[var(--ink-secondary)]">
+                  تا {settings.examTitle}
+                </div>
+                <div className="flex items-baseline gap-1">
+                  <CountUpNumber
+                    value={daysLeft}
+                    tabular={false}
+                    className="text-3xl sm:text-[32px] font-extrabold tracking-[-0.04em] text-[var(--ink-primary)] leading-none"
+                  />
+                  <span className="text-sm font-bold text-[var(--accent-ink)]">روز</span>
+                </div>
+                <div className="flex items-center gap-2 text-[11px] text-[var(--ink-muted)]">
+                  <span>{examDateFormatted}</span>
+                  <button
+                    type="button"
+                    onClick={onEditExamDate}
+                    className="inline-flex items-center gap-0.5 font-bold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                    title="تغییر تاریخ کنکور"
+                  >
+                    <SettingsIcon className="w-3 h-3" />
+                    <span>تغییر</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 3D Graduation Cap & Stacked Books Cutout */}
+              <div className="relative z-10 w-[86px] h-[78px] sm:w-[92px] sm:h-[84px] shrink-0 flex items-center justify-center">
+                <img
+                  src={konkurCapImg}
+                  alt="نماد سه‌بعدی کنکور"
+                  className="w-full h-full object-contain drop-shadow-[0_10px_14px_rgba(15,20,42,0.22)] dark:drop-shadow-[0_10px_16px_rgba(0,0,0,0.5)] select-none"
+                />
+              </div>
             </div>
-          </div>
-        </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="font-mono text-xs font-black text-[#0F9D68] dark:text-[#22C58B] tabular-nums" dir="ltr">
-            {fmtHM(partnerTodayMins)}
-          </span>
-          <ArrowLeft className="w-3.5 h-3.5 text-[#767C86]" />
-        </div>
-      </button>
+            {/* Today's Progress Card */}
+            <Card padding="sm" className="flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-[var(--ink-primary)]">
+                    پیشرفت امروز
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-muted)] mt-0.5 tabular-nums">
+                    {formatStudyDuration(currentMinutes)} از {formatStudyDuration(targetMinutes, true)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 text-left">
+                  <Flame className="w-4 h-4 text-[var(--warning)]" />
+                  <span className="text-xl font-extrabold text-[var(--ink-primary)] tabular-nums">
+                    <CountUpNumber value={goalPercent} />٪
+                  </span>
+                </div>
+              </div>
 
-      {/* 4. Compact 3x2 (Mobile) / 6x1 (Desktop) Quick Access Grid */}
-      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-        {[
-          { id: 'plan' as ViewId, label: 'برنامه', icon: CalendarCheck },
-          { id: 'mistakes' as ViewId, label: 'لایتنر', icon: BookOpenCheck },
-          { id: 'exams' as ViewId, label: 'آزمون‌ها', icon: Target },
-          { id: 'sim' as ViewId, label: 'شبیه‌ساز', icon: Hourglass },
-          { id: 'ai' as ViewId, label: 'مشاور AI', icon: Sparkles },
-          { id: 'stats' as ViewId, label: 'آمار هفته', icon: BarChart2 },
-        ].map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onNavigate(item.id)}
-              className="editorial-card px-3 py-2.5 flex items-center sm:flex-col justify-center gap-1.5 shrink-0 hover:border-[#2557D6]/35 cursor-pointer min-h-[42px]"
+              <div className="space-y-2">
+                <ProgressBar value={goalPercent} height="md" />
+                <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] tabular-nums">
+                  <span>{toPersianDigits(todayTests)} تست ثبت‌شده</span>
+                  <span>پیوستگی: {toPersianDigits(streak)} روز</span>
+                </div>
+              </div>
+            </Card>
+          </StaggerItem>
+
+          {/* 3 Compact Stat Tiles */}
+          <StaggerItem className="grid grid-cols-3 gap-2.5 sm:gap-3">
+            <Card padding="sm" className="text-center flex flex-col items-center justify-center gap-1.5 py-3">
+              <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div className="text-sm sm:text-base font-extrabold text-[var(--ink-primary)] tabular-nums leading-none">
+                <CountUpNumber
+                  value={currentMinutes}
+                  formatter={(m) => formatStudyDuration(m, true)}
+                />
+              </div>
+              <div className="text-[11px] text-[var(--ink-muted)]">مطالعه امروز</div>
+            </Card>
+
+            <Card padding="sm" className="text-center flex flex-col items-center justify-center gap-1.5 py-3">
+              <div className="w-9 h-9 rounded-xl bg-[color-mix(in_srgb,var(--accent-gradient-end)_15%,var(--bg-surface))] text-[var(--accent-ink)] border border-[var(--accent)]/15 flex items-center justify-center">
+                <CalendarCheck2 className="w-4 h-4" />
+              </div>
+              <div className="text-sm sm:text-base font-extrabold text-[var(--ink-primary)] tabular-nums leading-none">
+                <CountUpNumber value={planCompletionPct} />٪
+              </div>
+              <div className="text-[11px] text-[var(--ink-muted)]">تکمیل برنامه</div>
+            </Card>
+
+            <Card padding="sm" className="text-center flex flex-col items-center justify-center gap-1.5 py-3">
+              <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] border border-[var(--accent)]/18 flex items-center justify-center">
+                <Trophy className="w-4 h-4" />
+              </div>
+              <div className="text-sm sm:text-base font-extrabold text-[var(--ink-primary)] tabular-nums leading-none">
+                <CountUpNumber value={todayTests} /> تست
+              </div>
+              <div className="text-[11px] text-[var(--ink-muted)]">تست امروز</div>
+            </Card>
+          </StaggerItem>
+
+          {/* Primary Study CTA + Quick Manual Session Link */}
+          <StaggerItem className="pt-0.5 pb-2 space-y-2">
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              onClick={() => onNavigate('timer')}
+              className="h-12 text-[15px]"
             >
-              <Icon className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" strokeWidth={2} />
-              <span className="text-[11px] font-bold text-[#141619] dark:text-[#F3F4F6] whitespace-nowrap">
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Proactive AI Counselor Banner */}
-      {settings.ai.proactiveEnabled !== false && (
-        <ProactiveAiBanner
-          sessions={sessions}
-          exams={exams}
-          mistakes={mistakes}
-          plans={plans}
-          settings={settings}
-          onSavePlan={onSavePlan}
-          onNavigate={onNavigate}
-        />
-      )}
-
-      {/* 5. Today's Sessions (Compact List) */}
-      <section className="editorial-card p-3.5 sm:p-4 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
-            <h2 className="text-xs sm:text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
-              پارت‌های امروز
-            </h2>
-            {todaySessions.length > 0 && (
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#2557D6]/10 text-[#2557D6] dark:bg-[#5B8AF5]/15 dark:text-[#93B4FF] tabular-nums">
-                {faNum(todaySessions.length)}
-              </span>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onOpenQuickSessionModal}
-            className="text-[11px] font-bold text-[#2557D6] dark:text-[#5B8AF5] cursor-pointer"
-          >
-            + ثبت پارت
-          </button>
-        </div>
-
-        {todaySessions.length === 0 ? (
-          <p className="text-center py-3 text-[11.5px] text-[#767C86] dark:text-[#8E95A2] editorial-card-subtle">
-            هنوز پارتی برای امروز ثبت نشده است.
-          </p>
-        ) : (
-          <div className="divide-y divide-[var(--border-hairline)]">
-            {todaySessions.map((s) => {
-              const subj = getSubject(s.subject);
-              const mins = Math.round(s.seconds / 60);
-              return (
-                <div key={s.id} className="py-2 flex items-center justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Subject3DIcon subject={subj} size="xs" />
-                    <div className="min-w-0">
-                      <span className="font-bold text-xs text-[#141619] dark:text-[#F3F4F6] block truncate">
-                        {subj.name} {s.chapter ? `— ${s.chapter}` : ''}
-                      </span>
-                      <span className="text-[10.5px] text-[#767C86] dark:text-[#8E95A2] block truncate">
-                        {s.type}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="text-left shrink-0">
-                    <span className="font-mono text-xs font-black text-[#141619] dark:text-[#F3F4F6] block tabular-nums" dir="ltr">
-                      {fmtHM(mins)}
-                    </span>
-                    {(s.correct > 0 || s.wrong > 0) && (
-                      <span className="text-[10px] text-[#2557D6] dark:text-[#5B8AF5] font-mono block tabular-nums">
-                        +{faNum(s.correct)} / -{faNum(s.wrong)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      {/* 6. Secondary Analytics (Collapsible on Mobile, Always Open on Desktop) */}
-      <div className="lg:hidden">
-        <button
-          type="button"
-          onClick={() => setShowAnalyticsMobile((v) => !v)}
-          className="w-full editorial-card px-3.5 py-2.5 flex items-center justify-between text-xs font-bold text-[#141619] dark:text-[#F3F4F6] cursor-pointer"
-        >
-          <span className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#2557D6] dark:text-[#5B8AF5]" />
-            <span>نمودار ۷ روزه و نقشه حرارتی ماه</span>
-          </span>
-          {showAnalyticsMobile ? <ChevronUp className="w-4 h-4 text-[#767C86]" /> : <ChevronDown className="w-4 h-4 text-[#767C86]" />}
-        </button>
-      </div>
-
-      <div className={`${showAnalyticsMobile ? 'grid' : 'hidden lg:grid'} grid-cols-1 lg:grid-cols-2 gap-3.5`}>
-        {/* 7-Day Compact Chart */}
-        <div className="editorial-card p-3.5 sm:p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold text-[#141619] dark:text-[#F3F4F6]">
-              روند ۷ روز اخیر (دقیقه)
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1.5 h-28 pt-2 pb-0.5 w-full overflow-hidden">
-            {weekDays.map((wd) => {
-              const mins = byDayMinutes[wd.iso] || 0;
-              const heightPct = Math.max(6, Math.round((mins / maxWeekMinutes) * 100));
-              const isToday = wd.iso === today;
-
-              return (
-                <div key={wd.iso} className="flex flex-col items-center justify-end h-full gap-1 min-w-0">
-                  <span className="text-[9.5px] font-mono text-[#767C86] dark:text-[#8E95A2] tabular-nums truncate">
-                    {faNum(mins)}
-                  </span>
-                  <div className="w-full max-w-6 bg-[#F0EFEA] dark:bg-[#202328] rounded-md h-full flex items-end p-0.5">
-                    <div
-                      className={`w-full rounded-sm transition-all ${
-                        isToday ? 'bg-[#2557D6] dark:bg-[#4B7BF5]' : 'bg-[#CBD5E1] dark:bg-[#333842]'
-                      }`}
-                      style={{ height: `${heightPct}%` }}
-                    />
-                  </div>
-                  <span className={`text-[9.5px] font-bold truncate max-w-full ${isToday ? 'text-[#2557D6]' : 'text-[#767C86]'}`}>
-                    {wd.weekdayName}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Jalali Month Heatmap */}
-        <div className="editorial-card p-3.5 sm:p-4 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-extrabold text-[#141619] dark:text-[#F3F4F6]">
-              نقشه حرارتی ماه
-            </h3>
-            <span className="text-[11px] font-bold text-[#2557D6] dark:text-[#5B8AF5]">
-              {formatPersianDate(today, 'month-year')}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1 text-center text-[9.5px] font-bold text-[#767C86]">
-            <span>ش</span><span>ی</span><span>د</span><span>س</span><span>چ</span><span>پ</span><span>ج</span>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1">
-            {Array.from({ length: startOffset }, (_, i) => (
-              <div key={`empty-${i}`} className="aspect-square" />
-            ))}
-            {Array.from({ length: curMonthDays }, (_, i) => {
-              const dayNum = i + 1;
-              const cellIso = isoFromJalali(curJy, curJm, dayNum);
-              const mins = monthDayMap[cellIso] || 0;
-              const level = getHeatLevel(mins);
-              const isToday = cellIso === today;
-
-              return (
-                <div
-                  key={cellIso}
-                  title={`${dayNum} ${formatPersianDate(cellIso, 'month-year')} — ${mins} دقیقه`}
-                  className={`aspect-square rounded-md flex items-center justify-center text-[9.5px] font-mono ${
-                    heatBgClasses[level]
-                  } ${isToday ? 'ring-1.5 ring-[#2557D6] dark:ring-[#5B8AF5]' : ''}`}
-                >
-                  {faNum(dayNum)}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* 7. Collapsible Past Archive */}
-      {pastSessions.length > 0 && (
-        <div className="editorial-card px-3.5 py-2.5">
-          <button
-            type="button"
-            onClick={() => setShowPastArchive(!showPastArchive)}
-            className="w-full flex items-center justify-between gap-2 text-right cursor-pointer"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <Archive className="w-4 h-4 text-[#767C86] shrink-0" />
-              <span className="text-xs font-extrabold text-[#141619] dark:text-[#F3F4F6]">
-                آرشیو روزهای گذشته ({faNum(pastSessions.length)})
-              </span>
+              <Play className="w-4 h-4 fill-current" />
+              <span>شروع مطالعه در اتاق تمرکز</span>
+            </Button>
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={onOpenQuickSessionModal}
+                className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--ink-muted)] hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>ثبت دستی مطالعه گذشته</span>
+              </button>
             </div>
-            {showPastArchive ? <ChevronUp className="w-4 h-4 text-[#767C86]" /> : <ChevronDown className="w-4 h-4 text-[#767C86]" />}
-          </button>
+          </StaggerItem>
 
-          {showPastArchive && (
-            <div className="mt-3 pt-2.5 border-t border-[var(--border-hairline)] space-y-2 animate-in fade-in duration-150">
-              <div className="divide-y divide-[var(--border-hairline)] max-h-60 overflow-y-auto">
-                {pastSessions.slice(0, 20).map((s) => {
-                  const subj = getSubject(s.subject);
-                  const mins = Math.round(s.seconds / 60);
-                  return (
-                    <div key={s.id} className="py-2 flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Subject3DIcon subject={subj} size="xs" />
-                        <div className="min-w-0">
-                          <div className="font-bold text-[#141619] dark:text-[#F3F4F6] truncate text-xs">
-                            {subj.name} {s.chapter ? `— ${s.chapter}` : ''}
-                          </div>
-                          <div className="text-[10px] text-[#767C86] truncate">
-                            {formatPersianDate(s.day, 'short')} · {s.type}
+          {/* Collapsible Upcoming Tasks Today */}
+          <StaggerItem className="scroll-mt-20">
+            <Card padding="none" className="overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowUpcoming((v) => !v)}
+                className="w-full px-4 py-3.5 flex items-center justify-between text-right cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-[var(--ink-primary)]">
+                    برنامه امروز
+                  </span>
+                  <span className="text-xs text-[var(--ink-muted)] tabular-nums">
+                    · {toPersianDigits(completedTasksCount)} از {toPersianDigits(todayPlanItems.length)} انجام‌شده
+                  </span>
+                </div>
+                {showUpcoming ? (
+                  <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />
+                )}
+              </button>
+
+              <AnimatedCollapse open={showUpcoming}>
+                <div className="px-4 pb-4 space-y-2 border-t border-[var(--border-hairline)] pt-3">
+                  {todayPlanItems.length > 0 ? (
+                    todayPlanItems.slice(0, 4).map((task, idx) => (
+                      <div
+                        key={task.id || idx}
+                        className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--accent)]/35 hover:bg-[var(--accent-soft)]/35 transition-colors"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <motion.button
+                            type="button"
+                            whileTap={{ scale: 0.88 }}
+                            onClick={() => handleTogglePlanItem(idx)}
+                            className="w-7 h-7 flex items-center justify-center shrink-0 cursor-pointer"
+                            aria-label={task.done ? 'لغو تکمیل' : 'علامت تکمیل'}
+                          >
+                            {task.done ? (
+                              <CheckCircle2 className="w-5 h-5 text-[var(--accent-ink)]" />
+                            ) : (
+                              <Circle className="w-5 h-5 text-[var(--ink-muted)]" />
+                            )}
+                          </motion.button>
+                          <div className="min-w-0">
+                            <div
+                              className={`text-[13px] font-semibold leading-snug break-words transition-colors ${
+                                task.done
+                                  ? 'line-through text-[var(--ink-muted)]'
+                                  : 'text-[var(--ink-primary)]'
+                              }`}
+                            >
+                              {task.text}
+                            </div>
                           </div>
                         </div>
                       </div>
-                      <span className="font-mono text-xs font-bold tabular-nums shrink-0" dir="ltr">
-                        {fmtHM(mins)}
-                      </span>
+                    ))
+                  ) : (
+                    <div className="py-3 text-center text-xs text-[var(--ink-muted)]">
+                      هنوز هدفی برای برنامه امروز ثبت نشده است.
                     </div>
+                  )}
+
+                  <div className="pt-1 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('plan')}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                    >
+                      <span>مشاهده برنامه کامل</span>
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </AnimatedCollapse>
+            </Card>
+          </StaggerItem>
+
+          {/* Collapsible Weekly Study Mini Chart */}
+          <StaggerItem className="scroll-mt-20">
+            <Card padding="none" className="overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowWeekly((v) => !v)}
+                className="w-full px-4 py-3.5 flex items-center justify-between text-right cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-[var(--ink-primary)]">
+                    عملکرد ۷ روز اخیر
+                  </span>
+                  <span className="text-xs text-[var(--ink-muted)]">· ساعات مطالعه</span>
+                </div>
+                {showWeekly ? (
+                  <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />
+                )}
+              </button>
+
+              <AnimatedCollapse open={showWeekly}>
+                <div className="px-4 pb-4 pt-2 border-t border-[var(--border-hairline)]">
+                  <AnimatedStudyBarChart
+                    data={weeklyChartData}
+                    heightClass="h-44"
+                    showGrid={false}
+                    showYAxis={false}
+                    maxBarSize={32}
+                    tooltipLabel="مطالعه"
+                    animationKey={weeklyChartKey}
+                  />
+                </div>
+              </AnimatedCollapse>
+            </Card>
+          </StaggerItem>
+        </div>
+
+        {/* Secondary Column (4 cols on lg) */}
+        <div className="lg:col-span-4 space-y-4">
+          {/* Shared Study Status Card */}
+          <StaggerItem>
+            <Card padding="md" className="space-y-3">
+              <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-hairline)]">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-none">
+                    <Users className="w-3.5 h-3.5" />
+                  </div>
+                  <span className="text-sm font-bold text-[var(--ink-primary)]">
+                    مطالعه اشتراکی
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--success)]">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      partnerLive.online ? 'bg-[var(--success)]' : 'bg-[var(--ink-muted)]'
+                    }`}
+                  />
+                  {partnerLive.online ? 'آنلاین' : 'آفلاین'}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-[var(--accent-soft)]/50 dark:bg-[var(--bg-subtle)] border border-[var(--accent)]/18 dark:border-[var(--border-hairline)] shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-none">
+                <div className="flex -space-x-2.5 space-x-reverse shrink-0">
+                  <Avatar name={coupleConfig.myName} avatarId={settings.avatarId} size="md" className="relative z-20" />
+                  <Avatar name={coupleConfig.partnerName || 'پارتنر'} avatarId="glasses-fox" variant="partner" size="md" className="relative z-10" />
+                  <Avatar name="هم‌گروهی" avatarId="smart-owl" variant="partner" size="md" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-bold text-[var(--ink-primary)] truncate">
+                    {partnerLive.isStudying ? 'گروه مطالعه فعال' : 'اتاق مطالعه دونفره'}
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
+                    {partnerLive.isStudying
+                      ? `${coupleConfig.partnerName || 'پارتنر'} در حال تمرکز هم‌زمان`
+                      : `پارتنر: ${faNum(Math.round((partnerLive.todaySeconds || 0) / 60))} دقیقه امروز`}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-xs px-1 pt-0.5">
+                <span className="text-[var(--ink-muted)]">زمان مشترک امروز</span>
+                <span className="font-extrabold text-sm text-[var(--accent-ink)] tabular-nums" dir="ltr">
+                  {fmtClock(sharedTodaySeconds)}
+                </span>
+              </div>
+
+              <Button
+                variant="soft"
+                size="sm"
+                fullWidth
+                onClick={() => onNavigate('couple')}
+                className="border border-[var(--accent)]/20"
+              >
+                ورود به اتاق اشتراکی
+              </Button>
+            </Card>
+          </StaggerItem>
+
+          {/* Quick Access Grid */}
+          <StaggerItem>
+            <Card padding="md" className="space-y-3">
+              <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-hairline)]">
+                <h3 className="text-sm font-bold text-[var(--ink-primary)]">دسترسی سریع</h3>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('monthly')}
+                  className="text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                >
+                  گزارش ماهانه
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {quickLinks.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onNavigate(item.id)}
+                      className="flex flex-col items-start gap-2 p-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] shadow-[0_1px_2px_rgba(23,33,74,0.04)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.22)] hover:border-[var(--accent)]/40 hover:bg-[var(--accent-soft)]/35 dark:hover:bg-[var(--bg-hover)] hover:shadow-[0_4px_12px_-4px_var(--accent-shadow)] hover:-translate-y-[1px] active:translate-y-0 active:scale-[0.98] transition-[transform,background-color,border-color,box-shadow] duration-150 text-right cursor-pointer min-h-[82px]"
+                    >
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_2px_5px_-2px_rgba(23,33,74,0.14)] dark:shadow-none ${item.accent}`}>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 w-full">
+                        <div className="text-xs font-bold text-[var(--ink-primary)] truncate">
+                          {item.label}
+                        </div>
+                        <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
+                          {item.sub}
+                        </div>
+                      </div>
+                    </button>
                   );
                 })}
               </div>
-              <button
-                type="button"
-                onClick={() => onNavigate('stats')}
-                className="w-full text-center text-[11px] font-bold text-[#2557D6] dark:text-[#5B8AF5] py-1 cursor-pointer inline-flex items-center justify-center gap-1"
-              >
-                <History className="w-3.5 h-3.5" />
-                <span>تحلیل کامل در آمار</span>
-              </button>
-            </div>
-          )}
+            </Card>
+          </StaggerItem>
+
+          {/* Proactive AI Advice Banner (YarNew intelligence) */}
+          <StaggerItem>
+            <ProactiveAiBanner
+              sessions={sessions}
+              exams={exams}
+              mistakes={mistakes}
+              plans={plans}
+              settings={settings}
+              onNavigate={onNavigate}
+              onSavePlan={onSavePlan}
+            />
+          </StaggerItem>
         </div>
-      )}
-    </div>
+      </div>
+    </StaggerGroup>
   );
 };

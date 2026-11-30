@@ -1380,16 +1380,13 @@ export async function testAiConnection(
   }
 
   if (!key || !key.trim()) {
-    const baseUrl = getApiBaseUrl();
-    if (baseUrl || (typeof window !== 'undefined' && !window.location.hostname.endsWith('github.io'))) {
-      try {
-        const res = await fetch(`${baseUrl}/api/health`, { method: 'GET' });
-        if (res.ok) {
-          return { ok: true, message: 'سرویس هوش مصنوعی سرور متصل و فعال است.' };
-        }
-      } catch {}
-    }
-    return { ok: false, message: 'کلید دسترسی تنظیم نشده است. لطفاً کلید معتبر را در تنظیمات وارد فرمایید.' };
+    return {
+      ok: false,
+      message:
+        provider === 'openrouter'
+          ? 'کلید دسترسی OpenRouter وارد نشده است. لطفاً کلید معتبر را در تنظیمات وارد فرمایید.'
+          : 'کلید دسترسی Gemini وارد نشده است. لطفاً کلید معتبر را در تنظیمات وارد فرمایید.',
+    };
   }
 
   try {

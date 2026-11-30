@@ -199,11 +199,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-[#0d1627] border border-blue-200 dark:border-blue-900/60 rounded-3xl max-w-md w-full p-6 text-right shadow-2xl space-y-4 animate-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
+      <div className="bg-white dark:bg-[#0d1627] border border-[var(--border-strong)]/60 rounded-3xl max-w-md w-full p-6 text-right shadow-2xl space-y-4 animate-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent)] text-[var(--accent-on-solid)] flex items-center justify-center shadow-md">
               <Mail className="w-5 h-5" />
             </div>
             <div>
@@ -226,7 +226,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         {/* Current User Session Status */}
         {isLoggedIn && (
-          <div className="p-3.5 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 space-y-2 text-xs">
+          <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)]/80 dark:bg-blue-950/40 border border-[var(--border-strong)] space-y-2 text-xs">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -234,7 +234,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   وضعیت: وارد شده به حساب
                 </span>
               </div>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent)] text-[var(--accent-on-solid)]">
                 {activeRole === 'husband' ? 'عضو ۱' : 'عضو ۲'}
               </span>
             </div>
@@ -262,7 +262,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={() => { setMode('signin'); setErrorMessage(''); }}
               className={`flex-1 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                 mode === 'signin'
-                  ? 'neu-raised text-blue-700 dark:text-blue-300 font-extrabold'
+                  ? 'neu-raised text-[var(--accent-ink)] font-extrabold'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
               }`}
             >
@@ -275,7 +275,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={() => { setMode('signup'); setErrorMessage(''); }}
               className={`flex-1 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                 mode === 'signup'
-                  ? 'neu-raised text-blue-700 dark:text-blue-300 font-extrabold'
+                  ? 'neu-raised text-[var(--accent-ink)] font-extrabold'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
               }`}
             >
@@ -288,7 +288,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               onClick={() => { setMode('reset'); setErrorMessage(''); }}
               className={`flex-1 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                 mode === 'reset'
-                  ? 'neu-raised text-blue-700 dark:text-blue-300 font-extrabold'
+                  ? 'neu-raised text-[var(--accent-ink)] font-extrabold'
                   : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
               }`}
             >
@@ -317,7 +317,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           {mode === 'update_password' ? (
             <div className="space-y-3.5">
-              <div className="p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-900/60 text-blue-900 dark:text-blue-100 text-[11px] leading-relaxed">
+              <div className="p-3 rounded-xl bg-[var(--accent-soft)]/80 dark:bg-blue-950/40 border border-[var(--border-strong)] text-blue-900 dark:text-blue-100 text-[11px] leading-relaxed">
                 لطفاً رمز عبور جدید خود را مشخص فرمایید. رمز عبور باید حداقل شامل ۶ کاراکتر باشد.
               </div>
               <div>
@@ -333,7 +333,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="حداقل ۶ کاراکتر"
                     required
-                    className="w-full pr-9 pl-10 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-blue-500"
+                    className="w-full pr-9 pl-10 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-[var(--accent)]"
                   />
                   <button
                     type="button"
@@ -358,7 +358,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="تکرار رمز عبور جدید"
                     required
-                    className="w-full pr-9 pl-10 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-blue-500"
+                    className="w-full pr-9 pl-10 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-[var(--accent)]"
                   />
                   <button
                     type="button"
@@ -374,7 +374,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <button
                   type="button"
                   onClick={() => { setMode('signin'); setErrorMessage(''); }}
-                  className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-bold"
+                  className="text-[var(--accent-ink)] hover:underline cursor-pointer font-bold"
                 >
                   بازگشت به صفحه ورود
                 </button>
@@ -395,7 +395,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setName(e.target.value)}
                       placeholder="نام شما"
                       required
-                      className="w-full pr-9 pl-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] focus:outline-hidden focus:border-blue-500"
+                      className="w-full pr-9 pl-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] focus:outline-hidden focus:border-[var(--accent)]"
                     />
                   </div>
                 </div>
@@ -415,7 +415,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="example@gmail.com"
                     required
-                    className="w-full pr-9 pl-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-blue-500"
+                    className="w-full pr-9 pl-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-[var(--accent)]"
                   />
                 </div>
               </div>
@@ -431,7 +431,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       <button
                         type="button"
                         onClick={() => { setMode('reset'); setErrorMessage(''); }}
-                        className="text-[11px] text-blue-600 hover:underline cursor-pointer"
+                        className="text-[11px] text-[var(--accent-ink)] hover:underline cursor-pointer"
                       >
                         رمز عبور را فراموش کردید؟
                       </button>
@@ -446,7 +446,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="حداقل ۶ کاراکتر"
                       required
-                      className="w-full pr-9 pl-10 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-blue-500"
+                      className="w-full pr-9 pl-10 py-2 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-mono text-left focus:outline-hidden focus:border-[var(--accent)]"
                     />
                     <button
                       type="button"
@@ -465,7 +465,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-4"
+            className="w-full py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] font-extrabold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-4"
           >
             {isLoading ? (
               <>

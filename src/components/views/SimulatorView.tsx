@@ -132,13 +132,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
   return (
     <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
       <div>
-        <span className="inline-block text-[11px] font-bold text-[#2557D6] dark:text-[#5B8AF5] mb-0.5">
+        <span className="inline-block text-[11px] font-bold text-[var(--accent-ink)] mb-0.5">
           سنجش زمان‌دار
         </span>
-        <h1 className="text-xl sm:text-2xl font-black text-[#141619] dark:text-[#F3F4F6]">
+        <h1 className="text-xl sm:text-2xl font-black text-[var(--ink-primary)]">
           شبیه‌ساز آزمون کنکور
         </h1>
-        <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-0.5">
+        <p className="text-xs text-[var(--ink-muted)] mt-0.5">
           تمرین در شرایط زمانی واقعی با محاسبه لحظه‌ای درصد و نمره منفی
         </p>
       </div>
@@ -150,10 +150,10 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
               <Hourglass className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-extrabold text-sm text-[#141619] dark:text-[#F3F4F6]">
+              <h2 className="font-extrabold text-sm text-[var(--ink-primary)]">
                 تنظیمات پارت شبیه‌ساز
               </h2>
-              <p className="text-xs text-[#767C86] dark:text-[#8E95A2]">
+              <p className="text-xs text-[var(--ink-muted)]">
                 درس، تعداد سوالات و زمان مجاز را مشخص کنید.
               </p>
             </div>
@@ -161,13 +161,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
 
           <form onSubmit={handleStart} className="space-y-4 text-xs">
             <div>
-              <label className="block font-bold text-[#4B515A] dark:text-[#B4BAC4] mb-1.5">
+              <label className="block font-bold text-[var(--ink-secondary)] mb-1.5">
                 درس آزمون
               </label>
               <select
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-bold focus:outline-none focus:border-[#2557D6]"
+                className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold focus:outline-none focus:border-[var(--accent)]"
               >
                 <optgroup label="دروس اختصاصی کنکور">
                   {KONKOOR_SUBJECTS.map((s) => (
@@ -188,7 +188,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-bold text-[#4B515A] dark:text-[#B4BAC4] mb-1.5">
+                <label className="block font-bold text-[var(--ink-secondary)] mb-1.5">
                   تعداد سوالات
                 </label>
                 <input
@@ -197,13 +197,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                   max="100"
                   value={questionCount}
                   onChange={(e) => setQuestionCount(toInt(e.target.value, 30))}
-                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-center font-bold focus:outline-none focus:border-[#2557D6]"
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-mono text-center font-bold focus:outline-none focus:border-[var(--accent)]"
                   dir="ltr"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-[#4B515A] dark:text-[#B4BAC4] mb-1.5">
+                <label className="block font-bold text-[var(--ink-secondary)] mb-1.5">
                   زمان مجاز (دقیقه)
                 </label>
                 <input
@@ -212,7 +212,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                   max="240"
                   value={allocatedMinutes}
                   onChange={(e) => setAllocatedMinutes(toInt(e.target.value, 35))}
-                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-center font-bold focus:outline-none focus:border-[#2557D6]"
+                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-mono text-center font-bold focus:outline-none focus:border-[var(--accent)]"
                   dir="ltr"
                 />
               </div>
@@ -231,14 +231,14 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
         <div className="editorial-card p-5 sm:p-7 max-w-xl mx-auto space-y-5">
           <div className="flex items-center justify-between pb-3.5 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] flex items-center justify-center">
+              <div className="w-9 h-9 rounded-xl bg-[var(--bg-subtle)] flex items-center justify-center">
                 <Subject3DIcon subject={subject} size="sm" />
               </div>
               <div>
-                <span className="font-extrabold text-sm text-[#141619] dark:text-[#F3F4F6] block">
+                <span className="font-extrabold text-sm text-[var(--ink-primary)] block">
                   {getSubject(subject).name} — {faNum(questionCount)} سوال
                 </span>
-                <span className="text-[11px] text-[#2557D6] dark:text-[#5B8AF5] font-bold">
+                <span className="text-[11px] text-[var(--accent-ink)] font-bold">
                   {getSubject(subject).categoryLabel || 'درس'}
                 </span>
               </div>
@@ -250,14 +250,14 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
 
           {/* Countdown Display */}
           <div className="text-center py-6 px-4 editorial-card-subtle">
-            <span className="text-[11px] text-[#767C86] dark:text-[#8E95A2] font-bold block mb-1">
+            <span className="text-[11px] text-[var(--ink-muted)] font-bold block mb-1">
               زمان باقی‌مانده
             </span>
             <span
               className={`font-black text-5xl font-mono tracking-tight tabular-nums ${
                 remainingSeconds < 300
                   ? 'text-rose-600 dark:text-rose-400 animate-pulse'
-                  : 'text-[#141619] dark:text-[#F3F4F6]'
+                  : 'text-[var(--ink-primary)]'
               }`}
               dir="ltr"
             >
@@ -274,13 +274,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
 
           {/* Live Answer Counts */}
           <div className="space-y-3">
-            <h3 className="text-xs font-extrabold text-[#4B515A] dark:text-[#B4BAC4]">
+            <h3 className="text-xs font-extrabold text-[var(--ink-secondary)]">
               پاسخنامه زنده
             </h3>
 
             <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-              <div className="p-3 rounded-xl border border-[#2557D6]/25 bg-[#2557D6]/8 dark:bg-[#5B8AF5]/12">
-                <span className="block font-bold text-[#2557D6] dark:text-[#93B4FF] mb-1">
+              <div className="p-3 rounded-xl border border-[#2557D6]/25 bg-[var(--accent)]/8 dark:bg-[#5B8AF5]/12">
+                <span className="block font-bold text-[var(--accent-ink)] mb-1">
                   درست
                 </span>
                 <input
@@ -293,7 +293,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                     setCorrect(c);
                     setBlank(Math.max(0, questionCount - c - wrong));
                   }}
-                  className="w-full text-center font-mono font-black text-lg bg-transparent text-[#2557D6] dark:text-[#93B4FF] focus:outline-none tabular-nums"
+                  className="w-full text-center font-mono font-black text-lg bg-transparent text-[var(--accent-ink)] focus:outline-none tabular-nums"
                   dir="ltr"
                 />
               </div>
@@ -318,18 +318,18 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
               </div>
 
               <div className="p-3 rounded-xl editorial-card-subtle">
-                <span className="block font-bold text-[#767C86] dark:text-[#8E95A2] mb-1">نزده</span>
-                <span className="font-mono font-black text-lg text-[#141619] dark:text-[#F3F4F6] block tabular-nums">
+                <span className="block font-bold text-[var(--ink-muted)] mb-1">نزده</span>
+                <span className="font-mono font-black text-lg text-[var(--ink-primary)] block tabular-nums">
                   {faNum(blank)}
                 </span>
               </div>
             </div>
 
             <div className="p-3.5 rounded-xl editorial-card-subtle flex items-center justify-between text-xs">
-              <span className="font-bold text-[#4B515A] dark:text-[#B4BAC4]">
+              <span className="font-bold text-[var(--ink-secondary)]">
                 درصد لحظه‌ای با نمره منفی:
               </span>
-              <span className="text-xl font-black font-mono text-[#2557D6] dark:text-[#5B8AF5] tabular-nums">
+              <span className="text-xl font-black font-mono text-[var(--accent-ink)] tabular-nums">
                 {fmtPercent(currentPercent)}
               </span>
             </div>
@@ -355,7 +355,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
         </div>
       ) : (
         <div className="editorial-card p-6 sm:p-8 max-w-xl mx-auto text-center space-y-5 animate-in zoom-in-95 duration-200">
-          <div className="w-28 h-28 rounded-2xl overflow-hidden border border-[var(--border-hairline)] mx-auto bg-[#F7F7F5] dark:bg-[#202328]">
+          <div className="w-28 h-28 rounded-2xl overflow-hidden border border-[var(--border-hairline)] mx-auto bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]">
             <img
               src={achievementTrophyImg}
               alt="پایان آزمون شبیه‌ساز"
@@ -364,36 +364,36 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
           </div>
 
           <div>
-            <h2 className="text-lg font-black text-[#141619] dark:text-[#F3F4F6]">
+            <h2 className="text-lg font-black text-[var(--ink-primary)]">
               آزمون شبیه‌ساز با موفقیت ثبت شد!
             </h2>
-            <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-1">
+            <p className="text-xs text-[var(--ink-muted)] mt-1">
               کارنامه و جلسه مطالعه به‌صورت خودکار در سوابق شما ثبت گردید.
             </p>
           </div>
 
           <div className="p-4 rounded-2xl editorial-card-subtle grid grid-cols-4 gap-2 text-center text-xs">
             <div>
-              <span className="block text-[#767C86] dark:text-[#8E95A2] text-[10.5px]">درست</span>
+              <span className="block text-[var(--ink-muted)] text-[10.5px]">درست</span>
               <span className="font-mono font-bold text-[#0F9D68] dark:text-[#22C58B] text-lg tabular-nums">
                 {faNum(correct)}
               </span>
             </div>
             <div>
-              <span className="block text-[#767C86] dark:text-[#8E95A2] text-[10.5px]">غلط</span>
+              <span className="block text-[var(--ink-muted)] text-[10.5px]">غلط</span>
               <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-lg tabular-nums">
                 {faNum(wrong)}
               </span>
             </div>
             <div>
-              <span className="block text-[#767C86] dark:text-[#8E95A2] text-[10.5px]">نزده</span>
-              <span className="font-mono font-bold text-[#767C86] dark:text-[#8E95A2] text-lg tabular-nums">
+              <span className="block text-[var(--ink-muted)] text-[10.5px]">نزده</span>
+              <span className="font-mono font-bold text-[var(--ink-muted)] text-lg tabular-nums">
                 {faNum(blank)}
               </span>
             </div>
             <div>
-              <span className="block text-[#767C86] dark:text-[#8E95A2] text-[10.5px]">درصد</span>
-              <span className="font-mono font-black text-[#2557D6] dark:text-[#5B8AF5] text-lg tabular-nums">
+              <span className="block text-[var(--ink-muted)] text-[10.5px]">درصد</span>
+              <span className="font-mono font-black text-[var(--accent-ink)] text-lg tabular-nums">
                 {fmtPercent(currentPercent)}
               </span>
             </div>

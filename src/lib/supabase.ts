@@ -80,8 +80,8 @@ export function getSupabaseClient() {
  */
 export async function testSupabaseConnection(customUrl?: string, customKey?: string): Promise<{ ok: boolean; message: string }> {
   try {
-    const url = customUrl?.trim() || getSupabaseConfig().url;
-    const anonKey = customKey?.trim() || getSupabaseConfig().anonKey;
+    const url = customUrl !== undefined ? customUrl.trim() : getSupabaseConfig().url;
+    const anonKey = customKey !== undefined ? customKey.trim() : getSupabaseConfig().anonKey;
 
     if (!url || !anonKey) {
       return { ok: false, message: 'آدرس URL یا کلید Anon وارد نشده است.' };

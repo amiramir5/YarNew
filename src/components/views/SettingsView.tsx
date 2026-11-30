@@ -21,6 +21,8 @@ import {
   Activity,
 } from 'lucide-react';
 import { AppSettings, Exam, MistakeCard, Session } from '../../types';
+import { ACCENT_THEME_LIST } from '../../tokens/accentThemes';
+import { AvatarPickerGrid } from '../common/Avatar';
 import {
   exportAllDataJson,
   exportExamsCsv,
@@ -45,6 +47,7 @@ import {
   getSupabaseConfig,
   saveSupabaseConfig,
   testSupabaseConnection,
+  getSupabaseClient,
 } from '../../lib/supabase';
 import { pushSettingsToCloud } from '../../lib/cloudSync';
 import { ConfirmModal } from '../common/ConfirmModal';
@@ -108,6 +111,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // Full 7-step diagnostics state
   const [diagnosticReport, setDiagnosticReport] = useState<FullDiagnosticReport | null>(null);
   const [isRunningDiag, setIsRunningDiag] = useState(false);
+
+  // Password-protected wipe state
+  const [wipeTarget, setWipeTarget] = useState<'sessions' | 'exams' | 'mistakes' | 'plans' | null>(null);
+  const [wipePassword, setWipePassword] = useState('');
+  const [wipeError, setWipeError] = useState('');
+  const [isVerifyingWipe, setIsVerifyingWipe] = useState(false);
+
+  const handleConfirmPasswordWipe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wipeTarget) return;
+    const pwd = wipePassword.trim();
+    if (!pwd) {
+      setWipeError('لطفاً رمز عبور حساب یا عبارت تایید را وارد کنید.');
+      return;
+    }
+
+    setIsVerifyingWipe(true);
+    setWipeError('');
+    try {
+      const client = getSupabaseClient();
+      const { data: userData } = client ? await client.auth.getUser() : { data: null };
+      const email = userData?.user?.email;
+
+      if (email && client) {
+        const { error } = await client.auth.signInWithPassword({ email, password: pwd });
+        if (error) {
+          setWipeError('رمز عبور نادرست است. پاکسازی انجام نشد.');
+          setIsVerifyingWipe(false);
+          return;
+        }
+      } else if (pwd !== 'حذف-قطعی' && pwd.length < 6) {
+        setWipeError('در حالت آفلاین، برای تایید عبارت «حذف-قطعی» یا رمز حداقل ۶ کاراکتری وارد کنید.');
+        setIsVerifyingWipe(false);
+        return;
+      }
+
+      onWipeCategory(wipeTarget);
+      setWipeTarget(null);
+      setWipePassword('');
+    } catch (err: any) {
+      setWipeError(err?.message || 'خطا در تایید رمز عبور');
+    } finally {
+      setIsVerifyingWipe(false);
+    }
+  };
 
   // Dialog state
   const [dialogConfig, setDialogConfig] = useState<{
@@ -349,10 +397,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-200">
       <div>
-        <h2 className="text-lg font-black text-[#141619] dark:text-[#F3F4F6]">
+        <h2 className="text-lg font-black text-[var(--ink-primary)]">
           تنظیمات و مدیریت داده‌ها
         </h2>
-        <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-0.5">
+        <p className="text-xs text-[var(--ink-muted)] mt-0.5">
           شخصی‌سازی اهداف، کلیدهای هوش مصنوعی، خروجی‌های استاندارد اکسل و پشتیبان‌گیری
         </p>
       </div>
@@ -362,21 +410,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="neu-card p-5 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800">
             <Sun className="w-4 h-4 text-amber-500" />
-            <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+            <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
               پوسته و تم بصری برنامه
             </h3>
           </div>
-          <p className="text-xs text-[#767C86] dark:text-[#8E95A2]">
-            حالت روشنایی و تاریکی رابط کاربری را به دلخواه تنظیم کنید یا همگام‌سازی خودکار با سیستم‌عامل را انتخاب نمایید:
-          </p>
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => onUpdateSettings({ ...settings, theme: 'light' })}
               className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
                 settings.theme === 'light'
-                  ? 'bg-[#EEF2FF] border-[#2563EB] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[#2563EB]/20 font-black'
-                  : 'border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#64748B] dark:text-[#94A3B8] font-bold'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[var(--accent)]/20 font-black'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-muted)] font-bold'
               }`}
             >
               <Sun className="w-5 h-5 text-amber-500" />
@@ -387,8 +432,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={() => onUpdateSettings({ ...settings, theme: 'dark' })}
               className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
                 settings.theme === 'dark'
-                  ? 'bg-[#EEF2FF] border-[#2563EB] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[#3B82F6]/30 font-black'
-                  : 'border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#64748B] dark:text-[#94A3B8] font-bold'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[var(--accent)]/25 font-black'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-muted)] font-bold'
               }`}
             >
               <Moon className="w-5 h-5 text-[#3B82F6]" />
@@ -399,21 +444,71 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={() => onUpdateSettings({ ...settings, theme: 'system' })}
               className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
                 settings.theme === 'system'
-                  ? 'bg-[#EEF2FF] border-[#2563EB] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[#2563EB]/20 font-black'
-                  : 'border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0B1120] text-[#64748B] dark:text-[#94A3B8] font-bold'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent-ink)] ring-2 ring-[var(--accent)]/20 font-black'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] font-bold'
               }`}
             >
               <Monitor className="w-5 h-5 text-indigo-500" />
               <span className="text-xs">خودکار</span>
             </button>
           </div>
+
+          {/* Accent Theme Picker (from AI Studio Design System) */}
+          <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2.5">
+            <div className="text-xs font-extrabold text-[var(--ink-primary)]">
+              تم رنگی اصلی (Accent Theme)
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              {ACCENT_THEME_LIST.map((preset) => {
+                const isSelected = (settings.accentTheme ?? 'royal-blue') === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => onUpdateSettings({ ...settings, accentTheme: preset.id })}
+                    className={`p-2.5 rounded-2xl border flex items-center gap-2.5 text-right transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent)] ring-2 ring-[var(--accent)]/20'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <span
+                      className="w-6 h-6 rounded-xl shrink-0 shadow-xs"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.swatchHex}, ${preset.swatchSecondaryHex})`,
+                      }}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold text-[var(--ink-primary)] truncate">
+                        {preset.label}
+                      </div>
+                      <div className="text-[10px] text-[var(--ink-muted)] truncate">
+                        {preset.description}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Avatar Picker */}
+          <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2.5">
+            <div className="text-xs font-extrabold text-[var(--ink-primary)]">
+              آواتار پروفایل
+            </div>
+            <AvatarPickerGrid
+              value={settings.avatarId}
+              onChange={(avatarId) => onUpdateSettings({ ...settings, avatarId })}
+            />
+          </div>
         </div>
 
         {/* Goal & Exam Target */}
         <div className="neu-card p-5 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800">
-            <Target className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+            <Target className="w-4 h-4 text-[var(--accent-ink)]" />
+            <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
               اهداف و تاریخ آزمون سراسری
             </h3>
           </div>
@@ -427,7 +522,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="text"
                 value={examTitle}
                 onChange={(e) => setExamTitle(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl neu-inset font-bold text-[#141619] dark:text-[#F3F4F6]"
+                className="w-full px-3 py-2.5 rounded-xl neu-inset font-bold text-[var(--ink-primary)]"
               />
             </div>
 
@@ -438,10 +533,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenDatePicker}
-                className="w-full px-3 py-2.5 rounded-xl neu-raised-sm text-[#141619] dark:text-[#F3F4F6] text-right flex items-center justify-between cursor-pointer"
+                className="w-full px-3 py-2.5 rounded-xl neu-raised-sm text-[var(--ink-primary)] text-right flex items-center justify-between cursor-pointer"
               >
                 <span>{settings.examDate} (تیر ۱۴۰۶)</span>
-                <Calendar className="w-4 h-4 text-blue-500" />
+                <Calendar className="w-4 h-4 text-[var(--accent-ink)]" />
               </button>
             </div>
 
@@ -455,7 +550,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 max="1200"
                 value={goalMinutes}
                 onChange={(e) => setGoalMinutes(Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl neu-inset text-[#141619] dark:text-[#F3F4F6] font-mono text-center font-bold"
+                className="w-full px-3 py-2.5 rounded-xl neu-inset text-[var(--ink-primary)] font-mono text-center font-bold"
                 dir="ltr"
               />
             </div>
@@ -470,7 +565,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 max="500"
                 value={goalTests}
                 onChange={(e) => setGoalTests(Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl neu-inset text-[#141619] dark:text-[#F3F4F6] font-mono text-center font-bold"
+                className="w-full px-3 py-2.5 rounded-xl neu-inset text-[var(--ink-primary)] font-mono text-center font-bold"
                 dir="ltr"
               />
             </div>
@@ -478,11 +573,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* AI Engine Configuration */}
-        <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+        <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+              <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
+              <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
                 پوفی - مشاور هوشمند کنکور
               </h3>
             </div>
@@ -500,7 +595,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() => setAiProvider('gemini')}
                   className={`py-2.5 rounded-xl font-bold transition-all cursor-pointer border ${
                     aiProvider === 'gemini'
-                      ? 'bg-blue-50 dark:bg-blue-950/70 border-blue-500 text-blue-700 dark:text-blue-300 shadow-xs'
+                      ? 'bg-[var(--accent-soft)] dark:bg-blue-950/70 border-[var(--accent)] text-[var(--accent-ink)] shadow-xs'
                       : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-slate-100'
                   }`}
                 >
@@ -531,7 +626,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <select
                     value={geminiModel}
                     onChange={(e) => setGeminiModel(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-medium text-xs font-mono"
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-medium text-xs font-mono"
                   >
                     <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (مدل نسل ۴ هوشمند — پیشنهادی)</option>
                     <option value="gemini-3.8-flash">gemini-3.8-flash (جدیدترین و باهوش‌ترین)</option>
@@ -542,7 +637,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </select>
 
                   {/* Model Transparent Tier & Pricing Card */}
-                  <div className="p-3 mt-2 rounded-xl bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-900/40 text-[11px] space-y-1">
+                  <div className="p-3 mt-2 rounded-xl bg-[var(--accent-soft)]/70 dark:bg-blue-950/40 border border-blue-200/60 dark:border-blue-900/40 text-[11px] space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="font-extrabold text-blue-900 dark:text-blue-200">
                         {geminiModel === 'gemini-4-hydrogen' ? 'مدل پیشنهادی: Gemini 4 Hydrogen' : `مدل انتخابی: ${geminiModel}`}
@@ -566,7 +661,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       href="https://aistudio.google.com/app/apikey"
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-[11px] font-bold text-[var(--accent-ink)] hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       راهنمای دریافت کلید
                     </a>
@@ -577,7 +672,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       value={geminiKey}
                       onChange={(e) => setGeminiKey(e.target.value)}
                       placeholder="کلید دسترسی را وارد کنید"
-                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-xs pl-10 focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-mono text-xs pl-10 focus:outline-none focus:border-[var(--accent)]"
                       dir="ltr"
                     />
                     <button
@@ -603,7 +698,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <select
                     value={openrouterModel}
                     onChange={(e) => setOpenrouterModel(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-medium text-xs font-mono"
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-medium text-xs font-mono"
                     dir="ltr"
                   >
                     <option value="minimax/minimax-m3.1-flash:free">minimax-m3.1-flash (رایگان و قوی — پیشنهادی)</option>
@@ -636,7 +731,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       value={openrouterKey}
                       onChange={(e) => setOpenrouterKey(e.target.value)}
                       placeholder="sk-or-v1-..."
-                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-xs pl-10 focus:outline-none focus:border-purple-500"
+                      className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-mono text-xs pl-10 focus:outline-none focus:border-purple-500"
                       dir="ltr"
                     />
                     <button
@@ -655,7 +750,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
 
             {/* Automatic provider rotation (Gemini ↔ OpenRouter) */}
-            <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328]/50">
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]/50">
               <div>
                 <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   چرخش خودکار بین Gemini و OpenRouter
@@ -670,7 +765,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 aria-checked={autoRotation}
                 onClick={() => setAutoRotation(!autoRotation)}
                 className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer ${
-                  autoRotation ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                  autoRotation ? 'bg-[var(--accent)]' : 'bg-slate-300 dark:bg-slate-700'
                 }`}
               >
                 <span
@@ -683,24 +778,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             {/* Proactive Counselor & Poofy Settings */}
             <div className="pt-3 border-t border-[var(--border-hairline)] space-y-3">
-              <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-[#141619] dark:text-[#F3F4F6]">
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-[var(--ink-primary)]">
                 <input
                   type="checkbox"
                   checked={proactiveEnabled}
                   onChange={(e) => setProactiveEnabled(e.target.checked)}
-                  className="rounded-md text-blue-600 focus:ring-blue-500"
+                  className="rounded-md text-[var(--accent-ink)] focus:ring-blue-500"
                 />
                 <span>فعال‌سازی تحلیل هوشمند پیش‌فعال (تعادل دروس، مرور لایتنر و تارگت روزانه)</span>
               </label>
 
               {proactiveEnabled && (
-                <div className="p-3.5 rounded-2xl bg-blue-50/50 dark:bg-[#0c1e38]/60 border border-blue-100 dark:border-blue-900/60 space-y-3">
+                <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)]/50 dark:bg-[#0c1e38]/60 border border-blue-100 dark:border-blue-900/60 space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="text-xs font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-1.5">
+                      <h4 className="text-xs font-black text-[var(--ink-primary)] flex items-center gap-1.5">
                         <span>همراه شناور پوفی (Poofy Companion)</span>
                       </h4>
-                      <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] mt-0.5">
+                      <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
                         حالت نمایش و نحوه تعامل پوفی در گوشه صفحه را شخصی‌سازی کنید
                       </p>
                     </div>
@@ -713,7 +808,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => setPoofyMode('dynamic')}
                       className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
                         poofyMode === 'dynamic'
-                          ? 'border-blue-500 bg-white dark:bg-[#0b172a] shadow-xs text-blue-700 dark:text-blue-300 font-bold'
+                          ? 'border-[var(--accent)] bg-white dark:bg-[#0b172a] shadow-xs text-[var(--accent-ink)] font-bold'
                           : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
                       }`}
                     >
@@ -728,7 +823,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => setPoofyMode('quiet')}
                       className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
                         poofyMode === 'quiet'
-                          ? 'border-blue-500 bg-white dark:bg-[#0b172a] shadow-xs text-blue-700 dark:text-blue-300 font-bold'
+                          ? 'border-[var(--accent)] bg-white dark:bg-[#0b172a] shadow-xs text-[var(--accent-ink)] font-bold'
                           : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
                       }`}
                     >
@@ -743,7 +838,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => setPoofyMode('hidden')}
                       className={`p-2.5 rounded-xl border text-right transition-all cursor-pointer ${
                         poofyMode === 'hidden'
-                          ? 'border-blue-500 bg-white dark:bg-[#0b172a] shadow-xs text-blue-700 dark:text-blue-300 font-bold'
+                          ? 'border-[var(--accent)] bg-white dark:bg-[#0b172a] shadow-xs text-[var(--accent-ink)] font-bold'
                           : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/40'
                       }`}
                     >
@@ -766,7 +861,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           onClick={() => setPoofyPosition('left')}
                           className={`px-3 py-1 rounded-xl border cursor-pointer font-bold text-xs transition-colors ${
                             poofyPosition === 'left'
-                              ? 'bg-blue-600 text-white border-blue-600'
+                              ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] border-blue-600'
                               : 'bg-white dark:bg-[#0b172a] border-[var(--border-hairline)] text-slate-600 dark:text-slate-300'
                           }`}
                         >
@@ -777,7 +872,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           onClick={() => setPoofyPosition('right')}
                           className={`px-3 py-1 rounded-xl border cursor-pointer font-bold text-xs transition-colors ${
                             poofyPosition === 'right'
-                              ? 'bg-blue-600 text-white border-blue-600'
+                              ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] border-blue-600'
                               : 'bg-white dark:bg-[#0b172a] border-[var(--border-hairline)] text-slate-600 dark:text-slate-300'
                           }`}
                         >
@@ -795,7 +890,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={handleTestAi}
                 disabled={isTesting || isRunningDiag}
-                className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
+                className="px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)]/40 dark:hover:bg-blue-900 text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
               >
                 {isTesting ? 'در حال تست پینگ…' : `تست پینگ ${aiProvider === 'openrouter' ? 'OpenRouter' : 'Gemini'}`}
               </button>
@@ -813,7 +908,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {testResult && (
                 <span
                   className={`text-xs font-bold flex items-center gap-1 ${
-                    testResult.ok ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600'
+                    testResult.ok ? 'text-[var(--accent-ink)]' : 'text-rose-600'
                   }`}
                 >
                   {testResult.ok ? (
@@ -879,15 +974,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Supabase Cloud Database Configuration */}
-        <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+        <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
-              <Database className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+              <Database className="w-4 h-4 text-[var(--accent-ink)]" />
+              <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
                 پایگاه‌داده و همگام‌سازی ابری Supabase
               </h3>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[var(--accent-soft)] dark:bg-blue-950 text-[var(--accent-ink)]">
               PostgreSQL Realtime
             </span>
           </div>
@@ -901,7 +996,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="text"
                 value={supabaseUrl}
                 onChange={(e) => setSupabaseUrl(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-xs"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-mono text-xs"
                 dir="ltr"
               />
             </div>
@@ -914,7 +1009,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="text"
                 value={supabaseAnonKey}
                 onChange={(e) => setSupabaseAnonKey(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] font-mono text-xs"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-mono text-xs"
                 dir="ltr"
               />
             </div>
@@ -924,7 +1019,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={handleTestSupabase}
                 disabled={isTestingSb}
-                className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/40 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)]/40 dark:hover:bg-blue-900 text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {isTestingSb ? 'در حال بررسی اتصال…' : 'تست اتصال Supabase'}
               </button>
@@ -932,7 +1027,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {supabaseStatus && (
                 <span
                   className={`text-xs font-bold flex items-center gap-1 ${
-                    supabaseStatus.ok ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600'
+                    supabaseStatus.ok ? 'text-[var(--accent-ink)]' : 'text-rose-600'
                   }`}
                 >
                   {supabaseStatus.ok ? (
@@ -951,12 +1046,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="flex items-center gap-3">
           <button
             type="submit"
-            className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-colors cursor-pointer"
+            className="px-6 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] font-bold transition-colors cursor-pointer"
           >
             ذخیره تغییرات
           </button>
           {saveSuccess && (
-            <span className="text-blue-600 dark:text-blue-400 font-bold flex items-center gap-1 text-xs">
+            <span className="text-[var(--accent-ink)] font-bold flex items-center gap-1 text-xs">
               <CheckCircle2 className="w-4 h-4" />
               <span>تنظیمات ذخیره شد!</span>
             </span>
@@ -965,10 +1060,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </form>
 
       {/* Export to Excel (CSV) */}
-      <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+      <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
-          <FileSpreadsheet className="w-4 h-4 text-blue-600" />
-          <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+          <FileSpreadsheet className="w-4 h-4 text-[var(--accent-ink)]" />
+          <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
             خروجی استاندارد اکسل (CSV)
           </h3>
         </div>
@@ -980,7 +1075,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => exportSessionsCsv(sessions)}
-            className="px-4 py-2 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5" />
             <span>خروجی جلسات مطالعه</span>
@@ -988,7 +1083,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <button
             onClick={() => exportExamsCsv(exams)}
-            className="px-4 py-2 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5" />
             <span>خروجی آزمون‌ها و درصدها</span>
@@ -996,7 +1091,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <button
             onClick={() => exportMistakesCsv(mistakes)}
-            className="px-4 py-2 rounded-xl bg-[#F0EFEA] dark:bg-[#202328] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5"
           >
             <Download className="w-3.5 h-3.5" />
             <span>خروجی دفترچه اشتباهات</span>
@@ -1005,10 +1100,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Full Backup & Restore */}
-      <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+      <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
-          <Download className="w-4 h-4 text-blue-600" />
-          <h3 className="text-sm font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+          <Download className="w-4 h-4 text-[var(--accent-ink)]" />
+          <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
             پشتیبان‌گیری کامل و انتقال به دستگاه دیگر
           </h3>
         </div>
@@ -1016,13 +1111,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={exportAllDataJson}
-            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition-all flex items-center gap-2"
+            className="px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] text-xs font-bold shadow-md shadow-blue-500/20 transition-all flex items-center gap-2"
           >
             <Download className="w-4 h-4" />
             <span>دریافت فایل پشتیبان کامل (JSON)</span>
           </button>
 
-          <label className="cursor-pointer px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-2">
+          <label className="cursor-pointer px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-2">
             <Upload className="w-4 h-4" />
             <span>بازیابی اطلاعات از فایل</span>
             <input
@@ -1041,7 +1136,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
                 پشتیبان‌گیری خودکار هر شب
               </p>
-              <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] mt-0.5 leading-relaxed">
+              <p className="text-[11px] text-[var(--ink-muted)] mt-0.5 leading-relaxed">
                 هر روز یک نسخه از اطلاعات شما خودکار ذخیره می‌شود (۷ نسخه آخر روی همین دستگاه + یک نسخه روی سرور).
               </p>
             </div>
@@ -1058,7 +1153,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {backupInfo.meta && (
-            <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">
+            <p className="text-[11px] text-[var(--ink-muted)]">
               آخرین نسخه: <span className="font-bold text-emerald-700 dark:text-emerald-300">{new Date(backupInfo.meta.takenAt).toLocaleString('fa-IR')}</span>
               {' · '}
               {(backupInfo.meta.sizeBytes / 1024).toFixed(0)} کیلوبایت
@@ -1069,8 +1164,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {backupInfo.slots.length > 0 && (
             <div className="space-y-1.5 max-h-40 overflow-y-auto pl-1">
               {backupInfo.slots.map((s) => (
-                <div key={s.slot} className="flex items-center justify-between gap-2 bg-white dark:bg-[#191B1F] rounded-lg px-2.5 py-1.5 border border-[var(--border-hairline)]">
-                  <span className="text-[11px] text-[#767C86] dark:text-[#8E95A2] truncate">
+                <div key={s.slot} className="flex items-center justify-between gap-2 bg-[var(--bg-surface)] rounded-lg px-2.5 py-1.5 border border-[var(--border-hairline)]">
+                  <span className="text-[11px] text-[var(--ink-muted)] truncate">
                     {s.exportedAt ? new Date(s.exportedAt).toLocaleString('fa-IR') : s.slot}
                     {' · '}
                     {(s.sizeBytes / 1024).toFixed(0)} KB
@@ -1099,22 +1194,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Multi-Layer IndexedDB Snapshots */}
-        <div className="rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 p-3.5 space-y-3">
+        <div className="rounded-xl bg-[var(--accent-soft)]/60 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50 p-3.5 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <div className="flex items-center gap-1.5">
-                <Database className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                <Database className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                 <p className="text-xs font-bold text-blue-800 dark:text-blue-300">
                   اسنپ‌شات‌های محلی در حافظه پایدار IndexedDB
                 </p>
               </div>
-              <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2] mt-0.5 leading-relaxed">
+              <p className="text-[11px] text-[var(--ink-muted)] mt-0.5 leading-relaxed">
                 نسخه‌های محافظتی و اسنپ‌شات‌های محلی مصون از محدودیت ۵ مگابایتی LocalStorage با اعتبارسنجی هش و چک‌سام.
               </p>
             </div>
             <button
               onClick={handleCreateLocalSnapshot}
-              className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] text-[11px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>ایجاد اسنپ‌شات محلی جدید</span>
@@ -1134,11 +1229,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 return (
                   <div
                     key={snap.id}
-                    className="flex items-center justify-between gap-2 bg-white dark:bg-[#191B1F] rounded-lg px-2.5 py-2 border border-[var(--border-hairline)] text-[11px]"
+                    className="flex items-center justify-between gap-2 bg-[var(--bg-surface)] rounded-lg px-2.5 py-2 border border-[var(--border-hairline)] text-[11px]"
                   >
                     <div className="truncate space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#141619] dark:text-[#F3F4F6]">
+                        <span className="font-bold text-[var(--ink-primary)]">
                           {new Date(snap.createdAt).toLocaleString('fa-IR')}
                         </span>
                         <span
@@ -1147,7 +1242,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300'
                               : snap.type === 'nightly'
                               ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'
-                              : 'bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300'
+                              : 'bg-[var(--accent-soft)] text-blue-800 dark:text-blue-300'
                           }`}
                         >
                           {typeLabel}
@@ -1160,7 +1255,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                     <button
                       onClick={() => handleRestoreLocalSnapshot(snap.id)}
-                      className="px-2.5 py-1 shrink-0 rounded-lg border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/40 text-[11px] font-bold transition-colors cursor-pointer"
+                      className="px-2.5 py-1 shrink-0 rounded-lg border border-blue-300 dark:border-blue-800 text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] dark:hover:bg-blue-900/40 text-[11px] font-bold transition-colors cursor-pointer"
                     >
                       بازیابی امن
                     </button>
@@ -1171,17 +1266,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           ) : (
             <p className="text-[11px] text-slate-400">هنوز هیچ اسنپ‌شاتی در IndexedDB ذخیره نشده است.</p>
           )}
-
-          {/* Browser limitation documentation */}
-          <div className="p-2.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40 text-[10.5px] text-amber-800 dark:text-amber-300 leading-relaxed">
-            <span className="font-bold block mb-0.5">⚠️ محدودیت امنیتی مرورگرها در پس‌زمینه:</span>
-            پشتیبان‌گیری خودکار مرورگر صرفاً هنگام باز بودن برنامه یا بازگشت به آن اجرا می‌شود و در صورت بسته بودن کامل مرورگر، اجرای پس‌زمینه از سوی سیستم‌عامل متوقف است. برای امنیت مضاعف، پیش از آزمون‌های مهم یا پاکسازی دستگاه، اسنپ‌شات محلی ثبت کنید یا فایل JSON پشتیبان را ذخیره فرمایید.
-          </div>
         </div>
       </div>
 
       {/* Selective Data Wiping */}
-      <div className="rounded-2xl bg-white dark:bg-[#191B1F] border border-rose-200/80 dark:border-rose-900/40 p-5 shadow-xs space-y-4">
+      <div className="rounded-2xl bg-[var(--bg-surface)] border border-rose-200/80 dark:border-rose-900/40 p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-rose-100 dark:border-rose-950">
           <Trash2 className="w-4 h-4 text-rose-600" />
           <h3 className="text-sm font-extrabold text-rose-600">
@@ -1197,16 +1286,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              setDialogConfig({
-                isOpen: true,
-                title: 'پاکسازی جلسات مطالعه',
-                message: 'آیا از پاک کردن تمامی جلسات مطالعه ثبت‌شده اطمینان دارید؟ این عمل غیرقابل بازگشت است.',
-                isDestructive: true,
-                onConfirm: () => {
-                  setDialogConfig((prev) => ({ ...prev, isOpen: false }));
-                  onWipeCategory('sessions');
-                },
-              });
+              setWipeTarget('sessions');
+              setWipePassword('');
+              setWipeError('');
             }}
             className="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold cursor-pointer"
           >
@@ -1216,16 +1298,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              setDialogConfig({
-                isOpen: true,
-                title: 'پاکسازی کارنامه‌ها',
-                message: 'آیا از پاک کردن تمامی آزمون‌ها و کارنامه‌ها اطمینان دارید؟',
-                isDestructive: true,
-                onConfirm: () => {
-                  setDialogConfig((prev) => ({ ...prev, isOpen: false }));
-                  onWipeCategory('exams');
-                },
-              });
+              setWipeTarget('exams');
+              setWipePassword('');
+              setWipeError('');
             }}
             className="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold cursor-pointer"
           >
@@ -1235,16 +1310,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              setDialogConfig({
-                isOpen: true,
-                title: 'پاکسازی دفترچه اشتباهات',
-                message: 'آیا از پاک کردن تمامی کارت‌های دفترچه اشتباهات اطمینان دارید؟',
-                isDestructive: true,
-                onConfirm: () => {
-                  setDialogConfig((prev) => ({ ...prev, isOpen: false }));
-                  onWipeCategory('mistakes');
-                },
-              });
+              setWipeTarget('mistakes');
+              setWipePassword('');
+              setWipeError('');
             }}
             className="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold cursor-pointer"
           >
@@ -1254,16 +1322,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             type="button"
             onClick={() => {
-              setDialogConfig({
-                isOpen: true,
-                title: 'پاکسازی برنامه‌های روزانه',
-                message: 'آیا از پاک کردن تمامی برنامه‌های روزانه ثبت‌شده اطمینان دارید؟',
-                isDestructive: true,
-                onConfirm: () => {
-                  setDialogConfig((prev) => ({ ...prev, isOpen: false }));
-                  onWipeCategory('plans');
-                },
-              });
+              setWipeTarget('plans');
+              setWipePassword('');
+              setWipeError('');
             }}
             className="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold cursor-pointer"
           >
@@ -1271,6 +1332,55 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Password Verification Modal for Data Wipe */}
+      {wipeTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
+          <form
+            onSubmit={handleConfirmPasswordWipe}
+            className="w-full max-w-sm rounded-3xl yar-surface p-5 space-y-4 shadow-2xl border border-rose-500/30 text-right"
+          >
+            <div className="flex items-center gap-2 text-rose-600">
+              <ShieldCheck className="w-5 h-5 shrink-0" />
+              <h4 className="text-sm font-black">تایید رمز عبور برای پاکسازی</h4>
+            </div>
+            <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+              این عملیات غیرقابل بازگشت است. برای پاکسازی بخش انتخاب‌شده، رمز عبور حساب کاربری خود (یا در حالت آفلاین عبارت «حذف-قطعی») را وارد کنید:
+            </p>
+            <input
+              type="password"
+              value={wipePassword}
+              onChange={(e) => setWipePassword(e.target.value)}
+              placeholder="رمز عبور حساب یا عبارت تایید..."
+              autoFocus
+              className="w-full h-10 px-3 rounded-xl yar-input text-xs font-mono"
+            />
+            {wipeError && (
+              <p className="text-[11px] font-bold text-rose-600">{wipeError}</p>
+            )}
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setWipeTarget(null);
+                  setWipePassword('');
+                  setWipeError('');
+                }}
+                className="px-4 py-2 rounded-xl yar-inset text-xs font-bold text-[var(--ink-primary)] cursor-pointer"
+              >
+                انصراف
+              </button>
+              <button
+                type="submit"
+                disabled={isVerifyingWipe}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {isVerifyingWipe ? 'در حال بررسی...' : 'تایید و پاکسازی'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <ConfirmModal
         isOpen={dialogConfig.isOpen}

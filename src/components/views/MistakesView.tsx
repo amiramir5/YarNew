@@ -63,7 +63,7 @@ const MistakeImageThumbnail: React.FC<{
 
   if (!resolvedSrc) {
     return (
-      <div className="w-16 h-16 rounded-xl border border-[var(--border-hairline)] bg-[#F0EFEA] dark:bg-[#202328] flex items-center justify-center text-[#767C86] text-[10px]">
+      <div className="w-16 h-16 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] flex items-center justify-center text-[#767C86] text-[10px]">
         …
       </div>
     );
@@ -189,10 +189,10 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
-          <h1 className="text-base sm:text-xl font-black text-[#141619] dark:text-[#F3F4F6]">
+          <h1 className="text-base sm:text-xl font-black text-[var(--ink-primary)]">
             دفترچه غلط و لایتنر
           </h1>
-          <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">
+          <p className="text-[11px] text-[var(--ink-muted)]">
             مرور فاصله‌دار ۵ مرحله‌ای و چک‌لیست فصول
           </p>
         </div>
@@ -204,11 +204,11 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               key={b}
               type="button"
               onClick={() => setInspectBox(b)}
-              className="px-2 py-1.5 rounded-xl editorial-card text-center cursor-pointer hover:border-[#2557D6]/40"
+              className="px-2 py-1.5 rounded-xl editorial-card text-center cursor-pointer hover:border-[var(--accent)]/40"
               title={`مرحله ${faNum(b)} (${faNum(LEITNER_DAYS[idx])} روز)`}
             >
               <span className="block text-[9.5px] text-[#767C86]">م{faNum(b)}</span>
-              <span className="font-mono text-xs font-black text-[#2557D6] dark:text-[#5B8AF5] tabular-nums">
+              <span className="font-mono text-xs font-black text-[var(--accent-ink)] tabular-nums">
                 {faNum(boxCounts[idx])}
               </span>
             </button>
@@ -217,7 +217,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       </div>
 
       {/* Compact Segmented Sub-Tabs */}
-      <div className="p-1 rounded-xl bg-[#F0EFEA] dark:bg-[#191B1F] border border-[var(--border-hairline)] grid grid-cols-4 gap-1 text-[11px] font-bold">
+      <div className="p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] grid grid-cols-4 gap-1 text-[11px] font-bold">
         {[
           { id: 'review' as const, label: `مرور (${faNum(dueTodayCards.length)})` },
           { id: 'add' as const, label: 'ثبت جدید' },
@@ -230,8 +230,8 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             onClick={() => setActiveTab(t.id)}
             className={`py-2 rounded-lg transition-all cursor-pointer truncate px-1 ${
               activeTab === t.id
-                ? 'bg-white dark:bg-[#252830] text-[#141619] dark:text-[#F3F4F6] shadow-xs'
-                : 'text-[#767C86] dark:text-[#8E95A2]'
+                ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                : 'text-[var(--ink-muted)]'
             }`}
           >
             {t.label}
@@ -268,7 +268,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                       <div className="flex items-center gap-2 min-w-0">
                         <Subject3DIcon subject={subj} size="xs" />
                         <div className="min-w-0">
-                          <span className="text-xs font-bold text-[#141619] dark:text-[#F3F4F6] block truncate">
+                          <span className="text-xs font-bold text-[var(--ink-primary)] block truncate">
                             {subj.name} {card.chapter ? `— ${card.chapter}` : ''}
                           </span>
                           <span className="text-[10.5px] text-[#767C86] block">
@@ -288,7 +288,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] text-xs leading-relaxed whitespace-pre-line">
+                    <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs leading-relaxed whitespace-pre-line">
                       {card.question}
                     </div>
 
@@ -320,7 +320,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                         <button
                           type="button"
                           onClick={() => setEditingCard(card)}
-                          className="w-8 h-8 rounded-lg text-[#767C86] hover:text-[#2557D6] flex items-center justify-center cursor-pointer"
+                          className="w-8 h-8 rounded-lg text-[#767C86] hover:text-[var(--accent-ink)] flex items-center justify-center cursor-pointer"
                           title="ویرایش"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -350,7 +350,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     setChapter('');
                   }}
                   className={`h-8 rounded-xl font-bold cursor-pointer ${
-                    grade === g ? 'bg-[#2557D6] text-white' : 'bg-[#F0EFEA] dark:bg-[#202328] text-[#4B515A]'
+                    grade === g ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)] text-[#4B515A]'
                   }`}
                 >
                   پایه {g}
@@ -365,7 +365,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                   setSubject(e.target.value);
                   setChapter('');
                 }}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-bold"
+                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-bold"
               >
                 <optgroup label="دروس اختصاصی">
                   {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -378,7 +378,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               <select
                 value={chapter}
                 onChange={(e) => setChapter(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328]"
+                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
               >
                 <option value="">— فصل ({grade}) —</option>
                 {filteredChapters.map((ch, idx) => {
@@ -392,12 +392,12 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               <select
                 value={cause}
                 onChange={(e) => setCause(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328]"
+                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
               >
                 {MISTAKE_CAUSES.map((c, idx) => <option key={idx} value={c}>{c}</option>)}
               </select>
 
-              <div className="flex items-center justify-between h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328]">
+              <div className="flex items-center justify-between h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]">
                 <span className="text-[11px] font-bold text-[#767C86]">اهمیت:</span>
                 <div className="flex items-center gap-0.5">
                   {[1, 2, 3, 4, 5].map((star) => (
@@ -415,11 +415,11 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="صورت سوال، تله تستی یا نکته کلیدی…"
               required
-              className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328]"
+              className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl editorial-card-subtle">
-              <label className="cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-bold text-[#2557D6]">
+              <label className="cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent-ink)]">
                 <ImageIcon className="w-3.5 h-3.5" />
                 <span>پیوست عکس سوال</span>
                 <input type="file" accept="image/*" onChange={handleImagePick} className="hidden" />
@@ -441,7 +441,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               value={source}
               onChange={(e) => setSource(e.target.value)}
               placeholder="منبع (اختیاری)"
-              className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328]"
+              className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
             />
 
             <button type="submit" className="w-full h-10 rounded-xl neu-btn-primary font-bold flex items-center justify-center gap-1.5 cursor-pointer">
@@ -459,7 +459,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             <select
               value={checklistSubject}
               onChange={(e) => setChecklistSubject(e.target.value)}
-              className="h-8 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-xs font-bold"
+              className="h-8 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-xs font-bold"
             >
               <optgroup label="دروس اختصاصی">
                 {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -469,14 +469,14 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               </optgroup>
             </select>
 
-            <div className="inline-flex items-center p-0.5 bg-[#F0EFEA] dark:bg-[#202328] rounded-xl text-[11px] font-bold">
+            <div className="inline-flex items-center p-0.5 bg-[var(--bg-subtle)] rounded-xl text-[11px] font-bold">
               {(['دهم', 'یازدهم', 'دوازدهم'] as const).map((g) => (
                 <button
                   key={g}
                   type="button"
                   onClick={() => setChecklistGrade(g)}
                   className={`px-2.5 py-1 rounded-lg cursor-pointer ${
-                    checklistGrade === g ? 'bg-white dark:bg-[#191B1F] text-[#2557D6] shadow-xs' : 'text-[#767C86]'
+                    checklistGrade === g ? 'bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs' : 'text-[#767C86]'
                   }`}
                 >
                   {g}
@@ -488,7 +488,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
           <div className="space-y-2">
             {currentChecklistChapters.map((chName, idx) => (
               <div key={idx} className="p-2.5 rounded-xl editorial-card-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span className="font-bold text-xs text-[#141619] dark:text-[#F3F4F6]">
+                <span className="font-bold text-xs text-[var(--ink-primary)]">
                   {faNum(idx + 1)}. {chName}
                 </span>
                 <div className="grid grid-cols-5 gap-1 shrink-0">
@@ -502,8 +502,8 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                         onClick={() => onToggleChecklistItem(key)}
                         className={`px-2 py-1 rounded-lg text-[10px] font-bold border text-center cursor-pointer ${
                           isChecked
-                            ? 'bg-[#2557D6] text-white border-transparent'
-                            : 'border-[var(--border-hairline)] bg-white dark:bg-[#191B1F] text-[#767C86]'
+                            ? 'bg-[var(--accent)] text-white border-transparent'
+                            : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[#767C86]'
                         }`}
                       >
                         {st.label}
@@ -541,7 +541,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                         </button>
                       </div>
                     </div>
-                    <p className="text-xs text-[#4B515A] dark:text-[#B4BAC4] line-clamp-2">{card.question}</p>
+                    <p className="text-xs text-[var(--ink-secondary)] line-clamp-2">{card.question}</p>
                   </div>
                 );
               })}
