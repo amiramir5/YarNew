@@ -50,6 +50,34 @@ import {
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
 
 const SEASON_STORAGE_KEY = 'yarnew_timer_season_pref';
+const TIMER_MODE_STORAGE_KEY = 'yarnew_timer_mode';
+const TIMER_TARGET_STORAGE_KEY = 'yarnew_timer_target_minutes';
+
+type TimerMode = 'pomodoro' | 'custom' | 'stopwatch';
+
+function loadSavedTimerMode(): TimerMode {
+  try {
+    const saved = window.localStorage.getItem(TIMER_MODE_STORAGE_KEY);
+    if (saved === 'pomodoro' || saved === 'custom' || saved === 'stopwatch') {
+      return saved;
+    }
+  } catch {
+    // ignore
+  }
+  return 'stopwatch';
+}
+
+function loadSavedTargetMinutes(): number {
+  try {
+    const saved = Number(window.localStorage.getItem(TIMER_TARGET_STORAGE_KEY));
+    if (Number.isFinite(saved) && saved >= 5 && saved <= 240) {
+      return saved;
+    }
+  } catch {
+    // ignore
+  }
+  return 25;
+}
 
 function loadSavedSeasonPref(fallback?: SeasonPreference): SeasonPreference {
   if (fallback && (fallback === 'auto' || fallback in SEASON_THEMES)) return fallback;
@@ -120,8 +148,8 @@ export const TimerView: React.FC<TimerViewProps> = ({
   onOpenManualModal,
 }) => {
   const [isZenMode, setIsZenMode] = useState(false);
-  const [timerMode, setTimerMode] = useState<'pomodoro' | 'custom' | 'stopwatch'>('pomodoro');
-  const [targetMinutes, setTargetMinutes] = useState<number>(25);
+  const [timerMode, setTimerMode] = useState<TimerMode>(() => loadSavedTimerMode());
+  const [targetMinutes, setTargetMinutes] = useState<number>(() => loadSavedTargetMinutes());
   const [seasonPref, setSeasonPref] = useState<SeasonPreference>(() =>
     loadSavedSeasonPref(settings?.seasonPreference)
   );
@@ -152,6 +180,22 @@ export const TimerView: React.FC<TimerViewProps> = ({
     if (categoryFilter === 'final') return s.category === 'final';
     return true;
   });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TIMER_MODE_STORAGE_KEY, timerMode);
+    } catch {
+      // ignore
+    }
+  }, [timerMode]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TIMER_TARGET_STORAGE_KEY, String(targetMinutes));
+    } catch {
+      // ignore
+    }
+  }, [targetMinutes]);
 
   // Automatically sync season with Jalali calendar
   useEffect(() => {
