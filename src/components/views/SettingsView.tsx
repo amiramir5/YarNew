@@ -630,10 +630,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   >
                     <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (مدل نسل ۴ هوشمند — پیشنهادی)</option>
                     <option value="gemini-3.8-flash">gemini-3.8-flash (جدیدترین و باهوش‌ترین)</option>
-                    <option value="gemini-3.5-flash">gemini-3.5-flash (پرسرعت)</option>
-                    <option value="gemini-2.5-flash">gemini-2.5-flash (استاندارد فوق سریع)</option>
-                    <option value="gemini-2.0-flash">gemini-2.0-flash</option>
-                    <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+                    <option value="gemini-3.5-flash">gemini-3.5-flash (پرسرعت و متعادل)</option>
+                    <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (فوق‌العاده سریع و سبک)</option>
+                    <option value="gemini-2.5-flash">gemini-2.5-flash (استاندارد پایدار)</option>
                   </select>
 
                   {/* Model Transparent Tier & Pricing Card */}
@@ -701,13 +700,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-medium text-xs font-mono"
                     dir="ltr"
                   >
-                    <option value="minimax/minimax-m3.1-flash:free">minimax-m3.1-flash (رایگان و قوی — پیشنهادی)</option>
-                    <option value="openrouter/free">openrouter/free (انتخاب خودکار از بهترین‌های رایگان)</option>
-                    <option value="google/gemma-4-31b-it:free">google/gemma-4-31b-it (رایگان)</option>
-                    <option value="nvidia/nemotron-3.5-super-vl:free">nvidia/nemotron-3.5-super-vl (رایگان)</option>
-                    <option value="thinkingmachines/inkling-small:free">thinkingmachines/inkling-small (رایگان)</option>
-                    <option value="deepseek/deepseek-chat">deepseek/deepseek-chat (V3 - فوق‌العاده قوی)</option>
-                    <option value="deepseek/deepseek-r1">deepseek/deepseek-r1 (استدلال عمیق تستی)</option>
+                    <option value="minimax/minimax-m3.1-flash:free">minimax-m3.1-flash (رایگان و پرسرعت — پیشنهادی)</option>
+                    <option value="openrouter/free">openrouter/free (انتخاب خودکار بهترین مدل رایگان)</option>
+                    <option value="google/gemma-4-31b-it:free">google/gemma-4-31b-it (رایگان و باکیفیت)</option>
                   </select>
                 </div>
 
