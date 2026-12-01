@@ -86,7 +86,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
       <div className="relative z-10 w-full max-w-lg bg-white dark:bg-[#191B1F] rounded-3xl p-6 shadow-2xl border border-[var(--border-hairline)] animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+            <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
               <Clock className="w-5 h-5" />
             </div>
             <h3 className="font-extrabold text-sm sm:text-base text-slate-800 dark:text-slate-100">
@@ -277,7 +277,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
             </label>
             <div className="grid grid-cols-3 gap-2 text-center">
               <div>
-                <span className="block text-[11px] text-blue-600 dark:text-blue-400 font-bold mb-1">
+                <span className="block text-[11px] text-emerald-600 dark:text-emerald-400 font-bold mb-1">
                   درست
                 </span>
                 <input
@@ -285,7 +285,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                   min="0"
                   value={correct}
                   onChange={(e) => setCorrect(e.target.value)}
-                  className="w-full px-2 py-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-mono font-bold text-blue-600 dark:text-blue-400"
+                  className="w-full px-2 py-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] font-mono font-bold text-emerald-600 dark:text-emerald-400"
                   dir="ltr"
                 />
               </div>
@@ -344,7 +344,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 rounded-xl bg-blue-600 text-white font-bold shadow-md shadow-blue-600/25 hover:bg-blue-700 flex items-center justify-center gap-1.5"
+              className="flex-1 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-on-solid)] font-bold shadow-md hover:bg-[var(--accent-hover)] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
             >
               <Check className="w-4 h-4" />
               <span>ثبت جلسه</span>

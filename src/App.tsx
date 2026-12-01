@@ -1317,6 +1317,11 @@ export default function App() {
               onUpdateSettings={handleUpdateSettings}
               activeTimerSubject={activeSubject}
               isTimerRunning={isTimerRunning}
+              isTimerPaused={isTimerPaused}
+              onStartTimer={handleStartTimer}
+              onPauseTimer={handlePauseTimer}
+              onResumeTimer={handleResumeTimer}
+              onFinishTimer={handleFinishTimer}
             />
           )}
 

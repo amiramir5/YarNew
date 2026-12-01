@@ -11,11 +11,13 @@ import {
   Compass,
   CheckCircle2,
   Flame,
+  Send,
 } from 'lucide-react';
 import { Session, AppSettings, MistakeCard, ViewId } from '../../types';
-import { studyDayKey, faNum } from '../../lib/jalali';
+import { studyDayKey, faNum, calcKonkoorPercent } from '../../lib/jalali';
 import { getSubject } from '../../lib/constants';
 import { consultPoofyLive } from '../../lib/ai';
+import { buildScheduleStudyContext } from '../../lib/studySnapshot';
 import { PoofyMascot, PoofyMood } from './PoofyMascot';
 
 interface ProactiveFloatingWidgetProps {
@@ -93,8 +95,34 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
   // has an AI key, a very short live thought is generated from their real state
   // (Gemini with OpenRouter rotation/failover). Rules stay as offline fallback.
   const [liveThought, setLiveThought] = useState<string | null>(null);
+  const [quickAsk, setQuickAsk] = useState('');
+  const [quickAnswer, setQuickAnswer] = useState<string | null>(null);
+  const [isAskingPoofy, setIsAskingPoofy] = useState(false);
 
-  // Dynamic intelligent voluntary thought of Poofy
+  const latestTodaySession = useMemo(() => {
+    if (!todaySessions.length) return null;
+    return [...todaySessions].sort((a, b) => (b.updated_at || b.created_at || 0) - (a.updated_at || a.created_at || 0))[0];
+  }, [todaySessions]);
+
+  const todayTestStats = useMemo(() => {
+    let c = 0, w = 0, b = 0;
+    todaySessions.forEach((s) => {
+      c += s.correct || 0;
+      w += s.wrong || 0;
+      b += s.blank || 0;
+    });
+    const total = c + w + b;
+    return { total, percent: total >= 15 ? calcKonkoorPercent(c, w, b) : null };
+  }, [todaySessions]);
+
+  const neglectedCoreSubjects = useMemo(() => {
+    const active = sessions.filter((s) => !s.deleted_at);
+    if (active.length < 4) return [];
+    const recentSubjs = new Set(active.slice(-10).map((s) => s.subject));
+    return ['bio', 'chem', 'phy', 'math'].filter((id) => !recentSubjs.has(id));
+  }, [sessions]);
+
+  // Dynamic intelligent Konkoor-aware thought of Poofy
   const thought = useMemo<{
     key: string;
     text: string;
@@ -125,19 +153,63 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
       };
     }
 
-    // 2. Due cards in Leitner
+    // 2. Latest session was pure reading without tests -> suggest educational tests on that exact topic
+    if (
+      latestTodaySession &&
+      latestTodaySession.type === 'آموزش' &&
+      (latestTodaySession.correct || 0) + (latestTodaySession.wrong || 0) + (latestTodaySession.blank || 0) === 0 &&
+      (latestTodaySession.seconds || 0) >= 2400
+    ) {
+      const s = getSubject(latestTodaySession.subject);
+      const topicHint = latestTodaySession.goftar || latestTodaySession.chapter || s.name;
+      return {
+        key: `followup_${latestTodaySession.id}`,
+        text: `پارت ${s.name} تموم شد؛ وقت ۱۵ تا ۲۰ تست آموزشی روی «${topicHint}» هست 🎯`,
+        detail: `مطالعه تشریحی بدون تست تثبیتی سریع فراموش می‌شه. یک پارت کوتاه تست آموزشی بدون استرس زمان روی همین مبحث بزن.`,
+        mood: 'curious',
+        actionLabel: 'شروع تست آموزشی در تایمر',
+        actionView: 'timer',
+      };
+    }
+
+    // 3. Low test accuracy today -> stop rushing & review mistakes
+    if (todayTestStats.percent !== null && todayTestStats.percent < 45) {
+      return {
+        key: `low_acc_${todayTestStats.total}`,
+        text: `دقت تست‌های امروز (${faNum(Math.round(todayTestStats.percent))}٪) پایینه؛ الان وقت تحلیل و رفع اشکاله 🔍`,
+        detail: `به جای حل تست بیشتر با درصد پایین، غلط‌ها و نزده‌ها رو دقیق تحلیل کن و نکاتشون رو وارد جعبه لایتنر کن.`,
+        mood: 'worried',
+        actionLabel: 'ثبت در دفترچه اشتباهات',
+        actionView: 'mistakes',
+      };
+    }
+
+    // 4. Due cards in Leitner
     if (dueMistakesCount >= 3) {
       return {
         key: `leitner_${dueMistakesCount}`,
         text: `${faNum(dueMistakesCount)} تست منتظر مرور لایتنره! نذار فراموش بشن ⚡`,
-        detail: `تست‌های اشتباه خورده قبلی موعد امروزشون فرا رسیده. فقط ۵ دقیقه وقت بذار و مرورشون کن تا توی حافظه بلندمدت حک بشن.`,
+        detail: `تست‌های اشتباه خورده قبلی موعد امروزشون فرا رسیده. فقط ۱۰ دقیقه وقت بذار و مرورشون کن تا توی حافظه بلندمدت حک بشن.`,
         mood: 'curious',
         actionLabel: 'ورود به لایتنر',
         actionView: 'mistakes',
       };
     }
 
-    // 3. Single subject skew warning
+    // 5. Neglected core Konkoor subjects
+    if (neglectedCoreSubjects.length > 0) {
+      const firstNeg = getSubject(neglectedCoreSubjects[0]).name;
+      return {
+        key: `neglected_${neglectedCoreSubjects[0]}`,
+        text: `چند پارت اخیر سراغ «${firstNeg}» نرفتی؛ فاصله بیشتر از ۳ روز تراز رو می‌ریزه!`,
+        detail: `در ریتم کنکور تجربی، رها کردن حتی یک درس اختصاصی باعث افت تسلط می‌شه. پارت بعدی رو به ${firstNeg} اختصاص بده.`,
+        mood: 'worried',
+        actionLabel: `شروع ${firstNeg} در تایمر`,
+        actionView: 'timer',
+      };
+    }
+
+    // 6. Single subject skew warning
     const subjKeys = Object.keys(todaySubjectMinutes);
     if (todayMinutes >= 90 && subjKeys.length === 1) {
       const s = getSubject(subjKeys[0]);
@@ -151,11 +223,24 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
       };
     }
 
-    // 4. Grade 12 bias vs Base grades
+    // 7. Late-night sleep hygiene
+    const hour = new Date().getHours();
+    if (hour >= 22 && todayMinutes > 0) {
+      return {
+        key: 'night_wrapup',
+        text: `شب شده؛ به جای مبحث سنگین جدید، ۲۰ دقیقه مرور سبک لایتنر انجام بده و بخواب 🌙`,
+        detail: `کم‌خوابی شبانه تثبیت حافظه هیپوکامپ و تمرکز فردا رو خراب می‌کنه. با یک مرور آروم روزت رو ببند.`,
+        mood: 'idle',
+        actionLabel: 'مرور سریع لایتنر',
+        actionView: 'mistakes',
+      };
+    }
+
+    // 8. Grade 12 bias vs Base grades
     if (gradeStats.g12 > 0 && gradeStats.base === 0 && sessions.length >= 6) {
       return {
         key: 'grade_bias',
-        text: `پایه‌های دهم و یازدهم فراموش نشه! ۶۰٪ کنکور از پایه‌ست 📚`,
+        text: `پایه‌های دهم و یازدهم فراموش نشه! بخش مهمی از کنکور از پایه‌ست 📚`,
         detail: `بررسی کردم دیدم جلسات اخیر همگی سال دوازدهم بودن. حتماً در برنامه روزانه‌ات یک پارت مرور تستی برای دهم یا یازدهم قرار بده.`,
         mood: 'worried',
         actionLabel: 'برنامه‌ریزی متوازن',
@@ -163,12 +248,12 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
       };
     }
 
-    // 5. No study session yet
+    // 9. No study session yet
     if (todayMinutes === 0) {
       return {
         key: 'start_day',
-        text: `سلام رفیق! برای اولین پارت مطالعه آماده‌ای؟ بریم بترکونیم 🚀`,
-        detail: `شروع کردن مهم‌ترین قدمه! همین الان یک تایمر سبک راه بنداز و اولین پارت روزت رو شکار کن.`,
+        text: `سلام رفیق! برای اولین پارت مطالعه آماده‌ای؟ بریم شروع کنیم 🚀`,
+        detail: `شروع کردن مهم‌ترین قدمه! همین الان یک تایمر سبک راه بنداز و اولین پارت روزت رو ثبت کن.`,
         mood: 'idle',
         actionLabel: 'روشن کردن تایمر',
         actionView: 'timer',
@@ -178,19 +263,31 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
     return {
       key: 'general_progress',
       text: `تا الان ${faNum(todayMinutes)} دقیقه مطالعه ثبت شده؛ پرانرژی ادامه بده! ☕`,
-      detail: `روندت رو به پیشرفته! برای تراز عالی آزمون‌های آزمایشی، تعادل تستی و مفهومی رو حفظ کن.`,
+      detail: `روندت رو به پیشرفته! برای تراز عالی آزمون‌های آزمایشی، تعادل تستی، تشریحی نهایی و مرور لایتنر رو حفظ کن.`,
       mood: 'happy',
       actionLabel: 'مشاهده آمار',
       actionView: 'stats',
     };
-  }, [isTimerRunning, activeSubject, todaySubjectMinutes, todayMinutes, gradeStats, sessions.length, dueMistakesCount, settings.dailyGoalMinutes]);
+  }, [
+    isTimerRunning,
+    activeSubject,
+    todaySubjectMinutes,
+    todayMinutes,
+    gradeStats,
+    sessions.length,
+    dueMistakesCount,
+    settings.dailyGoalMinutes,
+    latestTodaySession,
+    todayTestStats,
+    neglectedCoreSubjects,
+  ]);
 
   const displayedThought = useMemo(() => {
     if (!liveThought) return thought;
     return {
       ...thought,
       text: liveThought,
-      detail: 'پوفی همین حالا وضعیت واقعی‌ات را با هوش مصنوعی بررسی کرده ✨',
+      detail: 'پوفی همین حالا لاگ‌های واقعی و روند مطالعه‌ات را با هوش مصنوعی بررسی کرده ✨',
     };
   }, [thought, liveThought]);
 
@@ -201,22 +298,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
     let cancelled = false;
-    const buildContext = () => {
-      const goal = settings.dailyGoalMinutes || 600;
-      const parts: string[] = [];
-      if (todayMinutes === 0) {
-        parts.push('هنوز هیچ جلسه مطالعه‌ای امروز ثبت نشده');
-      } else {
-        parts.push(`امروز ${faNum(todayMinutes)} از ${faNum(goal)} دقیقه هدف مطالعه شده`);
-      }
-      if (dueMistakesCount > 0) {
-        parts.push(`${faNum(dueMistakesCount)} کارت لایتنر موعد مرورش رسیده`);
-      }
-      const subjNames = Object.keys(todaySubjectMinutes).map((k) => getSubject(k).name);
-      if (subjNames.length) parts.push(`درس‌های امروز: ${subjNames.join('، ')}`);
-      if (settings.examTitle) parts.push(`هدف نهایی: ${settings.examTitle}`);
-      return parts.join('؛ ');
-    };
+    const buildContext = () => buildScheduleStudyContext({ sessions, mistakes, settings });
 
     const fetchLive = async () => {
       try {
@@ -361,13 +443,52 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
 
           {/* Dynamic Insight Bubble */}
           <div className="p-3 rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-strong)]">
-            <p className="text-xs font-bold text-slate-800 dark:text-slate-100 leading-relaxed">
-              {displayedThought.text}
+            <p className="text-xs font-bold text-[var(--ink-primary)] leading-relaxed">
+              {quickAnswer || displayedThought.text}
             </p>
-            <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-              {displayedThought.detail}
-            </p>
+            {!quickAnswer && (
+              <p className="text-[11px] text-[var(--ink-secondary)] mt-1 leading-relaxed">
+                {displayedThought.detail}
+              </p>
+            )}
           </div>
+
+          {/* Quick Live Ask to Poofy */}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const q = quickAsk.trim();
+              if (!q || isAskingPoofy) return;
+              setIsAskingPoofy(true);
+              try {
+                const ctx = `${buildScheduleStudyContext({ sessions, mistakes, settings })}\nسوال فوری دانش‌آموز: ${q}`;
+                const ans = await consultPoofyLive(ctx);
+                setQuickAnswer(ans.trim());
+                setQuickAsk('');
+              } catch {
+                setQuickAnswer('برای پاسخ زنده پوفی، مطمئن شو کلید Gemini یا OpenRouter در تنظیمات ثبت شده باشه.');
+              } finally {
+                setIsAskingPoofy(false);
+              }
+            }}
+            className="flex items-center gap-1.5"
+          >
+            <input
+              type="text"
+              value={quickAsk}
+              onChange={(e) => setQuickAsk(e.target.value)}
+              placeholder="سوال سریع از پوفی بپرس..."
+              className="flex-1 px-2.5 py-1.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[11px] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
+            />
+            <button
+              type="submit"
+              disabled={isAskingPoofy || !quickAsk.trim()}
+              className="p-1.5 rounded-xl bg-[var(--accent)] text-[var(--accent-on-solid)] disabled:opacity-45 cursor-pointer"
+              title="ارسال به پوفی"
+            >
+              <Send className="w-3.5 h-3.5" />
+            </button>
+          </form>
 
           {/* Quick Shortcuts */}
           <div className="grid grid-cols-2 gap-2 text-xs font-bold">
@@ -389,7 +510,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
                 setIsDrawerOpen(false);
                 onNavigate('ai');
               }}
-              className="p-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-blue-50 dark:hover:bg-blue-950 text-[var(--ink-primary)] transition-colors cursor-pointer flex items-center justify-center gap-1.5 text-[11px]"
+              className="p-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--accent-soft)] text-[var(--ink-primary)] transition-colors cursor-pointer flex items-center justify-center gap-1.5 text-[11px]"
             >
               <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
               <span>مشاور هوشمند</span>
@@ -400,7 +521,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
                 setIsDrawerOpen(false);
                 onNavigate('timer');
               }}
-              className="p-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-blue-50 dark:hover:bg-blue-950 text-[var(--ink-primary)] transition-colors cursor-pointer flex items-center justify-center gap-1.5 text-[11px]"
+              className="p-2 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--accent-soft)] text-[var(--ink-primary)] transition-colors cursor-pointer flex items-center justify-center gap-1.5 text-[11px]"
             >
               <BookOpen className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
               <span>ورود به تایمر</span>
@@ -408,7 +529,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
           </div>
 
           {/* Preferences Row (Position & Mode) */}
-          <div className="pt-2 border-t border-[var(--border-hairline)]/80 flex items-center justify-between text-[10px] text-slate-500">
+          <div className="pt-2 border-t border-[var(--border-hairline)]/80 flex items-center justify-between text-[10px] text-[var(--ink-muted)]">
             {/* Mode switch */}
             <div className="flex items-center gap-1">
               <button
@@ -416,8 +537,8 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
                 onClick={() => handleUpdateMode(poofyMode === 'dynamic' ? 'quiet' : 'dynamic')}
                 className={`px-2 py-0.5 rounded-lg border cursor-pointer transition-colors ${
                   poofyMode === 'dynamic'
-                    ? 'bg-blue-50 dark:bg-blue-950 border-blue-200 text-[var(--accent-ink)] font-bold'
-                    : 'bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-slate-500'
+                    ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--accent-ink)] font-bold'
+                    : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
                 }`}
                 title={poofyMode === 'dynamic' ? 'حالت فعال و پویا' : 'حالت آرام و ساکت'}
               >

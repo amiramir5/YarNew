@@ -184,19 +184,19 @@ async function callGeminiDirect(params: {
     };
   }
 
-  const buildUrl = (streaming: boolean) =>
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}${
+  const buildUrl = (streaming: boolean, targetModel: string = model) =>
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}${
       streaming ? ':streamGenerateContent?alt=sse' : ':generateContent'
     }`;
 
   const timeoutMs = 45000;
 
-  const requestOnce = async (sse: boolean) => {
+  const requestOnce = async (sse: boolean, targetModel: string = model) => {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const res = await fetch(buildUrl(sse), {
+      const res = await fetch(buildUrl(sse, targetModel), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -298,6 +298,27 @@ async function callGeminiDirect(params: {
         // One more chance: plain non-stream call without any thinking tweaks
         await new Promise((r) => setTimeout(r, 900));
         return await requestOnce(false);
+      }
+    }
+
+    // Model unavailable on this API tier / 404 -> seamlessly fall back to live GA Gemini models
+    const isModelUnavailable =
+      /not found|is not supported|does not exist|unknown model|\(404\)/i.test(msg);
+    if (isModelUnavailable || /پاسخی تولید نکرد/.test(msg)) {
+      const fallbackModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].filter(
+        (m) => m !== model
+      );
+      for (const fb of fallbackModels) {
+        try {
+          if (fb.includes('2.5') && generationConfig.thinkingConfig) {
+            generationConfig.thinkingConfig = { thinkingBudget: 0 };
+          } else {
+            delete generationConfig.thinkingConfig;
+          }
+          return await requestOnce(false, fb);
+        } catch {
+          // try next fallback model
+        }
       }
     }
 
@@ -558,8 +579,13 @@ async function executeAiTask(params: {
   );
 }
 
-const DEFAULT_SYSTEM_INSTRUCTION = `تو طراح ارشد کنکور سراسری تجربی و مشاور رسمی دانشگاه‌های برتر ایران هستی.
-اطلاعاتت را بر اساس کتب درسی رسمی ایران (پایه‌های دهم، یازدهم و دوازدهم)، آخرین مصوبات سازمان سنجش، بانک سوالات کانون فرهنگی آموزش (قلم‌چی)، پایگاه هیوا و شبکه ملی مدارس رشد مستند کن.
+const DEFAULT_SYSTEM_INSTRUCTION = `تو طراح ارشد کنکور سراسری تجربی و مشاور رسمی و علمی رتبه‌های برتر ایران هستی.
+اصول قطعی مشاوره کنکوری که هرگز نباید نقض کنی:
+۱. ضرایب و اهمیت دروس تجربی: زیست‌شناسی (ضریب ۱۲، بالاترین وزن) و شیمی (ضریب ۹) ستون اصلی تراز اختصاصی‌اند؛ فیزیک (ضریب ۷) و ریاضی (ضریب ۷) تعیین‌کننده رتبه‌های زیر ۱۰۰۰ هستند و زمین‌شناسی (ضریب ۱) نباید صفر بماند.
+۲. تاثیر قطعی سوابق تحصیلی (امتحانات نهایی پایه یازدهم و دوازدهم): هرگز توصیه به حذف دروس عمومی یا امتحانات نهایی نکن؛ تعادل تشریحی و تستی الزامی است.
+۳. تفکیک مطالعه آموزشی (کتاب درسی + قیدها + تست آموزشی بدون زمان) از تست سنجشی (زمان‌دار + تحلیل کامل دام‌ها و ثبت در جعبه لایتنر).
+۴. سلامت و واقع‌بینی: هرگز برنامه‌های فرسایشی بیش از ۱۲-۱۳ ساعت، بی‌خوابی شبانه یا حذف کامل مرور را تجویز نکن. همیشه بر اساس داده‌ها و آخرین لاگ‌های واقعی دانش‌آموز توصیه بده.
+اطلاعاتت را بر اساس کتب درسی رسمی ایران (پایه‌های دهم، یازدهم و دوازدهم) و آخرین مصوبات سازمان سنجش مستند کن.
 خروجی باید منحصراً JSON معتبر مطابق فیلدهای خواسته‌شده باشد بدون هیچ متن یا مقدمه اضافی.`;
 
 export async function explainTopic(

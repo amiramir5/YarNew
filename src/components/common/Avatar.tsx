@@ -19,14 +19,14 @@ export interface AvatarPresetMeta {
 }
 
 export const AVATAR_PRESETS: AvatarPresetMeta[] = [
-  { id: 'scholar-boy', label: 'پسر درس‌خون', bgClass: 'bg-[#DCE7FF] dark:bg-[#1E2B4D]', src: scholarBoyPng },
-  { id: 'scholar-girl', label: 'دختر پرانرژی', bgClass: 'bg-[#FBE2EE] dark:bg-[#3A2033]', src: scholarGirlPng },
-  { id: 'smart-owl', label: 'جغد کنکوری', bgClass: 'bg-[#E5E0FF] dark:bg-[#27224A]', src: smartOwlPng },
-  { id: 'glasses-fox', label: 'روباه باهوش', bgClass: 'bg-[#FFE6D1] dark:bg-[#3E2718]', src: glassesFoxPng },
-  { id: 'cozy-cat', label: 'گربه آرام', bgClass: 'bg-[#FFF0CE] dark:bg-[#3A2E17]', src: cozyCatPng },
-  { id: 'happy-panda', label: 'پاندای شاد', bgClass: 'bg-[#DDF5EA] dark:bg-[#19352B]', src: happyPandaPng },
-  { id: 'cool-rabbit', label: 'خرگوش سریع', bgClass: 'bg-[#DEF0FF] dark:bg-[#1C3146]', src: coolRabbitPng },
-  { id: 'calm-bear', label: 'خرس مهربان', bgClass: 'bg-[#F1E4D8] dark:bg-[#342821]', src: calmBearPng },
+  { id: 'scholar-boy', label: 'پسر درس‌خون', bgClass: 'bg-[#D7E6FF] dark:bg-[#1B2A4A]', src: scholarBoyPng },
+  { id: 'scholar-girl', label: 'دختر پرانرژی', bgClass: 'bg-[#FFE0EA] dark:bg-[#3B1E2B]', src: scholarGirlPng },
+  { id: 'smart-owl', label: 'جغد کنکوری', bgClass: 'bg-[#EFE1D0] dark:bg-[#36291D]', src: smartOwlPng },
+  { id: 'glasses-fox', label: 'روباه باهوش', bgClass: 'bg-[#FFE3C8] dark:bg-[#402514]', src: glassesFoxPng },
+  { id: 'cozy-cat', label: 'گربه آرام', bgClass: 'bg-[#FFF1B8] dark:bg-[#3B3014]', src: cozyCatPng },
+  { id: 'happy-panda', label: 'پاندای شاد', bgClass: 'bg-[#E2EFE8] dark:bg-[#1D3028]', src: happyPandaPng },
+  { id: 'cool-rabbit', label: 'خرگوش سریع', bgClass: 'bg-[#FBE6F0] dark:bg-[#352130]', src: coolRabbitPng },
+  { id: 'calm-bear', label: 'خرس مهربان', bgClass: 'bg-[#EAD9C9] dark:bg-[#32241B]', src: calmBearPng },
 ];
 
 const AVATAR_BY_ID: Record<AvatarId, AvatarPresetMeta> = AVATAR_PRESETS.reduce(

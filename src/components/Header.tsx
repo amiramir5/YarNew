@@ -6,7 +6,7 @@ import {
   Monitor,
   Volume2,
   VolumeX,
-  Command,
+  Search,
   Users,
   Sparkles,
 } from 'lucide-react';
@@ -104,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Streak indicator */}
           <div
             title={`تداوم مطالعه: ${streak} روز پیوسته`}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning)]/20 text-[var(--warning)] text-[11px] font-bold tabular-nums"
+            className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning)]/20 text-[var(--warning)] text-[11px] font-bold tabular-nums shrink-0"
           >
             <Flame className="w-3.5 h-3.5 fill-current shrink-0" />
             <span>{faNum(streak)} روز</span>
@@ -174,15 +174,15 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </button>
 
-          {/* Command Palette Button */}
+          {/* Quick Search Button */}
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            className="hidden sm:flex items-center gap-1.5 h-9 px-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] text-xs font-mono transition-colors cursor-pointer"
-            title="جستجوی سریع و ناوبری (Ctrl+K)"
+            className="flex items-center justify-center w-9 h-9 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+            title="جستجوی سریع و ناوبری"
+            aria-label="جستجوی سریع"
           >
-            <span className="text-[11px] font-medium">Ctrl+K</span>
-            <Command className="w-3.5 h-3.5" />
+            <Search className="w-4 h-4" />
           </button>
         </div>
       </div>

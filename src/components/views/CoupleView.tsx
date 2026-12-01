@@ -17,6 +17,9 @@ import {
   ShieldCheck,
   AlertCircle,
   Key,
+  Play,
+  Pause,
+  Check,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -28,7 +31,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { AppSettings, Session } from '../../types';
-import { faNum, fmtHM, fmtPercent, getWeekDays, studyDayKey, jalaliMonthKey, jalaliPartsFromIso } from '../../lib/jalali';
+import { faNum, fmtHM, fmtClock, fmtPercent, getWeekDays, studyDayKey, jalaliMonthKey, jalaliPartsFromIso } from '../../lib/jalali';
 import {
   CoupleMemberState,
   getCoupleSettings,
@@ -49,6 +52,7 @@ import { Avatar3DBadge } from '../common/Avatar3DBadge';
 import { CANONICAL_SUPABASE_SQL } from '../../lib/sqlSchema';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { Avatar } from '../common/Avatar';
+import { useAuth } from '../../hooks/useAuth';
 
 interface CoupleViewProps {
   sessions: Session[];
@@ -57,6 +61,11 @@ interface CoupleViewProps {
   onUpdateSettings: (settings: AppSettings) => void;
   activeTimerSubject?: string;
   isTimerRunning?: boolean;
+  isTimerPaused?: boolean;
+  onStartTimer?: () => void;
+  onPauseTimer?: () => void;
+  onResumeTimer?: () => void;
+  onFinishTimer?: () => void;
 }
 
 export const CoupleView: React.FC<CoupleViewProps> = ({
@@ -65,7 +74,13 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   settings,
   activeTimerSubject = 'bio',
   isTimerRunning = false,
+  isTimerPaused = false,
+  onStartTimer,
+  onPauseTimer,
+  onResumeTimer,
+  onFinishTimer,
 }) => {
+  const { email: authEmail, name: authName } = useAuth();
   const today = studyDayKey();
   const weekDays = getWeekDays(today);
   const coupleConfig = getCoupleSettings();
@@ -138,9 +153,15 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     };
   }, []);
 
-  const displayMyName = myName || 'کاربر ۱';
+  const displayMyName = myName || authName || 'کاربر ۱';
+  const genericNames = new Set(['کاربر ۱', 'کاربر ۲', 'پارتنر درسی', '']);
+  const remotePartnerName = partnerState.name?.trim() || '';
   const displayPartnerName =
-    partnerName && partnerName !== displayMyName ? partnerName : 'پارتنر درسی';
+    !genericNames.has(remotePartnerName) && remotePartnerName !== displayMyName
+      ? remotePartnerName
+      : !genericNames.has(partnerName) && partnerName !== displayMyName
+      ? partnerName
+      : 'پارتنر درسی';
 
   const todaySessions = (sessions || []).filter((s) => s && !s.deleted_at && s.day === today);
   const ownTodaySessionSeconds = todaySessions.reduce((sum, s) => sum + (s.seconds || 0), 0);
@@ -153,17 +174,29 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
 
   useEffect(() => {
     let isMounted = true;
-    fetchRemotePartnerState().then((remote) => {
-      if (remote && isMounted) setPartnerState(remote);
-    });
+    const pollRemote = () => {
+      fetchRemotePartnerState().then((remote) => {
+        if (remote && isMounted) setPartnerState(remote);
+      });
+      if (pairCode) {
+        fetchPartnerSessions(pairCode, partnerEmail).then((res) => {
+          if (res && isMounted) setPartnerSessions(res);
+        });
+      }
+    };
+
+    pollRemote();
     const unsubscribe = subscribeToPartnerRealtime((incoming) => {
       if (isMounted) setPartnerState(incoming);
     });
+    const pollInterval = pairCode ? window.setInterval(pollRemote, 15_000) : null;
+
     return () => {
       isMounted = false;
       unsubscribe();
+      if (pollInterval) window.clearInterval(pollInterval);
     };
-  }, [pairCode, myRole]);
+  }, [pairCode, myRole, partnerEmail]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -182,18 +215,49 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     return () => clearInterval(timer);
   }, []);
 
+  // Broadcast live timer ticks + immediately persist when logged session totals change
   useEffect(() => {
     broadcastMyState({
       isStudying: isTimerRunning,
+      online: true,
       subject: activeTimerSubject,
       subjectName: getSubject(activeTimerSubject).name,
       sessionElapsedSeconds: liveTimerSeconds,
       todaySeconds: ownTodayTotalSeconds,
       todayTests: ownTodayTests,
+      studyDay: today,
     });
-  }, [isTimerRunning, liveTimerSeconds, activeTimerSubject, ownTodayTotalSeconds, ownTodayTests]);
+  }, [isTimerRunning, liveTimerSeconds, activeTimerSubject, ownTodayTotalSeconds, ownTodayTests, today]);
 
-  const partnerTodayMinutes = Math.round(partnerState.todaySeconds / 60);
+  useEffect(() => {
+    if (!pairCode) return;
+    broadcastMyState(
+      {
+        isStudying: isTimerRunning,
+        online: true,
+        subject: activeTimerSubject,
+        subjectName: getSubject(activeTimerSubject).name,
+        sessionElapsedSeconds: liveTimerSeconds,
+        todaySeconds: ownTodayTotalSeconds,
+        todayTests: ownTodayTests,
+        studyDay: today,
+      },
+      { persistToDb: true }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownTodaySessionSeconds, ownTodayTests, pairCode]);
+
+  const partnerTodaySessionList = (partnerSessions || []).filter((s) => s && !s.deleted_at && s.day === today);
+  const partnerLoggedTodaySeconds = partnerTodaySessionList.reduce((sum, s) => sum + (s.seconds || 0), 0);
+  const partnerLiveTodaySeconds = Math.max(
+    partnerState.todaySeconds || 0,
+    partnerLoggedTodaySeconds + (partnerState.isStudying ? partnerState.sessionElapsedSeconds || 0 : 0)
+  );
+  const partnerTodayMinutes = Math.round(partnerLiveTodaySeconds / 60);
+  const partnerTodayTests = Math.max(
+    partnerState.todayTests || 0,
+    partnerTodaySessionList.reduce((sum, s) => sum + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0), 0)
+  );
   const diffMinutes = ownTodayMinutes - partnerTodayMinutes;
   const isAhead = diffMinutes >= 0;
 
@@ -214,6 +278,19 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
         inviteCode: res.data.invite_code,
         memberCount: 1,
       });
+      await broadcastMyState(
+        {
+          online: true,
+          isStudying: isTimerRunning,
+          subject: activeTimerSubject,
+          subjectName: getSubject(activeTimerSubject).name,
+          sessionElapsedSeconds: liveTimerSeconds,
+          todaySeconds: ownTodayTotalSeconds,
+          todayTests: ownTodayTests,
+          studyDay: today,
+        },
+        { persistToDb: true }
+      );
       fetchRemotePartnerState().then((remote) => {
         if (remote) setPartnerState(remote);
       });
@@ -234,6 +311,19 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
       setInviteInput('');
       const status = await fetchMyPairStatus();
       setPairStatus(status);
+      await broadcastMyState(
+        {
+          online: true,
+          isStudying: isTimerRunning,
+          subject: activeTimerSubject,
+          subjectName: getSubject(activeTimerSubject).name,
+          sessionElapsedSeconds: liveTimerSeconds,
+          todaySeconds: ownTodayTotalSeconds,
+          todayTests: ownTodayTests,
+          studyDay: today,
+        },
+        { persistToDb: true }
+      );
       fetchRemotePartnerState().then((remote) => {
         if (remote) setPartnerState(remote);
       });
@@ -253,30 +343,40 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     setIsPairActionLoading(false);
   };
 
-  const handleSavePairSettings = (e: React.FormEvent) => {
+  const handleSavePairSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanMyEmail = myEmail.trim();
-    const cleanPartnerEmail = partnerEmail.trim();
-    const cleanMyName = myName.trim() || (myRole === 'husband' ? 'کاربر ۱' : 'کاربر ۲');
-    const cleanPartnerName = partnerName.trim() || (myRole === 'husband' ? 'کاربر ۲' : 'کاربر ۱');
+    const resolvedEmail = (authEmail || myEmail || '').trim();
+    const cleanMyName = myName.trim() || authName || (myRole === 'husband' ? 'کاربر ۱' : 'کاربر ۲');
     const cleanPairCode = pairCode.trim();
 
     saveCoupleSettings({
       myRole,
       pairCode: cleanPairCode,
       myName: cleanMyName,
-      partnerName: cleanPartnerName,
-      myEmail: cleanMyEmail,
-      partnerEmail: cleanPartnerEmail,
+      myEmail: resolvedEmail,
     });
     setPairSavedSuccess(true);
     setTimeout(() => setPairSavedSuccess(false), 2500);
+
+    await broadcastMyState(
+      {
+        online: true,
+        isStudying: isTimerRunning,
+        subject: activeTimerSubject,
+        subjectName: getSubject(activeTimerSubject).name,
+        sessionElapsedSeconds: liveTimerSeconds,
+        todaySeconds: ownTodayTotalSeconds,
+        todayTests: ownTodayTests,
+        studyDay: today,
+      },
+      { persistToDb: true }
+    );
 
     fetchRemotePartnerState().then((remote) => {
       if (remote) setPartnerState(remote);
     });
     if (cleanPairCode) {
-      fetchPartnerSessions(cleanPairCode, cleanPartnerEmail).then((res) => {
+      fetchPartnerSessions(cleanPairCode, partnerEmail).then((res) => {
         if (res) setPartnerSessions(res);
       });
     }
@@ -481,18 +581,57 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 </span>
               </div>
 
-              <div className="p-4 rounded-2xl editorial-card-subtle text-center space-y-1">
+              <div className="p-4 rounded-2xl editorial-card-subtle text-center space-y-2">
                 <span className="text-[11px] font-bold text-[var(--ink-muted)] block">
                   مطالعه امروز شما
                 </span>
                 <div className="text-3xl font-black font-mono text-[var(--accent-ink)] tabular-nums" dir="ltr">
                   {fmtHM(ownTodayMinutes)}
                 </div>
-                {isTimerRunning && (
-                  <span className="text-[11px] font-bold text-[var(--ink-secondary)] block">
-                    {getSubject(activeTimerSubject).name} ({faNum(Math.floor(liveTimerSeconds / 60))} دقیقه)
-                  </span>
-                )}
+
+                {/* Live Online Stopwatch */}
+                <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
+                  <div className="text-right">
+                    <span className="text-[10px] text-[var(--ink-muted)] block">
+                      {isTimerRunning ? `تایمر زنده (${getSubject(activeTimerSubject).name})` : isTimerPaused ? 'تایمر متوقف‌شده' : 'زمان‌سنج زنده'}
+                    </span>
+                    <span className="font-mono font-black text-sm text-[var(--ink-primary)] tabular-nums" dir="ltr">
+                      {fmtClock(liveTimerSeconds)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {!isTimerRunning ? (
+                      <button
+                        type="button"
+                        onClick={() => (isTimerPaused ? onResumeTimer?.() : onStartTimer?.())}
+                        className="h-8 px-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Play className="w-3 h-3 fill-current" />
+                        <span>{isTimerPaused ? 'ادامه' : 'شروع زنده'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onPauseTimer?.()}
+                        className="h-8 px-3 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Pause className="w-3 h-3" />
+                        <span>مکث</span>
+                      </button>
+                    )}
+                    {liveTimerSeconds > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onFinishTimer?.()}
+                        className="h-8 px-2.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        title="ثبت پارت"
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>ثبت</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 text-center">
@@ -541,25 +680,28 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 </span>
               </div>
 
-              <div className="p-4 rounded-2xl editorial-card-subtle text-center space-y-1">
+              <div className="p-4 rounded-2xl editorial-card-subtle text-center space-y-2">
                 <span className="text-[11px] font-bold text-[var(--ink-muted)] block">
-                  مطالعه امروز پارتنر درسی
+                  مطالعه امروز {displayPartnerName}
                 </span>
                 <div className="text-3xl font-black font-mono text-[#0F9D68] dark:text-[#22C58B] tabular-nums" dir="ltr">
                   {fmtHM(partnerTodayMinutes)}
                 </div>
-                {partnerState.isStudying && (
-                  <span className="text-[11px] font-bold text-[var(--ink-secondary)] block">
-                    {partnerState.subjectName} ({faNum(Math.floor(partnerState.sessionElapsedSeconds / 60))} دقیقه)
+                <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px]">
+                  <span className="text-[var(--ink-muted)]">
+                    {partnerState.isStudying ? `در حال مطالعه ${partnerState.subjectName}` : 'زمان‌سنج پارتنر'}
                   </span>
-                )}
+                  <span className="font-mono font-black text-sm text-[#0F9D68] dark:text-[#22C58B] tabular-nums" dir="ltr">
+                    {partnerState.isStudying ? fmtClock(partnerState.sessionElapsedSeconds) : '۰۰:۰۰:۰۰'}
+                  </span>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5 text-center">
                 <div className="p-2.5 rounded-xl editorial-card-subtle">
                   <span className="text-[10.5px] text-[#767C86] block">تست‌های امروز</span>
                   <span className="text-base font-black text-[var(--ink-primary)] font-mono tabular-nums">
-                    {faNum(partnerState.todayTests)}
+                    {faNum(partnerTodayTests)}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-xl editorial-card-subtle">
@@ -818,45 +960,34 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             )}
           </div>
 
-          {/* Profile Names */}
+          {/* Profile Name (Partner sets their own name) */}
           <div className="editorial-card p-4 sm:p-5 space-y-4">
-            <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
-              پروفایل و نام‌ها
-            </h3>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
+                  نام نمایشی من در اتاق
+                </h3>
+                <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                  نام شما به صورت خودکار برای پارتنر نمایش داده می‌شود و پارتنر هم نام خودش را انتخاب می‌کند.
+                </p>
+              </div>
+              {authEmail && (
+                <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] font-bold" dir="ltr">
+                  {authEmail}
+                </span>
+              )}
+            </div>
             <form onSubmit={handleSavePairSettings} className="space-y-3 text-xs">
-              <input
-                type="email"
-                value={myEmail}
-                placeholder="ایمیل من"
-                onChange={(e) => setMyEmail(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
-                dir="ltr"
-              />
               <input
                 type="text"
                 value={myName}
-                placeholder="نام نمایشی من"
+                placeholder="نام نمایشی من (مثلاً: علی یا سارا)"
                 onChange={(e) => setMyName(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-bold"
-              />
-              <input
-                type="email"
-                value={partnerEmail}
-                placeholder="ایمیل پارتنر درسی"
-                onChange={(e) => setPartnerEmail(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
-                dir="ltr"
-              />
-              <input
-                type="text"
-                value={partnerName}
-                placeholder="نام نمایشی پارتنر درسی"
-                onChange={(e) => setPartnerName(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-bold"
+                className="w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold focus:outline-none focus:border-[var(--accent)]"
               />
               <div className="flex items-center gap-3">
                 <button type="submit" className="h-10 px-5 rounded-xl neu-btn-primary font-bold cursor-pointer">
-                  ذخیره اطلاعات
+                  ذخیره نام من
                 </button>
                 {pairSavedSuccess && (
                   <span className="text-[#0F9D68] font-bold flex items-center gap-1">

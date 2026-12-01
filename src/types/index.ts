@@ -170,7 +170,7 @@ export interface ProactiveAdvice {
   created_at: number;
 }
 
-export type AccentThemeId = 'royal-blue' | 'emerald' | 'amber' | 'crimson';
+export type AccentThemeId = 'royal-blue' | 'emerald' | 'amber' | 'crimson' | 'violet' | 'teal' | 'slate';
 
 export type AvatarId =
   | 'scholar-boy'

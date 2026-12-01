@@ -118,18 +118,18 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="relative w-full max-w-lg bg-white dark:bg-[#191B1F] rounded-3xl border border-blue-100 dark:border-blue-900/60 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div className="relative w-full max-w-lg bg-[var(--bg-surface)] rounded-3xl border border-[var(--border-strong)] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[var(--border-hairline)] bg-gradient-to-r from-blue-50/50 to-indigo-50/30 dark:from-blue-950/30 dark:to-indigo-950/20">
+        <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[var(--border-hairline)] bg-[var(--accent-soft)]/45">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-blue-600 text-white shadow-md">
+            <div className="p-2.5 rounded-2xl bg-[var(--accent)] text-[var(--accent-on-solid)] shadow-md">
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-base text-[#141619] dark:text-[#F3F4F6]">
+              <h3 className="font-extrabold text-base text-[var(--ink-primary)]">
                 پایان و ثبت پارت مطالعه
               </h3>
-              <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-0.5">
+              <p className="text-xs text-[var(--ink-muted)] mt-0.5">
                 مشخصات مبحث خوانده‌شده را برای تحلیل دقیق ثبت کنید
               </p>
             </div>
@@ -137,7 +137,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -146,33 +146,33 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
         {/* Content Form */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
           {/* Time summary card */}
-          <div className="p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200/80 dark:border-blue-900/60 flex items-center justify-between">
+          <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)]/55 border border-[var(--border-strong)] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span className="font-bold text-slate-700 dark:text-slate-300">
+              <Clock className="w-4 h-4 text-[var(--accent-ink)]" />
+              <span className="font-bold text-[var(--ink-secondary)]">
                 مدت زمان ثبت‌شده این پارت:
               </span>
             </div>
             <div className="flex items-baseline gap-1">
-              <span className="font-black text-lg text-blue-700 dark:text-blue-300">
+              <span className="font-black text-lg text-[var(--accent-ink)]">
                 {fmtHM(elapsedMinutes)}
               </span>
-              <span className="text-[11px] text-slate-500">
+              <span className="text-[11px] text-[var(--ink-muted)]">
                 ({faNum(elapsedMinutes)} دقیقه)
               </span>
             </div>
           </div>
 
           {/* Day attribution badge (fixes yesterday timer issue) */}
-          <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-[var(--border-hairline)] flex items-center justify-between text-[11px]">
-            <span className="text-slate-700 dark:text-slate-300 font-bold">
-              تاریخ ثبت پارت: <span className="text-blue-600 dark:text-blue-400 font-mono font-black">{targetDay === studyDayKey() ? 'امروز' : 'دیروز (پارت دیشب)'}</span> ({targetDay})
+          <div className="p-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between text-[11px]">
+            <span className="text-[var(--ink-secondary)] font-bold">
+              تاریخ ثبت پارت: <span className="text-[var(--accent-ink)] font-mono font-black">{targetDay === studyDayKey() ? 'امروز' : 'دیروز (پارت دیشب)'}</span> ({targetDay})
             </span>
             {initialDay && initialDay !== studyDayKey() && (
               <button
                 type="button"
                 onClick={() => setTargetDay((d) => (d === studyDayKey() ? initialDay : studyDayKey()))}
-                className="text-blue-600 dark:text-blue-400 font-extrabold hover:underline cursor-pointer"
+                className="text-[var(--accent-ink)] font-extrabold hover:underline cursor-pointer"
               >
                 {targetDay === studyDayKey() ? 'ثبت در دیروز' : 'ثبت در امروز'}
               </button>
@@ -193,7 +193,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                   setChapter('');
                   setGoftar('');
                 }}
-                className="flex-1 px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] font-bold focus:outline-none focus:border-blue-500"
+                className="flex-1 px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold focus:outline-none focus:border-[var(--accent)]"
               >
                 <optgroup label="دروس اختصاصی کنکور سراسری (۴ تخصصی + زمین‌شناسی)">
                   {KONKOOR_SUBJECTS.map((s) => (
@@ -231,8 +231,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                     }}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                       book === b.id
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-[#F0EFEA] dark:bg-[#202328] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                        ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] shadow-xs'
+                        : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]'
                     }`}
                   >
                     {b.title}
@@ -253,7 +253,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 setChapter(e.target.value);
                 setGoftar('');
               }}
-              className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500 font-medium"
+              className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)] font-medium"
             >
               <option value="">— انتخاب فصل مصوب کتاب —</option>
               {chapters.map((ch, idx) => (
@@ -265,8 +265,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
           </div>
 
           {/* Goftar / Topic Selection (Thematic categorization) */}
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-blue-200/60 dark:border-blue-900/40 space-y-2 animate-in fade-in duration-150">
-            <div className="flex items-center justify-between text-blue-700 dark:text-blue-300 font-bold">
+          <div className="p-3.5 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-strong)] space-y-2 animate-in fade-in duration-150">
+            <div className="flex items-center justify-between text-[var(--accent-ink)] font-bold">
               <div className="flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5" />
                 <span>
@@ -287,7 +287,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
               <select
                 value={goftar}
                 onChange={(e) => setGoftar(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-[#191B1F] text-[#141619] dark:text-[#F3F4F6] font-medium focus:outline-none focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium focus:outline-none focus:border-[var(--accent)]"
               >
                 <option value="">
                   {subject === 'bio'
@@ -306,14 +306,14 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 value={goftar}
                 onChange={(e) => setGoftar(e.target.value)}
                 placeholder="مثلاً: گفتار ۱، استوکیومتری یا نکته‌نویسی تستی"
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-[#191B1F] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
+                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
               />
             )}
           </div>
 
           {/* Study Type */}
           <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+            <label className="block font-bold text-[var(--ink-secondary)] mb-1.5">
               نوع فعالیت این پارت
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -324,8 +324,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                   onClick={() => setType(t)}
                   className={`py-2 px-2.5 rounded-xl text-center font-bold transition-all cursor-pointer truncate ${
                     type === t
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'bg-[#F0EFEA] dark:bg-[#202328]/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                      ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] shadow-xs'
+                      : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
                   {t}
@@ -335,14 +335,14 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
           </div>
 
           {/* Tests solved in this session (Optional) */}
-          <div className="p-3.5 rounded-2xl border border-[var(--border-hairline)] bg-slate-50/50 dark:bg-slate-900/30 space-y-2.5">
+          <div className="p-3.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Target className="w-3.5 h-3.5 text-blue-600" />
+              <span className="font-bold text-[var(--ink-secondary)] flex items-center gap-1.5">
+                <Target className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                 <span>تست‌های حل‌شده در این پارت (اختیاری)</span>
               </span>
               {percent !== null && (
-                <span className="text-xs font-black text-blue-600 dark:text-blue-400">
+                <span className="text-xs font-black text-[var(--accent-ink)]">
                   درصد: {fmtPercent(percent)}
                 </span>
               )}
@@ -350,7 +350,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
 
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div>
-                <span className="block text-[11px] font-bold text-blue-600 dark:text-blue-400 mb-1">
+                <span className="block text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mb-1">
                   درست
                 </span>
                 <input
@@ -358,7 +358,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                   min="0"
                   value={correct}
                   onChange={(e) => setCorrect(e.target.value)}
-                  className="w-full p-2 rounded-xl border border-blue-200 dark:border-blue-900 bg-white dark:bg-slate-800 font-bold text-center text-blue-600 dark:text-blue-400"
+                  className="w-full p-2 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-[var(--bg-surface)] font-bold text-center text-emerald-600 dark:text-emerald-400"
                 />
               </div>
 
@@ -400,7 +400,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="مثلاً: مرور شکل‌های صفحات ۵۲ تا ۵۵ کتاب و حل ۲۰ تست دامی"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-slate-50 dark:bg-slate-900 text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
             />
           </div>
 
@@ -409,13 +409,13 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold cursor-pointer"
+              className="px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] font-bold cursor-pointer"
             >
               انصراف
             </button>
             <button
               type="submit"
-              className="flex-1 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black transition-colors flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
+              className="flex-1 px-5 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] font-black transition-colors flex items-center justify-center gap-1.5 shadow-md cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>ثبت پارت مطالعه در گزارش روزانه</span>
