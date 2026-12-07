@@ -17,7 +17,7 @@ import com.yarnew.app.data.local.entity.*
         PartnerStateEntity::class,
         FocusManagedAppEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class YarNewDatabase : RoomDatabase() {

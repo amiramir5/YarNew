@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.yarnew.app.data.local.entity.Exam
 import com.yarnew.app.data.repository.StudyRepository
+import com.yarnew.app.utils.PersianDate
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -230,7 +231,7 @@ fun ExamItemCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "تاریخ: ${exam.date} • صحیح: ${exam.correctCount} | غلط: ${exam.wrongCount} | نزده: ${exam.whiteCount}",
+                    text = "تاریخ: ${PersianDate.formatIso(exam.date)} • صحیح: ${exam.correctCount} | غلط: ${exam.wrongCount} | نزده: ${exam.whiteCount}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

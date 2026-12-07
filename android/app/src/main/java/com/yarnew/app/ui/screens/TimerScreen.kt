@@ -20,23 +20,43 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.yarnew.app.data.repository.StudyRepository
 import com.yarnew.app.service.StudyTimerForegroundService
 import com.yarnew.app.ui.theme.AccentEmerald
 import com.yarnew.app.ui.theme.PrimaryBlue
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import kotlin.math.ceil
 
 @Composable
-fun TimerScreen() {
+fun TimerScreen(studyRepository: StudyRepository) {
     val context = LocalContext.current
     val timerState by StudyTimerForegroundService.timerState.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
+
+    val prefs = remember {
+        context.getSharedPreferences("yarnew_prefs", Context.MODE_PRIVATE)
+    }
 
     var selectedSubject by remember { mutableStateOf("زیست‌شناسی") }
-    var selectedTopic by remember { mutableStateOf("گفتار ۲ - ساختار DNA") }
-    var testCount by remember { mutableStateOf(0) }
-    var keepScreenAwake by remember { mutableStateOf(true) }
+    var selectedTopic by remember { mutableStateOf("مرور فصل جاری") }
+    var testCountText by remember { mutableStateOf("0") }
+    var keepScreenAwake by remember { mutableStateOf(prefs.getBoolean("screen_awake", true)) }
 
-    // Manage screen awake flag
+    fun sendAction(action: String) {
+        val intent = Intent(context, StudyTimerForegroundService::class.java).apply {
+            this.action = action
+            putExtra(StudyTimerForegroundService.EXTRA_SUBJECT, selectedSubject)
+            putExtra(StudyTimerForegroundService.EXTRA_TOPIC, selectedTopic)
+        }
+        ContextCompat.startForegroundService(context, intent)
+    }
+
     DisposableEffect(keepScreenAwake, timerState.isRunning) {
         val window = (context as? Activity)?.window
         if (keepScreenAwake && timerState.isRunning) {
@@ -58,7 +78,6 @@ fun TimerScreen() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top subject selector
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = "اتاق تمرکز و مطالعه فعال",
@@ -68,7 +87,6 @@ fun TimerScreen() {
 
             Spacer(Modifier.height(12.dp))
 
-            // Subject pills
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Center
@@ -77,8 +95,8 @@ fun TimerScreen() {
                     val isSelected = selectedSubject == subj
                     Surface(
                         modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .clickable { selectedSubject = subj },
+                            .padding(horizontal = 3.dp)
+                            .clickable(enabled = !timerState.isRunning) { selectedSubject = subj },
                         shape = RoundedCornerShape(12.dp),
                         color = if (isSelected) PrimaryBlue else MaterialTheme.colorScheme.surface,
                         border = androidx.compose.foundation.BorderStroke(
@@ -88,17 +106,27 @@ fun TimerScreen() {
                     ) {
                         Text(
                             text = subj,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.bodySmall,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
             }
+
+            Spacer(Modifier.height(8.dp))
+
+            OutlinedTextField(
+                value = selectedTopic,
+                onValueChange = { selectedTopic = it },
+                label = { Text("مبحث / فصل") },
+                enabled = !timerState.isRunning,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
-        // Central Big Timer
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -122,18 +150,21 @@ fun TimerScreen() {
                 )
 
                 Text(
-                    text = if (timerState.isRunning) "در حال ثبت پارت مطالعه..." else "متوقف شده",
+                    text = when {
+                        timerState.isRunning -> "در حال ثبت پارت مطالعه..."
+                        timerState.isPaused -> "توقف موقت"
+                        else -> "آماده شروع"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
             }
         }
 
-        // Screen awake switch & Controls
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -146,70 +177,137 @@ fun TimerScreen() {
                 )
                 Switch(
                     checked = keepScreenAwake,
-                    onCheckedChange = { keepScreenAwake = it }
+                    onCheckedChange = {
+                        keepScreenAwake = it
+                        prefs.edit().putBoolean("screen_awake", it).apply()
+                    }
                 )
             }
 
-            // Controls
+            OutlinedTextField(
+                value = testCountText,
+                onValueChange = { testCountText = it.filter { ch -> ch.isDigit() }.take(4) },
+                label = { Text("تعداد تست‌های حل‌شده در این پارت") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                enabled = !timerState.isRunning,
+                modifier = Modifier.fillMaxWidth()
+            )
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (!timerState.isRunning) {
-                    Button(
-                        onClick = {
-                            val intent = Intent(context, StudyTimerForegroundService::class.java).apply {
-                                action = StudyTimerForegroundService.ACTION_START
-                                putExtra(StudyTimerForegroundService.EXTRA_SUBJECT, selectedSubject)
-                                putExtra(StudyTimerForegroundService.EXTRA_TOPIC, selectedTopic)
-                            }
-                            context.startService(intent)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(54.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentEmerald)
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("شروع مطالعه", fontWeight = FontWeight.Bold)
-                    }
-                } else {
-                    Button(
-                        onClick = {
-                            val intent = Intent(context, StudyTimerForegroundService::class.java).apply {
-                                action = StudyTimerForegroundService.ACTION_PAUSE
-                            }
-                            context.startService(intent)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(54.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF64748B))
-                    ) {
-                        Icon(Icons.Default.Pause, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("توقف موقت", fontWeight = FontWeight.Bold)
+                when {
+                    timerState.isRunning -> {
+                        Button(
+                            onClick = { sendAction(StudyTimerForegroundService.ACTION_PAUSE) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF64748B))
+                        ) {
+                            Icon(Icons.Default.Pause, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("توقف موقت", fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = {
+                                val elapsed = timerState.elapsedSeconds
+                                val tests = testCountText.toIntOrNull() ?: 0
+                                val startedAt = timerState.startedAt.takeIf { it > 0 }
+                                    ?: (System.currentTimeMillis() - elapsed * 1000)
+                                if (elapsed > 0) {
+                                    coroutineScope.launch {
+                                        studyRepository.saveStudySession(
+                                            subject = timerState.subject.ifBlank { selectedSubject },
+                                            topic = timerState.topic.ifBlank { selectedTopic },
+                                            minutes = ceil(elapsed / 60.0).toInt().coerceAtLeast(1),
+                                            testCount = tests,
+                                            day = LocalDate.now().toString(),
+                                            startTimestamp = startedAt,
+                                            endTimestamp = System.currentTimeMillis()
+                                        )
+                                    }
+                                }
+                                sendAction(StudyTimerForegroundService.ACTION_STOP)
+                                testCountText = "0"
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("ثبت و اتمام", fontWeight = FontWeight.Bold)
+                        }
                     }
 
-                    Button(
-                        onClick = {
-                            val intent = Intent(context, StudyTimerForegroundService::class.java).apply {
-                                action = StudyTimerForegroundService.ACTION_STOP
-                            }
-                            context.startService(intent)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(54.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("ثبت و اتمام پارت", fontWeight = FontWeight.Bold)
+                    timerState.isPaused && timerState.elapsedSeconds > 0 -> {
+                        Button(
+                            onClick = { sendAction(StudyTimerForegroundService.ACTION_RESUME) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentEmerald)
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("ادامه مطالعه", fontWeight = FontWeight.Bold)
+                        }
+
+                        Button(
+                            onClick = {
+                                val elapsed = timerState.elapsedSeconds
+                                val tests = testCountText.toIntOrNull() ?: 0
+                                val startedAt = timerState.startedAt.takeIf { it > 0 }
+                                    ?: (System.currentTimeMillis() - elapsed * 1000)
+                                if (elapsed > 0) {
+                                    coroutineScope.launch {
+                                        studyRepository.saveStudySession(
+                                            subject = timerState.subject.ifBlank { selectedSubject },
+                                            topic = timerState.topic.ifBlank { selectedTopic },
+                                            minutes = ceil(elapsed / 60.0).toInt().coerceAtLeast(1),
+                                            testCount = tests,
+                                            day = LocalDate.now().toString(),
+                                            startTimestamp = startedAt,
+                                            endTimestamp = System.currentTimeMillis()
+                                        )
+                                    }
+                                }
+                                sendAction(StudyTimerForegroundService.ACTION_STOP)
+                                testCountText = "0"
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue)
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("ثبت و اتمام", fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                    else -> {
+                        Button(
+                            onClick = { sendAction(StudyTimerForegroundService.ACTION_START) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(54.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentEmerald)
+                        ) {
+                            Icon(Icons.Default.PlayArrow, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("شروع مطالعه", fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

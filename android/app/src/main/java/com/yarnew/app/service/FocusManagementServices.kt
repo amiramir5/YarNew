@@ -36,12 +36,13 @@ class FocusAccessibilityService : AccessibilityService() {
             val packageName = event.packageName?.toString() ?: return
 
             // Never block phone dialer, system emergency, or our own app
-            if (packageName == "com.yarnew.app" ||
+            if (packageName == this.packageName ||
                 packageName.contains("dialer") ||
                 packageName.contains("telecom") ||
                 packageName.contains("incallui") ||
                 packageName == "com.android.settings"
             ) {
+                FocusOverlayBlocker.dismiss()
                 return
             }
 
@@ -51,8 +52,17 @@ class FocusAccessibilityService : AccessibilityService() {
 
             serviceScope.launch {
                 val db = YarNewApplication.instance.database
-                val blockedInDb = db.focusManagedAppDao().getBlockedApps().map { it.packageName }.toSet()
-                val isTargetBlocked = blockedInDb.contains(packageName) || defaultBlockedPackages.contains(packageName)
+                val allManagedApps = db.focusManagedAppDao().getAllManagedAppsList()
+                val blockedPackages = if (allManagedApps.isEmpty()) {
+                    // First run before the Focus screen has seeded the database.
+                    defaultBlockedPackages
+                } else {
+                    allManagedApps
+                        .filter { it.isBlockedDuringFocus }
+                        .map { it.packageName }
+                        .toSet()
+                }
+                val isTargetBlocked = blockedPackages.contains(packageName)
 
                 if (isTargetBlocked) {
                     launch(Dispatchers.Main) {

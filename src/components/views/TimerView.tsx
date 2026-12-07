@@ -26,7 +26,7 @@ import {
   getTopicsForSubjectAndChapter,
   getChaptersForSubjectAndBook,
 } from '../../lib/constants';
-import { fmtClock, faNum, studyDayKey, fmtHM } from '../../lib/jalali';
+import { fmtClock, faNum, studyDayKey, fmtHM, formatSessionTimeRange } from '../../lib/jalali';
 import { playSound, triggerHaptic } from '../../lib/audio';
 import { AppSettings, DailyPlan, Exam, MistakeCard, Session, ViewId } from '../../types';
 import { CoupleMemberState } from '../../lib/coupleSync';
@@ -935,35 +935,40 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
               {todaySessions.length > 0 ? (
                 <div className="space-y-2 max-h-56 overflow-y-auto pl-0.5">
-                  {todaySessions.slice(0, 6).map((s) => {
-                    const sub = getSubject(s.subject);
-                    const totalTests = (s.correct || 0) + (s.wrong || 0) + (s.blank || 0);
-                    return (
-                      <div
-                        key={s.id}
-                        className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className="w-1 h-8 rounded-full shrink-0"
-                            style={{ backgroundColor: sub.color }}
-                          />
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-[var(--ink-primary)] truncate">
-                              {sub.name}
-                              {s.chapter ? ` · ${s.chapter}` : ''}
-                            </div>
-                            <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5 tabular-nums">
-                              {s.type || 'مطالعه'} · {faNum(totalTests)} تست
+                  {[...todaySessions]
+                    .sort((a, b) => (b.created_at || 0) - (a.created_at || 0))
+                    .slice(0, 6)
+                    .map((s) => {
+                      const sub = getSubject(s.subject);
+                      const totalTests = (s.correct || 0) + (s.wrong || 0) + (s.blank || 0);
+                      const timeRange = formatSessionTimeRange(s.created_at, s.seconds);
+                      return (
+                        <div
+                          key={s.id}
+                          className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="w-1 h-8 rounded-full shrink-0"
+                              style={{ backgroundColor: sub.color }}
+                            />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[var(--ink-primary)] truncate">
+                                {sub.name}
+                                {s.chapter ? ` · ${s.chapter}` : ''}
+                              </div>
+                              <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5 tabular-nums">
+                                {timeRange ? `${timeRange} · ` : ''}
+                                {s.type || 'مطالعه'} · {faNum(totalTests)} تست
+                              </div>
                             </div>
                           </div>
+                          <span className="px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--accent-ink)] tabular-nums shrink-0">
+                            {fmtHM(Math.round(s.seconds / 60))}
+                          </span>
                         </div>
-                        <span className="px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--accent-ink)] tabular-nums shrink-0">
-                          {fmtHM(Math.round(s.seconds / 60))}
-                        </span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
                 </div>
               ) : (
                 <div className="py-5 text-center text-xs text-[var(--ink-muted)]">

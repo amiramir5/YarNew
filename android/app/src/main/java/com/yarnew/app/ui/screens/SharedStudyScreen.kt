@@ -1,6 +1,5 @@
 package com.yarnew.app.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -13,18 +12,31 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yarnew.app.data.repository.SharedStudyRepository
+import com.yarnew.app.data.repository.StudyRepository
 import com.yarnew.app.ui.theme.AccentEmerald
 import com.yarnew.app.ui.theme.PrimaryBlue
+import java.time.LocalDate
 
 @Composable
-fun SharedStudyScreen() {
-    var pairCode by remember { mutableStateOf("YAR-8492") }
-    var myName by remember { mutableStateOf("عضو ۱ (شما)") }
-    var partnerName by remember { mutableStateOf("عضو ۲ (پارتنر درسی)") }
-    var isPartnerStudying by remember { mutableStateOf(true) }
-    var partnerSubject by remember { mutableStateOf("زیست‌شناسی - فصل ۳") }
-    var partnerTodayMinutes by remember { mutableStateOf(290) }
-    var myTodayMinutes by remember { mutableStateOf(345) }
+fun SharedStudyScreen(
+    partnerRepository: SharedStudyRepository,
+    studyRepository: StudyRepository
+) {
+    val pairCode = "YAR-8492"
+    val partnerState by partnerRepository.getPartnerState(pairCode).collectAsState(initial = null)
+    val sessions by studyRepository.getAllSessions().collectAsState(initial = emptyList())
+    val today = remember { LocalDate.now().toString() }
+    val myTodayMinutes = remember(sessions, today) {
+        sessions.filter { it.day == today }.sumOf { it.minutes }
+    }
+
+    val myName = partnerState?.myName ?: "شما"
+    val partnerName = partnerState?.partnerName ?: "در انتظار پارتنر درسی"
+    val isPartnerStudying = partnerState?.isPartnerStudying ?: false
+    val partnerSubject = partnerState?.partnerCurrentSubject.orEmpty()
+    val partnerTodayMinutes = partnerState?.partnerTodayMinutes ?: 0
+    val isConnected = partnerState != null
 
     Column(
         modifier = Modifier
@@ -32,20 +44,19 @@ fun SharedStudyScreen() {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "فضای مطالعه اشتراکی (پارتنر درسی)",
+                    text = "فضای مطالعه اشتراکی",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Black
                 )
                 Text(
-                    text = "مشاهده زنده وضعیت پارتنر بدون نقض حریم خصوصی",
+                    text = "مشاهده وضعیت پارتنر درسی بدون نقض حریم خصوصی",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
@@ -53,25 +64,37 @@ fun SharedStudyScreen() {
 
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = AccentEmerald.copy(alpha = 0.15f)
+                color = if (isConnected) {
+                    AccentEmerald.copy(alpha = 0.15f)
+                } else {
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
+                }
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(Icons.Default.Wifi, contentDescription = null, tint = AccentEmerald, modifier = Modifier.size(16.dp))
-                    Text("اتصال فعال", color = AccentEmerald, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Icon(
+                        if (isConnected) Icons.Default.Wifi else Icons.Default.WifiOff,
+                        contentDescription = null,
+                        tint = if (isConnected) AccentEmerald else Color.Gray,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = if (isConnected) "اتصال فعال" else "بدون پارتنر",
+                        color = if (isConnected) AccentEmerald else Color.Gray,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
 
-        // Comparison Cards
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // My Box
             Card(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(20.dp),
@@ -90,7 +113,6 @@ fun SharedStudyScreen() {
                 }
             }
 
-            // Partner Box
             Card(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(20.dp),
@@ -106,7 +128,12 @@ fun SharedStudyScreen() {
                         color = AccentEmerald
                     )
                     Text(
-                        text = if (isPartnerStudying) "در حال مطالعه: $partnerSubject" else "در حال استراحت",
+                        text = when {
+                            isPartnerStudying && partnerSubject.isNotBlank() -> "در حال مطالعه: $partnerSubject"
+                            isPartnerStudying -> "در حال مطالعه"
+                            isConnected -> "در حال استراحت"
+                            else -> "پارتنری متصل نشده است"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isPartnerStudying) AccentEmerald else Color.Gray
                     )
@@ -114,7 +141,6 @@ fun SharedStudyScreen() {
             }
         }
 
-        // Room & Invite Info Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -153,6 +179,14 @@ fun SharedStudyScreen() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
+
+                if (!isConnected) {
+                    Text(
+                        text = "برای اتصال، کد اتاق را در نسخه وب YarNew با پارتنر خود به اشتراک بگذارید؛ وضعیت به‌صورت خودکار در همین صفحه نمایش داده می‌شود.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                    )
+                }
             }
         }
     }

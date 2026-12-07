@@ -14,7 +14,7 @@ import {
   getChaptersForSubjectAndBook,
   getBookTitle,
 } from '../../lib/constants';
-import { calcKonkoorPercent, faNum, fmtHM, fmtPercent, studyDayKey, toInt } from '../../lib/jalali';
+import { calcKonkoorPercent, faNum, fmtHM, fmtPercent, studyDayKey, toInt, formatSessionTimeRange } from '../../lib/jalali';
 import { uid } from '../../lib/storage';
 import { Subject3DIcon } from './Subject3DIcon';
 
@@ -153,13 +153,23 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 مدت زمان ثبت‌شده این پارت:
               </span>
             </div>
-            <div className="flex items-baseline gap-1">
-              <span className="font-black text-lg text-[var(--accent-ink)]">
-                {fmtHM(elapsedMinutes)}
-              </span>
-              <span className="text-[11px] text-[var(--ink-muted)]">
-                ({faNum(elapsedMinutes)} دقیقه)
-              </span>
+            <div className="text-left">
+              <div className="flex items-baseline gap-1 justify-end">
+                <span className="font-black text-lg text-[var(--accent-ink)]">
+                  {fmtHM(elapsedMinutes)}
+                </span>
+                <span className="text-[11px] text-[var(--ink-muted)]">
+                  ({faNum(elapsedMinutes)} دقیقه)
+                </span>
+              </div>
+              {(() => {
+                const range = formatSessionTimeRange(Date.now(), elapsedSeconds);
+                return range ? (
+                  <span className="text-[10.5px] font-bold text-[var(--ink-muted)] block tabular-nums">
+                    بازه: {range}
+                  </span>
+                ) : null;
+              })()}
             </div>
           </div>
 

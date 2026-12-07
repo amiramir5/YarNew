@@ -17,6 +17,28 @@ import { motion } from 'motion/react';
 import { ChartViewport, EASE_SMOOTH } from '../motion/MotionPrimitives';
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
 
+const CHART_TOOLTIP_CONTENT_STYLE: React.CSSProperties = {
+  borderRadius: '12px',
+  backgroundColor: 'var(--bg-surface)',
+  color: 'var(--ink-primary)',
+  border: '1px solid var(--border-strong)',
+  boxShadow: '0 10px 24px -6px rgba(15, 23, 42, 0.18)',
+  fontFamily: 'Vazirmatn',
+  fontSize: '12px',
+  direction: 'rtl',
+};
+
+const CHART_TOOLTIP_LABEL_STYLE: React.CSSProperties = {
+  color: 'var(--accent-ink)',
+  fontWeight: 800,
+  marginBottom: '2px',
+};
+
+const CHART_TOOLTIP_ITEM_STYLE: React.CSSProperties = {
+  color: 'var(--ink-primary)',
+  fontWeight: 700,
+};
+
 interface CustomBarShapeProps {
   x?: number;
   y?: number;
@@ -197,14 +219,9 @@ export const AnimatedStudyBarChart = memo<AnimatedStudyBarChartProps>(
                   )}
                   <Tooltip
                     cursor={{ fill: 'var(--accent-soft)', fillOpacity: 0.45, radius: 8 }}
-                    contentStyle={{
-                      borderRadius: '12px',
-                      border: '1px solid #DDE2F0',
-                      boxShadow: '0 8px 20px -6px rgba(23, 33, 74, 0.14)',
-                      fontFamily: 'Vazirmatn',
-                      fontSize: '12px',
-                      direction: 'rtl',
-                    }}
+                    contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
+                    labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                    itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                     formatter={(v) => [`${toPersianDigits(Number(v ?? 0))} ساعت`, tooltipLabel]}
                   />
                   <Bar
@@ -289,14 +306,9 @@ export const AnimatedComparisonBarChart = memo<AnimatedComparisonBarChartProps>(
                   />
                   <Tooltip
                     cursor={{ fill: 'var(--accent-soft)', fillOpacity: 0.45, radius: 8 }}
-                    contentStyle={{
-                      borderRadius: '12px',
-                      border: '1px solid #DDE2F0',
-                      boxShadow: '0 8px 20px -6px rgba(23, 33, 74, 0.14)',
-                      fontFamily: 'Vazirmatn',
-                      fontSize: '12px',
-                      direction: 'rtl',
-                    }}
+                    contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
+                    labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                    itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                     formatter={(v, name) => [
                       `${toPersianDigits(Number(v ?? 0))} ساعت`,
                       name === 'me' ? myLabel : partnerLabel,
@@ -395,14 +407,9 @@ export const AnimatedAreaTrendChart = memo<AnimatedAreaTrendChartProps>(
                     tickLine={false}
                   />
                   <Tooltip
-                    contentStyle={{
-                      borderRadius: '12px',
-                      border: '1px solid #DDE2F0',
-                      boxShadow: '0 8px 20px -6px rgba(23, 33, 74, 0.14)',
-                      fontFamily: 'Vazirmatn',
-                      fontSize: '12px',
-                      direction: 'rtl',
-                    }}
+                    contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
+                    labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                    itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                     formatter={(v) => [
                       `${toPersianDigits(Number(v ?? 0))}${unitSuffix}`,
                       tooltipSeriesLabel,
@@ -484,14 +491,9 @@ export const AnimatedDonutChart = memo<AnimatedDonutChartProps>(({ data, animati
                   ))}
                 </Pie>
                 <Tooltip
-                  contentStyle={{
-                    borderRadius: '12px',
-                    border: '1px solid #DDE2F0',
-                    boxShadow: '0 8px 20px -6px rgba(23, 33, 74, 0.14)',
-                    fontFamily: 'Vazirmatn',
-                    fontSize: '12px',
-                    direction: 'rtl',
-                  }}
+                  contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
+                  labelStyle={CHART_TOOLTIP_LABEL_STYLE}
+                  itemStyle={CHART_TOOLTIP_ITEM_STYLE}
                   formatter={(v) => [formatStudyDuration(Number(v ?? 0)), 'مطالعه']}
                 />
               </PieChart>

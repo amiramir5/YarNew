@@ -8,15 +8,46 @@ import android.os.Build
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.yarnew.app.data.local.YarNewDatabase
+import com.yarnew.app.data.repository.AiAdvisorRepository
+import com.yarnew.app.data.repository.AuthRepository
+import com.yarnew.app.data.repository.FocusRepository
+import com.yarnew.app.data.repository.SettingsRepository
+import com.yarnew.app.data.repository.SharedStudyRepository
+import com.yarnew.app.data.repository.StudyRepository
 import com.yarnew.app.data.worker.OfflineSyncWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 class YarNewApplication : Application() {
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     lateinit var database: YarNewDatabase
+        private set
+
+    lateinit var studyRepository: StudyRepository
+        private set
+
+    lateinit var partnerRepository: SharedStudyRepository
+        private set
+
+    lateinit var aiRepository: AiAdvisorRepository
+        private set
+
+    lateinit var focusRepository: FocusRepository
+        private set
+
+    lateinit var settingsRepository: SettingsRepository
+        private set
+
+    lateinit var authRepository: AuthRepository
         private set
 
     override fun onCreate() {
@@ -26,11 +57,23 @@ class YarNewApplication : Application() {
         // Initialize local Room database
         database = YarNewDatabase.getInstance(this)
 
+        // Repositories (single instances for the whole process)
+        studyRepository = StudyRepository(this)
+        partnerRepository = SharedStudyRepository()
+        aiRepository = AiAdvisorRepository(this)
+        focusRepository = FocusRepository(this)
+        settingsRepository = SettingsRepository(this)
+        authRepository = AuthRepository(this)
+
+        // Seed the default focus blocklist once so the accessibility service
+        // always has a complete source of truth.
+        appScope.launch { focusRepository.ensureDefaults() }
+
         // Create notification channels
         createNotificationChannels()
 
         // Schedule periodic offline-first synchronization via WorkManager
-        scheduleBackgroundSync()
+        schedulePeriodicSync()
     }
 
     private fun createNotificationChannels() {
@@ -56,7 +99,7 @@ class YarNewApplication : Application() {
         }
     }
 
-    private fun scheduleBackgroundSync() {
+    fun schedulePeriodicSync() {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
@@ -70,6 +113,18 @@ class YarNewApplication : Application() {
             ExistingPeriodicWorkPolicy.KEEP,
             syncRequest
         )
+    }
+
+    fun enqueueImmediateSync() {
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val request = OneTimeWorkRequestBuilder<OfflineSyncWorker>()
+            .setConstraints(constraints)
+            .build()
+
+        WorkManager.getInstance(this).enqueue(request)
     }
 
     companion object {

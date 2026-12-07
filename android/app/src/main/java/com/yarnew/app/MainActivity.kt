@@ -1,5 +1,8 @@
 package com.yarnew.app
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -28,15 +31,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_PERMISSION_REQUEST)
+        }
+
         val app = application as YarNewApplication
         val studyRepository = app.studyRepository
         val partnerRepository = app.partnerRepository
         val aiRepository = app.aiRepository
         val focusRepository = app.focusRepository
+        val settingsRepository = app.settingsRepository
 
         setContent {
+            val currentTheme by settingsRepository.theme.collectAsState()
+
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                YarNewTheme {
+                YarNewTheme(selectedTheme = currentTheme) {
                     val navController = rememberNavController()
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
                     val currentRoute = navBackStackEntry?.destination?.route ?: Screen.Dashboard.route
@@ -67,8 +79,8 @@ class MainActivity : ComponentActivity() {
                                     IconButton(
                                         onClick = {
                                             coroutineScope.launch {
-                                                app.schedulePeriodicSync()
-                                                snackbarHostState.showSnackbar("همگام‌سازی ابری آغاز شد...")
+                                                app.enqueueImmediateSync()
+                                                snackbarHostState.showSnackbar("همگام‌سازی ابری در صف اجرا قرار گرفت")
                                             }
                                         }
                                     ) {
@@ -115,9 +127,10 @@ class MainActivity : ComponentActivity() {
                             composable(Screen.Dashboard.route) {
                                 DashboardScreen(
                                     studyRepository = studyRepository,
-                                    partnerRepository = partnerRepository,
                                     onNavigateToTimer = { navController.navigate(Screen.Timer.route) },
-                                    onNavigateToLeitner = { navController.navigate(Screen.Leitner.route) }
+                                    onNavigateToLeitner = { navController.navigate(Screen.Leitner.route) },
+                                    onNavigateToExams = { navController.navigate(Screen.Exams.route) },
+                                    onNavigateToFocus = { navController.navigate(Screen.Focus.route) }
                                 )
                             }
                             composable(Screen.Timer.route) {
@@ -133,21 +146,21 @@ class MainActivity : ComponentActivity() {
                                 ExamsScreen(studyRepository = studyRepository)
                             }
                             composable(Screen.SharedStudy.route) {
-                                SharedStudyScreen(partnerRepository = partnerRepository)
-                            }
-                            composable(Screen.AiAdvisor.route) {
-                                AiAdvisorScreen(
-                                    aiRepository = aiRepository,
+                                SharedStudyScreen(
+                                    partnerRepository = partnerRepository,
                                     studyRepository = studyRepository
                                 )
+                            }
+                            composable(Screen.AiAdvisor.route) {
+                                AiAdvisorScreen(aiRepository = aiRepository)
                             }
                             composable(Screen.Focus.route) {
                                 FocusManagementScreen(focusRepository = focusRepository)
                             }
                             composable(Screen.Settings.route) {
                                 SettingsScreen(
-                                    studyRepository = studyRepository,
-                                    partnerRepository = partnerRepository
+                                    currentTheme = currentTheme,
+                                    onThemeChange = { settingsRepository.setTheme(it) }
                                 )
                             }
                         }
@@ -155,5 +168,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        private const val NOTIFICATION_PERMISSION_REQUEST = 1001
     }
 }

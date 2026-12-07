@@ -9,6 +9,7 @@ import com.yarnew.app.data.remote.SupabaseApiClient
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 
 class AuthRepository(private val context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("yarnew_prefs", Context.MODE_PRIVATE)
@@ -121,14 +122,14 @@ class AiAdvisorRepository(private val context: Context) {
 
     suspend fun askCounselor(question: String): Result<String> {
         val apiKey = prefs.getString("gemini_api_key", "") ?: ""
-        val model = prefs.getString("gemini_model", "gemini-4-hydrogen") ?: "gemini-4-hydrogen"
+        val model = prefs.getString("gemini_model", "gemini-2.5-flash") ?: "gemini-2.5-flash"
 
         if (apiKey.isBlank()) {
             return Result.failure(IllegalStateException("کلید هوش مصنوعی در تنظیمات وارد نشده است."))
         }
 
         val client = GeminiApiClient(apiKey, model)
-        val systemInstruction = "تو «مشاور کنکوریار»، مشاور تخصصی مطالعه کنکور سراسری تجربی ایران هستی. پاسخ کوتاه، بدون تعارف، مستند و در حداکثر ۸ خط بنویس."
+        val systemInstruction = "تو «مشاور یارنیو»، مشاور تخصصی مطالعه کنکور سراسری تجربی ایران هستی. پاسخ کوتاه، بدون تعارف، مستند و در حداکثر ۸ خط بنویس."
         return client.generateContent(question, systemInstruction)
     }
 }
@@ -152,4 +153,184 @@ class SettingsRepository(private val context: Context) {
 
     fun isScreenAwakeEnabled(): Boolean = prefs.getBoolean("screen_awake", true)
     fun setScreenAwakeEnabled(enabled: Boolean) = prefs.edit().putBoolean("screen_awake", enabled).apply()
+
+    fun getGeminiApiKey(): String = prefs.getString("gemini_api_key", "") ?: ""
+    fun setGeminiApiKey(key: String) = prefs.edit().putString("gemini_api_key", key.trim()).apply()
+
+    fun getGeminiModel(): String = prefs.getString("gemini_model", "gemini-2.5-flash") ?: "gemini-2.5-flash"
+    fun setGeminiModel(model: String) = prefs.edit().putString("gemini_model", model.trim()).apply()
+}
+
+/**
+ * Single facade used by all Compose screens. It owns the mapping between the
+ * Room entities and the small UI models, and keeps the active user email in
+ * one place.
+ */
+class StudyRepository(private val context: Context) {
+    private val prefs = context.getSharedPreferences("yarnew_prefs", Context.MODE_PRIVATE)
+    private val dao get() = YarNewApplication.instance.database
+
+    val userEmail: String
+        get() = prefs.getString("user_email", "user@yarnew.local") ?: "user@yarnew.local"
+
+    fun getAllSessions(): Flow<List<StudySessionEntity>> =
+        dao.studySessionDao().getAllSessions(userEmail)
+
+    suspend fun saveStudySession(
+        subject: String,
+        topic: String,
+        minutes: Int,
+        testCount: Int,
+        day: String,
+        startTimestamp: Long,
+        endTimestamp: Long
+    ) {
+        dao.studySessionDao().insertSession(
+            StudySessionEntity(
+                userEmail = userEmail,
+                subject = subject,
+                subjectName = subject,
+                topic = topic,
+                minutes = minutes,
+                testCount = testCount,
+                day = day,
+                startTimestamp = startTimestamp,
+                endTimestamp = endTimestamp
+            )
+        )
+    }
+
+    fun getPlansForDate(date: String): Flow<List<DailyPlan>> =
+        dao.dailyPlanDao().getPlansForDay(userEmail, date).map { plans -> plans.map { it.toUiModel() } }
+
+    suspend fun savePlan(plan: DailyPlan) {
+        dao.dailyPlanDao().insertPlan(plan.toEntity(userEmail))
+    }
+
+    suspend fun deletePlan(id: String) {
+        dao.dailyPlanDao().softDeletePlan(id)
+    }
+
+    fun getAllExams(): Flow<List<Exam>> =
+        dao.examDao().getAllExams(userEmail).map { exams -> exams.map { it.toUiModel() } }
+
+    suspend fun saveExam(exam: Exam) {
+        dao.examDao().insertExam(exam.toEntity(userEmail))
+    }
+
+    suspend fun deleteExam(id: String) {
+        dao.examDao().softDeleteExam(id)
+    }
+
+    fun getAllCards(): Flow<List<MistakeCardEntity>> = dao.mistakeCardDao().getAllCards(userEmail)
+
+    fun getDueCards(today: String): Flow<List<MistakeCardEntity>> =
+        dao.mistakeCardDao().getDueCardsFlow(userEmail, today)
+
+    suspend fun saveCard(card: MistakeCardEntity) {
+        dao.mistakeCardDao().insertCard(card.copy(userEmail = userEmail))
+    }
+
+    suspend fun reviewCard(card: MistakeCardEntity, remembered: Boolean) {
+        val nextBox = if (remembered) (card.leitnerBox + 1).coerceAtMost(5) else 1
+        val intervalDays = when (nextBox) {
+            1 -> 1L
+            2 -> 2L
+            3 -> 4L
+            4 -> 7L
+            else -> 14L
+        }
+        dao.mistakeCardDao().updateCard(
+            card.copy(
+                leitnerBox = nextBox,
+                reviewCount = card.reviewCount + 1,
+                nextReviewDate = java.time.LocalDate.now().plusDays(intervalDays).toString()
+            )
+        )
+    }
+}
+
+private fun DailyPlanEntity.toUiModel() = DailyPlan(
+    id = id,
+    date = day,
+    title = title,
+    subject = subject,
+    targetMinutes = targetMinutes,
+    completedMinutes = completedMinutes,
+    isCompleted = isCompleted,
+    notes = notes,
+    createdAt = createdAt,
+    updatedAt = updatedAt
+)
+
+private fun DailyPlan.toEntity(email: String) = DailyPlanEntity(
+    id = id,
+    userEmail = email,
+    day = date,
+    title = title,
+    subject = subject,
+    targetMinutes = targetMinutes,
+    completedMinutes = completedMinutes,
+    isCompleted = isCompleted,
+    notes = notes,
+    createdAt = createdAt,
+    updatedAt = updatedAt
+)
+
+private fun ExamEntity.toUiModel() = Exam(
+    id = id,
+    title = title,
+    date = examDate,
+    totalQuestions = totalQuestions,
+    correctCount = correctCount,
+    wrongCount = wrongCount,
+    whiteCount = whiteCount,
+    percentage = overallPercent,
+    notes = notes,
+    createdAt = createdAt
+)
+
+private fun Exam.toEntity(email: String) = ExamEntity(
+    id = id,
+    userEmail = email,
+    title = title,
+    examDate = date,
+    overallPercent = percentage,
+    totalQuestions = totalQuestions,
+    correctCount = correctCount,
+    wrongCount = wrongCount,
+    whiteCount = whiteCount,
+    notes = notes,
+    createdAt = createdAt
+)
+
+class FocusRepository(private val context: Context) {
+    private val dao get() = YarNewApplication.instance.database.focusManagedAppDao()
+
+    fun getManagedApps(): Flow<List<FocusManagedAppEntity>> = dao.getAllManagedApps()
+
+    suspend fun ensureDefaults() {
+        if (dao.countManagedApps() == 0) {
+            dao.insertApps(defaultApps)
+        }
+    }
+
+    suspend fun setBlocked(app: FocusManagedAppEntity, blocked: Boolean) {
+        dao.updateApp(app.copy(isBlockedDuringFocus = blocked))
+    }
+
+    companion object {
+        val defaultApps = listOf(
+            FocusManagedAppEntity("com.instagram.android", "اینستاگرام"),
+            FocusManagedAppEntity("org.telegram.messenger", "تلگرام"),
+            FocusManagedAppEntity("com.zhiliaoapp.musically", "تیک‌تاک"),
+            FocusManagedAppEntity("com.twitter.android", "توییتر / X"),
+            FocusManagedAppEntity("com.google.android.youtube", "یوتیوب"),
+            FocusManagedAppEntity("com.facebook.katana", "فیسبوک"),
+            FocusManagedAppEntity("com.snapchat.android", "اسنپ‌چت"),
+            FocusManagedAppEntity("com.supercell.clashofclans", "کلش آو کلنز"),
+            FocusManagedAppEntity("com.reddit.frontpage", "ردیت"),
+            FocusManagedAppEntity("tv.twitch.android.app", "توئیچ")
+        )
+    }
 }

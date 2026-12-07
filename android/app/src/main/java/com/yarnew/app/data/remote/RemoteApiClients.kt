@@ -2,6 +2,7 @@ package com.yarnew.app.data.remote
 
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import com.yarnew.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -15,7 +16,12 @@ import java.util.concurrent.TimeUnit
 object NetworkClient {
     val okHttpClient: OkHttpClient by lazy {
         val logging = HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            // Never log URLs/bodies containing API keys in release builds.
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BASIC
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
         }
         OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
@@ -27,12 +33,13 @@ object NetworkClient {
     val gson: Gson by lazy { Gson() }
 }
 
-class GeminiApiClient(private val apiKey: String, private val model: String = "gemini-4-hydrogen") {
+class GeminiApiClient(private val apiKey: String, private val model: String = "gemini-2.5-flash") {
 
     suspend fun generateContent(prompt: String, systemInstruction: String? = null): Result<String> {
         return withContext(Dispatchers.IO) {
             try {
-                val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
+                val cleanModel = model.trim().removePrefix("models/").ifBlank { "gemini-2.5-flash" }
+                val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$apiKey"
 
                 val bodyObj = JsonObject().apply {
                     val contentsArr = com.google.gson.JsonArray().apply {
@@ -62,10 +69,6 @@ class GeminiApiClient(private val apiKey: String, private val model: String = "g
                     val genConfig = JsonObject().apply {
                         addProperty("temperature", 0.3)
                         addProperty("maxOutputTokens", 1200)
-                        if (model.contains("hydrogen")) {
-                            val thinking = JsonObject().apply { addProperty("thinkingLevel", "low") }
-                            add("thinkingConfig", thinking)
-                        }
                     }
                     add("generationConfig", genConfig)
                 }

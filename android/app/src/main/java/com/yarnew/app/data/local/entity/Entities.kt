@@ -28,9 +28,14 @@ data class ExamEntity(
     val title: String,
     val examDate: String,
     val overallPercent: Double,
-    val subjectsJson: String, // JSON mapping of subject -> percent
+    val subjectsJson: String = "", // JSON mapping of subject -> percent
     val notes: String = "",
     val errorAnalysisJson: String = "",
+    val totalQuestions: Int = 0,
+    val correctCount: Int = 0,
+    val wrongCount: Int = 0,
+    val whiteCount: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
     val syncedWithCloud: Boolean = false,
     val deletedAt: Long? = null
 )
@@ -63,8 +68,12 @@ data class DailyPlanEntity(
     val title: String,
     val subject: String,
     val targetMinutes: Int,
-    val targetTests: Int,
+    val targetTests: Int = 0,
+    val completedMinutes: Int = 0,
     val isCompleted: Boolean = false,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
     val syncedWithCloud: Boolean = false,
     val deletedAt: Long? = null
 )
@@ -101,4 +110,34 @@ data class FocusManagedAppEntity(
     val isBlockedDuringFocus: Boolean = true,
     val usageTimeTodaySeconds: Long = 0,
     val lastInterceptedTimestamp: Long? = null
+)
+
+/**
+ * UI/domain models used by the Compose screens. They are deliberately separate
+ * from the Room entities so the UI never has to know about sync metadata.
+ */
+data class DailyPlan(
+    val id: String,
+    val date: String,
+    val title: String,
+    val subject: String,
+    val targetMinutes: Int,
+    val completedMinutes: Int = 0,
+    val isCompleted: Boolean = false,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+data class Exam(
+    val id: String,
+    val title: String,
+    val date: String,
+    val totalQuestions: Int,
+    val correctCount: Int,
+    val wrongCount: Int,
+    val whiteCount: Int,
+    val percentage: Double,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis()
 )

@@ -51,6 +51,9 @@ interface MistakeCardDao {
     @Query("SELECT * FROM mistakes WHERE userEmail = :email AND nextReviewDate <= :today AND deletedAt IS NULL")
     suspend fun getDueCards(email: String, today: String): List<MistakeCardEntity>
 
+    @Query("SELECT * FROM mistakes WHERE userEmail = :email AND nextReviewDate <= :today AND deletedAt IS NULL ORDER BY nextReviewDate ASC")
+    fun getDueCardsFlow(email: String, today: String): Flow<List<MistakeCardEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCard(card: MistakeCardEntity)
 
@@ -69,7 +72,7 @@ interface MistakeCardDao {
 
 @Dao
 interface DailyPlanDao {
-    @Query("SELECT * FROM daily_plans WHERE userEmail = :email AND day = :day AND deletedAt IS NULL")
+    @Query("SELECT * FROM daily_plans WHERE userEmail = :email AND day = :day AND deletedAt IS NULL ORDER BY createdAt ASC")
     fun getPlansForDay(email: String, day: String): Flow<List<DailyPlanEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -80,6 +83,9 @@ interface DailyPlanDao {
 
     @Query("UPDATE daily_plans SET isCompleted = :completed WHERE id = :id")
     suspend fun toggleCompleted(id: String, completed: Boolean)
+
+    @Query("UPDATE daily_plans SET deletedAt = :timestamp WHERE id = :id")
+    suspend fun softDeletePlan(id: String, timestamp: Long = System.currentTimeMillis())
 }
 
 @Dao
@@ -110,6 +116,12 @@ interface FocusManagedAppDao {
 
     @Query("SELECT * FROM focus_managed_apps WHERE isBlockedDuringFocus = 1")
     suspend fun getBlockedApps(): List<FocusManagedAppEntity>
+
+    @Query("SELECT * FROM focus_managed_apps")
+    suspend fun getAllManagedAppsList(): List<FocusManagedAppEntity>
+
+    @Query("SELECT COUNT(*) FROM focus_managed_apps")
+    suspend fun countManagedApps(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertApps(apps: List<FocusManagedAppEntity>)

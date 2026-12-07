@@ -15,6 +15,7 @@ import {
   faNum,
   fmtHM,
   studyDayKey,
+  formatSessionTimeRange,
 } from './jalali';
 
 /**
@@ -482,7 +483,9 @@ export function buildScheduleStudyContext(input: StudySnapshotInput): string {
     const detail = detailParts.length ? ` (${detailParts.join(' / ')})` : '';
     const totalTests = (s.correct || 0) + (s.wrong || 0) + (s.blank || 0);
     const tests = totalTests > 0 ? ` · ${faNum(totalTests)} تست` : '';
-    return `- ${s.day}: ${subj}${detail} — ${faNum(mins)} دقیقه${tests}`;
+    const timeRange = formatSessionTimeRange(s.created_at, s.seconds);
+    const timeStr = timeRange ? ` [${timeRange}]` : '';
+    return `- ${s.day}${timeStr}: ${subj}${detail} — ${faNum(mins)} دقیقه${tests}`;
   });
 
   return `${base}\nآخرین لاگ‌های مطالعاتی (جدیدترین به قدیمی‌ترین):\n${logLines.join('\n')}`;

@@ -319,3 +319,20 @@ export function computeStreak(sessions: Array<{ day: string; deleted_at: number 
   }
   return count;
 }
+
+/**
+ * Formats the exact study clock interval (e.g. "۱۷:۳۳ تا ۱۸:۴۵")
+ * derived from the session's completion timestamp and studied seconds.
+ */
+export function formatSessionTimeRange(
+  endedAtMs?: number | null,
+  seconds?: number | null
+): string | null {
+  if (!endedAtMs || !Number.isFinite(endedAtMs) || endedAtMs <= 0) return null;
+  const durSec = Math.max(0, Math.round(seconds || 0));
+  const endDt = new Date(endedAtMs);
+  const startDt = new Date(Math.max(0, endedAtMs - durSec * 1000));
+  const fmtHHMM = (d: Date) =>
+    `${faNum(String(d.getHours()).padStart(2, '0'))}:${faNum(String(d.getMinutes()).padStart(2, '0'))}`;
+  return `${fmtHHMM(startDt)} تا ${fmtHHMM(endDt)}`;
+}

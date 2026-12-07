@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.yarnew.app.data.local.entity.DailyPlan
 import com.yarnew.app.data.repository.StudyRepository
+import com.yarnew.app.utils.PersianDate
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -63,7 +64,7 @@ fun PlansScreen(studyRepository: StudyRepository) {
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "تاریخ: $today • تعداد تسک‌ها: ${plans.size} • تکمیل شده: ${plans.count { it.isCompleted }}",
+                        text = "تاریخ: ${PersianDate.formatIso(today)} • تعداد تسک‌ها: ${plans.size} • تکمیل شده: ${plans.count { it.isCompleted }}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )

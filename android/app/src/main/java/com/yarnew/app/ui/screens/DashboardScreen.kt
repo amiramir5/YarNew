@@ -1,6 +1,5 @@
 package com.yarnew.app.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,20 +11,38 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yarnew.app.data.repository.StudyRepository
 import com.yarnew.app.ui.theme.AccentEmerald
 import com.yarnew.app.ui.theme.PrimaryBlue
+import com.yarnew.app.utils.PersianDate
+import java.time.LocalDate
 
 @Composable
 fun DashboardScreen(
+    studyRepository: StudyRepository,
     onNavigateToTimer: () -> Unit,
-    onNavigateToLeitner: () -> Unit
+    onNavigateToLeitner: () -> Unit,
+    onNavigateToExams: () -> Unit,
+    onNavigateToFocus: () -> Unit
 ) {
-    var todayMinutes by remember { mutableStateOf(345) }
-    var todayTests by remember { mutableStateOf(65) }
-    var streakDays by remember { mutableStateOf(14) }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("yarnew_prefs", android.content.Context.MODE_PRIVATE) }
+    val goalMinutes = remember { prefs.getInt("goal_minutes", 600).coerceAtLeast(1) }
+
+    val today = remember { LocalDate.now().toString() }
+    val sessions by studyRepository.getAllSessions().collectAsState(initial = emptyList())
+    val cards by studyRepository.getAllCards().collectAsState(initial = emptyList())
+
+    val todaySessions = remember(sessions, today) { sessions.filter { it.day == today } }
+    val todayMinutes = todaySessions.sumOf { it.minutes }
+    val todayTests = todaySessions.sumOf { it.testCount }
+    val dueCards = remember(cards, today) { cards.count { it.nextReviewDate <= today } }
+    val streakDays = remember(sessions) { calculateStreak(sessions.map { it.day }.toSet()) }
+    val progress = (todayMinutes.toFloat() / goalMinutes).coerceIn(0f, 1f)
 
     LazyColumn(
         modifier = Modifier
@@ -34,7 +51,6 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -47,7 +63,7 @@ fun DashboardScreen(
                         fontWeight = FontWeight.Black
                     )
                     Text(
-                        text = "جمعه ۳۰ آبان ۱۴۰۵ - هدف پزشکی تهران",
+                        text = PersianDate.todayLong() + " - هدف پزشکی تهران",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                     )
@@ -79,7 +95,6 @@ fun DashboardScreen(
             }
         }
 
-        // Main Stat Card: Today's progress
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -110,7 +125,7 @@ fun DashboardScreen(
                                 color = PrimaryBlue
                             )
                             Text(
-                                text = "از هدف ۱۰ ساعت مطالعه روزانه (۵۷٪)",
+                                text = "از هدف ${goalMinutes / 60} ساعت مطالعه روزانه (${(progress * 100).toInt()}٪)",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                             )
@@ -123,13 +138,12 @@ fun DashboardScreen(
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
-                            Text("ادامه پارت")
+                            Text("شروع پارت")
                         }
                     }
 
-                    // Linear progress
                     LinearProgressIndicator(
-                        progress = { 0.57f },
+                        progress = { progress },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(10.dp)
@@ -141,7 +155,6 @@ fun DashboardScreen(
             }
         }
 
-        // Metrics Grid (Tests & Leitner Due)
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -171,7 +184,7 @@ fun DashboardScreen(
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text("مرورهای لایتنر", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            text = "۱۸ کارت آماده",
+                            text = "$dueCards کارت آماده",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Black,
                             color = Color(0xFFD97706)
@@ -181,7 +194,6 @@ fun DashboardScreen(
             }
         }
 
-        // Quick Shortcuts
         item {
             Text(
                 text = "دسترسی سریع",
@@ -191,26 +203,60 @@ fun DashboardScreen(
         }
 
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onNavigateToLeitner,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("جعبه لایتنر")
+                    OutlinedButton(
+                        onClick = onNavigateToLeitner,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("جعبه لایتنر")
+                    }
+
+                    OutlinedButton(
+                        onClick = onNavigateToExams,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("آزمون‌ها")
+                    }
                 }
 
-                OutlinedButton(
-                    onClick = onNavigateToTimer,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("شروع تایمر")
+                    OutlinedButton(
+                        onClick = onNavigateToTimer,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("شروع تایمر")
+                    }
+
+                    OutlinedButton(
+                        onClick = onNavigateToFocus,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Text("قفل تمرکز")
+                    }
                 }
             }
         }
     }
+}
+
+private fun calculateStreak(days: Set<String>): Int {
+    if (days.isEmpty()) return 0
+    var cursor = LocalDate.now()
+    var streak = 0
+    while (days.contains(cursor.toString())) {
+        streak++
+        cursor = cursor.minusDays(1)
+    }
+    return streak
 }

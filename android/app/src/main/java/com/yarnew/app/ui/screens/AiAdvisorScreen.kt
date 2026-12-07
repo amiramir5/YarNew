@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -23,17 +22,15 @@ import kotlinx.coroutines.launch
 data class ChatMessage(val isUser: Boolean, val text: String)
 
 @Composable
-fun AiAdvisorScreen() {
-    val context = LocalContext.current
+fun AiAdvisorScreen(aiRepository: AiAdvisorRepository) {
     val coroutineScope = rememberCoroutineScope()
-    val repository = remember { AiAdvisorRepository(context) }
 
     var inputPrompt by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var messages by remember {
         mutableStateOf(
             listOf(
-                ChatMessage(false, "سلام داوطلب پرتلاش! من مشاور هوشمند کنکوریار با مدل Gemini 4 Hydrogen هستم. در تحلیل کارنامه، آزمون‌سنجی، رفع اشکال تستی یا برنامه‌ریزی روزانه چطور کمکت کنم؟")
+                ChatMessage(false, "سلام داوطلب پرتلاش! من مشاور هوشمند یارنیو هستم. در تحلیل کارنامه، آزمون‌سنجی، رفع اشکال تستی یا برنامه‌ریزی روزانه چطور کمکت کنم؟")
             )
         )
     }
@@ -62,7 +59,7 @@ fun AiAdvisorScreen() {
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text("مشاور هوشمند کنکور", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                        Text("مدل فعال: Gemini 4 Hydrogen", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        Text("مدل فعال: Gemini (کلید شخصی)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
                 }
 
@@ -156,7 +153,7 @@ fun AiAdvisorScreen() {
                         inputPrompt = ""
                         isLoading = true
                         coroutineScope.launch {
-                            val res = repository.askCounselor(prompt)
+                            val res = aiRepository.askCounselor(prompt)
                             isLoading = false
                             val reply = res.getOrElse { "خطا در دریافت پاسخ: ${it.message}" }
                             messages = messages + ChatMessage(false, reply)
