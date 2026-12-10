@@ -73,3 +73,37 @@ export async function compressImage(
     }
   });
 }
+
+const SHRINK_LADDER: Array<[number, number]> = [
+  [1280, 0.72],
+  [1024, 0.62],
+  [800, 0.52],
+  [640, 0.45],
+  [480, 0.38],
+];
+
+/**
+ * Re-encodes a data URL at progressively smaller dimensions until it fits
+ * within `maxChars`. A single 8MB phone photo becomes ~10.6M base64 chars and
+ * can exhaust localStorage on its own, so mistake attachments must never be
+ * persisted raw.
+ */
+export async function shrinkImageDataUrl(
+  dataUrl: string,
+  maxChars = 220_000
+): Promise<string> {
+  if (!dataUrl || !dataUrl.startsWith('data:image/')) return dataUrl;
+  if (dataUrl.length <= maxChars) return dataUrl;
+
+  let smallest = dataUrl;
+  for (const [dimension, quality] of SHRINK_LADDER) {
+    try {
+      const candidate = await compressImage(dataUrl, dimension, quality);
+      if (candidate.length < smallest.length) smallest = candidate;
+      if (candidate.length <= maxChars) return candidate;
+    } catch {
+      // Try the next, smaller step.
+    }
+  }
+  return smallest;
+}

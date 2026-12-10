@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Trash2,
   Edit3,
+  Loader2,
 } from 'lucide-react';
 import { MistakeCard } from '../../types';
 import { LeitnerBoxInspectModal } from '../common/LeitnerBoxInspectModal';
@@ -28,6 +29,7 @@ import { addDays, faNum, studyDayKey } from '../../lib/jalali';
 import { uid } from '../../lib/storage';
 import { extractOcrText } from '../../lib/ai';
 import { resolveMistakeImageUrl } from '../../lib/cloudSync';
+import { compressImage, shrinkImageDataUrl } from '../../lib/imageUtils';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 
 interface MistakesViewProps {
@@ -114,6 +116,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   const [question, setQuestion] = useState('');
   const [source, setSource] = useState('');
   const [imageBase64, setImageBase64] = useState<string | null>(null);
+  const [isImageProcessing, setIsImageProcessing] = useState(false);
   const [isOcrLoading, setIsOcrLoading] = useState(false);
   const [ocrError, setOcrError] = useState('');
 
@@ -123,16 +126,33 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
   const filteredChapters = (SUBJECT_CHAPTERS[subject] || []).filter((ch) => ch.startsWith(`${grade}:`));
 
-  const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset immediately so picking the same file again still fires onChange.
+    e.target.value = '';
     if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
-      setOcrError('حجم تصویر نباید بیشتر از ۸ مگابایت باشد.');
+    if (!file.type.startsWith('image/')) {
+      setOcrError('فایل انتخاب‌شده تصویر نیست.');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => setImageBase64(reader.result as string);
-    reader.readAsDataURL(file);
+    if (file.size > 20 * 1024 * 1024) {
+      setOcrError('حجم تصویر نباید بیشتر از ۲۰ مگابایت باشد.');
+      return;
+    }
+
+    setIsImageProcessing(true);
+    setOcrError('');
+    try {
+      // Raw phone photos can be 8-20MB (~10M+ base64 chars) and would alone
+      // exhaust localStorage. Compress before the image ever reaches storage.
+      const compressed = await compressImage(file, 1280, 0.72);
+      const shrunk = await shrinkImageDataUrl(compressed, 220_000);
+      setImageBase64(shrunk);
+    } catch {
+      setOcrError('خطا در فشرده‌سازی تصویر. یک تصویر دیگر امتحان کنید.');
+    } finally {
+      setIsImageProcessing(false);
+    }
   };
 
   const handleOcrExtract = async () => {
@@ -151,7 +171,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!question.trim()) return;
+    if (!question.trim() || isImageProcessing) return;
     const now = Date.now();
     onAddMistake({
       id: uid(),
@@ -419,10 +439,20 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl editorial-card-subtle">
-              <label className="cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent-ink)]">
-                <ImageIcon className="w-3.5 h-3.5" />
-                <span>پیوست عکس سوال</span>
-                <input type="file" accept="image/*" onChange={handleImagePick} className="hidden" />
+              <label className={`inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent-ink)] ${isImageProcessing ? 'opacity-60 cursor-wait' : 'cursor-pointer'}`}>
+                {isImageProcessing ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <ImageIcon className="w-3.5 h-3.5" />
+                )}
+                <span>{isImageProcessing ? 'در حال فشرده‌سازی…' : 'پیوست عکس سوال'}</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImagePick}
+                  disabled={isImageProcessing}
+                  className="hidden"
+                />
               </label>
               {imageBase64 && (
                 <div className="flex items-center gap-2">
@@ -444,9 +474,17 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
             />
 
-            <button type="submit" className="w-full h-10 rounded-xl neu-btn-primary font-bold flex items-center justify-center gap-1.5 cursor-pointer">
-              <Plus className="w-4 h-4" />
-              <span>ثبت در خانه اول لایتنر</span>
+            <button
+              type="submit"
+              disabled={isImageProcessing}
+              className="w-full h-10 rounded-xl neu-btn-primary font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isImageProcessing ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Plus className="w-4 h-4" />
+              )}
+              <span>{isImageProcessing ? 'در حال آماده‌سازی تصویر…' : 'ثبت در خانه اول لایتنر'}</span>
             </button>
           </form>
         </div>

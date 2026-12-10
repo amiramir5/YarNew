@@ -151,20 +151,110 @@ export function getStored<T>(key: string, defaultValue: T): T {
   }
 }
 
+const AUTO_BACKUP_KEY_PREFIX = 'ky_auto_backup_v1__';
+// Total character budget for all local snapshots combined. Keeping this well
+// below the browser quota leaves room for sessions, exams and settings.
+const AUTO_BACKUP_TOTAL_BUDGET = 900_000;
+
+interface AutoBackupEntry {
+  key: string;
+  size: number;
+  exportedAt: number;
+}
+
+function isAutoBackupKey(key: string): boolean {
+  return key.startsWith(AUTO_BACKUP_KEY_PREFIX);
+}
+
+function autoBackupEntries(): AutoBackupEntry[] {
+  if (typeof window === 'undefined') return [];
+  const entries: AutoBackupEntry[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !isAutoBackupKey(key)) continue;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      let exportedAt = 0;
+      try {
+        const parsed = JSON.parse(raw);
+        const parsedTime = Date.parse(String(parsed?.exported_at || ''));
+        if (Number.isFinite(parsedTime)) exportedAt = parsedTime;
+      } catch {}
+      entries.push({ key, size: raw.length, exportedAt });
+    }
+  } catch {}
+  return entries.sort((a, b) => a.exportedAt - b.exportedAt);
+}
+
+/**
+ * Evicts the oldest snapshots until the remaining backup payloads plus the
+ * incoming write fit the total backup budget. Returns the number removed.
+ */
+export function pruneAutoBackupStorage(incomingChars = 0, excludeKey?: string): number {
+  const entries = autoBackupEntries();
+  let total = entries.reduce((sum, e) => (e.key === excludeKey ? sum : sum + e.size), 0);
+  if (total + incomingChars <= AUTO_BACKUP_TOTAL_BUDGET) return 0;
+
+  let removed = 0;
+  for (const entry of entries) {
+    if (total + incomingChars <= AUTO_BACKUP_TOTAL_BUDGET) break;
+    if (entry.key === excludeKey) continue;
+    try {
+      localStorage.removeItem(entry.key);
+      total -= entry.size;
+      removed++;
+    } catch {}
+  }
+  return removed;
+}
+
+/** Removes pre-fix nightly snapshots that embedded full base64 photos. */
+function migrateLegacyAutoBackups(): void {
+  if (typeof window === 'undefined') return;
+  for (const entry of autoBackupEntries()) {
+    if (!entry.key.includes('__imgstrip')) {
+      try {
+        localStorage.removeItem(entry.key);
+      } catch {}
+    }
+  }
+}
+
 export function setStored<T>(key: string, value: T): PersistenceResult {
   if (typeof window === 'undefined') return { ok: true };
+  const json = JSON.stringify(value);
+
+  const write = () => localStorage.setItem(key, json);
+
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    write();
     return { ok: true };
   } catch (err: any) {
     const quota = isQuotaError(err);
+
+    // A full quota must never cost the student study data. Backups are
+    // disposable; evict the oldest snapshots one by one and retry the primary
+    // write after each eviction until it fits (or no snapshots remain).
+    if (quota && !isAutoBackupKey(key)) {
+      for (const entry of autoBackupEntries()) {
+        try {
+          localStorage.removeItem(entry.key);
+        } catch {}
+        try {
+          write();
+          return { ok: true };
+        } catch {}
+      }
+    }
+
     const pErr = new PersistenceError(err?.message || `Error writing key ${key}`, {
       isQuota: quota,
       key,
       cause: err,
     });
     if (quota) {
-      console.warn(`[Storage] Quota exceeded writing key ${key}. State retained in memory.`);
+      console.error(`[Storage] Quota exceeded writing key ${key}. Data was NOT saved.`);
     } else {
       console.warn(`Error writing key ${key}:`, err);
     }
@@ -483,7 +573,9 @@ export function exportAllDataJson(): void {
 // ---------------------------------------------------------------------------
 const AUTO_BACKUP_META_KEY = 'ky_auto_backup_meta_v1';
 const AUTO_BACKUP_SLOTS = 7;
-const AUTO_BACKUP_BUDGET = 2_500_000; // JSON chars, below the ~5MB quota
+// Per-snapshot cap. Images are always stripped from local snapshots, so this
+// comfortably fits sessions/exams/plans while staying far below the quota.
+const AUTO_BACKUP_BUDGET = 600_000;
 
 export interface AutoBackupMeta {
   day: string;
@@ -521,10 +613,11 @@ export function getAutoBackupInfo(customEmail?: string): {
   slots: Array<{ slot: string; exists: boolean; sizeBytes: number; exportedAt: string | null }>;
 } {
   if (typeof window === 'undefined') return { meta: null, slots: [] };
+  migrateLegacyAutoBackups();
   const slots = [];
   for (let weekday = 0; weekday < AUTO_BACKUP_SLOTS; weekday++) {
-    for (const suffix of ['', '__imgstrip']) {
-      const slot = `ky_auto_backup_v1__${weekday}${suffix}`;
+    for (const suffix of ['__imgstrip']) {
+      const slot = `${AUTO_BACKUP_KEY_PREFIX}${weekday}${suffix}`;
       const key = getUserScopedKey(slot, customEmail);
       const raw = localStorage.getItem(key);
       if (!raw) continue;
@@ -545,12 +638,14 @@ export function getAutoBackupInfo(customEmail?: string): {
  */
 export function runNightlyAutoBackup(customEmail?: string): AutoBackupMeta | null {
   if (typeof window === 'undefined') return null;
+  migrateLegacyAutoBackups();
   const dayKey = studyDayKey();
   const prev = autoBackupMeta(customEmail);
   if (prev?.day === dayKey) return null; // already backed up today
 
+  // Never repeat the historical bug of writing a snapshot that embeds base64
+  // photos: those alone can consume the whole localStorage quota.
   const attempts: Array<{ stripImages: boolean; stripHistory: boolean }> = [
-    { stripImages: false, stripHistory: false },
     { stripImages: true, stripHistory: false },
     { stripImages: true, stripHistory: true },
   ];
@@ -559,21 +654,23 @@ export function runNightlyAutoBackup(customEmail?: string): AutoBackupMeta | nul
     if (!payload) return null;
     const json = JSON.stringify(payload);
     if (json.length > AUTO_BACKUP_BUDGET) continue;
-    const slot = autoBackupSlotKey(dayKey, attempt.stripImages ? '__imgstrip' : '');
+    const slot = autoBackupSlotKey(dayKey, '__imgstrip');
+    const scopedSlot = getUserScopedKey(slot, customEmail);
     try {
-      localStorage.setItem(getUserScopedKey(slot, customEmail), json);
-      const meta: AutoBackupMeta = {
-        day: dayKey,
-        takenAt: Date.now(),
-        slot: `${new Date().getDay()}${attempt.stripImages ? '__imgstrip' : ''}`,
-        sizeBytes: json.length,
-        strippedImages: attempt.stripImages,
-      };
-      writeAutoBackupMeta(meta, customEmail);
-      return meta;
-    } catch {
-      // quota — try the next strip level (slot key differs per level)
-    }
+      localStorage.removeItem(scopedSlot);
+    } catch {}
+    pruneAutoBackupStorage(json.length, scopedSlot);
+    const result = setStored(scopedSlot, payload);
+    if (!result.ok) continue;
+    const meta: AutoBackupMeta = {
+      day: dayKey,
+      takenAt: Date.now(),
+      slot: `${new Date().getDay()}__imgstrip`,
+      sizeBytes: json.length,
+      strippedImages: true,
+    };
+    writeAutoBackupMeta(meta, customEmail);
+    return meta;
   }
   console.warn('[AutoBackup] Snapshot exceeds localStorage budget even after stripping.');
   return null;
@@ -603,7 +700,19 @@ export function importAllDataJson(jsonText: string): boolean {
 
     if (Array.isArray(d.sessions)) saveSessions(d.sessions);
     if (Array.isArray(d.exams)) saveExams(d.exams);
-    if (Array.isArray(d.mistakes)) saveMistakes(d.mistakes);
+    if (Array.isArray(d.mistakes)) {
+      // Stripped snapshots contain image_data=null. Keep the local image for
+      // the same card instead of silently deleting the student's photos.
+      const localImages = new Map<string, string | null | undefined>();
+      for (const card of loadMistakes()) localImages.set(card.id, card.image_data);
+      const restored = d.mistakes.map((card: any) => {
+        if (card && !card.image_data && localImages.get(card.id)) {
+          return { ...card, image_data: localImages.get(card.id) };
+        }
+        return card;
+      });
+      saveMistakes(restored);
+    }
     if (Array.isArray(d.plans)) savePlans(d.plans);
     if (Array.isArray(d.notes)) saveNotes(d.notes);
     if (Array.isArray(d.progress)) saveProgress(d.progress);

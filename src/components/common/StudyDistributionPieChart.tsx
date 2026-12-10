@@ -2,7 +2,7 @@
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { Session } from '../../types';
 import { SUBJECTS, SUBJ_MAP, getSubject, SUBJECT_BOOK_OPTIONS, getBookTitle } from '../../lib/constants';
-import { faNum, fmtHM, studyDayKey, getWeekDays } from '../../lib/jalali';
+import { faNum, fmtHM, studyDayKey, getWeekDays, normalizeStudyDay } from '../../lib/jalali';
 import { Subject3DIcon } from './Subject3DIcon';
 import { Clock, PieChart as PieIcon, Layers, Calendar, ChevronDown, Sparkles } from 'lucide-react';
 
@@ -42,10 +42,10 @@ export const StudyDistributionPieChart: React.FC<StudyDistributionPieChartProps>
   const filteredSessions = useMemo(() => {
     const valid = sessions.filter((s) => !s.deleted_at && s.seconds > 0);
     if (period === 'today') {
-      return valid.filter((s) => s.day === today);
+      return valid.filter((s) => normalizeStudyDay(s.day) === today);
     }
     if (period === 'week') {
-      return valid.filter((s) => weekIsoSet.has(s.day));
+      return valid.filter((s) => weekIsoSet.has(normalizeStudyDay(s.day)));
     }
     return valid;
   }, [sessions, period, today, weekIsoSet]);

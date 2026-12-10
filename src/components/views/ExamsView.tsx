@@ -36,7 +36,6 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
   const [blank, setBlank] = useState('5');
   const [duration, setDuration] = useState('30');
   const [note, setNote] = useState('');
-  const [day] = useState(studyDayKey());
 
   const [aiSourceMode, setAiSourceMode] = useState<'textbook' | 'custom_source'>('textbook');
   const [aiSubject, setAiSubject] = useState('bio');
@@ -67,7 +66,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
       deleted_at: null,
       device_id: 'client',
       subject,
-      day,
+      // Record the actual submission day, not the day this view was mounted.
+      day: studyDayKey(),
       correct: previewCorrect,
       wrong: previewWrong,
       blank: previewBlank,

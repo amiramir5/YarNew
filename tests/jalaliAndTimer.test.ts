@@ -9,6 +9,7 @@ import {
   fmtClock,
   faNum,
   addDays,
+  normalizeStudyDay,
 } from '../src/lib/jalali';
 import { getServerOffset } from '../src/lib/coupleSync';
 
@@ -54,6 +55,18 @@ describe('Jalali Calendar and Streak Engine', () => {
     ];
     const streak = computeStreak(mockSessions);
     assert.equal(streak, 3);
+  });
+
+  it('normalizes legacy, cloud and imported study-day formats', () => {
+    assert.equal(normalizeStudyDay('2026-10-12'), '2026-10-12');
+    assert.equal(normalizeStudyDay(' 2026-1-2 '), '2026-01-02');
+    assert.equal(normalizeStudyDay('2026-10-12T23:59:00.000Z'), '2026-10-12');
+    assert.equal(normalizeStudyDay('2026/10/12'), '2026-10-12');
+    assert.equal(normalizeStudyDay('۲۰۲۶-۱۰-۱۲'), '2026-10-12');
+    assert.equal(normalizeStudyDay(''), '');
+    assert.equal(normalizeStudyDay(null), '');
+    assert.equal(normalizeStudyDay('not-a-date'), '');
+    assert.equal(normalizeStudyDay('2026-13-40'), '');
   });
 });
 

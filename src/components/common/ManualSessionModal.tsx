@@ -38,7 +38,6 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
   const [wrong, setWrong] = useState('0');
   const [blank, setBlank] = useState('0');
   const [note, setNote] = useState('');
-  const [day, setDay] = useState(studyDayKey());
 
   if (!isOpen) return null;
 
@@ -72,7 +71,10 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
       wrong: toInt(wrong, 0),
       blank: toInt(blank, 0),
       note: note.trim(),
-      day,
+      // Always attribute manual entries to the real day of submission. The
+      // modal stays mounted between openings, so a launch-time state value
+      // would silently record later sessions on the wrong day.
+      day: studyDayKey(),
     };
 
     onSave(newSession);

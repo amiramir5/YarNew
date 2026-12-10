@@ -15,6 +15,7 @@ import {
   getWeekDays,
   studyDayKey,
   addDays,
+  normalizeStudyDay,
 } from '../../lib/jalali';
 import { getPerformanceInsights } from '../../lib/ai';
 import { Card } from '../ui/Card';
@@ -66,7 +67,9 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
   const filteredSessions = useMemo(() => {
     const set = new Set(dateWindow);
     return validSessions.filter(
-      (s) => set.has(s.day) && (subjectFilter === 'all' || s.subject === subjectFilter)
+      (s) =>
+        set.has(normalizeStudyDay(s.day)) &&
+        (subjectFilter === 'all' || s.subject === subjectFilter)
     );
   }, [validSessions, dateWindow, subjectFilter]);
 
@@ -93,7 +96,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
   const activeDaysCount = useMemo(() => {
     return dateWindow.filter((iso) => {
       const mins = filteredSessions
-        .filter((s) => s.day === iso)
+        .filter((s) => normalizeStudyDay(s.day) === iso)
         .reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
       return mins >= 30;
     }).length;
@@ -120,7 +123,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
     if (range === '7d') {
       return getWeekDays(today).map((wd) => {
         const mins = filteredSessions
-          .filter((s) => s.day === wd.iso)
+          .filter((s) => normalizeStudyDay(s.day) === wd.iso)
           .reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
         return {
           label: wd.weekdayName,
@@ -130,7 +133,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
     }
     return dateWindow.map((iso) => {
       const mins = filteredSessions
-        .filter((s) => s.day === iso)
+        .filter((s) => normalizeStudyDay(s.day) === iso)
         .reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
       return {
         label: iso.slice(5),
@@ -141,7 +144,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
 
   const subjectBreakdown = useMemo(() => {
     const set = new Set(dateWindow);
-    const inWin = validSessions.filter((s) => set.has(s.day));
+    const inWin = validSessions.filter((s) => set.has(normalizeStudyDay(s.day)));
     const totalAll = inWin.reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
     return SUBJECTS.filter((s) => s.category === 'konkoor')
       .map((sub) => {

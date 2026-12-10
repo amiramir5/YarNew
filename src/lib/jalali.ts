@@ -148,6 +148,28 @@ export function formatIso(y: number, m: number, d: number): string {
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
+/**
+ * Normalizes a study-day value coming from legacy storage, a cloud row, or an
+ * imported backup. Only the leading YYYY-MM-DD part is kept, Persian/Arabic
+ * digits are converted, and impossible dates are rejected. This prevents a
+ * session from silently disappearing from weekly reports because its `day`
+ * arrived as an ISO datetime or with a different separator.
+ */
+export function normalizeStudyDay(value: unknown): string {
+  const raw = toEnNum(typeof value === 'string' ? value : String(value ?? '')).trim();
+  if (!raw) return '';
+  const match = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(raw);
+  if (!match) return '';
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+    return '';
+  }
+  return formatIso(y, m, d);
+}
+
 export function jalaliPartsFromIso(iso: string): [number, number, number] | null {
   const p = parseIso(iso);
   if (!p) return null;
