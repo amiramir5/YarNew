@@ -15,6 +15,7 @@ import {
   faNum,
   fmtHM,
   studyDayKey,
+  normalizeStudyDay,
   formatSessionTimeRange,
 } from './jalali';
 
@@ -63,6 +64,7 @@ export interface StudySnapshot {
     subjects: SubjectStat[];
     timerRunning: boolean;
     activeSubject: string | null;
+    isDayOff: boolean;
   };
   last7Days: {
     minutes: number;
@@ -77,6 +79,8 @@ export interface StudySnapshot {
     streak: number;
     firstDay: string | null;
   };
+  /** ISO days the student explicitly marked as rest days. */
+  daysOff: string[];
   mistakes: {
     total: number;
     dueToday: number;
@@ -135,6 +139,9 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
   const today = studyDayKey();
   const dailyGoalMinutes = settings?.dailyGoalMinutes || 600;
   const dailyGoalTests = settings?.dailyGoalTests || 100;
+  const daysOff = Array.from(
+    new Set((settings?.daysOff || []).map((d) => normalizeStudyDay(d)).filter(Boolean))
+  );
 
   const liveSessions = (input.sessions || []).filter((s) => s && !s.deleted_at);
   const liveMistakes = (input.mistakes || []).filter((m) => m && !m.deleted_at);
@@ -288,6 +295,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
       subjects: todaySubjects,
       timerRunning: !!input.isTimerRunning,
       activeSubject: input.isTimerRunning ? subjectName(input.activeTimerSubject) : null,
+      isDayOff: daysOff.includes(today),
     },
     last7Days: {
       minutes: weekMinutes,
@@ -298,9 +306,10 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
     overall: {
       minutes: totalMinutes,
       sessions: liveSessions.length,
-      streak: computeStreak(liveSessions),
+      streak: computeStreak(liveSessions, daysOff),
       firstDay: sortedDays.length ? sortedDays[0] : null,
     },
+    daysOff,
     mistakes: {
       total: liveMistakes.length,
       dueToday,
@@ -344,6 +353,15 @@ export function formatSnapshotForPrompt(snapshot: StudySnapshot): string {
       snapshot.goals.dailyTests
     )} تست`
   );
+
+  if (t.isDayOff) {
+    lines.push(
+      'امروز را دانش‌آموز به‌عنوان «روز تعطیل» ثبت کرده است؛ آن را شکست برنامه یا افت استریک حساب نکن و برنامه سنگین پیشنهاد نده.'
+    );
+  }
+  if (snapshot.daysOff.length) {
+    lines.push(`روزهای تعطیل ثبت‌شده: ${snapshot.daysOff.slice(-14).join('، ')}`);
+  }
 
   const todaySubj = t.subjects.length
     ? t.subjects

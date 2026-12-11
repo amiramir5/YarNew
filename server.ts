@@ -952,6 +952,154 @@ app.post('/api/ai/photo-solve', async (req: Request, res: Response) => {
   }
 });
 
+// AI API: Extract a study plan from a photo of a planner
+app.post('/api/ai/plan-image', async (req: Request, res: Response) => {
+  try {
+    const { imageBase64, weekStart, apiKey, model } = req.body;
+    if (!imageBase64) {
+      return res.status(400).json({ ok: false, error: 'تصویر برنامه ارسال نشده است' });
+    }
+
+    let mimeType = 'image/jpeg';
+    let data = imageBase64;
+    const match = /^data:([^;]+);base64,(.+)$/.exec(imageBase64);
+    if (match) {
+      mimeType = match[1];
+      data = match[2];
+    }
+
+    const ai = getGeminiClient(apiKey);
+    const userPrompt = `این عکس، برنامه مطالعه روزانه یا هفتگی دست‌نویس/چاپی یک دانش‌آموز کنکوری است.
+برنامه را دقیق بخوان و به این ساختار JSON تبدیل کن:
+{
+  "title": "عنوان کوتاه برنامه (اختیاری)",
+  "days": [
+    {
+      "day": "YYYY-MM-DD",
+      "weekday": "نام روز",
+      "wake_time": "HH:mm",
+      "items": ["هدف اول", "هدف دوم"]
+    }
+  ]
+}
+
+قواعد:
+- هفته از شنبه شروع می‌شود و شروع این هفته ${weekStart || 'نامشخص'} است.
+- اگر در عکس نام روز نوشته شده، تاریخ همان روز از همان هفته را به ISO میلادی بده.
+- اگر روز مشخص نیست، برنامه را به شنبه همین هفته نسبت بده.
+- هر خط برنامه را به یک آیتم جداگانه و کوتاه تبدیل کن؛ ساعت‌ها و نام درس را حفظ کن.
+- اگر ساعت بیدارباش نوشته شده در wake_time بگذار، وگرنه "06:00".
+- حداکثر ۷ روز و برای هر روز حداکثر ۳۰ آیتم برگردان.
+- اگر هیچ برنامه‌ای قابل خواندن نبود، خروجی {"title":"","days":[]} بده.`;
+
+    const response = await generateWithFallback(ai, {
+      contents: [
+        { inlineData: { mimeType, data } },
+        { text: userPrompt },
+      ],
+      config: {
+        systemInstruction: 'تو یک دستیار دقیق استخراج برنامه مطالعاتی از عکس هستی. فقط JSON معتبر برگردان و هیچ متنی بیرون از JSON ننویس.',
+        temperature: 0.1,
+        responseMimeType: 'application/json',
+      },
+    }, model);
+
+    let parsed: any;
+    try {
+      parsed = parseModelJson(response.text || '');
+    } catch (parseErr) {
+      console.error('Plan image parseModelJson failed:', parseErr, 'Raw:', response.text);
+      return res.status(502).json({ ok: false, error: 'پاسخ مدل قابل خواندن نبود، دوباره تلاش کنید' });
+    }
+
+    return res.json({ ok: true, data: parsed });
+  } catch (err: any) {
+    console.error('Plan image error:', err);
+    const { status, error } = formatAiError(err);
+    return res.status(status).json({ ok: false, error });
+  }
+});
+
+// AI API: Polish a speech-to-text transcript while keeping scientific English terms
+app.post('/api/ai/voice-refine', async (req: Request, res: Response) => {
+  try {
+    const { transcript, apiKey, model } = req.body;
+    if (!transcript || typeof transcript !== 'string') {
+      return res.status(400).json({ ok: false, error: 'متن گفتار ارسال نشده است' });
+    }
+
+    const ai = getGeminiClient(apiKey);
+    const response = await generateWithFallback(ai, {
+      contents: [
+        {
+          text: `این متن با تبدیل گفتار به نوشتار تولید شده است. آن را با حفظ کامل معنا ویراسته کن:
+- علائم نگارشی و فاصله‌گذاری را اصلاح کن.
+- کلمات علمی و انگلیسی را به شکل صحیح انگلیسی نگه دار (مثل DNA، ATP، Photosynthesis، Derivative).
+- اصطلاحات علمی فارسی را به معادل رایج و درست تبدیل کن.
+- کلمات نصفه‌نیمه یا اشتباه‌شنیده‌شده را با توجه به بافت اصلاح کن.
+- چیزی به متن اضافه یا از آن کم نکن.
+
+متن:
+${transcript.slice(0, 8000)}`,
+        },
+      ],
+      config: {
+        systemInstruction: 'تو ویراستار دقیق متن گفتاری فارسی هستی. فقط متن اصلاح‌شده را برگردان؛ توضیح، مقدمه یا نقل‌قول اضافه نکن.',
+        temperature: 0.1,
+      },
+    }, model);
+
+    return res.json({ ok: true, text: (response.text || '').trim() });
+  } catch (err: any) {
+    console.error('Voice refine error:', err);
+    const { status, error } = formatAiError(err);
+    return res.status(status).json({ ok: false, error });
+  }
+});
+
+// AI API: High-accuracy voice transcription (Persian + mixed English terms)
+app.post('/api/ai/transcribe', async (req: Request, res: Response) => {
+  try {
+    const { audioBase64, mimeType = 'audio/webm', apiKey, model } = req.body;
+    if (!audioBase64) {
+      return res.status(400).json({ ok: false, error: 'فایل صوتی ارسال نشده است' });
+    }
+
+    let cleanMime = mimeType;
+    let data = audioBase64;
+    const match = /^data:([^;]+);base64,(.+)$/.exec(audioBase64);
+    if (match) {
+      cleanMime = match[1];
+      data = match[2];
+    }
+
+    const ai = getGeminiClient(apiKey);
+    const response = await generateWithFallback(ai, {
+      contents: [
+        { inlineData: { mimeType: cleanMime, data } },
+        {
+          text: `این فایل صوتی صحبت یک دانش‌آموز کنکوری است. آن را کلمه‌به‌کلمه به فارسی بنویس.
+قواعد:
+- اصطلاحات علمی و کلمات انگلیسی را به شکل صحیح انگلیسی بنویس (مثل DNA، ATP، Photosynthesis، Derivative، Reading).
+- کلمات فارسی را با املای درست و علائم نگارشی مناسب بنویس.
+- چیزی ترجمه، خلاصه یا اضافه نکن.
+- خروجی فقط متن نهایی باشد.`,
+        },
+      ],
+      config: {
+        systemInstruction: 'تو یک تبدیل‌کننده دقیق گفتار به نوشتار فارسی هستی. فقط متن شنیده‌شده را بنویس؛ هیچ توضیح یا مقدمه‌ای اضافه نکن.',
+        temperature: 0.1,
+      },
+    }, model);
+
+    return res.json({ ok: true, text: (response.text || '').trim() });
+  } catch (err: any) {
+    console.error('Transcribe error:', err);
+    const { status, error } = formatAiError(err);
+    return res.status(status).json({ ok: false, error });
+  }
+});
+
 // AI API: Document / PDF / Textbook Extractor
 app.post('/api/ai/extract-doc', async (req: Request, res: Response) => {
   try {

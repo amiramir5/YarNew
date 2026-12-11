@@ -1,10 +1,13 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Sparkles,
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
   Lightbulb,
+  ChevronLeft,
+  ChevronRight,
+  CalendarOff,
 } from 'lucide-react';
 import { Exam, Session } from '../../types';
 import { SUBJECTS, getSubject } from '../../lib/constants';
@@ -16,6 +19,7 @@ import {
   studyDayKey,
   addDays,
   normalizeStudyDay,
+  formatPersianDate,
 } from '../../lib/jalali';
 import { getPerformanceInsights } from '../../lib/ai';
 import { Card } from '../ui/Card';
@@ -35,6 +39,8 @@ interface StatsViewProps {
   sessions: Session[];
   exams: Exam[];
   streak: number;
+  daysOff?: string[];
+  onToggleDayOff?: (day: string) => void;
 }
 
 interface InsightsData {
@@ -45,19 +51,32 @@ interface InsightsData {
   summary: string;
 }
 
-export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak }) => {
+export const StatsView: React.FC<StatsViewProps> = ({
+  sessions,
+  exams,
+  streak,
+  daysOff = [],
+  onToggleDayOff,
+}) => {
   const [range, setRange] = useState<'7d' | '14d'>('7d');
   const [subjectFilter, setSubjectFilter] = useState<string>('all');
+  const [weekOffset, setWeekOffset] = useState(0);
 
   const today = studyDayKey();
   const daysCount = range === '7d' ? 7 : 14;
+  const anchorDay = addDays(today, weekOffset * 7);
+  const anchorWeekDays = useMemo(() => getWeekDays(anchorDay), [anchorDay]);
+  const offDaySet = useMemo(
+    () => new Set((daysOff || []).map((d) => normalizeStudyDay(d))),
+    [daysOff]
+  );
 
   const dateWindow = useMemo(() => {
     if (range === '7d') {
-      return getWeekDays(today).map((w) => w.iso);
+      return anchorWeekDays.map((w) => w.iso);
     }
-    return Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
-  }, [range, today]);
+    return Array.from({ length: 14 }, (_, i) => addDays(anchorDay, i - 13));
+  }, [range, anchorDay, anchorWeekDays]);
 
   const validSessions = useMemo(
     () => (sessions || []).filter((s) => s && !s.deleted_at),
@@ -105,10 +124,12 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
   const consistencyPct = Math.round((activeDaysCount / daysCount) * 100);
   const dailyAvgMinutes = Math.round(totalMinutes / daysCount);
 
-  const validExams = useMemo(
-    () => (exams || []).filter((e) => e && !e.deleted_at),
-    [exams]
-  );
+  const validExams = useMemo(() => {
+    const set = new Set(dateWindow);
+    return (exams || []).filter(
+      (e) => e && !e.deleted_at && set.has(normalizeStudyDay(e.day))
+    );
+  }, [exams, dateWindow]);
 
   const avgExamPercent = useMemo(() => {
     const list =
@@ -121,7 +142,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
 
   const barChartData = useMemo(() => {
     if (range === '7d') {
-      return getWeekDays(today).map((wd) => {
+      return anchorWeekDays.map((wd) => {
         const mins = filteredSessions
           .filter((s) => normalizeStudyDay(s.day) === wd.iso)
           .reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
@@ -140,7 +161,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
         hours: Math.round((mins / 60) * 10) / 10,
       };
     });
-  }, [range, today, dateWindow, filteredSessions]);
+  }, [range, anchorWeekDays, dateWindow, filteredSessions]);
 
   const subjectBreakdown = useMemo(() => {
     const set = new Set(dateWindow);
@@ -182,8 +203,10 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
   const [insights, setInsights] = useState<InsightsData | null>(null);
   const [isInsightsLoading, setIsInsightsLoading] = useState(false);
   const [insightsError, setInsightsError] = useState('');
+  const insightsRequestRef = useRef(0);
 
   const fetchInsights = async () => {
+    const requestId = ++insightsRequestRef.current;
     setIsInsightsLoading(true);
     setInsightsError('');
     const subjectMinutesMap: Record<string, number> = {};
@@ -199,19 +222,29 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
         avgExamPercent,
         subjectMinutes: subjectMinutesMap,
       });
+      // Ignore responses that arrive after the user switched window/filter.
+      if (requestId !== insightsRequestRef.current) return;
       setInsights(data);
     } catch (err: any) {
+      if (requestId !== insightsRequestRef.current) return;
       setInsightsError(err.message || 'خطا در دریافت تحلیل عملکرد هوش مصنوعی');
     } finally {
-      setIsInsightsLoading(false);
+      if (requestId === insightsRequestRef.current) setIsInsightsLoading(false);
     }
   };
 
+  // The analysis is about a specific week/range/subject, so switching any of
+  // them must refresh it instead of showing a stale verdict.
   useEffect(() => {
-    if (!insights && (validSessions.length > 0 || validExams.length > 0)) {
+    if (validSessions.length > 0 || validExams.length > 0) {
       fetchInsights();
+    } else {
+      setInsights(null);
     }
-  }, []);
+    // Only the window/filter drive a refetch; fetchInsights closes over the
+    // freshly computed values of the render that triggered it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekOffset, range, subjectFilter]);
 
   return (
     <StaggerGroup className="space-y-4 lg:space-y-5">
@@ -259,7 +292,55 @@ export const StatsView: React.FC<StatsViewProps> = ({ sessions, exams, streak })
         </div>
       </StaggerItem>
 
-      {/* 4 KPI Cards (AI Studio exact layout with CountUpNumber) */}
+      {/* Week navigation: inspect any previous week without losing context */}
+      <StaggerItem className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2">
+        <button
+          type="button"
+          onClick={() => setWeekOffset((o) => o - 1)}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--bg-subtle)] text-[11px] font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+          title="هفته قبل"
+        >
+          <ChevronRight className="w-3.5 h-3.5" />
+          هفته قبل
+        </button>
+
+        <div className="text-center min-w-0">
+          <div className="text-xs font-black text-[var(--ink-primary)]">
+            {weekOffset === 0 ? 'هفته جاری' : `${faNum(Math.abs(weekOffset))} هفته قبل`}
+          </div>
+          <div className="text-[10px] text-[var(--ink-muted)] tabular-nums" dir="ltr">
+            {formatPersianDate(dateWindow[0], 'short')} — {formatPersianDate(dateWindow[dateWindow.length - 1], 'short')}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {onToggleDayOff && weekOffset === 0 && (
+            <button
+              type="button"
+              onClick={() => onToggleDayOff(today)}
+              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[10px] font-bold transition-colors cursor-pointer ${
+                offDaySet.has(today)
+                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+                  : 'bg-[var(--bg-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+              }`}
+              title="تعطیل کردن امروز"
+            >
+              <CalendarOff className="w-3.5 h-3.5" />
+              {offDaySet.has(today) ? 'امروز تعطیل است' : 'امروز تعطیل'}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={weekOffset >= 0}
+            onClick={() => setWeekOffset((o) => Math.min(0, o + 1))}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--bg-subtle)] text-[11px] font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            title="هفته بعد"
+          >
+            هفته بعد
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </StaggerItem>
       <StaggerItem className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Card padding="sm" className="space-y-1">
           <div className="text-[11px] text-[var(--ink-muted)]">مجموع مطالعه</div>

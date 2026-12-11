@@ -320,21 +320,40 @@ export function calcKonkoorPercent(correct: number, wrong: number, blank: number
   return Math.round(score * 10) / 10;
 }
 
-// Streak calculation adhering to study day boundary
-export function computeStreak(sessions: Array<{ day: string; deleted_at: number | null }>): number {
+// Streak calculation adhering to study day boundary.
+// Days explicitly marked as "off" neither break the streak nor add to it.
+export function computeStreak(
+  sessions: Array<{ day: string; deleted_at: number | null }>,
+  daysOff: string[] = []
+): number {
   if (!Array.isArray(sessions) || !sessions.length) return 0;
   const days = new Set(
-    sessions.filter((s) => s && !s.deleted_at && s.day).map((s) => s.day)
+    sessions
+      .filter((s) => s && !s.deleted_at && s.day)
+      .map((s) => normalizeStudyDay(s.day))
+      .filter(Boolean)
+  );
+  const offDays = new Set(
+    (Array.isArray(daysOff) ? daysOff : []).map((d) => normalizeStudyDay(d)).filter(Boolean)
   );
   if (!days.size) return 0;
 
   let cursor = studyDayKey(new Date());
-  if (!days.has(cursor)) {
+  // If today was not studied (and is not a declared off day), the streak can
+  // still be alive from yesterday until the day ends.
+  if (!days.has(cursor) && !offDays.has(cursor)) {
     cursor = addDays(cursor, -1);
   }
+
   let count = 0;
   let guard = 0;
-  while (days.has(cursor) && guard < 1000) {
+  while (guard < 3660) {
+    if (offDays.has(cursor)) {
+      cursor = addDays(cursor, -1);
+      guard++;
+      continue;
+    }
+    if (!days.has(cursor)) break;
     count++;
     cursor = addDays(cursor, -1);
     guard++;

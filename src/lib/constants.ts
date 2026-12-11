@@ -753,10 +753,38 @@ export function getBookTitle(subjectId: string, bookGrade: string): string {
   return bookGrade;
 }
 
-export function getChaptersForSubjectAndBook(subjectId: string, bookGrade: string = 'all'): string[] {
+const CHAPTER_GRADES = ['دوازدهم', 'یازدهم', 'دهم'] as const;
+export type ChapterGrade = (typeof CHAPTER_GRADES)[number];
+
+/**
+ * Extract the grade a chapter belongs to. Some subjects prefix every chapter
+ * with `دهم:` / `یازدهم:` / `دوازدهم:`, while general subjects use labels such
+ * as `قواعد دوازدهم:` and also keep shared, grade-agnostic entries. Entries with
+ * no grade token are common to every grade.
+ */
+export function getChapterGrade(chapter: string): ChapterGrade | null {
+  const match = chapter.match(/(?:^|[\s،:(])(دوازدهم|یازدهم|دهم)\s*[:：]/);
+  return match ? (match[1] as ChapterGrade) : null;
+}
+
+/**
+ * Chapters valid for a specific grade: entries explicitly tagged with that
+ * grade plus shared entries that carry no grade tag. This fixes general
+ * subjects (عربی، ادبیات، دینی، زبان) whose chapter lists used mixed labels,
+ * where a strict `startsWith('دوازدهم:')` filter returned an empty list.
+ */
+export function getChaptersForGrade(subjectId: string, grade: string): string[] {
   const allChapters = SUBJECT_CHAPTERS[subjectId] || [];
-  if (!bookGrade || bookGrade === 'all') return allChapters;
-  return allChapters.filter((ch) => ch.startsWith(`${bookGrade}:`) || ch.startsWith(`${bookGrade} —`) || ch.includes(bookGrade));
+  if (!grade || grade === 'all') return allChapters;
+  return allChapters.filter((ch) => {
+    const chapterGrade = getChapterGrade(ch);
+    return !chapterGrade || chapterGrade === grade;
+  });
+}
+
+export function getChaptersForSubjectAndBook(subjectId: string, bookGrade: string = 'all'): string[] {
+  if (!bookGrade || bookGrade === 'all') return SUBJECT_CHAPTERS[subjectId] || [];
+  return getChaptersForGrade(subjectId, bookGrade);
 }
 
 export const DEFAULT_EXAM_DATE = '2027-07-01'; // تیر ۱۴۰۶

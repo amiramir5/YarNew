@@ -10,6 +10,8 @@ import {
   MistakeCard,
   DailyPlan,
   ProgressEntry,
+  ImportedPlan,
+  ImportedPlanDay,
 } from '../types';
 import {
   loadSettings,
@@ -29,6 +31,7 @@ import { analyzeExams } from './examAnalysis';
 import { analyzeMistakesAndLeitner } from './mistakeIntelligence';
 import { computeTopicIntelligence } from './topicIntelligence';
 import { generateDailyReport, generateWeeklyReport } from './studyReports';
+import { addDays, getWeekDays, normalizeStudyDay, studyDayKey, toEnNum } from './jalali';
 
 /**
  * Returns configured backend API base URL from VITE_API_BASE_URL
@@ -1071,6 +1074,219 @@ export async function extractOcrText(imageBase64: string, model?: string): Promi
     inlineData: { mimeType, data: cleanData },
     temperature: 0.1,
     maxOutputTokens: 4096,
+    preferredModel: model,
+  });
+}
+
+/**
+ * Reads a photo of a handwritten/printed study planner and turns it into
+ * concrete daily tasks. The caller passes the Saturday week-start so weekday
+ * names in the photo can be mapped to real ISO dates.
+ */
+export async function parsePlanFromImage(
+  imageBase64: string,
+  opts?: { weekStart?: string; model?: string }
+): Promise<ImportedPlan> {
+  const todayIso = studyDayKey();
+  const weekStart = normalizeStudyDay(opts?.weekStart) || getWeekDays(todayIso)[0].iso;
+  const weekDays = getWeekDays(weekStart);
+  const nextWeekDays = getWeekDays(addDays(weekStart, 7));
+
+  // getWeekDays names days with single Persian letters (ش، ی، ...). The model
+  // may echo either those letters, the full Persian name, or an English name,
+  // so every spelling is accepted here.
+  const FULL_FA = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
+  const EN_NAMES = [
+    ['saturday', 'sat'],
+    ['sunday', 'sun'],
+    ['monday', 'mon'],
+    ['tuesday', 'tue', 'tues'],
+    ['wednesday', 'wed'],
+    ['thursday', 'thu', 'thur', 'thurs'],
+    ['friday', 'fri'],
+  ];
+
+  const resolveWeekday = (raw: string): string => {
+    const value = String(raw || '').trim();
+    if (!value) return '';
+    const lower = value.toLowerCase();
+    let idx = weekDays.findIndex((w) => w.weekdayName === value);
+    if (idx < 0) idx = FULL_FA.indexOf(value);
+    if (idx < 0) idx = EN_NAMES.findIndex((names) => names.includes(lower));
+    if (idx < 0) return '';
+    const current = weekDays[idx]?.iso || '';
+    const next = nextWeekDays[idx]?.iso || '';
+    // Prefer this week, but a day that already passed is more likely meant
+    // for the coming week.
+    if (current && current >= todayIso) return current;
+    return next || current;
+  };
+
+  const dayMap = weekDays
+    .map((w, i) => `${FULL_FA[i]} (${w.weekdayName})=${w.iso}`)
+    .join('، ');
+
+  let mimeType = 'image/jpeg';
+  let cleanData = imageBase64;
+  const match = /^data:([^;]+);base64,(.+)$/.exec(imageBase64);
+  if (match) {
+    mimeType = match[1];
+    cleanData = match[2];
+  }
+
+  const systemInstruction =
+    'تو یک دستیار دقیق استخراج برنامه مطالعاتی از عکس هستی. فقط JSON معتبر برگردان و هیچ متنی بیرون از JSON ننویس.';
+
+  const userPrompt = `این عکس، برنامه مطالعه روزانه یا هفتگی دست‌نویس/چاپی یک دانش‌آموز کنکوری است.
+برنامه را دقیق بخوان و به این ساختار JSON تبدیل کن:
+{
+  "title": "عنوان کوتاه برنامه (اختیاری)",
+  "days": [
+    {
+      "day": "YYYY-MM-DD",
+      "weekday": "نام روز",
+      "wake_time": "HH:mm",
+      "items": ["هدف اول", "هدف دوم"]
+    }
+  ]
+}
+
+قواعد:
+- هفته از شنبه شروع می‌شود و شروع این هفته ${weekStart} است.
+- نگاشت روزها: ${dayMap}
+- اگر در عکس نام روز نوشته شده (شنبه، یکشنبه، ...)، تاریخ ISO همان روز را از نگاشت بالا بردار.
+- اگر در عکس تاریخ شمسی/میلادی واضح نوشته شده، همان را به میلادی ISO تبدیل کن.
+- اگر روز مشخص نیست، برنامه را به شنبه همین هفته نسبت بده.
+- هر خط برنامه را به یک آیتم جداگانه و کوتاه تبدیل کن؛ ساعت‌ها و نام درس را حفظ کن.
+- اگر ساعت بیدارباش نوشته شده در wake_time بگذار، وگرنه "06:00".
+- آیتم‌های تکراری یا نامفهوم را حذف نکن مگر کاملاً ناخوانا باشند.
+- حداکثر ۷ روز و برای هر روز حداکثر ۳۰ آیتم برگردان.
+- اگر هیچ برنامه‌ای قابل خواندن نبود، خروجی {"title":"","days":[]} بده.`;
+
+  const raw = await executeAiTask({
+    apiPath: '/api/ai/plan-image',
+    backendPayload: { imageBase64, weekStart },
+    systemInstruction,
+    userPrompt,
+    inlineData: { mimeType, data: cleanData },
+    temperature: 0.1,
+    responseMimeType: 'application/json',
+    maxOutputTokens: 4096,
+    preferredModel: opts?.model,
+  });
+
+  const parsed = cleanAndParseJson<{
+    title?: string;
+    days?: Array<{
+      day?: string;
+      weekday?: string;
+      wake_time?: string;
+      items?: unknown[];
+    }>;
+  }>(raw);
+
+  const days: ImportedPlanDay[] = [];
+  for (const row of Array.isArray(parsed?.days) ? parsed.days : []) {
+    let iso = normalizeStudyDay(row?.day);
+    if (!iso && row?.weekday) iso = resolveWeekday(String(row.weekday));
+    if (!iso && row?.day) iso = resolveWeekday(String(row.day));
+    if (!iso) continue;
+
+    const wakeRaw =
+      typeof row?.wake_time === 'string' ? toEnNum(row.wake_time).trim() : '';
+    const wake =
+      /^\d{1,2}:\d{2}$/.test(wakeRaw) ? wakeRaw.padStart(5, '0') : '06:00';
+
+    const items = Array.from(
+      new Set(
+        (Array.isArray(row?.items) ? row.items : [])
+          .map((item) => {
+            if (typeof item === 'string') return item.trim();
+            if (item && typeof item === 'object' && typeof (item as any).text === 'string') {
+              return String((item as any).text).trim();
+            }
+            return '';
+          })
+          .filter(Boolean)
+      )
+    ).slice(0, 30);
+
+    if (!items.length) continue;
+    days.push({ day: iso, wake_time: wake, items });
+  }
+
+  days.sort((a, b) => a.day.localeCompare(b.day));
+  return { title: typeof parsed?.title === 'string' ? parsed.title.trim() : '', days };
+}
+
+/**
+ * Cleans up a speech-to-text transcript using the AI. Keeps English
+ * scientific terms intact instead of translating them to Persian.
+ */
+export async function refineVoiceTranscript(transcript: string, model?: string): Promise<string> {
+  const input = (transcript || '').trim();
+  if (!input) return '';
+  try {
+    const raw = await executeAiTask({
+      apiPath: '/api/ai/voice-refine',
+      backendPayload: { transcript: input },
+      systemInstruction:
+        'تو ویراستار دقیق متن گفتاری فارسی هستی. فقط متن اصلاح‌شده را برگردان؛ توضیح، مقدمه یا نقل‌قول اضافه نکن.',
+      userPrompt: `این متن با تبدیل گفتار به نوشتار تولید شده است. آن را با حفظ کامل معنا ویراسته کن:
+- علائم نگارشی و فاصله‌گذاری را اصلاح کن.
+- کلمات علمی و انگلیسی را به شکل صحیح انگلیسی نگه دار (مثل DNA، ATP، Photosynthesis، Derivative).
+- اصطلاحات علمی فارسی را به معادل رایج و درست تبدیل کن.
+- کلمات نصفه‌نیمه یا اشتباه‌شنیده‌شده را با توجه به بافت اصلاح کن.
+- چیزی به متن اضافه یا از آن کم نکن.
+
+متن:
+${input}`,
+      temperature: 0.1,
+      maxOutputTokens: Math.min(2048, Math.max(256, input.length * 2)),
+      preferredModel: model,
+    });
+    const cleaned = raw
+      .trim()
+      .replace(/^["'«”]+/, '')
+      .replace(/["'»”]+$/, '')
+      .trim();
+    return cleaned || input;
+  } catch {
+    return input;
+  }
+}
+
+/**
+ * Transcribes a short voice recording with Gemini. Much more accurate than the
+ * browser's speech engine for mixed Persian/English scientific terms.
+ */
+export async function transcribeAudio(
+  audioBase64: string,
+  mimeType = 'audio/webm',
+  model?: string
+): Promise<string> {
+  let cleanData = audioBase64;
+  const match = /^data:([^;]+);base64,(.+)$/.exec(audioBase64);
+  if (match) {
+    mimeType = match[1];
+    cleanData = match[2];
+  }
+
+  return await executeAiTask({
+    apiPath: '/api/ai/transcribe',
+    backendPayload: { audioBase64, mimeType },
+    systemInstruction:
+      'تو یک تبدیل‌کننده دقیق گفتار به نوشتار فارسی هستی. فقط متن شنیده‌شده را بنویس؛ هیچ توضیح یا مقدمه‌ای اضافه نکن.',
+    userPrompt: `این فایل صوتی صحبت یک دانش‌آموز کنکوری است. آن را کلمه‌به‌کلمه به فارسی بنویس.
+قواعد:
+- اصطلاحات علمی و کلمات انگلیسی را به شکل صحیح انگلیسی بنویس (مثل DNA، ATP، Photosynthesis، Derivative، Reading).
+- کلمات فارسی را با املای درست و علائم نگارشی مناسب بنویس.
+- چیزی ترجمه، خلاصه یا اضافه نکن.
+- اگر بخشی نامفهوم بود، نزدیک‌ترین عبارت منطقی را بنویس.
+خروجی فقط متن نهایی باشد.`,
+    inlineData: { mimeType, data: cleanData },
+    temperature: 0.1,
+    maxOutputTokens: 2048,
     preferredModel: model,
   });
 }

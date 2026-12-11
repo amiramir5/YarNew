@@ -1,0 +1,351 @@
+import React, { useRef, useState } from 'react';
+import {
+  X,
+  Camera,
+  Loader2,
+  Sparkles,
+  CalendarDays,
+  Trash2,
+  CheckCircle2,
+  AlertTriangle,
+  ImagePlus,
+} from 'lucide-react';
+import { DailyPlan, ImportedPlanDay } from '../../types';
+import { compressImage, shrinkImageDataUrl } from '../../lib/imageUtils';
+import { parsePlanFromImage, isAiKeyConfigured } from '../../lib/ai';
+import { getWeekDays, studyDayKey, formatPersianDate, normalizeStudyDay } from '../../lib/jalali';
+
+interface PlanImportModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  plans: DailyPlan[];
+  onApply: (days: ImportedPlanDay[]) => void;
+}
+
+export const PlanImportModal: React.FC<PlanImportModalProps> = ({
+  isOpen,
+  onClose,
+  plans,
+  onApply,
+}) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [imageData, setImageData] = useState('');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isParsing, setIsParsing] = useState(false);
+  const [error, setError] = useState('');
+  const [parsedDays, setParsedDays] = useState<ImportedPlanDay[]>([]);
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
+  const [title, setTitle] = useState('');
+
+  if (!isOpen) return null;
+
+  const weekStart = getWeekDays(studyDayKey())[0].iso;
+  const weekEnd = getWeekDays(studyDayKey())[6].iso;
+
+  const reset = () => {
+    setImageData('');
+    setError('');
+    setParsedDays([]);
+    setSelected({});
+    setTitle('');
+    setIsProcessing(false);
+    setIsParsing(false);
+  };
+
+  const close = () => {
+    reset();
+    onClose();
+  };
+
+  const handlePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('فقط عکس برنامه را انتخاب کن.');
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setError('حجم عکس باید کمتر از ۲۰ مگابایت باشد.');
+      return;
+    }
+    setIsProcessing(true);
+    setError('');
+    setParsedDays([]);
+    try {
+      const compressed = await compressImage(file, 1600, 0.8);
+      // Text in a planner needs to stay legible for the vision model. This
+      // larger cap is only for the AI request, not for localStorage.
+      const optimized = await shrinkImageDataUrl(compressed, 900_000);
+      setImageData(optimized);
+    } catch {
+      setError('خواندن عکس ممکن نشد. یک عکس واضح‌تر انتخاب کن.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleParse = async () => {
+    if (!imageData || isParsing) return;
+    if (!isAiKeyConfigured()) {
+      setError('برای خواندن برنامه از عکس، اول کلید هوش مصنوعی را در تنظیمات وارد کن.');
+      return;
+    }
+    setIsParsing(true);
+    setError('');
+    try {
+      const result = await parsePlanFromImage(imageData, { weekStart });
+      if (!result.days.length) {
+        setError('هیچ برنامه‌ای در عکس پیدا نشد. یک عکس واضح‌تر یا نزدیک‌تر بگیر.');
+        return;
+      }
+      setParsedDays(result.days);
+      setTitle(result.title || '');
+      const sel: Record<string, boolean> = {};
+      result.days.forEach((d) => {
+        sel[d.day] = true;
+      });
+      setSelected(sel);
+    } catch (err: any) {
+      setError(err?.message || 'خواندن برنامه از عکس ناموفق بود.');
+    } finally {
+      setIsParsing(false);
+    }
+  };
+
+  const toggleDay = (day: string) => {
+    setSelected((prev) => ({ ...prev, [day]: !prev[day] }));
+  };
+
+  const removeItem = (day: string, index: number) => {
+    setParsedDays((prev) =>
+      prev.map((d) =>
+        d.day === day ? { ...d, items: d.items.filter((_, i) => i !== index) } : d
+      )
+    );
+  };
+
+  const handleApply = () => {
+    const chosen = parsedDays
+      .filter((d) => selected[d.day] && d.items.length > 0)
+      .map((d) => ({ ...d, day: normalizeStudyDay(d.day) }))
+      .filter((d) => d.day);
+    if (!chosen.length) {
+      setError('حداقل یک روز با برنامه انتخاب کن.');
+      return;
+    }
+    onApply(chosen);
+    reset();
+  };
+
+  const existingDaySet = new Set(
+    plans.filter((p) => !p.deleted_at).map((p) => normalizeStudyDay(p.day))
+  );
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={close} />
+
+      <div className="relative z-10 w-full max-w-2xl bg-white dark:bg-[#191B1F] rounded-3xl p-4 sm:p-6 shadow-2xl border border-[var(--border-hairline)] animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center">
+              <Camera className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-black text-[var(--ink-primary)]">ثبت برنامه از عکس</h2>
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                عکس برنامه دست‌نویس یا جدول را بده؛ هوش مصنوعی آن را به اهداف روزانه تبدیل می‌کند.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={close}
+            className="w-8 h-8 rounded-xl flex items-center justify-center hover:bg-[var(--bg-subtle)] cursor-pointer"
+            aria-label="بستن"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 space-y-3">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handlePick}
+            className="hidden"
+          />
+
+          {!imageData ? (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isProcessing}
+              className="w-full min-h-40 rounded-2xl border-2 border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-[var(--accent)] transition-colors disabled:opacity-60"
+            >
+              {isProcessing ? (
+                <Loader2 className="w-7 h-7 animate-spin text-[var(--accent-ink)]" />
+              ) : (
+                <ImagePlus className="w-8 h-8 text-[var(--accent-ink)]" />
+              )}
+              <span className="text-xs font-bold text-[var(--ink-primary)]">
+                {isProcessing ? 'در حال آماده‌سازی عکس…' : 'انتخاب عکس برنامه'}
+              </span>
+              <span className="text-[10px] text-[var(--ink-muted)]">
+                {formatPersianDate(weekStart, 'short')} تا {formatPersianDate(weekEnd, 'short')}
+              </span>
+            </button>
+          ) : (
+            <div className="space-y-2">
+              <div className="relative rounded-2xl overflow-hidden border border-[var(--border-hairline)] bg-black/5">
+                <img src={imageData} alt="برنامه" className="w-full max-h-64 object-contain mx-auto" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageData('');
+                    setParsedDays([]);
+                    setError('');
+                  }}
+                  className="absolute top-2 left-2 w-8 h-8 rounded-xl bg-black/60 text-white flex items-center justify-center cursor-pointer"
+                  aria-label="حذف عکس"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="h-9 px-3 rounded-xl yar-surface text-[11px] font-bold cursor-pointer"
+                >
+                  تغییر عکس
+                </button>
+                <button
+                  type="button"
+                  onClick={handleParse}
+                  disabled={isParsing}
+                  className="flex-1 h-9 rounded-xl neu-btn-primary text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {isParsing ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  {isParsing ? 'در حال خواندن برنامه…' : 'خواندن برنامه با AI'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="flex items-start gap-2 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900/50 p-2.5 text-[11px] text-rose-700 dark:text-rose-300">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+        </div>
+
+        {parsedDays.length > 0 && (
+          <div className="mt-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <CalendarDays className="w-4 h-4 text-[var(--accent-ink)]" />
+                <h3 className="text-xs font-black text-[var(--ink-primary)]">
+                  {title || 'برنامه استخراج‌شده'}
+                </h3>
+              </div>
+              <span className="text-[10px] text-[var(--ink-muted)]">
+                روزهای موردنظر را تیک بزن
+              </span>
+            </div>
+
+            <div className="space-y-2 max-h-64 overflow-y-auto pl-1">
+              {parsedDays.map((day) => {
+                const isOn = !!selected[day.day];
+                const exists = existingDaySet.has(day.day);
+                return (
+                  <div
+                    key={day.day}
+                    className={`rounded-2xl border p-2.5 space-y-1.5 transition-colors ${
+                      isOn
+                        ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)]/40'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] opacity-70'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleDay(day.day)}
+                      className="w-full flex items-center justify-between gap-2 cursor-pointer text-right"
+                    >
+                      <span className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--ink-primary)]">
+                        <CheckCircle2
+                          className={`w-4 h-4 ${
+                            isOn ? 'text-[var(--accent-ink)]' : 'text-[var(--ink-muted)]'
+                          }`}
+                        />
+                        {formatPersianDate(day.day, 'weekday')}
+                        <span className="text-[9px] font-normal text-[var(--ink-muted)]" dir="ltr">
+                          {day.day}
+                        </span>
+                        {exists && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300">
+                            ادغام با برنامه فعلی
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[10px] text-[var(--ink-muted)]">
+                        بیدارباش {day.wake_time}
+                      </span>
+                    </button>
+
+                    <div className="space-y-1">
+                      {day.items.map((item, idx) => (
+                        <div
+                          key={`${day.day}-${idx}`}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-surface)] px-2 py-1"
+                        >
+                          <span className="text-[10.5px] text-[var(--ink-primary)] leading-relaxed">
+                            {item}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => removeItem(day.day, idx)}
+                            className="text-[var(--ink-muted)] hover:text-rose-500 cursor-pointer shrink-0"
+                            aria-label="حذف هدف"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={close}
+                className="h-9 px-3 rounded-xl yar-surface text-[11px] font-bold cursor-pointer"
+              >
+                انصراف
+              </button>
+              <button
+                type="button"
+                onClick={handleApply}
+                className="flex-1 h-9 rounded-xl neu-btn-primary text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                افزودن به برنامه من
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

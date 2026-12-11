@@ -57,6 +57,27 @@ describe('Jalali Calendar and Streak Engine', () => {
     assert.equal(streak, 3);
   });
 
+  it('keeps the streak alive across declared days off', () => {
+    const today = studyDayKey(new Date());
+    const off = addDays(today, -1);
+    const mockSessions = [
+      { id: '1', day: today, seconds: 3600, deleted_at: null, subject: 'bio' },
+      { id: '2', day: addDays(today, -2), seconds: 4000, deleted_at: null, subject: 'chem' },
+      { id: '3', day: addDays(today, -3), seconds: 2000, deleted_at: null, subject: 'phy' },
+    ];
+    // The off day neither breaks the chain nor adds a day.
+    assert.equal(computeStreak(mockSessions, [off]), 3);
+  });
+
+  it('lets an off day stand in for today without breaking the streak', () => {
+    const today = studyDayKey(new Date());
+    const mockSessions = [
+      { id: '1', day: addDays(today, -1), seconds: 3600, deleted_at: null, subject: 'bio' },
+      { id: '2', day: addDays(today, -2), seconds: 3600, deleted_at: null, subject: 'bio' },
+    ];
+    assert.equal(computeStreak(mockSessions, [today]), 2);
+  });
+
   it('normalizes legacy, cloud and imported study-day formats', () => {
     assert.equal(normalizeStudyDay('2026-10-12'), '2026-10-12');
     assert.equal(normalizeStudyDay(' 2026-1-2 '), '2026-01-02');

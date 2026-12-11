@@ -17,7 +17,7 @@ import { LeitnerBoxInspectModal } from '../common/LeitnerBoxInspectModal';
 import { EditMistakeModal } from '../common/EditMistakeModal';
 import { ConfirmModal } from '../common/ConfirmModal';
 import {
-  SUBJECT_CHAPTERS,
+  getChaptersForGrade,
   MISTAKE_CAUSES,
   LEITNER_DAYS,
   getSubject,
@@ -31,6 +31,7 @@ import { extractOcrText } from '../../lib/ai';
 import { resolveMistakeImageUrl } from '../../lib/cloudSync';
 import { compressImage, shrinkImageDataUrl } from '../../lib/imageUtils';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
+import { VoiceMicButton } from '../common/VoiceMicButton';
 
 interface MistakesViewProps {
   mistakes: MistakeCard[];
@@ -124,7 +125,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   const [checklistSubject, setChecklistSubject] = useState('bio');
   const [inspectBox, setInspectBox] = useState<number | null>(null);
 
-  const filteredChapters = (SUBJECT_CHAPTERS[subject] || []).filter((ch) => ch.startsWith(`${grade}:`));
+  const filteredChapters = getChaptersForGrade(subject, grade);
 
   const handleImagePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -201,8 +202,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   const deletedMistakes = mistakes.filter((m) => m.deleted_at);
   const boxCounts = [1, 2, 3, 4, 5].map((b) => activeMistakes.filter((m) => m.box === b).length);
 
-  const currentChecklistChapters = (SUBJECT_CHAPTERS[checklistSubject] || [])
-    .filter((ch) => ch.startsWith(`${checklistGrade}:`))
+  const currentChecklistChapters = getChaptersForGrade(checklistSubject, checklistGrade)
     .map((ch) => ch.replace(`${checklistGrade}:`, '').trim());
 
   return (
@@ -429,14 +429,24 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               </div>
             </div>
 
-            <textarea
-              rows={3}
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="صورت سوال، تله تستی یا نکته کلیدی…"
-              required
-              className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
-            />
+            <div className="relative">
+              <textarea
+                rows={3}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="صورت سوال، تله تستی یا نکته کلیدی…"
+                required
+                className="w-full p-2.5 pb-11 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
+              />
+              <div className="absolute bottom-2 left-2">
+                <VoiceMicButton
+                  onTranscript={(text) =>
+                    setQuestion((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${text}`)
+                  }
+                  title="گفتن صورت سوال با صدا"
+                />
+              </div>
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl editorial-card-subtle">
               <label className={`inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent-ink)] ${isImageProcessing ? 'opacity-60 cursor-wait' : 'cursor-pointer'}`}>

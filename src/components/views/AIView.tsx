@@ -51,6 +51,7 @@ import {
   getGoftarsForChapter,
 } from '../../lib/constants';
 import { PoofyMascot } from '../common/PoofyMascot';
+import { VoiceMicButton } from '../common/VoiceMicButton';
 import {
   explainTopic,
   generateSlides,
@@ -1059,6 +1060,12 @@ export const AIView: React.FC<AIViewProps> = ({
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="از مشاور بپرسید… مثلاً: چطور تراز فیزیک را از ۵۰ به ۷۰ برسانم؟"
               className="flex-1 px-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs focus:outline-none focus:border-[var(--accent)]"
+            />
+            <VoiceMicButton
+              onTranscript={(text) =>
+                setChatInput((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${text}`)
+              }
+              title="تایپ صوتی سوال برای مشاور"
             />
             <button
               type="submit"

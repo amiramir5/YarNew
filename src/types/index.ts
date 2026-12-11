@@ -102,6 +102,18 @@ export interface DailyPlan {
   deleted_at: number | null;
 }
 
+/** A day of a plan that was extracted from a photo of a handwritten/printed planner. */
+export interface ImportedPlanDay {
+  day: string; // ISO YYYY-MM-DD
+  wake_time: string; // HH:mm
+  items: string[];
+}
+
+export interface ImportedPlan {
+  title: string;
+  days: ImportedPlanDay[];
+}
+
 export interface ProgressEntry {
   id: string;
   created_at: number;
@@ -196,6 +208,8 @@ export interface AppSettings {
   soundEnabled: boolean;
   vibrationEnabled: boolean;
   deviceId: string;
+  /** Study days the student explicitly marked as a day off (ISO YYYY-MM-DD). */
+  daysOff?: string[];
   ai: {
     geminiKey: string;
     geminiModel: string;

@@ -8,14 +8,18 @@ import {
   Sparkles,
   BookOpen,
   StickyNote,
+  Camera,
+  Moon,
+  Sun,
 } from 'lucide-react';
-import { DailyPlan, PlanItem, ProgressEntry, QuickNote, Session } from '../../types';
+import { DailyPlan, ImportedPlanDay, PlanItem, ProgressEntry, QuickNote, Session } from '../../types';
 import {
   calcKonkoorPercent,
   faNum,
   fmtHM,
   fmtPercent,
   formatPersianDate,
+  normalizeStudyDay,
   studyDayKey,
 } from '../../lib/jalali';
 import { SUBJECT_CHAPTERS, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
@@ -23,13 +27,18 @@ import { uid } from '../../lib/storage';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { Subject3DIcon } from '../common/Subject3DIcon';
 import { PersianCalendar } from '../planner/PersianCalendar';
+import { PlanImportModal } from '../common/PlanImportModal';
+import { VoiceMicButton } from '../common/VoiceMicButton';
 
 interface PlanViewProps {
   plans: DailyPlan[];
   progressList: ProgressEntry[];
   notes: QuickNote[];
   sessions: Session[];
+  daysOff?: string[];
   onSavePlan: (plan: DailyPlan) => void;
+  onSavePlans?: (plans: DailyPlan[]) => void;
+  onToggleDayOff?: (day: string) => void;
   onAddProgress: (entry: ProgressEntry) => void;
   onDeleteProgress: (id: string) => void;
   onAddNote: (note: QuickNote) => void;
@@ -43,7 +52,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
   progressList,
   notes,
   sessions,
+  daysOff = [],
   onSavePlan,
+  onSavePlans,
+  onToggleDayOff,
   onAddProgress,
   onDeleteProgress,
   onAddNote,
@@ -53,6 +65,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
 }) => {
   const today = studyDayKey();
   const [selectedDay, setSelectedDay] = useState<string>(today);
+  const [importOpen, setImportOpen] = useState(false);
+  const isSelectedDayOff = daysOff.map((d) => normalizeStudyDay(d)).includes(selectedDay);
 
   const dayStatusMap = React.useMemo(() => {
     const map: Record<string, { total: number; completed: number }> = {};
@@ -111,6 +125,58 @@ export const PlanView: React.FC<PlanViewProps> = ({
     onSavePlan({ ...todayPlan, items: updatedItems, updated_at: Date.now() });
   };
 
+  const handleImportPlan = (days: ImportedPlanDay[]) => {
+    if (!days.length) return;
+    const now = Date.now();
+    const planMap = new Map<string, DailyPlan>();
+    plans
+      .filter((p) => !p.deleted_at)
+      .forEach((p) => planMap.set(normalizeStudyDay(p.day), p));
+
+    const changed: DailyPlan[] = [];
+    for (const incoming of days) {
+      const day = normalizeStudyDay(incoming.day);
+      if (!day) continue;
+      const existing = planMap.get(day);
+      if (existing) {
+        const seen = new Set(existing.items.map((i) => i.text.trim()));
+        const added = incoming.items
+          .map((text) => text.trim())
+          .filter((text) => text && !seen.has(text))
+          .map<PlanItem>((text) => ({ id: uid(), text, done: false }));
+        const merged: DailyPlan = {
+          ...existing,
+          wake_time: incoming.wake_time || existing.wake_time,
+          items: [...existing.items, ...added],
+          updated_at: now,
+        };
+        planMap.set(day, merged);
+        changed.push(merged);
+      } else {
+        const created: DailyPlan = {
+          id: uid(),
+          day,
+          wake_time: incoming.wake_time || '06:00',
+          items: incoming.items
+            .map((text) => text.trim())
+            .filter(Boolean)
+            .map<PlanItem>((text) => ({ id: uid(), text, done: false })),
+          created_at: now,
+          updated_at: now,
+          device_id: 'client',
+          deleted_at: null,
+        };
+        planMap.set(day, created);
+        changed.push(created);
+      }
+    }
+
+    if (!changed.length) return;
+    if (onSavePlans) onSavePlans(changed);
+    else changed.forEach((p) => onSavePlan(p));
+    setImportOpen(false);
+  };
+
   const handleAddProgressEntry = (e: React.FormEvent) => {
     e.preventDefault();
     const now = Date.now();
@@ -145,7 +211,9 @@ export const PlanView: React.FC<PlanViewProps> = ({
     setNewNoteText('');
   };
 
-  const todaySessions = sessions.filter((s) => !s.deleted_at && s.day === selectedDay);
+  const todaySessions = sessions.filter(
+    (s) => !s.deleted_at && normalizeStudyDay(s.day) === selectedDay
+  );
   const totalMinutes = Math.round(todaySessions.reduce((sum, s) => sum + s.seconds, 0) / 60);
   const totalCorrect = todaySessions.reduce((sum, s) => sum + s.correct, 0);
   const totalWrong = todaySessions.reduce((sum, s) => sum + s.wrong, 0);
@@ -169,15 +237,49 @@ export const PlanView: React.FC<PlanViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onOpenTimeWheelModal(todayPlan.wake_time || '06:00')}
-          className="h-9 px-3 rounded-xl yar-surface text-[11px] font-bold text-[var(--ink-primary)] flex items-center gap-1.5 cursor-pointer shrink-0"
-        >
-          <Clock className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-          <span>بیدارباش: {faNum(todayPlan.wake_time || '۰۶:۰۰')}</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          {onToggleDayOff && (
+            <button
+              type="button"
+              onClick={() => onToggleDayOff(selectedDay)}
+              className={`h-9 px-2.5 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-colors ${
+                isSelectedDayOff
+                  ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                  : 'yar-surface text-[var(--ink-muted)]'
+              }`}
+              title={isSelectedDayOff ? 'روز تعطیل — برای حذف کلیک کن' : 'این روز را تعطیل کن'}
+            >
+              {isSelectedDayOff ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <span>{isSelectedDayOff ? 'روز تعطیل' : 'تعطیل'}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="h-9 px-2.5 rounded-xl yar-surface text-[11px] font-bold text-[var(--ink-primary)] flex items-center gap-1.5 cursor-pointer shrink-0"
+            title="ثبت برنامه از عکس"
+          >
+            <Camera className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            <span>از عکس</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenTimeWheelModal(todayPlan.wake_time || '06:00')}
+            className="h-9 px-3 rounded-xl yar-surface text-[11px] font-bold text-[var(--ink-primary)] flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Clock className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            <span>بیدارباش: {faNum(todayPlan.wake_time || '۰۶:۰۰')}</span>
+          </button>
+        </div>
       </div>
+
+      {isSelectedDayOff && (
+        <div className="rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+          این روز به‌عنوان تعطیل ثبت شده؛ هدف روزانه و استریک برای این روز نمی‌شکند.
+        </div>
+      )}
 
       {/* AI Studio Jalali Desk Calendar */}
       <PersianCalendar
@@ -287,6 +389,12 @@ export const PlanView: React.FC<PlanViewProps> = ({
               onChange={(e) => setNewTaskText(e.target.value)}
               placeholder="هدف جدید… مثلاً: ۵۰ تست نوسان"
               className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
+            />
+            <VoiceMicButton
+              onTranscript={(text) =>
+                setNewTaskText((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${text}`)
+              }
+              title="گفتن هدف با صدا"
             />
             <button
               type="submit"
@@ -455,6 +563,13 @@ export const PlanView: React.FC<PlanViewProps> = ({
           </div>
         </div>
       </div>
+
+      <PlanImportModal
+        isOpen={importOpen}
+        onClose={() => setImportOpen(false)}
+        plans={plans}
+        onApply={handleImportPlan}
+      />
     </div>
   );
 };

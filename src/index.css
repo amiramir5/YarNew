@@ -206,6 +206,14 @@ code, kbd, samp, pre, .font-mono {
   background-image: radial-gradient(color-mix(in srgb, var(--accent) 22%, transparent) 1px, transparent 1px);
 }
 
+/* Charts are visual only; tapping a bar must not leave a browser focus ring. */
+.recharts-wrapper,
+.recharts-wrapper svg,
+.recharts-surface,
+.recharts-tooltip-cursor {
+  outline: none !important;
+}
+
 /* Smooth GPU-accelerated SVG bar chart rise from X-axis baseline */
 @keyframes yarBarRise {
   0% {

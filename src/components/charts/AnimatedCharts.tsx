@@ -218,7 +218,7 @@ export const AnimatedStudyBarChart = memo<AnimatedStudyBarChartProps>(
                     />
                   )}
                   <Tooltip
-                    cursor={{ fill: 'var(--accent-soft)', fillOpacity: 0.45, radius: 8 }}
+                    cursor={{ fill: 'var(--accent-soft)', fillOpacity: 0.45, radius: 8, stroke: 'transparent', strokeWidth: 0 }}
                     contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                     itemStyle={CHART_TOOLTIP_ITEM_STYLE}
@@ -305,7 +305,7 @@ export const AnimatedComparisonBarChart = memo<AnimatedComparisonBarChartProps>(
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: 'var(--accent-soft)', fillOpacity: 0.45, radius: 8 }}
+                    cursor={{ fill: 'var(--accent-soft)', fillOpacity: 0.45, radius: 8, stroke: 'transparent', strokeWidth: 0 }}
                     contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                     itemStyle={CHART_TOOLTIP_ITEM_STYLE}

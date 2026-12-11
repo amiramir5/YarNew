@@ -42,6 +42,7 @@ import {
   computeStreak,
   studyDayKey,
   addDays,
+  normalizeStudyDay,
 } from './lib/jalali';
 import { LEITNER_DAYS, getSubject } from './lib/constants';
 import { playSound, triggerHaptic } from './lib/audio';
@@ -931,6 +932,25 @@ export default function App() {
     pushPlanToCloud(plan);
   };
 
+  const handleSavePlans = (incoming: DailyPlan[]) => {
+    if (!incoming.length) return;
+    const byId = new Map(plans.map((p) => [p.id, p]));
+    incoming.forEach((p) => byId.set(p.id, p));
+    const updated = Array.from(byId.values());
+    setPlans(updated);
+    savePlans(updated);
+    incoming.forEach((p) => pushPlanToCloud(p));
+  };
+
+  const handleToggleDayOff = (day: string) => {
+    const normalized = normalizeStudyDay(day);
+    if (!normalized) return;
+    const current = Array.isArray(settings.daysOff) ? settings.daysOff : [];
+    const exists = current.includes(normalized);
+    const next = exists ? current.filter((d) => d !== normalized) : [...current, normalized];
+    handleUpdateSettings({ ...settings, daysOff: next });
+  };
+
   const handleAddProgress = (entry: ProgressEntry) => {
     const updated = [entry, ...progressList];
     setProgressList(updated);
@@ -1114,7 +1134,7 @@ export default function App() {
   };
 
   // Streak calculation
-  const streak = computeStreak(sessions);
+  const streak = computeStreak(sessions, settings.daysOff || []);
   const dueMistakesCount = mistakes.filter(
     (m) => !m.deleted_at && m.next_review <= studyDayKey()
   ).length;
@@ -1288,7 +1308,10 @@ export default function App() {
               progressList={progressList}
               notes={notes}
               sessions={sessions}
+              daysOff={settings.daysOff || []}
               onSavePlan={handleSavePlan}
+              onSavePlans={handleSavePlans}
+              onToggleDayOff={handleToggleDayOff}
               onAddProgress={handleAddProgress}
               onDeleteProgress={handleDeleteProgress}
               onAddNote={handleAddNote}
@@ -1302,7 +1325,13 @@ export default function App() {
           )}
 
           {activeView === 'stats' && (
-            <StatsView sessions={sessions} exams={exams} streak={streak} />
+            <StatsView
+              sessions={sessions}
+              exams={exams}
+              streak={streak}
+              daysOff={settings.daysOff || []}
+              onToggleDayOff={handleToggleDayOff}
+            />
           )}
 
           {activeView === 'monthly' && (
