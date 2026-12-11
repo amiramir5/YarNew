@@ -33,12 +33,12 @@ object NetworkClient {
     val gson: Gson by lazy { Gson() }
 }
 
-class GeminiApiClient(private val apiKey: String, private val model: String = "gemini-2.5-flash") {
+class GeminiApiClient(private val apiKey: String, private val model: String = "gemini-4-hydrogen") {
 
     suspend fun generateContent(prompt: String, systemInstruction: String? = null): Result<String> {
         return withContext(Dispatchers.IO) {
             try {
-                val cleanModel = model.trim().removePrefix("models/").ifBlank { "gemini-2.5-flash" }
+                val cleanModel = model.trim().removePrefix("models/").ifBlank { "gemini-4-hydrogen" }
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent?key=$apiKey"
 
                 val bodyObj = JsonObject().apply {

@@ -122,7 +122,7 @@ class AiAdvisorRepository(private val context: Context) {
 
     suspend fun askCounselor(question: String): Result<String> {
         val apiKey = prefs.getString("gemini_api_key", "") ?: ""
-        val model = prefs.getString("gemini_model", "gemini-2.5-flash") ?: "gemini-2.5-flash"
+        val model = prefs.getString("gemini_model", "gemini-4-hydrogen") ?: "gemini-4-hydrogen"
 
         if (apiKey.isBlank()) {
             return Result.failure(IllegalStateException("کلید هوش مصنوعی در تنظیمات وارد نشده است."))
@@ -157,7 +157,7 @@ class SettingsRepository(private val context: Context) {
     fun getGeminiApiKey(): String = prefs.getString("gemini_api_key", "") ?: ""
     fun setGeminiApiKey(key: String) = prefs.edit().putString("gemini_api_key", key.trim()).apply()
 
-    fun getGeminiModel(): String = prefs.getString("gemini_model", "gemini-2.5-flash") ?: "gemini-2.5-flash"
+    fun getGeminiModel(): String = prefs.getString("gemini_model", "gemini-4-hydrogen") ?: "gemini-4-hydrogen"
     fun setGeminiModel(model: String) = prefs.edit().putString("gemini_model", model.trim()).apply()
 }
 

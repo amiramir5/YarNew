@@ -331,7 +331,7 @@ fun SettingsScreen(
                             model = it
                             repository.setGeminiModel(it)
                         },
-                        label = { Text("مدل (مثلاً gemini-2.5-flash)") },
+                        label = { Text("مدل (مثلاً gemini-4-hydrogen)") },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
