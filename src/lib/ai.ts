@@ -536,8 +536,15 @@ async function executeAiTask(params: {
     throw lastErr ?? new Error('هیچ کلید هوش مصنوعی در تنظیمات فعال نیست.');
   }
 
-  // Priority 3: Try backend proxy if available
-  if (baseUrl || (typeof window !== 'undefined' && !window.location.hostname.endsWith('github.io'))) {
+  // Priority 3: backend proxy. Only an explicit absolute URL is used — a
+  // relative path would silently hit the static host (GitHub Pages) and fail
+  // with a confusing HTML/404 error.
+  const backendConfigured = /^https?:\/\//i.test(baseUrl);
+  if (baseUrl && !backendConfigured) {
+    console.warn('VITE_API_BASE_URL is not an absolute URL; backend proxy skipped.');
+  }
+
+  if (backendConfigured) {
     try {
       const url = `${baseUrl}${params.apiPath}`;
       const payload = {
@@ -570,15 +577,22 @@ async function executeAiTask(params: {
       throw new Error(errData.error || `خطا در دریافت پاسخ از سرور (${res.status})`);
     } catch (err: any) {
       if (err.name === 'AbortError') {
-        throw new Error('پاسخ سرور بیش از حد طول کشید. لطفاً برای پاسخ‌دهی لحظه‌ای و زیر ۵ ثانیه، کلید رایگان Google Gemini را در برنامه وارد فرمایید.');
+        throw new Error(
+          'پاسخ سرور بیش از حد طول کشید. لطفاً برای پاسخ‌دهی لحظه‌ای و زیر ۵ ثانیه، کلید رایگان Google Gemini را در برنامه وارد فرمایید.'
+        );
       }
       console.warn('Backend proxy attempt failed, no personal key configured:', err);
     }
   }
 
-  // If we reach here, neither personal key is configured nor backend responded
+  // If we reach here, neither personal key is configured nor backend responded.
+  if (backendConfigured) {
+    throw new Error(
+      'سرور پشتیبان YarNew پیکربندی شده اما در دسترس نیست. یا اتصال اینترنت را بررسی کن، یا کلید رایگان Google Gemini را از aistudio.google.com/app/apikey بگیر و در بخش تنظیمات وارد کن.'
+    );
+  }
   throw new Error(
-    'برای استفاده از هوش مصنوعی و حل سریع تست‌ها، لطفاً کلید رایگان Google Gemini را از Google AI Studio (aistudio.google.com/app/apikey) دریافت کرده و در کادر بالا یا بخش تنظیمات وارد نمایید، یا کلید OpenRouter/DeepSeek را ثبت کنید.'
+    'نه کلید شخصی هوش مصنوعی تنظیم شده و نه آدرس سرور پشتیبان (VITE_API_BASE_URL) موجود است. برای استفاده آفلاین از کلید خودت، کلید رایگان Google Gemini را از aistudio.google.com/app/apikey دریافت کرده و در بخش تنظیمات وارد کن.'
   );
 }
 

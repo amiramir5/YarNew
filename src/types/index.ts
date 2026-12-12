@@ -1,6 +1,7 @@
 export type ViewId =
   | 'home'
   | 'timer'
+  | 'companions'
   | 'exams'
   | 'mistakes'
   | 'sim'
@@ -195,12 +196,15 @@ export type AvatarId =
   | 'calm-bear';
 
 export type SeasonPreference = 'auto' | 'spring' | 'summer' | 'autumn' | 'winter';
+export type StudyCompanionCollection = 'boy' | 'girl';
 
 export interface AppSettings {
   theme: 'light' | 'dark' | 'system';
   accentTheme?: AccentThemeId;
   avatarId?: AvatarId;
   seasonPreference?: SeasonPreference;
+  studyCompanionCollection?: StudyCompanionCollection;
+  studyCompanionAchievements?: { steadyWeekEarnedOn?: string };
   examDate: string; // YYYY-MM-DD
   examTitle: string;
   dailyGoalMinutes: number;

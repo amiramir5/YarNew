@@ -7,6 +7,7 @@ import {
   createLocalSnapshot,
 } from '../src/lib/autoBackup';
 import { runNightlyAutoBackup, saveSessions } from '../src/lib/storage';
+import { installLocalStorage, installMockIdb } from './idbMockHarness';
 
 describe('Multi-Layer Auto-Backup & Safe Restore Engine (Section 5)', () => {
   it('computes deterministic validation checksums for payloads', () => {
@@ -53,6 +54,11 @@ describe('Multi-Layer Auto-Backup & Safe Restore Engine (Section 5)', () => {
   });
 
   it('generates pre-restore safety snapshot metadata before executing restore', async () => {
+    // The safety snapshot is now a hard precondition, so the test needs a
+    // working IndexedDB (the previous version only needed localStorage).
+    installLocalStorage();
+    installMockIdb();
+
     const validJson = {
       app: 'konkoor-yar-2.0',
       version: 2,
@@ -65,7 +71,8 @@ describe('Multi-Layer Auto-Backup & Safe Restore Engine (Section 5)', () => {
     };
 
     const res = await executeSafeRestore(validJson, { createSafetySnapshot: true, pushToCloud: false });
-    assert.equal(res.ok, true);
+    assert.equal(res.ok, true, res.message);
+    assert.ok(res.safetySnapshotId, 'a persisted safety snapshot id must be returned');
     assert.match(res.message, /بازیابی با موفقیت انجام شد/);
   });
 

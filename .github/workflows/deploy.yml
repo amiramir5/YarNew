@@ -36,6 +36,13 @@ jobs:
         env:
           APP_URL: https://amiramir5.github.io/YarNew/
           BASE_PATH: /YarNew/
+          # Optional backend proxy. This workflow deploys the static Vite build
+          # only; it does NOT start the Express server from server.ts. If the
+          # repository variable `VITE_API_BASE_URL` is unset (or not an absolute
+          # https URL), the app skips the proxy and users must supply their own
+          # Gemini/OpenRouter key in Settings. Set the variable to a separately
+          # hosted backend (absolute URL, e.g. https://api.example.com) to enable
+          # the shared proxy. Never put private keys in VITE_* variables.
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
           VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
         run: bun run build

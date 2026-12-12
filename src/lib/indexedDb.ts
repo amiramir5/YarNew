@@ -186,7 +186,6 @@ export async function idbPut<T extends { id: string }>(
       const tx = db.transaction(storeName, 'readwrite');
       const store = tx.objectStore(storeName);
       const req = store.put(item);
-      req.onsuccess = () => resolve({ ok: true });
       req.onerror = () => {
         const quota = isQuotaError(req.error);
         resolve({
@@ -211,6 +210,21 @@ export async function idbPut<T extends { id: string }>(
           }),
         });
       };
+      // A request can succeed and the transaction still abort afterwards, so
+      // success is only reported once the transaction is fully committed.
+      tx.onabort = () => {
+        const quota = isQuotaError(tx.error);
+        resolve({
+          ok: false,
+          error: new PersistenceError(tx.error?.message || `Transaction aborted on ${storeName}`, {
+            isQuota: quota,
+            storeName,
+            key: item.id,
+            cause: tx.error,
+          }),
+        });
+      };
+      tx.oncomplete = () => resolve({ ok: true });
     });
   } catch (err: any) {
     const quota = isQuotaError(err);
@@ -291,7 +305,6 @@ export async function idbDelete(storeName: StoreName, id: string): Promise<Persi
       const tx = db.transaction(storeName, 'readwrite');
       const store = tx.objectStore(storeName);
       const req = store.delete(id);
-      req.onsuccess = () => resolve({ ok: true });
       req.onerror = () => {
         resolve({
           ok: false,
@@ -312,6 +325,17 @@ export async function idbDelete(storeName: StoreName, id: string): Promise<Persi
           }),
         });
       };
+      tx.onabort = () => {
+        resolve({
+          ok: false,
+          error: new PersistenceError(tx.error?.message || `Transaction aborted deleting from ${storeName}`, {
+            storeName,
+            key: id,
+            cause: tx.error,
+          }),
+        });
+      };
+      tx.oncomplete = () => resolve({ ok: true });
     });
   } catch (err: any) {
     console.warn(`[IDB] Delete error on ${storeName}/${id}:`, err);
@@ -339,7 +363,6 @@ export async function idbClear(storeName: StoreName): Promise<PersistenceResult>
       const tx = db.transaction(storeName, 'readwrite');
       const store = tx.objectStore(storeName);
       const req = store.clear();
-      req.onsuccess = () => resolve({ ok: true });
       req.onerror = () => {
         resolve({
           ok: false,
@@ -358,6 +381,16 @@ export async function idbClear(storeName: StoreName): Promise<PersistenceResult>
           }),
         });
       };
+      tx.onabort = () => {
+        resolve({
+          ok: false,
+          error: new PersistenceError(tx.error?.message || `Transaction aborted clearing ${storeName}`, {
+            storeName,
+            cause: tx.error,
+          }),
+        });
+      };
+      tx.oncomplete = () => resolve({ ok: true });
     });
   } catch (err: any) {
     console.warn(`[IDB] Clear error on ${storeName}:`, err);
@@ -391,7 +424,6 @@ export async function idbSetVal<T>(key: string, value: T): Promise<PersistenceRe
       const tx = db.transaction(IDB_STORES.KEYVAL, 'readwrite');
       const store = tx.objectStore(IDB_STORES.KEYVAL);
       const req = store.put({ key, value, updated_at: Date.now() });
-      req.onsuccess = () => resolve({ ok: true });
       req.onerror = () => {
         const quota = isQuotaError(req.error);
         resolve({
@@ -416,6 +448,19 @@ export async function idbSetVal<T>(key: string, value: T): Promise<PersistenceRe
           }),
         });
       };
+      tx.onabort = () => {
+        const quota = isQuotaError(tx.error);
+        resolve({
+          ok: false,
+          error: new PersistenceError(tx.error?.message || `Transaction aborted on KEYVAL for key ${key}`, {
+            isQuota: quota,
+            storeName: IDB_STORES.KEYVAL,
+            key,
+            cause: tx.error,
+          }),
+        });
+      };
+      tx.oncomplete = () => resolve({ ok: true });
     });
   } catch (err: any) {
     const quota = isQuotaError(err);

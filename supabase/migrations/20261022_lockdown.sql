@@ -11,15 +11,28 @@
 -- ============================================================================
 
 -- ---------- helper ----------
+-- SECURITY DEFINER so policies can use it without triggering RLS recursion on
+-- pair_members. The function only answers "does auth.uid() belong to this
+-- pair?", never leaks rows, and pins search_path to avoid hijacking.
+-- NULL/empty input is rejected explicitly instead of relying on SQL NULL logic.
 CREATE OR REPLACE FUNCTION public.is_pair_member(p_pair_code text)
-RETURNS BOOLEAN AS $$
-BEGIN
-  RETURN EXISTS (
-    SELECT 1 FROM public.pair_members
-    WHERE pair_code = p_pair_code AND user_id = auth.uid()
-  );
-END;
-$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT CASE
+    WHEN p_pair_code IS NULL OR btrim(p_pair_code) = '' THEN false
+    WHEN auth.uid() IS NULL THEN false
+    ELSE EXISTS (
+      SELECT 1
+      FROM public.pair_members
+      WHERE pair_code = p_pair_code
+        AND user_id = auth.uid()
+    )
+  END;
+$$;
 
 REVOKE EXECUTE ON FUNCTION public.is_pair_member(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_pair_member(text) TO authenticated;
@@ -132,33 +145,29 @@ CREATE POLICY "Msg partner read" ON public.couple_messages
 -- ---------- pair_members ----------
 ALTER TABLE public.pair_members ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Pair member select" ON public.pair_members;
+-- Using is_pair_member() avoids a policy that queries pair_members from inside
+-- a pair_members policy (the old EXISTS caused RLS recursion).
 CREATE POLICY "Pair member select" ON public.pair_members
   FOR SELECT TO authenticated
   USING (
     user_id = auth.uid()
-    OR (pair_code IS NOT NULL AND EXISTS (
-      SELECT 1 FROM public.pair_members m
-      WHERE m.pair_code = pair_members.pair_code AND m.user_id = auth.uid()
-    ))
+    OR (pair_code IS NOT NULL AND public.is_pair_member(pair_code))
   );
 
 -- ---------- pairs ----------
 ALTER TABLE public.pairs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Pair select" ON public.pairs;
+-- Same helper, so the pair lookup cannot recurse through pair_members RLS.
 CREATE POLICY "Pair select" ON public.pairs
   FOR SELECT TO authenticated
   USING (
     created_by = auth.uid()
-    OR EXISTS (
-      SELECT 1 FROM public.pair_members m
-      WHERE m.pair_code = pairs.pair_code AND m.user_id = auth.uid()
-    )
+    OR public.is_pair_member(pair_code)
   );
 
--- ---------- pair_join_attempts ----------
-ALTER TABLE public.pair_join_attempts ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Join attempts owner" ON public.pair_join_attempts;
-CREATE POLICY "Join attempts owner" ON public.pair_join_attempts
-  FOR ALL TO authenticated
-  USING (user_id = auth.uid())
-  WITH CHECK (user_id = auth.uid());
+-- ---------- pair_join_attempts (removed) ----------
+-- This migration used to ALTER/POLICY a table named pair_join_attempts, but no
+-- earlier migration ever creates it and no web module reads or writes it. On a
+-- fresh database that block aborted the whole migration, so it is intentionally
+-- gone. If rate-limiting join attempts is added later, create the table in its
+-- own migration before adding policies.

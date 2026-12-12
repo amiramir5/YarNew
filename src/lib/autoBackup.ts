@@ -14,6 +14,7 @@
 import {
   buildBackupPayload,
   importAllDataJson,
+  RESTORE_SUPPORTED_COLLECTIONS,
   loadSessions,
   loadExams,
   loadMistakes,
@@ -30,13 +31,31 @@ import {
   saveSettings,
 } from './storage';
 import { pushAutoBackupToCloud, syncAllLocalDataToCloud } from './cloudSync';
+import { getCachedAuthUserId } from './supabase';
 import { idbPut, idbGetAll, idbGet, IDB_STORES } from './indexedDb';
 import { studyDayKey } from './jalali';
+
+/**
+ * Account scope for local backups. Signed-in users are isolated by their real
+ * Supabase Auth UID; guests get their own namespace. Legacy backups without an
+ * owner are treated as guest data instead of being shared with every account.
+ */
+export const GUEST_BACKUP_OWNER = 'guest';
+
+export function getBackupOwnerId(): string {
+  return getCachedAuthUserId() || GUEST_BACKUP_OWNER;
+}
+
+function ownerOf(backup: { ownerId?: string }): string {
+  return backup.ownerId || GUEST_BACKUP_OWNER;
+}
 
 export interface BackupMetadata {
   id: string;
   createdAt: number;
   day: string;
+  /** Supabase Auth UID of the owner, or `guest` for signed-out users. */
+  ownerId?: string;
   sizeBytes: number;
   recordCount: {
     sessions: number;
@@ -73,11 +92,15 @@ export async function createLocalSnapshot(
 ): Promise<BackupMetadata | null> {
   try {
     const day = studyDayKey();
+    const ownerId = getBackupOwnerId();
 
     // Guard: Enforce at most one scheduled nightly snapshot per calendar study-day
+    // per account namespace.
     if (type === 'nightly') {
       const existing = await idbGetAll<StoredBackupRecord>(IDB_STORES.BACKUPS);
-      const existingToday = existing.find((s) => s.type === 'nightly' && s.day === day);
+      const existingToday = existing.find(
+        (s) => s.type === 'nightly' && s.day === day && ownerOf(s) === ownerId
+      );
       if (existingToday) {
         const { payload, ...meta } = existingToday;
         return meta;
@@ -97,6 +120,7 @@ export async function createLocalSnapshot(
       id,
       createdAt: now,
       day,
+      ownerId,
       sizeBytes,
       recordCount: {
         sessions: rawPayload.data.sessions?.length || 0,
@@ -133,15 +157,95 @@ export async function createLocalSnapshot(
 /**
  * List all available local backup snapshots from IndexedDB
  */
-export async function listLocalSnapshots(): Promise<BackupMetadata[]> {
+export async function listLocalSnapshots(
+  ownerId: string = getBackupOwnerId()
+): Promise<BackupMetadata[]> {
   try {
     const all = await idbGetAll<StoredBackupRecord>(IDB_STORES.BACKUPS);
     return all
+      .filter((snapshot) => ownerOf(snapshot) === ownerId)
       .map(({ payload, ...meta }) => meta)
       .sort((a, b) => b.createdAt - a.createdAt);
   } catch {
     return [];
   }
+}
+
+/**
+ * Guest/legacy snapshots that a signed-in account can explicitly adopt.
+ * While signed out the guest namespace is the current account, so these are
+ * already listed by `listLocalSnapshots` and this returns an empty list.
+ */
+export async function listGuestSnapshots(): Promise<BackupMetadata[]> {
+  if (getBackupOwnerId() === GUEST_BACKUP_OWNER) return [];
+  try {
+    const all = await idbGetAll<StoredBackupRecord>(IDB_STORES.BACKUPS);
+    return all
+      .filter((snapshot) => ownerOf(snapshot) === GUEST_BACKUP_OWNER)
+      .map(({ payload, ...meta }) => meta)
+      .sort((a, b) => b.createdAt - a.createdAt);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Transfers one guest/legacy snapshot to the signed-in account. The caller must
+ * have already asked the user for explicit confirmation. Only the selected
+ * snapshot changes owner: its payload, checksum, timestamps and record counts
+ * stay byte-for-byte identical, and a failed write leaves the old record as is.
+ */
+export async function adoptGuestBackup(
+  snapshotId: string
+): Promise<{ ok: boolean; message: string; snapshot?: BackupMetadata }> {
+  const ownerId = getBackupOwnerId();
+  if (ownerId === GUEST_BACKUP_OWNER) {
+    return {
+      ok: false,
+      message: 'برای انتقال بکاپ مهمان، ابتدا باید وارد حساب Supabase خود شوید.',
+    };
+  }
+  if (!snapshotId) {
+    return { ok: false, message: 'شناسه بکاپ مشخص نیست.' };
+  }
+
+  const record = await idbGet<StoredBackupRecord>(IDB_STORES.BACKUPS, snapshotId);
+  if (!record || !record.payload) {
+    return { ok: false, message: 'نسخه پشتیبان مهمان با این شناسه یافت نشد.' };
+  }
+  if (ownerOf(record) !== GUEST_BACKUP_OWNER) {
+    return {
+      ok: false,
+      message: 'این نسخه پشتیبان متعلق به مهمان نیست و نیازی به انتقال ندارد.',
+    };
+  }
+
+  // Only ownerId changes. The whole record is written in one IndexedDB
+  // transaction, so a failure can never leave a half-transferred backup.
+  const writeRes = await idbPut(IDB_STORES.BACKUPS, { ...record, ownerId });
+  if (!writeRes.ok) {
+    return {
+      ok: false,
+      message:
+        'انتقال بکاپ ناموفق بود و اطلاعات قبلی حفظ شد: ' +
+        (writeRes.error?.message || 'خطای IndexedDB'),
+    };
+  }
+
+  const stored = await idbGet<StoredBackupRecord>(IDB_STORES.BACKUPS, snapshotId);
+  if (!stored || ownerOf(stored) !== ownerId) {
+    return {
+      ok: false,
+      message: 'انتقال بکاپ قابل تأیید نبود؛ لطفاً فهرست بکاپ‌ها را بازخوانی کنید.',
+    };
+  }
+
+  const { payload, ...meta } = stored;
+  return {
+    ok: true,
+    message: 'بکاپ مهمان با موفقیت به حساب فعلی منتقل شد و محتوای آن تغییر نکرد.',
+    snapshot: meta,
+  };
 }
 
 /**
@@ -183,8 +287,34 @@ export function validateBackupPayload(rawJson: string | object): {
     progress: Array.isArray(d?.progress) ? d.progress.length : 0,
   };
 
-  if (count.sessions === 0 && count.exams === 0 && count.mistakes === 0 && count.plans === 0) {
-    errors.push('فایل پشتیبان هیچ رکوردی از جلسات، آزمون‌ها یا جعبه لایتنر ندارد.');
+  if (d && typeof d === 'object') {
+    // Accept every collection the restore pipeline understands. A backup that
+    // only contains notes, progress or study resources is still restorable.
+    const present = RESTORE_SUPPORTED_COLLECTIONS.filter(
+      (key) => d[key] !== undefined && d[key] !== null
+    );
+    if (present.length === 0) {
+      errors.push('فایل پشتیبان هیچ مجموعهٔ شناخته‌شده‌ای از YarNew ندارد.');
+    }
+
+    const expectedArray: Record<string, boolean> = {
+      sessions: true,
+      exams: true,
+      mistakes: true,
+      plans: true,
+      notes: true,
+      progress: true,
+      resources: true,
+    };
+    for (const key of present) {
+      const value = d[key];
+      if (expectedArray[key] && !Array.isArray(value)) {
+        errors.push(`مجموعهٔ ${key} باید آرایه باشد.`);
+      }
+      if ((key === 'settings' || key === 'checklist') && (typeof value !== 'object' || Array.isArray(value))) {
+        errors.push(`مجموعهٔ ${key} ساختار معتبری ندارد.`);
+      }
+    }
   }
 
   return {
@@ -205,13 +335,34 @@ export async function executeSafeRestore(
   rawJsonOrPayload: string | object,
   options: { createSafetySnapshot?: boolean; pushToCloud?: boolean } = {}
 ): Promise<{ ok: boolean; message: string; safetySnapshotId?: string }> {
-  // 1. Pre-restore safety snapshot
+  // 1. Pre-restore safety snapshot. This is a hard precondition: without a
+  // verifiably persisted safety copy the restore must not touch any data.
   let safetySnapshotId: string | undefined;
   if (options.createSafetySnapshot !== false) {
     const safetySnap = await createLocalSnapshot('pre_restore_safety');
-    if (safetySnap) {
-      safetySnapshotId = safetySnap.id;
+    if (!safetySnap) {
+      return {
+        ok: false,
+        message:
+          'بازیابی انجام نشد: ساخت نسخه پشتیبان ایمنی پیش از بازیابی با شکست مواجه شد. ' +
+          'داده‌های فعلی شما بدون هیچ تغییری باقی ماند.',
+      };
     }
+
+    // Never trust the returned metadata alone — read the record back and verify
+    // its payload checksum before allowing the destructive step.
+    const persisted = await idbGet<StoredBackupRecord>(IDB_STORES.BACKUPS, safetySnap.id);
+    const persistedChecksum =
+      persisted && persisted.payload ? computeDataChecksum(JSON.stringify(persisted.payload)) : null;
+    if (!persisted || !persisted.payload || persistedChecksum !== safetySnap.checksum) {
+      return {
+        ok: false,
+        message:
+          'بازیابی انجام نشد: ذخیره‌سازی نسخه پشتیبان ایمنی تأیید نشد. ' +
+          'داده‌های فعلی شما بدون هیچ تغییری باقی ماند.',
+      };
+    }
+    safetySnapshotId = safetySnap.id;
   }
 
   // 2. Validate payload
@@ -226,41 +377,56 @@ export async function executeSafeRestore(
 
   // 3. Apply restore
   const jsonStr = typeof rawJsonOrPayload === 'string' ? rawJsonOrPayload : JSON.stringify(rawJsonOrPayload);
-  const success = importAllDataJson(jsonStr);
+  const importResult = await importAllDataJson(jsonStr);
 
-  if (!success) {
+  if (!importResult.ok) {
     return {
       ok: false,
-      message: 'خطا در اعمال داده‌های پشتیبان به حافظه برنامه.',
+      message:
+        'خطا در اعمال داده‌های پشتیبان به حافظه برنامه. داده‌های قبلی حفظ شد.' +
+        (importResult.errors.length ? ' ' + importResult.errors.join(' | ') : ''),
       safetySnapshotId,
     };
   }
 
-  // 4. Optionally push restored dataset to Supabase
+  // 4. Optionally push restored dataset to Supabase — only for a real account.
+  // deviceId is a device identifier, never an account identity.
+  let cloudNote = '';
   if (options.pushToCloud) {
-    try {
-      const settings = loadSettings();
-      const userId = settings?.deviceId || 'restored';
-      await syncAllLocalDataToCloud(userId);
-    } catch (e) {
-      console.warn('[Restore] Cloud sync notice after restore:', e);
+    const userId = getCachedAuthUserId();
+    if (!userId) {
+      cloudNote = ' همگام‌سازی ابری انجام نشد چون کاربر وارد حساب نشده است.';
+    } else {
+      try {
+        await syncAllLocalDataToCloud(userId);
+      } catch (e) {
+        console.warn('[Restore] Cloud sync notice after restore:', e);
+        cloudNote = ' همگام‌سازی ابری با خطا مواجه شد و در صف تلاش مجدد قرار گرفت.';
+      }
     }
   }
 
   return {
     ok: true,
-    message: `بازیابی با موفقیت انجام شد (${validation.recordCount.sessions} مطالعه، ${validation.recordCount.mistakes} لایتنر، ${validation.recordCount.exams} آزمون).`,
+    message:
+      `بازیابی با موفقیت انجام شد (${validation.recordCount.sessions} مطالعه، ${validation.recordCount.mistakes} لایتنر، ${validation.recordCount.exams} آزمون).` +
+      cloudNote,
     safetySnapshotId,
   };
 }
 
 /**
- * Restore from a saved local snapshot by ID
+ * Restore from a saved local snapshot by ID.
+ * Snapshots belong to the active account (or guest) and cannot be restored
+ * from another account namespace.
  */
 export async function restoreFromLocalSnapshot(snapshotId: string): Promise<{ ok: boolean; message: string }> {
   const record = await idbGet<StoredBackupRecord>(IDB_STORES.BACKUPS, snapshotId);
   if (!record || !record.payload) {
     return { ok: false, message: 'نسخه پشتیبان محلی با این شناسه یافت نشد.' };
+  }
+  if (ownerOf(record) !== getBackupOwnerId()) {
+    return { ok: false, message: 'این نسخه پشتیبان متعلق به حساب دیگری است و قابل بازیابی نیست.' };
   }
   return executeSafeRestore(record.payload, { createSafetySnapshot: true, pushToCloud: true });
 }

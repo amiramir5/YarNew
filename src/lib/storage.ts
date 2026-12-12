@@ -13,9 +13,13 @@ import { studyDayKey } from './jalali';
 import {
   idbPutBulk,
   idbSetVal,
+  idbGetAll,
+  idbClear,
+  isIndexedDbSupported,
   IDB_STORES,
   PersistenceResult,
   PersistenceError,
+  StoreName,
   isQuotaError,
 } from './indexedDb';
 
@@ -676,68 +680,297 @@ export function runNightlyAutoBackup(customEmail?: string): AutoBackupMeta | nul
   return null;
 }
 
+/** Collections a YarNew backup can legitimately contain. */
+export const RESTORE_SUPPORTED_COLLECTIONS = [
+  'sessions',
+  'exams',
+  'mistakes',
+  'plans',
+  'notes',
+  'progress',
+  'checklist',
+  'resources',
+  'settings',
+] as const;
+
+export interface ImportDataResult {
+  ok: boolean;
+  /** Human-readable failures; empty when the import fully succeeded. */
+  errors: string[];
+  /** Collections that were actually written. */
+  imported: string[];
+  counts: Record<string, number>;
+}
+
+interface ImportWrite {
+  label: string;
+  storageKey: string;
+  value: any;
+  storeName?: StoreName;
+  records?: any[];
+}
+
+/**
+ * Restores a backup only when every collection could be persisted.
+ *
+ * The old implementation called the fire-and-forget `save*` helpers and always
+ * returned `true`, so a full localStorage/IndexedDB quota could silently lose
+ * half of the student's data. This version validates first, checks every write,
+ * and rolls back the already-written keys if any step fails.
+ */
+export async function importAllDataJson(jsonText: string): Promise<ImportDataResult> {
+  const result: ImportDataResult = { ok: false, errors: [], imported: [], counts: {} };
+  if (typeof window === 'undefined') {
+    result.errors.push('محیط ذخیره‌سازی مرورگر در دسترس نیست.');
+    return result;
+  }
+
+  let parsed: any;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    result.errors.push('فایل پشتیبان JSON معتبری نیست.');
+    return result;
+  }
+
+  const d = parsed?.data;
+  if (!d || typeof d !== 'object' || Array.isArray(d)) {
+    result.errors.push('فرمت فایل پشتیبان نامعتبر است (بخش data پیدا نشد).');
+    return result;
+  }
+
+  const present = RESTORE_SUPPORTED_COLLECTIONS.filter(
+    (key) => (d as any)[key] !== undefined && (d as any)[key] !== null
+  );
+  if (!present.length) {
+    result.errors.push('فایل پشتیبان هیچ مجموعهٔ شناخته‌شدهٔ YarNew را ندارد.');
+    return result;
+  }
+
+  const arrayKeys = ['sessions', 'exams', 'mistakes', 'plans', 'notes', 'progress', 'resources'];
+  for (const key of arrayKeys) {
+    if ((d as any)[key] !== undefined && !Array.isArray((d as any)[key])) {
+      result.errors.push(`مجموعهٔ ${key} باید آرایه باشد.`);
+    }
+  }
+  if (d.checklist !== undefined && (!d.checklist || typeof d.checklist !== 'object' || Array.isArray(d.checklist))) {
+    result.errors.push('مجموعهٔ checklist باید شیء باشد.');
+  }
+  if (d.settings !== undefined && (!d.settings || typeof d.settings !== 'object' || Array.isArray(d.settings))) {
+    result.errors.push('بخش settings باید شیء باشد.');
+  }
+  if (result.errors.length) return result;
+
+  const email = getActiveUserEmail();
+  const writes: ImportWrite[] = [];
+  const pushArray = (
+    label: string,
+    value: any[] | undefined,
+    baseKey: string,
+    storeName?: StoreName
+  ) => {
+    if (value === undefined) return;
+    const tagged = value.map((item) =>
+      item && typeof item === 'object' && email
+        ? { ...item, user_email: (item as any).user_email || email }
+        : item
+    );
+    writes.push({
+      label,
+      storageKey: getUserScopedKey(baseKey, email || undefined),
+      value: tagged,
+      storeName,
+      records: tagged,
+    });
+  };
+
+  pushArray('sessions', d.sessions, STORAGE_KEYS.SESSIONS, IDB_STORES.SESSIONS);
+  pushArray('exams', d.exams, STORAGE_KEYS.EXAMS, IDB_STORES.EXAMS);
+
+  if (Array.isArray(d.mistakes)) {
+    // Stripped snapshots contain image_data=null. Keep the local image for the
+    // same card instead of silently deleting the student's photos.
+    const localImages = new Map<string, string | null | undefined>();
+    for (const card of loadMistakes(email || undefined)) localImages.set(card.id, card.image_data);
+    const restored = d.mistakes.map((card: any) => {
+      if (card && !card.image_data && localImages.get(card.id)) {
+        return { ...card, image_data: localImages.get(card.id) };
+      }
+      return card;
+    });
+    pushArray('mistakes', restored, STORAGE_KEYS.MISTAKES, IDB_STORES.MISTAKES);
+  }
+
+  pushArray('plans', d.plans, STORAGE_KEYS.PLANS, IDB_STORES.PLANS);
+  pushArray('notes', d.notes, STORAGE_KEYS.NOTES, IDB_STORES.NOTES);
+  pushArray('progress', d.progress, STORAGE_KEYS.PROGRESS, IDB_STORES.PROGRESS);
+  pushArray('resources', d.resources, STORAGE_KEYS.RESOURCES, undefined);
+
+  if (d.checklist !== undefined) {
+    writes.push({
+      label: 'checklist',
+      storageKey: getUserScopedKey(STORAGE_KEYS.CHECKLIST, email || undefined),
+      value: d.checklist,
+      storeName: IDB_STORES.KEYVAL,
+    });
+    if (!email) {
+      writes.push({
+        label: 'checklist (unscoped)',
+        storageKey: STORAGE_KEYS.CHECKLIST,
+        value: d.checklist,
+      });
+    }
+  }
+
+  if (d.settings !== undefined) {
+    const cur = loadSettings(email || undefined);
+    const merged = {
+      ...cur,
+      ...d.settings,
+      // Preserve local API keys safely
+      ai: {
+        ...cur.ai,
+        ...(d.settings.ai || {}),
+        geminiKey: cur.ai.geminiKey,
+        openrouterKey: cur.ai.openrouterKey,
+      },
+    };
+    writes.push({
+      label: 'settings',
+      storageKey: getUserScopedKey(STORAGE_KEYS.SETTINGS, email || undefined),
+      value: merged,
+      storeName: IDB_STORES.KEYVAL,
+    });
+    if (!email) {
+      writes.push({
+        label: 'settings (unscoped)',
+        storageKey: STORAGE_KEYS.SETTINGS,
+        value: merged,
+      });
+    }
+  }
+
+  if (!writes.length) {
+    result.errors.push('برای بازیابی، هیچ مجموعهٔ قابل نوشتنی در فایل پیدا نشد.');
+    return result;
+  }
+
+  // Remember the previous localStorage values so a failed write never leaves a
+  // half-restored account behind.
+  const previousLocal = new Map<string, string | null>();
+  for (const write of writes) {
+    if (!previousLocal.has(write.storageKey)) {
+      previousLocal.set(write.storageKey, localStorage.getItem(write.storageKey));
+    }
+  }
+
+  const rollbackLocal = () => {
+    previousLocal.forEach((value, key) => {
+      try {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+      } catch {
+        // Best effort — the original data is also in the safety snapshot.
+      }
+    });
+  };
+
+  // Capture the real IndexedDB mirror contents before touching either store so
+  // an aborted transaction can be undone without losing IDB-only rows.
+  const previousIdb = new Map<StoreName, any[]>();
+  for (const write of writes) {
+    if (write.storeName && write.storeName !== IDB_STORES.KEYVAL && !previousIdb.has(write.storeName)) {
+      try {
+        const existing = await idbGetAll<any>(write.storeName);
+        previousIdb.set(write.storeName, Array.isArray(existing) ? existing : []);
+      } catch {
+        // If the mirror cannot be read we still have the localStorage copy and
+        // the safety snapshot taken before the restore.
+        previousIdb.set(write.storeName, []);
+      }
+    }
+  }
+
+  const applied: ImportWrite[] = [];
+  for (const write of writes) {
+    const saveResult = setStored(write.storageKey, write.value);
+    if (!saveResult.ok) {
+      rollbackLocal();
+      result.errors.push(
+        `ذخیرهٔ ${write.label} ناموفق بود: ${saveResult.error?.message || 'خطای ذخیره‌سازی'}`
+      );
+      return result;
+    }
+    applied.push(write);
+  }
+
+  // Mirror to IndexedDB only after localStorage succeeded, and roll both stores
+  // back if a transaction is aborted. IndexedDB is a secondary mirror: when the
+  // browser does not support it, the restore is still complete in localStorage.
+  if (isIndexedDbSupported()) {
+    try {
+      for (const write of writes) {
+        if (!write.storeName) continue;
+        if (write.storeName === IDB_STORES.KEYVAL) {
+          const idbResult = await idbSetVal(write.storageKey, write.value);
+          if (!idbResult.ok) throw idbResult.error || new Error('IndexedDB keyval write failed');
+          continue;
+        }
+        const bulk = await idbPutBulk(write.storeName, write.records || []);
+        if (!bulk.ok) throw bulk.error || new Error('IndexedDB bulk write failed');
+        const kv = await idbSetVal(write.storageKey, write.value);
+        if (!kv.ok) throw kv.error || new Error('IndexedDB keyval write failed');
+      }
+    } catch (err: any) {
+      rollbackLocal();
+      // Put the IndexedDB mirrors back to their pre-restore state. Clearing first
+      // removes any row the failed restore managed to mirror.
+      for (const [storeName, records] of previousIdb.entries()) {
+        try {
+          await idbClear(storeName);
+          await idbPutBulk(storeName, records);
+        } catch {
+          // The next startup recovery will reconcile whatever is left.
+        }
+      }
+      result.errors.push(`ذخیره‌سازی دائمی ناموفق بود: ${err?.message || 'خطای IndexedDB'}`);
+      return result;
+    }
+  } else {
+    console.warn(
+      '[Restore] IndexedDB is unavailable; restored data was written to localStorage only.'
+    );
+  }
+
+  result.ok = true;
+  result.imported = writes.map((w) => w.label);
+  writes.forEach((w) => {
+    const value = w.value;
+    const count = Array.isArray(value)
+      ? value.length
+      : value && typeof value === 'object'
+      ? Object.keys(value).length
+      : 0;
+    result.counts[w.label] = count;
+  });
+  return result;
+}
+
 /**
  * Restore one auto-backup slot through the standard importer.
  */
-export function restoreAutoBackupFromSlot(slot: string, customEmail?: string): boolean {
-  if (typeof window === 'undefined') return false;
+export async function restoreAutoBackupFromSlot(
+  slot: string,
+  customEmail?: string
+): Promise<ImportDataResult> {
+  const empty: ImportDataResult = { ok: false, errors: ['نسخهٔ پشتیبان پیدا نشد.'], imported: [], counts: {} };
+  if (typeof window === 'undefined') return empty;
   try {
     const raw = localStorage.getItem(getUserScopedKey(slot, customEmail));
-    if (!raw) return false;
-    return importAllDataJson(raw);
-  } catch {
-    return false;
-  }
-}
-
-export function importAllDataJson(jsonText: string): boolean {
-  try {
-    const parsed = JSON.parse(jsonText);
-    if (!parsed || !parsed.data) {
-      throw new Error('فرمت فایل پشتیبان نامعتبر است');
-    }
-    const d = parsed.data;
-
-    if (Array.isArray(d.sessions)) saveSessions(d.sessions);
-    if (Array.isArray(d.exams)) saveExams(d.exams);
-    if (Array.isArray(d.mistakes)) {
-      // Stripped snapshots contain image_data=null. Keep the local image for
-      // the same card instead of silently deleting the student's photos.
-      const localImages = new Map<string, string | null | undefined>();
-      for (const card of loadMistakes()) localImages.set(card.id, card.image_data);
-      const restored = d.mistakes.map((card: any) => {
-        if (card && !card.image_data && localImages.get(card.id)) {
-          return { ...card, image_data: localImages.get(card.id) };
-        }
-        return card;
-      });
-      saveMistakes(restored);
-    }
-    if (Array.isArray(d.plans)) savePlans(d.plans);
-    if (Array.isArray(d.notes)) saveNotes(d.notes);
-    if (Array.isArray(d.progress)) saveProgress(d.progress);
-    if (d.checklist && typeof d.checklist === 'object') saveChecklist(d.checklist);
-    if (Array.isArray(d.resources)) saveStudyResources(d.resources);
-
-    if (d.settings) {
-      const cur = loadSettings();
-      saveSettings({
-        ...cur,
-        ...d.settings,
-        // Preserve local API keys safely
-        ai: {
-          ...cur.ai,
-          ...(d.settings.ai || {}),
-          geminiKey: cur.ai.geminiKey,
-          openrouterKey: cur.ai.openrouterKey,
-        },
-      });
-    }
-
-    return true;
-  } catch (err) {
-    console.error('Import error:', err);
-    return false;
+    if (!raw) return empty;
+    return await importAllDataJson(raw);
+  } catch (err: any) {
+    return { ok: false, errors: [err?.message || 'خطا در بازیابی نسخهٔ خودکار.'], imported: [], counts: {} };
   }
 }
 

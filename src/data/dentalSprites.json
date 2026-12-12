@@ -1,0 +1,462 @@
+{
+  "boy": {
+    "source": "boy-sheet.png",
+    "sourceSha256": "3a876249101077190e37d01562705a4fc056d381759fa2dc47adf58ce15160d0",
+    "sourceSize": [
+      1233,
+      1276
+    ],
+    "sprites": [
+      {
+        "id": "surgery",
+        "referenceTimer": "10:00:00",
+        "file": "boy/surgery.png",
+        "width": 293,
+        "height": 325,
+        "crop": [
+          20,
+          15,
+          313,
+          340
+        ],
+        "timerRegion": [
+          0,
+          341,
+          324,
+          403
+        ],
+        "sha256": "cdaa9637b6e7ffff7b80a5ba4eb8fc9664c8ae8ae50a6fbd12e4610a74b2bd96"
+      },
+      {
+        "id": "intense",
+        "referenceTimer": "08:00:00",
+        "file": "boy/intense.png",
+        "width": 302,
+        "height": 324,
+        "crop": [
+          336,
+          16,
+          638,
+          340
+        ],
+        "timerRegion": [
+          324,
+          341,
+          644,
+          403
+        ],
+        "sha256": "ca0b837b9e93ce7d66daf578c1cbbda4702a36719a933efd0f3460513d28a0f8"
+      },
+      {
+        "id": "focused",
+        "referenceTimer": "07:00:00",
+        "file": "boy/focused.png",
+        "width": 286,
+        "height": 302,
+        "crop": [
+          649,
+          38,
+          935,
+          340
+        ],
+        "timerRegion": [
+          644,
+          341,
+          944,
+          403
+        ],
+        "sha256": "44a6b0f664210dd22a38c8af597807c988395e0662a1d728a3b72a413f8b9243"
+      },
+      {
+        "id": "long-study",
+        "referenceTimer": "06:00:00",
+        "file": "boy/long-study.png",
+        "width": 266,
+        "height": 288,
+        "crop": [
+          952,
+          52,
+          1218,
+          340
+        ],
+        "timerRegion": [
+          944,
+          341,
+          1233,
+          403
+        ],
+        "sha256": "2073bfb4dcdac0a61724cbcfd0c91bb4da1710141d569041d40c4fde26b10fa0"
+      },
+      {
+        "id": "clinic",
+        "referenceTimer": "05:00:00",
+        "file": "boy/clinic.png",
+        "width": 295,
+        "height": 296,
+        "crop": [
+          15,
+          410,
+          310,
+          706
+        ],
+        "timerRegion": [
+          0,
+          710,
+          329,
+          774
+        ],
+        "sha256": "a24b69742920baa16adbdf512ace0c7b196bc05876ca9bae491666cb4fb0e4be"
+      },
+      {
+        "id": "details",
+        "referenceTimer": "04:00:00",
+        "file": "boy/details.png",
+        "width": 295,
+        "height": 253,
+        "crop": [
+          348,
+          453,
+          643,
+          706
+        ],
+        "timerRegion": [
+          329,
+          710,
+          652,
+          774
+        ],
+        "sha256": "9b6b10bcf6b61850ab7f12fed3c66e647ed9dba9587eb4cfd0f8721ecd12ab78"
+      },
+      {
+        "id": "active",
+        "referenceTimer": "03:00:00",
+        "file": "boy/active.png",
+        "width": 261,
+        "height": 255,
+        "crop": [
+          660,
+          451,
+          921,
+          706
+        ],
+        "timerRegion": [
+          652,
+          710,
+          934,
+          774
+        ],
+        "sha256": "2362955835040eba429a8a148d9ae8de51392eac0bb26ead348cbcfe0f050269"
+      },
+      {
+        "id": "study",
+        "referenceTimer": "02:00:00",
+        "file": "boy/study.png",
+        "width": 271,
+        "height": 238,
+        "crop": [
+          947,
+          468,
+          1218,
+          706
+        ],
+        "timerRegion": [
+          934,
+          710,
+          1233,
+          774
+        ],
+        "sha256": "ebf84895e3b549e53d0ee133f660086d0332da9917ef37b3718fb78218077f9a"
+      },
+      {
+        "id": "light",
+        "referenceTimer": "01:00:00",
+        "file": "boy/light.png",
+        "width": 287,
+        "height": 283,
+        "crop": [
+          25,
+          820,
+          312,
+          1103
+        ],
+        "timerRegion": [
+          0,
+          1108,
+          340,
+          1172
+        ],
+        "sha256": "51c4a8d04501e19339941c98d786c3444b58b96b3f7e1959ada565b3a856858e"
+      },
+      {
+        "id": "start",
+        "referenceTimer": "00:59:00",
+        "file": "boy/start.png",
+        "width": 275,
+        "height": 269,
+        "crop": [
+          367,
+          834,
+          642,
+          1103
+        ],
+        "timerRegion": [
+          340,
+          1108,
+          677,
+          1172
+        ],
+        "sha256": "b585b4986bc78e45795f29e270249d38e0db0a2accb577e149c9af47dd2d4216"
+      },
+      {
+        "id": "portrait",
+        "referenceTimer": "07:00:00",
+        "file": "boy/portrait.png",
+        "width": 281,
+        "height": 279,
+        "crop": [
+          713,
+          822,
+          994,
+          1101
+        ],
+        "timerRegion": [
+          677,
+          1108,
+          1016,
+          1172
+        ],
+        "sha256": "c8d43f5c503f2c6d8b48e87d6cf956b8a3e7eccb0e325b191a80f83572fd7e57"
+      }
+    ]
+  },
+  "girl": {
+    "source": "girl-sheet.png",
+    "sourceSha256": "58a31914afb4cc14abdbbd00a02882d69bdf944fe51cfc5ed0439d2a38c8e480",
+    "sourceSize": [
+      1218,
+      1292
+    ],
+    "sprites": [
+      {
+        "id": "surgery",
+        "referenceTimer": "10:00:00",
+        "file": "girl/surgery.png",
+        "width": 291,
+        "height": 346,
+        "crop": [
+          6,
+          7,
+          297,
+          353
+        ],
+        "timerRegion": [
+          0,
+          355,
+          311,
+          413
+        ],
+        "sha256": "ac69a4e7b3f1006ec6581a7522736f813907b57cc5e0d303e6f7d3e429a7bee6"
+      },
+      {
+        "id": "intense",
+        "referenceTimer": "08:00:00",
+        "file": "girl/intense.png",
+        "width": 294,
+        "height": 324,
+        "crop": [
+          326,
+          29,
+          620,
+          353
+        ],
+        "timerRegion": [
+          311,
+          355,
+          632,
+          413
+        ],
+        "sha256": "b193bc00ee46645449410432f9f594c7ceb0febb66841d0338909b1f3ff314b1"
+      },
+      {
+        "id": "focused",
+        "referenceTimer": "07:00:00",
+        "file": "girl/focused.png",
+        "width": 269,
+        "height": 299,
+        "crop": [
+          644,
+          54,
+          913,
+          353
+        ],
+        "timerRegion": [
+          632,
+          355,
+          926,
+          413
+        ],
+        "sha256": "105b33d680dc5506ea2f66d8aa4620792f3c108bad1c62aaac4568b416778592"
+      },
+      {
+        "id": "long-study",
+        "referenceTimer": "06:00:00",
+        "file": "girl/long-study.png",
+        "width": 264,
+        "height": 297,
+        "crop": [
+          939,
+          56,
+          1203,
+          353
+        ],
+        "timerRegion": [
+          926,
+          355,
+          1218,
+          413
+        ],
+        "sha256": "eb0b6a05f43fbb9fa9fb159fb384c06b0d2044f1328f39fbc684072fd965a62b"
+      },
+      {
+        "id": "clinic",
+        "referenceTimer": "05:00:00",
+        "file": "girl/clinic.png",
+        "width": 288,
+        "height": 315,
+        "crop": [
+          9,
+          424,
+          297,
+          739
+        ],
+        "timerRegion": [
+          0,
+          742,
+          315,
+          802
+        ],
+        "sha256": "de8a1c533471998e4c33a2e74eb797c0b1a219ad732e13c488124e38eb5951fc"
+      },
+      {
+        "id": "details",
+        "referenceTimer": "04:00:00",
+        "file": "girl/details.png",
+        "width": 300,
+        "height": 285,
+        "crop": [
+          333,
+          454,
+          633,
+          739
+        ],
+        "timerRegion": [
+          315,
+          742,
+          646,
+          802
+        ],
+        "sha256": "a027d8550e2394a4c9f32d46c757179185ab963454fa90e052d9fe1182400a60"
+      },
+      {
+        "id": "active",
+        "referenceTimer": "03:00:00",
+        "file": "girl/active.png",
+        "width": 254,
+        "height": 281,
+        "crop": [
+          659,
+          458,
+          913,
+          739
+        ],
+        "timerRegion": [
+          646,
+          742,
+          929,
+          802
+        ],
+        "sha256": "c774857d61f6f80ea400fd0f5cf053fa118028317b96b580292acc6953465f59"
+      },
+      {
+        "id": "study",
+        "referenceTimer": "02:00:00",
+        "file": "girl/study.png",
+        "width": 268,
+        "height": 272,
+        "crop": [
+          944,
+          467,
+          1212,
+          739
+        ],
+        "timerRegion": [
+          929,
+          742,
+          1218,
+          802
+        ],
+        "sha256": "4e65277ef6729593bd4397e37912f2d0012898e9961f82f870c0d87c29215189"
+      },
+      {
+        "id": "light",
+        "referenceTimer": "01:00:00",
+        "file": "girl/light.png",
+        "width": 272,
+        "height": 297,
+        "crop": [
+          26,
+          844,
+          298,
+          1141
+        ],
+        "timerRegion": [
+          0,
+          1143,
+          329,
+          1202
+        ],
+        "sha256": "4a32481d751b770cef33c3bfa2a2187de8017ab899e85504942093bdc03ccce0"
+      },
+      {
+        "id": "start",
+        "referenceTimer": "00:59:00",
+        "file": "girl/start.png",
+        "width": 274,
+        "height": 282,
+        "crop": [
+          360,
+          859,
+          634,
+          1141
+        ],
+        "timerRegion": [
+          329,
+          1143,
+          673,
+          1202
+        ],
+        "sha256": "8598b935117bcb31c1d86f0589a05ba3e509ebc13d004a30c5542b34c83dfc5a"
+      },
+      {
+        "id": "portrait",
+        "referenceTimer": "07:00:00",
+        "file": "girl/portrait.png",
+        "width": 273,
+        "height": 298,
+        "crop": [
+          711,
+          843,
+          984,
+          1141
+        ],
+        "timerRegion": [
+          673,
+          1143,
+          1000,
+          1202
+        ],
+        "sha256": "dd09328bc00dc36a1fe23586878ce0bd44716afce63695cebc062f34e36961e4"
+      }
+    ]
+  }
+}

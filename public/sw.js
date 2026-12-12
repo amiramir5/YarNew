@@ -1,77 +1,184 @@
-/* YarNew offline shell service worker
- * Strategy:
- *  - App navigation (index.html): network-first, falls back to cache → the app
- *    opens even with no internet (مثلاً قطعی کامل نت).
- *  - Same-origin static assets (JS/CSS/fonts): cache-first + runtime cache.
- *  - API calls (Supabase REST/auth/functions): NEVER cached — the app already
- *    queues writes in the outbox and flushes them when connectivity returns.
+/* YarNew service worker.
+ *
+ * The precache list is discovered at install time by reading the built
+ * index.html, so Vite's hashed bundle names are never hardcoded here. This
+ * keeps the first offline launch working after every deploy.
  */
-const SHELL_CACHE = 'yarnew-shell-v1';
-const RUNTIME_CACHE = 'yarnew-runtime-v1';
+const SHELL_CACHE = 'yarnew-shell-v3';
+const RUNTIME_CACHE = 'yarnew-runtime-v3';
 const SHELL_URLS = ['./', './index.html'];
+const SCHEMA_CACHE_PREFIX = 'yarnew-';
+
+/** Resolve an app-relative path against the SW scope (works under /YarNew/). */
+function scopeUrl(path) {
+  return new URL(path, self.registration.scope).toString();
+}
+
+/**
+ * Extract same-origin JS/CSS URLs from index.html. Kept as a standalone
+ * function so the extraction logic can be unit tested outside the SW.
+ */
+function collectAssetUrls(html, base) {
+  const urls = [];
+  const seen = new Set();
+  const re = /(?:src|href)=["']([^"']+)["']/gi;
+  let match;
+  while ((match = re.exec(html))) {
+    const raw = match[1];
+    if (!/\.(?:js|css)(?:\?[^"']*)?$/i.test(raw)) continue;
+    if (/^(?:data:|blob:)/i.test(raw)) continue;
+    if (/^(?:https?:)?\/\//i.test(raw)) continue;
+    const absolute = new URL(raw, base).toString();
+    if (seen.has(absolute)) continue;
+    seen.add(absolute);
+    urls.push(absolute);
+  }
+  return urls;
+}
+
+async function cacheUrl(cache, url) {
+  try {
+    const response = await fetch(url, { cache: 'reload' });
+    if (response && response.ok) {
+      await cache.put(url, response.clone());
+      return true;
+    }
+  } catch {
+    // A missing optional asset must not abort the whole install.
+  }
+  return false;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_URLS)).then(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(SHELL_CACHE);
+
+      await Promise.all(SHELL_URLS.map((path) => cacheUrl(cache, scopeUrl(path))));
+
+      // Read the freshly built HTML and precache the hashed JS/CSS it points
+      // to. Without this, the first offline run has no app bundle.
+      try {
+        const indexUrl = scopeUrl('./index.html');
+        const response = await fetch(indexUrl, { cache: 'reload' });
+        if (response && response.ok) {
+          await cache.put(indexUrl, response.clone());
+          const html = await response.text();
+          const assets = collectAssetUrls(html, self.registration.scope);
+          await Promise.all(assets.map((url) => cacheUrl(cache, url)));
+        }
+      } catch {
+        // Keep whatever shell entry we managed to cache.
+      }
+
+      // Both collections must work offline even before the gallery is opened.
+      // Keep this list beside the extracted PNGs so the crop tool generates it.
+      const manifestUrl = scopeUrl('./companions/dental/precache.json');
+      const manifestResponse = await fetch(manifestUrl, { cache: 'reload' });
+      if (!manifestResponse.ok) throw new Error('Companion offline manifest is unavailable');
+      const companionPaths = await manifestResponse.clone().json();
+      if (!Array.isArray(companionPaths) || companionPaths.length !== 22) {
+        throw new Error('Expected 22 companion sprites');
+      }
+      const cachedCompanions = await Promise.all(companionPaths.map((path) => {
+        const url = scopeUrl(path);
+        if (!url.startsWith(scopeUrl('./companions/dental/')) || !url.endsWith('.png')) {
+          throw new Error('Invalid companion sprite path');
+        }
+        return cacheUrl(cache, url);
+      }));
+      if (cachedCompanions.some((cached) => !cached)) throw new Error('Companion precache incomplete');
+      await cache.put(manifestUrl, manifestResponse.clone());
+
+      await self.skipWaiting();
+    })()
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((k) => k !== SHELL_CACHE && k !== RUNTIME_CACHE).map((k) => caches.delete(k))
-      )
-    ).then(() => self.clients.claim())
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith(SCHEMA_CACHE_PREFIX) && key !== SHELL_CACHE && key !== RUNTIME_CACHE)
+          .map((key) => caches.delete(key))
+      );
+      await self.clients.claim();
+    })()
   );
 });
 
+function isDataApi(url) {
+  const host = url.hostname;
+  if (host.endsWith('.supabase.co') || host.endsWith('.supabase.in')) return true;
+  if (host.endsWith('.supabase.com')) return true;
+  const path = url.pathname;
+  return (
+    path.includes('/rest/v1') ||
+    path.includes('/auth/v1') ||
+    path.includes('/functions/v1') ||
+    path.includes('/storage/v1') ||
+    path.includes('/realtime/v1') ||
+    path.startsWith('/api/') ||
+    path.includes('/api/')
+  );
+}
+
 self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return; // writes go straight to network/outbox logic
-  const url = new URL(req.url);
+  const request = event.request;
+  if (request.method !== 'GET') return;
 
-  // Never intercept the data API / auth / functions
-  const isDataApi =
-    url.hostname.endsWith('.supabase.co') ||
-    url.hostname.endsWith('.supabase.in') ||
-    url.pathname.includes('/rest/v1') ||
-    url.pathname.includes('/auth/v1') ||
-    url.pathname.includes('/functions/v1') ||
-    url.pathname.includes('/storage/v1');
-  if (isDataApi) return;
+  const url = new URL(request.url);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  // Never cache Supabase, AI proxy or other backend traffic.
+  if (isDataApi(url)) return;
 
+  // Cross-origin font/CDN requests are network-only; they are not part of the
+  // app shell and caching them would silently break versions.
   if (url.origin !== self.location.origin) return;
 
-  // App documents: network-first with offline cache fallback
-  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+  const isNavigation = request.mode === 'navigate';
+  const acceptsHtml = (request.headers.get('accept') || '').includes('text/html');
+
+  if (isNavigation || acceptsHtml) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(SHELL_CACHE).then((c) => c.put(req, copy)).catch(() => {});
-          return res;
-        })
-        .catch(() =>
-          caches.match(req).then((hit) => hit || caches.match('./index.html') || caches.match('./'))
-        )
+      (async () => {
+        try {
+          const response = await fetch(request);
+          if (response && response.ok) {
+            const cache = await caches.open(SHELL_CACHE);
+            await cache.put(request, response.clone());
+          }
+          return response;
+        } catch {
+          const cache = await caches.open(SHELL_CACHE);
+          return (
+            (await cache.match(request)) ||
+            (await cache.match(scopeUrl('./index.html'))) ||
+            (await cache.match(scopeUrl('./'))) ||
+            Response.error()
+          );
+        }
+      })()
     );
     return;
   }
 
-  // Static assets: cache-first, refresh in background
   event.respondWith(
-    caches.match(req).then((hit) => {
-      const network = fetch(req)
-        .then((res) => {
-          if (res && res.status === 200 && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(RUNTIME_CACHE).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => hit);
-      return hit || network;
-    })
+    (async () => {
+      const cache = await caches.open(RUNTIME_CACHE);
+      const cached = (await cache.match(request)) || (await caches.match(request));
+      if (cached) return cached;
+      try {
+        const response = await fetch(request);
+        if (response && response.status === 200 && response.type === 'basic') {
+          await cache.put(request, response.clone());
+        }
+        return response;
+      } catch {
+        return (await caches.match(request)) || Response.error();
+      }
+    })()
   );
 });

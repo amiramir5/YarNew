@@ -12,6 +12,7 @@ import {
   Users,
   Settings,
   Activity,
+  HeartHandshake,
 } from 'lucide-react';
 import { ViewId } from '../types';
 import { faNum } from '../lib/jalali';
@@ -46,6 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       items: [
         { id: 'home', label: 'خانه', icon: Home },
         { id: 'timer', label: 'اتاق تمرکز', icon: Timer, hot: true },
+        { id: 'companions', label: 'اتاق دستاوردها', icon: HeartHandshake },
         {
           id: 'plan',
           label: 'برنامه روزانه',

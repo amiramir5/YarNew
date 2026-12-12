@@ -17,6 +17,7 @@ import {
   Sun,
   Moon,
   Volume2,
+  HeartHandshake,
 } from 'lucide-react';
 import { ViewId } from '../types';
 
@@ -58,6 +59,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const actions = [
     { id: 'view-home', label: 'داشبورد اصلی', icon: Home, group: 'صفحات', run: () => onNavigate('home') },
     { id: 'view-timer', label: 'اتاق تمرکز (تایمر)', icon: Timer, group: 'صفحات', run: () => onNavigate('timer') },
+    { id: 'view-companions', label: 'اتاق دستاوردها و انتخاب همراه مطالعه', icon: HeartHandshake, group: 'صفحات', run: () => onNavigate('companions') },
     { id: 'view-exams', label: 'آزمون‌ها و درصدها', icon: FileCheck2, group: 'صفحات', run: () => onNavigate('exams') },
     { id: 'view-mistakes', label: 'دفترچه غلط (لایتنر)', icon: BookOpenCheck, group: 'صفحات', run: () => onNavigate('mistakes') },
     { id: 'view-sim', label: 'شبیه‌ساز زمان‌دار آزمون', icon: Hourglass, group: 'صفحات', run: () => onNavigate('sim') },

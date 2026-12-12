@@ -484,7 +484,7 @@ describe('IndexedDB Startup Hydration & Reconciliation Engine (Task 1)', () => {
     const persistedData = new Map<string, any>();
 
     // Simulated persistent disk storage backing IDB across close/reopen
-    const createPersistentStore = () => ({
+    const createPersistentStore = (onComplete?: () => void) => ({
       get: (id: string) => {
         const item = persistedData.get(id);
         const req: any = { result: item };
@@ -494,7 +494,10 @@ describe('IndexedDB Startup Hydration & Reconciliation Engine (Task 1)', () => {
       put: (item: any) => {
         persistedData.set(item.id || item.key, item);
         const req: any = {};
-        setTimeout(() => req.onsuccess && req.onsuccess({ target: req }), 0);
+        setTimeout(() => {
+          req.onsuccess && req.onsuccess({ target: req });
+          onComplete?.();
+        }, 0);
         return req;
       },
       delete: () => {},
@@ -504,9 +507,14 @@ describe('IndexedDB Startup Hydration & Reconciliation Engine (Task 1)', () => {
 
     const mockPersistentDb = {
       objectStoreNames: { contains: () => true },
-      transaction: () => ({
-        objectStore: () => createPersistentStore(),
-      }),
+      transaction: () => {
+        let tx: any;
+        const store = createPersistentStore(() => {
+          setTimeout(() => tx?.oncomplete && tx.oncomplete(), 0);
+        });
+        tx = { objectStore: () => store };
+        return tx;
+      },
     };
 
     (global as any).indexedDB = {

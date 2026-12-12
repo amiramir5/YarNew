@@ -37,6 +37,8 @@ import {
 import {
   createLocalSnapshot,
   listLocalSnapshots,
+  listGuestSnapshots,
+  adoptGuestBackup,
   validateBackupPayload,
   executeSafeRestore,
   restoreFromLocalSnapshot,
@@ -176,11 +178,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const [backupInfo, setBackupInfo] = useState(() => getAutoBackupInfo());
   const [localSnapshots, setLocalSnapshots] = useState<BackupMetadata[]>([]);
+  const [guestSnapshots, setGuestSnapshots] = useState<BackupMetadata[]>([]);
 
   const refreshSnapshots = async () => {
     try {
-      const snaps = await listLocalSnapshots();
+      const [snaps, guests] = await Promise.all([
+        listLocalSnapshots(),
+        listGuestSnapshots(),
+      ]);
       setLocalSnapshots(snaps);
+      setGuestSnapshots(guests);
     } catch {}
   };
 
@@ -244,6 +251,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
           });
         }
+      },
+    });
+  };
+
+  const handleAdoptGuestSnapshot = (snap: BackupMetadata) => {
+    setDialogConfig({
+      isOpen: true,
+      title: 'انتقال بکاپ مهمان به حساب فعلی',
+      message: `این بکاپ مربوط به حالت مهمان است (${new Date(snap.createdAt).toLocaleString('fa-IR')}).\nبا تأیید شما فقط مالکیت همین بکاپ به حساب فعلی منتقل می‌شود؛ محتوای بکاپ تغییر نمی‌کند و بکاپ‌های مهمان دیگر به‌صورت خودکار منتقل نمی‌شوند.\nآیا انتقال این بکاپ را تأیید می‌کنید؟`,
+      confirmLabel: 'انتقال مالکیت',
+      cancelLabel: 'انصراف',
+      isDestructive: false,
+      onConfirm: async () => {
+        setDialogConfig((prev) => ({ ...prev, isOpen: false }));
+        const res = await adoptGuestBackup(snap.id);
+        await refreshSnapshots();
+        setDialogConfig({
+          isOpen: true,
+          title: res.ok ? 'انتقال موفق' : 'خطا در انتقال بکاپ',
+          message: res.message,
+          isAlertOnly: true,
+          isDestructive: !res.ok,
+          onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
+        });
       },
     });
   };
@@ -1166,13 +1197,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     {(s.sizeBytes / 1024).toFixed(0)} KB
                   </span>
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       if (window.confirm('نسخه فعلی اطلاعات دستگاه با این پشتیبان جایگزین می‌شود. مطمئن هستید؟')) {
-                        const ok = restoreAutoBackupFromSlot(s.slot);
+                        const result = await restoreAutoBackupFromSlot(s.slot);
                         setDialogConfig({
                           isOpen: true,
-                          title: ok ? 'بازیابی شد' : 'خطا',
-                          message: ok ? 'اطلاعات با موفقیت از نسخه خودکار بازیابی شد.' : 'بازیابی ناموفق بود.',
+                          title: result.ok ? 'بازیابی شد' : 'خطا',
+                          message: result.ok
+                            ? 'اطلاعات با موفقیت از نسخه خودکار بازیابی شد.'
+                            : result.errors[0] || 'بازیابی ناموفق بود.',
                           isAlertOnly: true,
                           onConfirm: () => {},
                         });
@@ -1260,6 +1293,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           ) : (
             <p className="text-[11px] text-slate-400">هنوز هیچ اسنپ‌شاتی در IndexedDB ذخیره نشده است.</p>
+          )}
+
+          {guestSnapshots.length > 0 && (
+            <div className="rounded-lg border border-amber-200/80 dark:border-amber-900/40 bg-amber-50/50 dark:bg-amber-950/20 p-2.5 space-y-2">
+              <div className="flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                  بکاپ‌های حالت مهمان (قابل انتقال به حساب فعلی)
+                </p>
+              </div>
+              <p className="text-[10px] leading-relaxed text-[var(--ink-muted)]">
+                این بکاپ‌ها پیش از ورود شما به حساب ساخته شده‌اند و به‌صورت خودکار به هیچ حسابی منتقل نمی‌شوند. برای دیدن هر بکاپ در فهرست حساب فعلی، مالکیت همان بکاپ را جداگانه تأیید کنید.
+              </p>
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pl-1">
+                {guestSnapshots.map((snap) => (
+                  <div
+                    key={snap.id}
+                    className="flex items-center justify-between gap-2 bg-[var(--bg-surface)] rounded-lg px-2.5 py-2 border border-[var(--border-hairline)] text-[11px]"
+                  >
+                    <div className="truncate space-y-0.5">
+                      <span className="font-bold text-[var(--ink-primary)]">
+                        {new Date(snap.createdAt).toLocaleString('fa-IR')}
+                      </span>
+                      <p className="text-[10px] text-[var(--ink-muted)]">
+                        {snap.recordCount.sessions} جلسه · {snap.recordCount.mistakes} لایتنر · {snap.recordCount.exams} آزمون · {(snap.sizeBytes / 1024).toFixed(0)} KB
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => handleAdoptGuestSnapshot(snap)}
+                      className="px-2.5 py-1 shrink-0 rounded-lg border border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-950/40 text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      انتقال به حساب من
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </div>
       </div>

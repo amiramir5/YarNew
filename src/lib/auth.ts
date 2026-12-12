@@ -1,5 +1,5 @@
 import { User, Session } from '@supabase/supabase-js';
-import { getSupabaseClient } from './supabase';
+import { getSupabaseClient, setCachedAuthUserId } from './supabase';
 import {
   getCoupleSettings,
   saveCoupleSettings,
@@ -182,7 +182,10 @@ export function initAuthListener(): () => void {
     if (session?.user) {
       globalAuthState.session = session;
       globalAuthState.user = session.user;
+      setCachedAuthUserId(session.user.id);
       syncUserToCoupleSettings(session.user);
+    } else {
+      setCachedAuthUserId(null);
     }
     globalAuthState.loading = false;
     notifyListeners();
@@ -207,12 +210,14 @@ export function initAuthListener(): () => void {
       }
 
       if (session?.user) {
+        setCachedAuthUserId(session.user.id);
         // Only run full settings sync and emit event when user actually changed or explicitly signed in
         if (userChanged || event === 'SIGNED_IN') {
           syncUserToCoupleSettings(session.user);
         }
       } else if (event === 'SIGNED_OUT') {
         lastSyncedUserId = null;
+        setCachedAuthUserId(null);
         localStorage.removeItem(AUTH_PERSIST_KEY);
       }
 

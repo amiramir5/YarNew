@@ -5,6 +5,28 @@ export const DEFAULT_SUPABASE_URL = 'https://fsyfdwgtteeyxtoumltz.supabase.co';
 export const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_OAtQRxO5sP6unCn_5BnxMA_Wm0Z7LEN';
 
 export const SUPABASE_STORAGE_KEY = 'ky_supabase_config_v2';
+/** Cached Supabase Auth UID — used for account-scoped local backups. */
+export const AUTH_UID_STORAGE_KEY = 'ky_auth_user_id_v3';
+
+export function setCachedAuthUserId(userId: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (userId) localStorage.setItem(AUTH_UID_STORAGE_KEY, userId);
+    else localStorage.removeItem(AUTH_UID_STORAGE_KEY);
+  } catch {
+    // Caching is best-effort; callers also have the live session.
+  }
+}
+
+export function getCachedAuthUserId(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const value = localStorage.getItem(AUTH_UID_STORAGE_KEY);
+    return value && value.trim() ? value.trim() : null;
+  } catch {
+    return null;
+  }
+}
 
 export interface SupabaseConfig {
   url: string;

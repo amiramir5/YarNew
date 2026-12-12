@@ -14,6 +14,7 @@ import {
   Settings,
   Activity,
   X,
+  HeartHandshake,
 } from 'lucide-react';
 import { ViewId } from '../types';
 import { faNum } from '../lib/jalali';
@@ -44,6 +45,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   }> = [
     { id: 'home', label: 'خانه', icon: Home },
     { id: 'timer', label: 'تمرکز', icon: Timer, liveDot: isTimerRunning },
+    { id: 'companions', label: 'دستاوردها', icon: HeartHandshake },
     { id: 'plan', label: 'برنامه', icon: CalendarDays, badge: dueTasksCount },
     { id: 'mistakes', label: 'لایتنر', icon: BookOpenCheck, badge: dueMistakesCount },
   ];
@@ -146,9 +148,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         </div>
       )}
 
-      {/* Persistent Mobile Bottom Navigation Bar (4 Primary + More) */}
+      {/* Persistent Mobile Bottom Navigation Bar (5 Primary + More) */}
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-hairline)] pb-safe">
-        <div className="grid grid-cols-5 items-center px-1.5 py-1.5 max-w-lg mx-auto">
+        <div className="grid grid-cols-6 items-center px-1.5 py-1.5 max-w-lg mx-auto">
           {primaryItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.id;

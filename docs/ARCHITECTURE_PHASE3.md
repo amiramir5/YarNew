@@ -1,4 +1,6 @@
-# YarNew — Complete Technical Architecture & Phase 3 Specification
+# YarNew - Historical Phase 3 Architecture
+
+> Archived design document. The native Android project was retired and removed in December 2026. YarNew is now developed as a Web/PWA application; Android-specific plans below are historical.
 ## Web Application & Native Android Companion Ecosystem
 
 **تاریخ انتشار:** نوامبر ۲۰۲۶ (Phase 3 Production Foundation)  

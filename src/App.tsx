@@ -92,6 +92,8 @@ import { ProactiveFloatingWidget } from './components/common/ProactiveFloatingWi
 // Views
 import { HomeView } from './components/views/HomeView';
 import { TimerView } from './components/views/TimerView';
+import { CompanionsView } from './components/views/CompanionsView';
+import { companionAchievement } from './lib/studyCompanions';
 import { ExamsView } from './components/views/ExamsView';
 import { MistakesView } from './components/views/MistakesView';
 import { SimulatorView } from './components/views/SimulatorView';
@@ -160,6 +162,7 @@ export default function App() {
       const validTabs: ViewId[] = [
         'home',
         'timer',
+        'companions',
         'exams',
         'mistakes',
         'sim',
@@ -999,6 +1002,18 @@ export default function App() {
     pushSettingsToCloud(newSettings);
   };
 
+  useEffect(() => {
+    const saved = settings.studyCompanionAchievements?.steadyWeekEarnedOn;
+    if (saved) return;
+    const earnedOn = companionAchievement(sessions).earnedOn;
+    if (!earnedOn) return;
+    // Persist once in the existing account-scoped settings/backup/cloud path.
+    handleUpdateSettings({
+      ...settings,
+      studyCompanionAchievements: { ...settings.studyCompanionAchievements, steadyWeekEarnedOn: earnedOn },
+    });
+  }, [sessions, settings]);
+
   const handleWipeCategory = (cat: 'sessions' | 'exams' | 'mistakes' | 'plans') => {
     const now = Date.now();
     if (cat === 'sessions') {
@@ -1264,6 +1279,15 @@ export default function App() {
               onFinish={handleFinishTimer}
               onOpenManualModal={() => setManualSessionOpen(true)}
               onSavePlan={handleSavePlan}
+            />
+          )}
+
+          {activeView === 'companions' && (
+            <CompanionsView
+              sessions={sessions}
+              settings={settings}
+              onUpdateSettings={handleUpdateSettings}
+              onHome={() => setActiveView('home')}
             />
           )}
 

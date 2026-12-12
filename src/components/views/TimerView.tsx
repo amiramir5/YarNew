@@ -48,36 +48,12 @@ import {
   StaggerItem,
 } from '../motion/MotionPrimitives';
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
+import {
+  loadSavedTimerMode, loadSavedTargetMinutes, timerDisplaySeconds,
+  TIMER_MODE_STORAGE_KEY, TIMER_TARGET_STORAGE_KEY, type TimerMode,
+} from '../../lib/timerDisplay';
 
 const SEASON_STORAGE_KEY = 'yarnew_timer_season_pref';
-const TIMER_MODE_STORAGE_KEY = 'yarnew_timer_mode';
-const TIMER_TARGET_STORAGE_KEY = 'yarnew_timer_target_minutes';
-
-type TimerMode = 'pomodoro' | 'custom' | 'stopwatch';
-
-function loadSavedTimerMode(): TimerMode {
-  try {
-    const saved = window.localStorage.getItem(TIMER_MODE_STORAGE_KEY);
-    if (saved === 'pomodoro' || saved === 'custom' || saved === 'stopwatch') {
-      return saved;
-    }
-  } catch {
-    // ignore
-  }
-  return 'stopwatch';
-}
-
-function loadSavedTargetMinutes(): number {
-  try {
-    const saved = Number(window.localStorage.getItem(TIMER_TARGET_STORAGE_KEY));
-    if (Number.isFinite(saved) && saved >= 5 && saved <= 240) {
-      return saved;
-    }
-  } catch {
-    // ignore
-  }
-  return 25;
-}
 
 function loadSavedSeasonPref(fallback?: SeasonPreference): SeasonPreference {
   if (fallback && (fallback === 'auto' || fallback in SEASON_THEMES)) return fallback;
@@ -301,8 +277,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
   const targetSeconds =
     timerMode === 'pomodoro' ? targetMinutes * 60 : timerMode === 'custom' ? targetMinutes * 60 : 3600;
-  const displaySeconds =
-    timerMode === 'stopwatch' ? elapsedSeconds : Math.max(0, targetSeconds - elapsedSeconds);
+  const displaySeconds = timerDisplaySeconds(elapsedSeconds, timerMode, targetMinutes);
   const progressFraction =
     timerMode === 'stopwatch'
       ? (elapsedSeconds % 3600) / 3600

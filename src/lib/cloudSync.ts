@@ -702,6 +702,182 @@ export function mergeWithLastWriteWins<T extends { id: string; created_at: numbe
   );
 }
 
+const CLOUD_PAGE_SIZE = 1000;
+/** Hard safety cap shared by the main pass and the catch-up pass: 200 × 1000 rows. */
+const CLOUD_MAX_PAGES = 200;
+
+export interface CloudRowCursor {
+  createdAt: number;
+  id: string;
+}
+
+export type CloudPageDirection = 'initial' | 'older' | 'newer-inclusive' | 'newer';
+
+export interface CloudPageRequest {
+  direction: CloudPageDirection;
+  cursor: CloudRowCursor | null;
+  limit: number;
+}
+
+export function cloudRowCursor(row: any): CloudRowCursor | null {
+  if (!row || row.id === undefined || row.id === null) return null;
+  const createdAt = Number(row.created_at);
+  if (!Number.isFinite(createdAt)) return null;
+  return { createdAt, id: String(row.id) };
+}
+
+/** Newest first, with `id` as a deterministic tie-breaker. */
+export function compareCloudRowsDesc(a: any, b: any): number {
+  const aTime = Number(a?.created_at);
+  const bTime = Number(b?.created_at);
+  const at = Number.isFinite(aTime) ? aTime : 0;
+  const bt = Number.isFinite(bTime) ? bTime : 0;
+  if (at !== bt) return bt - at;
+  const aid = String(a?.id ?? '');
+  const bid = String(b?.id ?? '');
+  if (aid === bid) return 0;
+  return aid < bid ? 1 : -1;
+}
+
+/** Oldest first, used by the catch-up pass. */
+export function compareCloudRowsAsc(a: any, b: any): number {
+  return -compareCloudRowsDesc(a, b);
+}
+
+/**
+ * Stable keyset pagination over `(created_at, id)`.
+ *
+ * Offset pagination (`range(from, to)`) shifts whenever a row is inserted while
+ * a long fetch is running: the new row moves to the top, the next offset skips
+ * one existing row. Keyset pagination asks for rows strictly older than the
+ * last row it saw, so inserts and deletes can no longer move the window.
+ *
+ * After the newest → oldest pass a catch-up pass reads rows created after the
+ * boundary captured on the first page. A row inserted during the main pass is
+ * therefore returned in the same sync. Rows inserted while the catch-up pass is
+ * running are either returned by the ascending cursor or, at worst, on the next
+ * sync, which always starts again from the newest row. Rows are deduplicated by
+ * id, so overlapping boundary rows are harmless.
+ */
+export async function paginateCloudRows(
+  fetchPage: (request: CloudPageRequest) => Promise<{ rows: any[]; error: string | null }>,
+  options: { pageSize?: number; maxPages?: number } = {}
+): Promise<{ rows: any[]; error: string | null }> {
+  const pageSize = options.pageSize ?? CLOUD_PAGE_SIZE;
+  const maxPages = options.maxPages ?? CLOUD_MAX_PAGES;
+  const byId = new Map<string, any>();
+  const remember = (row: any) => {
+    const key = row?.id !== undefined && row?.id !== null ? String(row.id) : `row-${byId.size}`;
+    byId.set(key, row);
+  };
+
+  let pages = 0;
+  let reachedEnd = false;
+  let boundary: CloudRowCursor | null = null;
+  let cursor: CloudRowCursor | null = null;
+
+  while (pages < maxPages) {
+    const { rows, error } = await fetchPage({
+      direction: cursor ? 'older' : 'initial',
+      cursor,
+      limit: pageSize,
+    });
+    pages++;
+    if (error) return { rows: Array.from(byId.values()), error };
+
+    const page = Array.isArray(rows) ? rows.slice().sort(compareCloudRowsDesc) : [];
+    if (!boundary && page.length) boundary = cloudRowCursor(page[0]);
+    page.forEach(remember);
+
+    if (page.length < pageSize) {
+      reachedEnd = true;
+      break;
+    }
+    const lastCursor = cloudRowCursor(page[page.length - 1]);
+    if (!lastCursor) {
+      reachedEnd = true;
+      break;
+    }
+    cursor = lastCursor;
+  }
+
+  if (!reachedEnd) {
+    return {
+      rows: Array.from(byId.values()),
+      error: 'تعداد صفحات دریافت‌شده از حد ایمن بیشتر شد.',
+    };
+  }
+
+  // Catch-up: rows created after the snapshot boundary while the main pass ran.
+  let newerCursor = boundary;
+  let inclusiveBoundary = true;
+  while (newerCursor && pages < maxPages) {
+    const { rows, error } = await fetchPage({
+      direction: inclusiveBoundary ? 'newer-inclusive' : 'newer',
+      cursor: newerCursor,
+      limit: pageSize,
+    });
+    pages++;
+    inclusiveBoundary = false;
+    if (error) return { rows: Array.from(byId.values()), error };
+
+    const page = Array.isArray(rows) ? rows.slice().sort(compareCloudRowsAsc) : [];
+    page.forEach(remember);
+    if (page.length < pageSize) break;
+    const lastCursor = cloudRowCursor(page[page.length - 1]);
+    if (!lastCursor) break;
+    newerCursor = lastCursor;
+  }
+
+  return { rows: Array.from(byId.values()), error: null };
+}
+
+/** Quote a text value inside a PostgREST `or()` expression. */
+function escapePostgrestValue(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
+/**
+ * Fetches every page of a Supabase selection with keyset pagination.
+ * Each call rebuilds the query so filters are never applied twice.
+ */
+async function fetchAllCloudRows(
+  buildQuery: () => any
+): Promise<{ rows: any[]; error: string | null }> {
+  return paginateCloudRows(async ({ direction, cursor, limit }) => {
+    let query = buildQuery();
+
+    if (direction === 'older' && cursor) {
+      query = query
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .or(
+          `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${escapePostgrestValue(cursor.id)})`
+        );
+    } else if (direction === 'newer-inclusive' && cursor) {
+      query = query
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .gte('created_at', cursor.createdAt);
+    } else if (direction === 'newer' && cursor) {
+      query = query
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .or(
+          `created_at.gt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.gt.${escapePostgrestValue(cursor.id)})`
+        );
+    } else {
+      query = query.order('created_at', { ascending: false }).order('id', { ascending: false });
+    }
+
+    const { data, error } = await query.limit(limit);
+    return {
+      rows: Array.isArray(data) ? data : [],
+      error: error ? error.message : null,
+    };
+  });
+}
+
 /**
  * Pull all data from Supabase for this user with ordered pagination & LWW merge
  */
@@ -722,84 +898,70 @@ export async function fetchCloudData(customEmail?: string): Promise<{
     const { pairCode, myEmail } = getCoupleSettings();
     const targetEmail = (customEmail || myEmail || '').trim().toLowerCase();
 
-    let sQuery = supabase.from('sessions').select('*').order('created_at', { ascending: false }).limit(2500);
-    let eQuery = supabase.from('exams').select('*').order('created_at', { ascending: false }).limit(1000);
-    let mQuery = supabase.from('mistakes').select('*').order('created_at', { ascending: false }).limit(1000);
-    let pQuery = supabase.from('daily_plans').select('*').order('created_at', { ascending: false }).limit(365);
-    let nQuery = supabase.from('quick_notes').select('*').order('created_at', { ascending: false }).limit(500);
-    let prQuery = supabase.from('progress_entries').select('*').order('created_at', { ascending: false }).limit(500);
-    let chkQuery = supabase.from('user_checklists').select('*').order('created_at', { ascending: false }).limit(365);
+    // Each builder applies the active account/pair filter, then the paginator
+    // adds stable ordering and range() for every page.
+    const build = (table: string) => () => {
+      let query = supabase.from(table).select('*');
+      if (userId) query = query.eq('user_id', userId);
+      else if (targetEmail) query = query.eq('user_email', targetEmail);
+      else query = query.eq('pair_code', pairCode);
+      return query;
+    };
 
-    if (userId) {
-      sQuery = sQuery.eq('user_id', userId);
-      eQuery = eQuery.eq('user_id', userId);
-      mQuery = mQuery.eq('user_id', userId);
-      pQuery = pQuery.eq('user_id', userId);
-      nQuery = nQuery.eq('user_id', userId);
-      prQuery = prQuery.eq('user_id', userId);
-      chkQuery = chkQuery.eq('user_id', userId);
-    } else if (targetEmail) {
-      sQuery = sQuery.eq('user_email', targetEmail);
-      eQuery = eQuery.eq('user_email', targetEmail);
-      mQuery = mQuery.eq('user_email', targetEmail);
-      pQuery = pQuery.eq('user_email', targetEmail);
-      nQuery = nQuery.eq('user_email', targetEmail);
-      prQuery = prQuery.eq('user_email', targetEmail);
-      chkQuery = chkQuery.eq('user_email', targetEmail);
-    } else if (pairCode) {
-      sQuery = sQuery.eq('pair_code', pairCode);
-      eQuery = eQuery.eq('pair_code', pairCode);
-      mQuery = mQuery.eq('pair_code', pairCode);
-      pQuery = pQuery.eq('pair_code', pairCode);
-      nQuery = nQuery.eq('pair_code', pairCode);
-      prQuery = prQuery.eq('pair_code', pairCode);
-      chkQuery = chkQuery.eq('pair_code', pairCode);
-    } else {
+    if (!userId && !targetEmail && !pairCode) {
       return null;
     }
 
-    const [sessionsRes, examsRes, mistakesRes, plansRes, notesRes, progressRes, chkRes] = await Promise.all([
-      sQuery,
-      eQuery,
-      mQuery,
-      pQuery,
-      nQuery,
-      prQuery,
-      chkQuery,
-    ]);
+    const [sessionsRes, examsRes, mistakesRes, plansRes, notesRes, progressRes, chkRes] =
+      await Promise.all([
+        fetchAllCloudRows(build('sessions')),
+        fetchAllCloudRows(build('exams')),
+        fetchAllCloudRows(build('mistakes')),
+        fetchAllCloudRows(build('daily_plans')),
+        fetchAllCloudRows(build('quick_notes')),
+        fetchAllCloudRows(build('progress_entries')),
+        fetchAllCloudRows(build('user_checklists')),
+      ]);
 
-    if (sessionsRes.error) console.warn('Sessions cloud fetch notice:', sessionsRes.error.message);
-    if (examsRes.error) console.warn('Exams cloud fetch notice:', examsRes.error.message);
-    if (mistakesRes.error) console.warn('Mistakes cloud fetch notice:', mistakesRes.error.message);
-    if (plansRes.error) console.warn('Plans cloud fetch notice:', plansRes.error.message);
-    if (notesRes.error) console.warn('Notes cloud fetch notice:', notesRes.error.message);
-    if (progressRes.error) console.warn('Progress cloud fetch notice:', progressRes.error.message);
-    if (chkRes.error) console.warn('Checklists cloud fetch notice:', chkRes.error.message);
+    if (sessionsRes.error) console.warn('Sessions cloud fetch notice:', sessionsRes.error);
+    if (examsRes.error) console.warn('Exams cloud fetch notice:', examsRes.error);
+    if (mistakesRes.error) console.warn('Mistakes cloud fetch notice:', mistakesRes.error);
+    if (plansRes.error) console.warn('Plans cloud fetch notice:', plansRes.error);
+    if (notesRes.error) console.warn('Notes cloud fetch notice:', notesRes.error);
+    if (progressRes.error) console.warn('Progress cloud fetch notice:', progressRes.error);
+    if (chkRes.error) console.warn('Checklists cloud fetch notice:', chkRes.error);
 
-    const mappedExams = (examsRes.data || []).map(mapDatabaseToExam);
-    const mappedMistakes = (mistakesRes.data || []).map(mapDatabaseToMistake);
+    const hadFetchError =
+      !!sessionsRes.error ||
+      !!examsRes.error ||
+      !!mistakesRes.error ||
+      !!plansRes.error ||
+      !!notesRes.error ||
+      !!progressRes.error ||
+      !!chkRes.error;
+    if (hadFetchError) setSyncStatus('error');
+
+    const mappedExams = examsRes.rows.map(mapDatabaseToExam);
+    const mappedMistakes = mistakesRes.rows.map(mapDatabaseToMistake);
 
     const remoteChecklist: Record<string, boolean> = {};
-    if (Array.isArray(chkRes.data)) {
-      // Merge oldest â†’ newest so newer day rows have the final word
-      // (fetch is ordered created_at DESC; naive iteration let older rows clobber newer ones)
-      chkRes.data
-        .slice()
-        .sort((a: any, b: any) => (Number(a?.updated_at) || 0) - (Number(b?.updated_at) || 0))
-        .forEach((row: any) => {
-          if (row.items && typeof row.items === 'object') {
-            Object.assign(remoteChecklist, row.items);
-          }
-        });
-    }
+    // Merge oldest → newest so newer day rows have the final word.
+    chkRes.rows
+      .slice()
+      .sort((a: any, b: any) => (Number(a?.updated_at) || 0) - (Number(b?.updated_at) || 0))
+      .forEach((row: any) => {
+        if (row.items && typeof row.items === 'object') {
+          Object.assign(remoteChecklist, row.items);
+        }
+      });
 
     return {
-      sessions: sessionsRes.error ? undefined : (sessionsRes.data || []),
+      sessions: sessionsRes.error ? undefined : sessionsRes.rows,
       exams: examsRes.error ? undefined : mappedExams,
       mistakes: mistakesRes.error ? undefined : mappedMistakes,
-      plans: plansRes.error ? undefined : (plansRes.data || []),
-      notes: notesRes.error ? undefined : (notesRes.data || []),
-      progress: progressRes.error ? undefined : (progressRes.data || []),
+      plans: plansRes.error ? undefined : plansRes.rows,
+      notes: notesRes.error ? undefined : notesRes.rows,
+      progress: progressRes.error ? undefined : progressRes.rows,
       checklist: chkRes.error ? undefined : remoteChecklist,
     };
   } catch (err) {
@@ -820,26 +982,27 @@ export async function fetchPartnerSessions(
   try {
     const supabase = getSupabaseClient();
     if (!supabase || !pairCode) return [];
-    let q = supabase
-      .from('sessions')
-      .select('*')
-      .eq('pair_code', pairCode)
-      .is('deleted_at', null)
-      .order('created_at', { ascending: false })
-      .limit(1000);
 
-    if (partnerUserId) {
-      q = q.eq('user_id', partnerUserId);
-    } else if (partnerEmail) {
-      q = q.eq('user_email', partnerEmail.trim().toLowerCase());
-    }
+    const build = () => {
+      let q = supabase
+        .from('sessions')
+        .select('*')
+        .eq('pair_code', pairCode)
+        .is('deleted_at', null);
+      if (partnerUserId) {
+        q = q.eq('user_id', partnerUserId);
+      } else if (partnerEmail) {
+        q = q.eq('user_email', partnerEmail.trim().toLowerCase());
+      }
+      return q;
+    };
 
-    const { data, error } = await q;
+    const { rows, error } = await fetchAllCloudRows(build);
     if (error) {
-      console.warn('Error fetching partner sessions:', error.message);
+      console.warn('Error fetching partner sessions:', error);
       return [];
     }
-    return data || [];
+    return rows;
   } catch {
     return [];
   }

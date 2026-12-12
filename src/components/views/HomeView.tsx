@@ -46,6 +46,7 @@ import {
 import { AnimatedStudyBarChart } from '../charts/AnimatedCharts';
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
 import konkurCapImg from '../../assets/images/konkur_cap_books_3d_cutout_v2.png';
+import { CompanionHomeCard } from '../companions/CompanionHomeCard';
 
 interface HomeViewProps {
   sessions: Session[];
@@ -72,6 +73,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   settings,
   streak = 0,
   liveTimerSeconds,
+  isTimerRunning,
   partnerState: propPartnerState,
   onNavigate,
   onEditExamDate,
@@ -313,20 +315,23 @@ export const HomeView: React.FC<HomeViewProps> = ({
             {/* Today's Progress Card */}
             <Card padding="sm" className="flex flex-col justify-between gap-3">
               <div className="flex items-center justify-between gap-2">
-                <div>
+                <div className="min-w-0 space-y-1.5">
                   <div className="text-xs font-bold text-[var(--ink-primary)]">
                     پیشرفت امروز
                   </div>
                   <div className="text-[11px] text-[var(--ink-muted)] mt-0.5 tabular-nums">
                     {formatStudyDuration(currentMinutes)} از {formatStudyDuration(targetMinutes, true)}
                   </div>
+                  <div className="flex items-center gap-1.5">
+                    <Flame className="w-4 h-4 text-[var(--warning)]" />
+                    <span className="text-xl font-extrabold text-[var(--ink-primary)] tabular-nums">
+                      <CountUpNumber value={goalPercent} />٪
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5 text-left">
-                  <Flame className="w-4 h-4 text-[var(--warning)]" />
-                  <span className="text-xl font-extrabold text-[var(--ink-primary)] tabular-nums">
-                    <CountUpNumber value={goalPercent} />٪
-                  </span>
-                </div>
+                <CompanionHomeCard sessions={sessions} settings={settings}
+                  liveTimerSeconds={liveTimerSeconds} isTimerRunning={isTimerRunning}
+                  onOpen={() => onNavigate('companions')} />
               </div>
 
               <div className="space-y-2">
