@@ -11,6 +11,7 @@ import {
   Camera,
   Moon,
   Sun,
+  Printer,
 } from 'lucide-react';
 import { DailyPlan, ImportedPlanDay, PlanItem, ProgressEntry, QuickNote, Session } from '../../types';
 import {
@@ -29,6 +30,8 @@ import { Subject3DIcon } from '../common/Subject3DIcon';
 import { PersianCalendar } from '../planner/PersianCalendar';
 import { PlanImportModal } from '../common/PlanImportModal';
 import { VoiceMicButton } from '../common/VoiceMicButton';
+import { latestSubjectProgress, studyHabitAdvice } from '../../lib/studyWorkflow';
+import { getWeekDays } from '../../lib/jalali';
 
 interface PlanViewProps {
   plans: DailyPlan[];
@@ -66,6 +69,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const today = studyDayKey();
   const [selectedDay, setSelectedDay] = useState<string>(today);
   const [importOpen, setImportOpen] = useState(false);
+  const [weekOpen, setWeekOpen] = useState(false);
+  const subjectPreviews = React.useMemo(() => latestSubjectProgress(progressList, sessions, selectedDay), [progressList, sessions, selectedDay]);
   const isSelectedDayOff = daysOff.map((d) => normalizeStudyDay(d)).includes(selectedDay);
 
   const dayStatusMap = React.useMemo(() => {
@@ -238,6 +243,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <button type="button" onClick={() => setWeekOpen(v => !v)} className="h-9 px-3 rounded-xl yar-surface text-xs font-bold cursor-pointer">برنامهٔ هفتگی</button>
           {onToggleDayOff && (
             <button
               type="button"
@@ -282,6 +288,14 @@ export const PlanView: React.FC<PlanViewProps> = ({
       )}
 
       {/* AI Studio Jalali Desk Calendar */}
+      {weekOpen && <section className="editorial-card p-4 space-y-4 weekly-plan-print" aria-label="برنامهٔ تایپ‌شدهٔ هفتگی">
+        <div className="flex justify-between items-center gap-2"><h2 className="font-bold">برنامهٔ هفتگی من</h2><button type="button" onClick={() => window.print()} className="flex items-center gap-2 text-xs yar-surface rounded-xl p-3 cursor-pointer"><Printer size={16} /> چاپ</button></div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{getWeekDays(selectedDay).map(day => {
+          const items = plans.filter(p => !p.deleted_at && normalizeStudyDay(p.day) === day.iso).flatMap(p => p.items);
+          return <article key={day.iso} className="rounded-xl border border-[var(--border-hairline)] p-3"><h3 className="font-bold text-sm mb-2">{formatPersianDate(day.iso, 'weekday')}</h3><ul className="space-y-2 text-xs leading-6">{items.map((item,i) => <li key={item.id || i} className={item.done ? 'line-through text-[var(--ink-muted)]' : ''}>{item.text}</li>)}{!items.length && <li className="text-[var(--ink-muted)]">برنامه‌ای ثبت نشده</li>}</ul></article>;
+        })}</div>
+        <p className="text-xs leading-6 text-[var(--ink-muted)]">{studyHabitAdvice(sessions)}</p>
+      </section>}
       <PersianCalendar
         selectedDate={selectedDay}
         onSelectDate={setSelectedDay}
@@ -426,6 +440,13 @@ export const PlanView: React.FC<PlanViewProps> = ({
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label="آخرین مبحث خوانده‌شده در هر درس">
+            {subjectPreviews.map(entry => <article key={entry.subject} className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 min-w-0">
+              <div className="flex items-center gap-2 mb-2"><Subject3DIcon subject={getSubject(entry.subject)} size="xs" /><strong className="text-xs">{getSubject(entry.subject).name}</strong><span className="text-[10px] text-[var(--ink-muted)] mr-auto">{formatPersianDate(entry.day, 'short')}</span></div>
+              <p className="text-xs font-bold leading-6 break-words">{entry.chapter}</p>{entry.note && <p className="text-xs leading-6 text-[var(--ink-muted)] break-words">{entry.note}</p>}
+            </article>)}
+          </div>
+          <p className="text-xs leading-6 text-[var(--ink-muted)]">با ثبت پارت، فصل و توضیحت خودکار اینجا ثبت می‌شود و مرور همان مبحث برای هفت روز بعد به برنامه اضافه می‌شود.</p>
           <form onSubmit={handleAddProgressEntry} className="space-y-2.5 text-xs">
             <div className="grid grid-cols-2 gap-2">
               <select

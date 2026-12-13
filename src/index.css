@@ -1,6 +1,31 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body * { visibility: hidden !important; }
+  .weekly-plan-print,
+  .weekly-plan-print * { visibility: visible !important; }
+  .weekly-plan-print {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #172033 !important;
+    direction: rtl !important;
+  }
+  .weekly-plan-print button { display: none !important; }
+  .weekly-plan-print article { break-inside: avoid; border-color: #cbd5e1 !important; }
+  .weekly-plan-print h2,
+  .weekly-plan-print h3,
+  .weekly-plan-print li,
+  .weekly-plan-print p { color: #172033 !important; }
+}
+
 @theme {
   --font-sans: "Vazirmatn", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-latin: "Plus Jakarta Sans", "Vazirmatn", ui-sans-serif, system-ui, sans-serif;

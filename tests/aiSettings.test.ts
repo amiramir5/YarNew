@@ -8,9 +8,9 @@ import {
 } from '../src/lib/storage';
 
 describe('AI Settings & Allowed Models Configuration', () => {
-  it('defaults to gemini-4-hydrogen and has no OpenRouter fields in default settings', () => {
+  it('defaults to the user-reported Gemini model and has no invented provider fields', () => {
     const defaults = getDefaultSettings();
-    assert.equal(defaults.ai.geminiModel, 'gemini-4-hydrogen');
+    assert.equal(defaults.ai.geminiModel, 'gemini-3.5-flash-lite');
     assert.equal(typeof defaults.ai.geminiKey, 'string');
     // Ensure openrouter and legacy provider fields do not exist
     assert.equal((defaults.ai as any).primaryProvider, undefined);
@@ -24,24 +24,13 @@ describe('AI Settings & Allowed Models Configuration', () => {
     assert.equal(defaults.ai.autoRotation, true);
   });
 
-  it('ALLOWED_GEMINI_MODELS matches expected candidate models including gemini-4-hydrogen', () => {
+  it('keeps the known Gemini model seed list conservative', () => {
     assert.deepEqual(Array.from(ALLOWED_GEMINI_MODELS), [
-      'gemini-4-hydrogen',
-      'gemini-3.8-flash',
-      'gemini-3.7-flash',
-      'gemini-3.6-flash',
-      'gemini-3.5-flash',
-      'gemini-3.5-flash-lite',
-      'gemini-3.1-flash-lite',
-      'gemini-2.5-flash',
-      'gemini-2.5-pro',
-      'gemini-2.0-flash',
-      'gemini-1.5-flash',
-      'gemini-1.5-pro',
+      'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash',
     ]);
   });
 
-  it('resets invalid or unknown models back to default gemini-4-hydrogen in loadSettings', () => {
+  it('keeps user-entered provider model IDs instead of silently replacing them', () => {
     // Mock localStorage in global scope for Node test
     const storageStore: Record<string, string> = {};
     const mockStorage = {
@@ -61,7 +50,7 @@ describe('AI Settings & Allowed Models Configuration', () => {
     } as any);
 
     const loaded = loadSettings();
-    assert.equal(loaded.ai.geminiModel, 'gemini-4-hydrogen');
+    assert.equal(loaded.ai.geminiModel, 'gemini-9.9-ultra-imaginary');
     assert.equal(loaded.ai.geminiKey, 'AIzaSyTestKey');
     assert.equal((loaded.ai as any).openrouterKey, undefined);
   });

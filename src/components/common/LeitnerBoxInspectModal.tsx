@@ -1,4 +1,6 @@
 ﻿import React, { useState, useMemo } from 'react';
+import {FormattedNote} from './FormattedNote';
+import {plainNote} from '../../lib/noteFormatting';
 import {
   X,
   Search,
@@ -50,7 +52,7 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
       const q = searchQuery.toLowerCase();
       const subj = getSubject(card.subject);
       const subjName = subj.name.toLowerCase();
-      const question = (card.question || '').toLowerCase();
+      const question = plainNote(card.question || '').toLowerCase();
       const chapter = (card.chapter || '').toLowerCase();
       const source = (card.source || '').toLowerCase();
       const cause = (card.cause || '').toLowerCase();
@@ -214,7 +216,7 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
 
                   {/* Question snippet / text */}
                   <div className="p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200/60 dark:border-slate-700 text-xs text-[#141619] dark:text-[#F3F4F6] leading-relaxed whitespace-pre-line">
-                    {isExpanded ? card.question : card.question.slice(0, 180)}
+                    <FormattedNote text={isExpanded ? card.question : plainNote(card.question).slice(0, 180)} />
                     {card.question.length > 180 && !isExpanded && '...'}
                   </div>
 

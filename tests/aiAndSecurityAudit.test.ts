@@ -5,13 +5,11 @@ import {
   executeAiToolCall,
   ProactiveEventDispatcher,
 } from '../src/lib/aiAgentArchitecture';
-import { OFFICIAL_GEMINI_MODELS, ALLOWED_GEMINI_MODELS } from '../src/lib/storage';
+import { ALLOWED_GEMINI_MODELS } from '../src/lib/storage';
 
 describe('AI Systems Architecture & Security Audit (Section 6, 7, 8)', () => {
-  it('official Google Gemini models are registered and valid', () => {
-    assert.ok(OFFICIAL_GEMINI_MODELS.includes('gemini-2.5-flash'));
-    assert.ok(OFFICIAL_GEMINI_MODELS.includes('gemini-2.5-pro'));
-    assert.ok(OFFICIAL_GEMINI_MODELS.includes('gemini-2.0-flash'));
+  it('Gemini seed models stay conservative and include reported 3.5 flash lite', () => {
+    assert.ok(ALLOWED_GEMINI_MODELS.includes('gemini-3.5-flash-lite'));
     assert.ok(ALLOWED_GEMINI_MODELS.includes('gemini-2.5-flash'));
   });
 

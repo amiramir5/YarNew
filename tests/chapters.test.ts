@@ -28,11 +28,14 @@ describe('Grade-aware chapter lists', () => {
     assert.ok(!grade12.some((ch) => ch.includes('قواعد یازدهم')));
   });
 
-  it('returns shared English chapters for every grade', () => {
+  it('returns shared English skills plus grade-specific book lessons', () => {
     for (const grade of ['دهم', 'یازدهم', 'دوازدهم']) {
       const chapters = getChaptersForGrade('eng', grade);
-      assert.equal(chapters.length, 4);
+      const lessonCount = grade === 'دهم' ? 4 : 3;
+      assert.equal(chapters.length, 4 + lessonCount);
       assert.ok(chapters.includes('درک مطلب (Reading Comprehension)'));
+      assert.ok(chapters.includes('کلوز تست (Cloze Test)'));
+      assert.equal(chapters.filter((chapter) => chapter.startsWith(`${grade}: درس `)).length, lessonCount);
     }
   });
 

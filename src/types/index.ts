@@ -218,7 +218,12 @@ export interface AppSettings {
     geminiKey: string;
     geminiModel: string;
     coachPlanGoal?: string;
-    provider?: 'gemini' | 'openrouter';
+    provider?: 'gemini' | 'openrouter' | 'groq' | 'custom';
+    groqKey?: string;
+    groqModel?: string;
+    customKey?: string;
+    customBaseUrl?: string;
+    customModel?: string;
     openrouterKey?: string;
     openrouterModel?: string;
     autoRotation?: boolean;

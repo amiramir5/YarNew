@@ -32,6 +32,9 @@ import { resolveMistakeImageUrl } from '../../lib/cloudSync';
 import { compressImage, shrinkImageDataUrl } from '../../lib/imageUtils';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { VoiceMicButton } from '../common/VoiceMicButton';
+import { NoteEditor } from '../common/NoteEditor';
+import { FormattedNote } from '../common/FormattedNote';
+import { similarNotes } from '../../lib/noteFormatting';
 
 interface MistakesViewProps {
   mistakes: MistakeCard[];
@@ -115,6 +118,8 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   const [cause, setCause] = useState(MISTAKE_CAUSES[0]);
   const [importance, setImportance] = useState(3);
   const [question, setQuestion] = useState('');
+  const [noteWarnings, setNoteWarnings] = useState<ReturnType<typeof similarNotes>>([]);
+  const [approvedNote, setApprovedNote] = useState('');
   const [source, setSource] = useState('');
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [isImageProcessing, setIsImageProcessing] = useState(false);
@@ -173,6 +178,9 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!question.trim() || isImageProcessing) return;
+    const signature = `${subject}:${question.trim()}`;
+    const warnings = similarNotes(question, subject, mistakes);
+    if (warnings.length && approvedNote !== signature) { setNoteWarnings(warnings); return; }
     const now = Date.now();
     onAddMistake({
       id: uid(),
@@ -192,6 +200,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       history: [],
     });
     setQuestion('');
+    setNoteWarnings([]); setApprovedNote('');
     setSource('');
     setImageBase64(null);
     setActiveTab('review');
@@ -309,7 +318,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     </div>
 
                     <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs leading-relaxed whitespace-pre-line">
-                      {card.question}
+                      <FormattedNote text={card.question} />
                     </div>
 
                     {card.image_data && (
@@ -430,14 +439,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             </div>
 
             <div className="relative">
-              <textarea
-                rows={3}
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="صورت سوال، تله تستی یا نکته کلیدی…"
-                required
-                className="w-full p-2.5 pb-11 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
-              />
+              <NoteEditor value={question} onChange={value => {setQuestion(value);setNoteWarnings([]);setApprovedNote('');}} />
               <div className="absolute bottom-2 left-2">
                 <VoiceMicButton
                   onTranscript={(text) =>
@@ -448,6 +450,12 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               </div>
             </div>
 
+            {noteWarnings.length > 0 && <div role="alert" className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3 space-y-3 text-xs leading-6">
+              <p className="font-bold">پیش از ثبت، این نکته‌ها را مقایسه کن</p>
+              {noteWarnings.map(({card,possibleConflict}) => <div key={card.id}><strong>{possibleConflict ? 'احتمال اختلاف در نفی یا تأیید جمله' : 'نکتهٔ مشابه یا تکراری'}</strong><p><FormattedNote text={card.question} /></p></div>)}
+              <p>این بررسی محلی است و صحت علمی یا تناقض معنایی را قطعی تشخیص نمی‌دهد.</p>
+              <button type="button" onClick={() => {setApprovedNote(`${subject}:${question.trim()}`);setNoteWarnings([]);}} className="yar-surface rounded-xl px-3 py-3 font-bold cursor-pointer">مقایسه کردم؛ اجازهٔ ثبت جداگانه</button>
+            </div>}
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl editorial-card-subtle">
               <label className={`inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--accent-ink)] ${isImageProcessing ? 'opacity-60 cursor-wait' : 'cursor-pointer'}`}>
                 {isImageProcessing ? (
@@ -589,7 +597,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                         </button>
                       </div>
                     </div>
-                    <p className="text-xs text-[var(--ink-secondary)] line-clamp-2">{card.question}</p>
+                    <p className="text-xs text-[var(--ink-secondary)] line-clamp-2"><FormattedNote text={card.question} /></p>
                   </div>
                 );
               })}
@@ -613,6 +621,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
         <EditMistakeModal
           isOpen={Boolean(editingCard)}
           card={editingCard}
+          cards={mistakes}
           onClose={() => setEditingCard(null)}
           onSave={(updated) => {
             onUpdateMistake?.(updated);

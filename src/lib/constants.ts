@@ -166,6 +166,24 @@ export const MISTAKE_CAUSES = [
   'افتادن در دام تستی طراح',
 ];
 
+const numberedLessons = (grade: string, count: number, titles: Record<number, string> = {}) =>
+  Array.from({ length: count }, (_, index) => {
+    const lesson = index + 1;
+    return `${grade}: درس ${lesson}${titles[lesson] ? ` — ${titles[lesson]}` : ''}`;
+  });
+
+/**
+ * General-book navigation aid, not a substitute for the official textbook.
+ * Lesson counts/names below were cross-checked against current textbook-based
+ * study resources on Gama; where an exact title was not independently clear,
+ * only the numbered lesson is shown instead of guessing a title.
+ * Sources: https://gama.ir/papers?section=67&base=1170&course=1171&lesson=4912
+ *          https://gama.ir/papers?section=67&base=1170&course=1171&lesson=4916
+ *          https://gama.ir/papers?section=67&base=1170&course=1171&lesson=4917
+ *          https://gama.ir/papers?section=67&base=1170&course=1171&lesson=4920
+ * Gama is a secondary source, and grade/field/edition can change; users can
+ * always type the exact chapter printed in their own book.
+ */
 export const SUBJECT_CHAPTERS: Record<string, string[]> = {
   bio: [
     'دهم: فصل ۱ — دنیای زنده',
@@ -248,9 +266,13 @@ export const SUBJECT_CHAPTERS: Record<string, string[]> = {
     'دستور زبان فارسی (نقش‌ها، ساختمان واژه، جمله‌شناسی)',
     'لغت و املا',
     'تاریخ ادبیات و سبک‌شناسی',
-    'دهم: درس‌های ۱ تا ۱۸',
-    'یازدهم: درس‌های ۱ تا ۱۸',
-    'دوازدهم: درس‌های ۱ تا ۱۸',
+    ...numberedLessons('دهم', 18),
+    ...numberedLessons('یازدهم', 18),
+    ...numberedLessons('دوازدهم', 18, {
+      2: 'مست و هشیار', 3: 'آزادی', 5: 'دماوندیه', 7: 'در حقیقت عشق',
+      8: 'از پاریز تا پاریس', 12: 'گذر سیاوش از آتش', 13: 'خوان هشتم',
+      14: 'سیمرغ و سیمرغ', 16: 'کباب غاز',
+    }),
   ],
   ar: [
     'ترجمه، تعریب و مفهوم',
@@ -260,12 +282,9 @@ export const SUBJECT_CHAPTERS: Record<string, string[]> = {
     'تحلیل صرفی و اعراب‌گذاری',
   ],
   din: [
-    'دهم: درس ۱ تا ۶ (هدایت، برزخ، قیامت و فرجام کار)',
-    'دهم: درس ۷ تا ۱۲ (احکام، خودسازی و عفاف)',
-    'یازدهم: درس ۱ تا ۶ (امامت، پیامبری و تداوم هدایت)',
-    'یازدهم: درس ۷ تا ۱۲ (جامعه اسلامی، احکام خانواده و سبک زندگی)',
-    'دوازدهم: درس ۱ تا ۵ (توحید، بندگی، اخلاص و توبه)',
-    'دوازدهم: درس ۶ تا ۱۰ (تمدن اسلامی، احکام و قضاوت)',
+    ...numberedLessons('دهم', 12),
+    ...numberedLessons('یازدهم', 12),
+    ...numberedLessons('دوازدهم', 10),
     'آیات و روایات کلیدی کنکور',
   ],
   eng: [
@@ -273,6 +292,9 @@ export const SUBJECT_CHAPTERS: Record<string, string[]> = {
     'گرامر پایه دهم، یازدهم و دوازدهم (Grammar)',
     'درک مطلب (Reading Comprehension)',
     'کلوز تست (Cloze Test)',
+    ...numberedLessons('دهم', 4, { 1: 'Saving Nature', 2: 'Wonders of Creation' }),
+    ...numberedLessons('یازدهم', 3, { 1: 'Understanding People', 2: 'A Healthy Lifestyle' }),
+    ...numberedLessons('دوازدهم', 3, { 1: 'Sense of Appreciation', 2: 'Look it Up', 3: 'Renewable Energy' }),
   ],
   geo: [
     'آفرینش کیهان و تکوین زمین',
@@ -293,6 +315,7 @@ export const SUBJECT_CHAPTERS: Record<string, string[]> = {
     'بهداشت فردی و بیماری‌ها',
     'سلامت روان و روابط اجتماعی',
     'پیشگیری از رفتارهای پرخطر',
+    ...numberedLessons('دوازدهم', 14),
   ],
 };
 

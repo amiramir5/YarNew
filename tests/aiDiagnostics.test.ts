@@ -8,25 +8,8 @@ import {
 } from '../src/lib/aiDiagnostics';
 
 describe('AI Diagnostic Engine & Model Catalog (Milestone 3.3)', () => {
-  it('verified models catalog includes gemini-4-hydrogen with free and paid tier details', () => {
-    const hydrogen = VERIFIED_MODELS_CATALOG.find((m) => m.id === 'gemini-4-hydrogen');
-    assert.ok(hydrogen, 'gemini-4-hydrogen must be present in catalog');
-    assert.equal(hydrogen?.recommended, true);
-    assert.equal(hydrogen?.tier, 'free_and_paid');
-    assert.ok(hydrogen?.freeTierLimits.includes('۱۵ درخواست/دقیقه'));
-    assert.ok(hydrogen?.paidPricing.includes('۱.۵۰ دلار'));
-    assert.ok(hydrogen?.thinkingSupport.includes('low, medium, high, xhigh'));
-  });
-
-  it('catalog provides complete transparent model and pricing metadata for all entries', () => {
-    for (const model of VERIFIED_MODELS_CATALOG) {
-      assert.ok(model.id.length > 0);
-      assert.ok(model.displayName.length > 0);
-      assert.ok(['free_and_paid', 'free_only', 'paid_only'].includes(model.tier));
-      assert.ok(model.freeTierLimits.length > 0);
-      assert.ok(model.paidPricing.length > 0);
-      assert.ok(model.notes.length > 0);
-    }
+  it('does not publish a static model catalog with unverified prices and quotas', () => {
+    assert.deepEqual(VERIFIED_MODELS_CATALOG, []);
   });
 
   it('testApprovedToolExecution successfully executes a safe read-only tool in isolated sandbox', async () => {
@@ -55,11 +38,11 @@ describe('AI Diagnostic Engine & Model Catalog (Milestone 3.3)', () => {
     const report = await runAiFullDiagnostics({
       provider: 'gemini',
       apiKey: '',
-      model: 'gemini-4-hydrogen',
+      model: 'gemini-3.5-flash-lite',
     });
 
     assert.equal(report.provider, 'gemini');
-    assert.equal(report.model, 'gemini-4-hydrogen');
+    assert.equal(report.model, 'gemini-3.5-flash-lite');
     assert.equal(report.allPassed, false, 'Diagnostics must not claim allPassed when key is empty');
     assert.equal(report.results.length, 7, 'Must execute all 7 diagnostic steps');
 

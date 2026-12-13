@@ -608,21 +608,25 @@ export async function pushSettingsToCloud(
   const userId = await getAuthUserId();
   const { pairCode, myEmail } = getCoupleSettings();
 
+  // A queued offline row is still sync staging data; keep the same secret
+  // boundary as the immediate cloud payload so API keys never enter the outbox.
+  const sanitizedSettings: AppSettings = {
+    ...settings,
+    ai: {
+      ...settings.ai,
+      geminiKey: '',
+      openrouterKey: '',
+      groqKey: '',
+      customKey: '',
+    },
+  };
+
   if (!supabase || !userId) {
-    if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...settings });
+    if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings });
     return false;
   }
 
   try {
-    const sanitizedSettings: AppSettings = {
-      ...settings,
-      ai: {
-        ...settings.ai,
-        geminiKey: '',
-        openrouterKey: '',
-      },
-    };
-
     const { error } = await supabase.from('user_settings').upsert(sanitizePayload('user_settings', {
       user_id: userId,
       device_id: settings.deviceId || 'client',
@@ -634,12 +638,12 @@ export async function pushSettingsToCloud(
 
     if (error) {
       console.warn('Error pushing settings:', error.message);
-      if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...settings });
+      if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings });
       return false;
     }
     return true;
   } catch (err) {
-    if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...settings });
+    if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings });
     return false;
   }
 }

@@ -94,6 +94,7 @@ import { HomeView } from './components/views/HomeView';
 import { TimerView } from './components/views/TimerView';
 import { CompanionsView } from './components/views/CompanionsView';
 import { companionAchievement } from './lib/studyCompanions';
+import { sessionProgress, sessionReview } from './lib/studyWorkflow';
 import { ExamsView } from './components/views/ExamsView';
 import { MistakesView } from './components/views/MistakesView';
 import { SimulatorView } from './components/views/SimulatorView';
@@ -768,6 +769,7 @@ export default function App() {
     setSessions(updated);
     saveSessions(updated);
     pushSessionToCloud(newSession);
+    recordStudyFollowUp(newSession);
 
     setActiveChapter('');
     setActiveGoftar('');
@@ -807,6 +809,7 @@ export default function App() {
     setSessions(updated);
     saveSessions(updated);
     pushSessionToCloud(session);
+    recordStudyFollowUp(session);
 
     // Manual sessions also refresh the partner's "today" view
     const todayKey = studyDayKey();
@@ -959,6 +962,13 @@ export default function App() {
     setProgressList(updated);
     saveProgress(updated);
     pushProgressToCloud(entry);
+  };
+
+  const recordStudyFollowUp = (session: Session) => {
+    const entry = sessionProgress(session);
+    if (entry && !progressList.some(p => p.id === entry.id)) handleAddProgress(entry);
+    const review = sessionReview(session, plans);
+    if (review) handleSavePlan(review);
   };
 
   const handleDeleteProgress = (id: string) => {
@@ -1125,6 +1135,8 @@ export default function App() {
                 ...cloudSettings.ai,
                 geminiKey: cur.ai.geminiKey,
                 openrouterKey: cur.ai.openrouterKey,
+                groqKey: cur.ai.groqKey,
+                customKey: cur.ai.customKey,
               },
             };
             saveSettings(merged, email);

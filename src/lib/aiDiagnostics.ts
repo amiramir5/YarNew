@@ -46,63 +46,8 @@ export interface ModelInfo {
   notes: string;
 }
 
-export const VERIFIED_MODELS_CATALOG: ModelInfo[] = [
-  {
-    id: 'gemini-4-hydrogen',
-    displayName: 'Gemini 4 Hydrogen',
-    provider: 'gemini',
-    tier: 'free_and_paid',
-    freeTierLimits: '۱۵ درخواست/دقیقه (RPM) - ۱ میلیون توکن/دقیقه (TPM) - ۱۵۰۰ درخواست/روز (RPD)',
-    paidPricing: 'ورودی: ۱.۵۰ دلار / خروجی: ۷.۵۰ دلار به ازای هر ۱ میلیون توکن',
-    thinkingSupport: 'پشتیبانی از ۴ سطح تفکر: low, medium, high, xhigh',
-    recommended: true,
-    notes: 'مدل نسل ۴ بهینه‌شده گوگل برای تحلیل عمیق، حل تست و دستیار هوشمند مطالعه کنکور',
-  },
-  {
-    id: 'gemini-2.5-flash',
-    displayName: 'Gemini 2.5 Flash',
-    provider: 'gemini',
-    tier: 'free_and_paid',
-    freeTierLimits: '۱۵ RPM / ۱M TPM / ۱۵۰۰ RPD',
-    paidPricing: 'ورودی: ۰.۰۷۵ دلار / خروجی: ۰.۳۰ دلار به ازای ۱M توکن',
-    thinkingSupport: 'پشتیبانی از غیرفعال‌سازی تفکر با thinkingBudget: 0',
-    recommended: false,
-    notes: 'پاسخ‌دهی سریع با حداقل تأخیر',
-  },
-  {
-    id: 'gemini-2.0-flash',
-    displayName: 'Gemini 2.0 Flash',
-    provider: 'gemini',
-    tier: 'free_and_paid',
-    freeTierLimits: '۱۵ RPM / ۱M TPM',
-    paidPricing: 'ورودی: ۰.۱۰ دلار / خروجی: ۰.۴۰ دلار به ازای ۱M توکن',
-    thinkingSupport: 'پشتیبانی عمومی',
-    recommended: false,
-    notes: 'پایدار و سازگار با سیستم‌های چندرسانه‌ای',
-  },
-  {
-    id: 'minimax/minimax-m3.1-flash:free',
-    displayName: 'MiniMax M3.1 Flash (OpenRouter Free)',
-    provider: 'openrouter',
-    tier: 'free_only',
-    freeTierLimits: 'کاملاً رایگان با محدودیت مصرف اشتراکی OpenRouter',
-    paidPricing: 'رایگان ($0.00)',
-    thinkingSupport: 'ندارد',
-    recommended: false,
-    notes: 'ارائه‌دهنده پشتیبان اضطراری بدون نیاز به پرداخت',
-  },
-  {
-    id: 'deepseek/deepseek-chat',
-    displayName: 'DeepSeek Chat (V3)',
-    provider: 'openrouter',
-    tier: 'paid_only',
-    freeTierLimits: 'نیازمند اعتبار حساب OpenRouter',
-    paidPricing: 'ورودی: ۰.۱۴ دلار / خروجی: ۰.۲۸ دلار به ازای ۱M توکن',
-    thinkingSupport: 'استدلال استاندارد',
-    recommended: false,
-    notes: 'قدرت بالا در تحلیل‌های ریاضی و فیزیک کنکور',
-  },
-];
+/** No static price/quota table is presented as verified; these vary by account. */
+export const VERIFIED_MODELS_CATALOG: ModelInfo[] = [];
 
 /**
  * Test A: Provider Connectivity

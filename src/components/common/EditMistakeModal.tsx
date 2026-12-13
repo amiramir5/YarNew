@@ -4,12 +4,15 @@ import { MistakeCard } from '../../types';
 import { MISTAKE_CAUSES, getSubject } from '../../lib/constants';
 import { Subject3DIcon } from './Subject3DIcon';
 import { faNum } from '../../lib/jalali';
+import {NoteEditor} from './NoteEditor';
+import { similarNotes } from '../../lib/noteFormatting';
 
 interface EditMistakeModalProps {
   card: MistakeCard | null;
   isOpen: boolean;
   onClose: () => void;
   onSave: (updated: MistakeCard) => void;
+  cards?: MistakeCard[];
 }
 
 export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
@@ -17,6 +20,7 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
   isOpen,
   onClose,
   onSave,
+  cards = [],
 }) => {
   const [question, setQuestion] = useState('');
   const [cause, setCause] = useState(MISTAKE_CAUSES[0]);
@@ -24,6 +28,8 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
   const [importance, setImportance] = useState(3);
   const [chapter, setChapter] = useState('');
   const [error, setError] = useState('');
+  const [warnings, setWarnings] = useState<ReturnType<typeof similarNotes>>([]);
+  const [approvedSignature, setApprovedSignature] = useState('');
 
   useEffect(() => {
     if (card) {
@@ -33,6 +39,8 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
       setImportance(card.importance || 3);
       setChapter(card.chapter || '');
       setError('');
+      setWarnings([]);
+      setApprovedSignature('');
     }
   }, [card]);
 
@@ -44,6 +52,12 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
     e.preventDefault();
     if (!question.trim()) {
       setError('متن تست یا نکته نمی‌تواند خالی باشد.');
+      return;
+    }
+    const signature = `${card.subject}:${question.trim()}`;
+    const possibleMatches = similarNotes(question, card.subject, cards, card.id);
+    if (possibleMatches.length && approvedSignature !== signature) {
+      setWarnings(possibleMatches);
       return;
     }
 
@@ -127,16 +141,12 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
             <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               صورت تست یا نکته اشتباه <span className="text-rose-500">*</span>
             </label>
-            <textarea
-              rows={4}
-              value={question}
-              onChange={(e) => {
-                setQuestion(e.target.value);
-                if (error) setError('');
-              }}
-              placeholder="صورت سؤال یا نکته دام‌دار تستی را اینجا بنویسید..."
-              className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-slate-800 text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:ring-2 focus:ring-blue-500/30 text-xs leading-relaxed"
-            />
+            <NoteEditor value={question} onChange={value => {setQuestion(value);setError('');setWarnings([]);setApprovedSignature('');}} />
+            {warnings.length > 0 && <div role="alert" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-3 text-amber-950 dark:text-amber-100">
+              <p className="text-xs font-bold">نکته‌ای با عبارت مشابه پیدا شد؛ ممکن است تکراری یا متناقض باشد. این بررسی فقط متنی و تقریبی است.</p>
+              {warnings.map(({card:match,score,possibleConflict}) => <p key={match.id} className="mt-1 text-xs">{Math.round(score*100)}٪ شباهت{possibleConflict?' · احتمال تفاوت در عبارت نفی':''}: {match.question}</p>)}
+              <button type="button" onClick={() => {setApprovedSignature(`${card.subject}:${question.trim()}`);setWarnings([]);}} className="mt-2 min-h-10 rounded-lg px-3 border border-amber-400 text-xs font-bold">ویرایش همین مورد را نگه دار</button>
+            </div>}
           </div>
 
           {/* Mistake Cause */}

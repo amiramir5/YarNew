@@ -45,6 +45,8 @@ import {
   BackupMetadata,
 } from '../../lib/autoBackup';
 import { testAiConnection } from '../../lib/ai';
+import { callCompatibleAi } from '../../lib/compatibleAi';
+import { CompatibleAiFields } from '../common/CompatibleAiFields';
 import {
   getSupabaseConfig,
   saveSupabaseConfig,
@@ -56,7 +58,6 @@ import { ConfirmModal } from '../common/ConfirmModal';
 import {
   runAiFullDiagnostics,
   FullDiagnosticReport,
-  VERIFIED_MODELS_CATALOG,
 } from '../../lib/aiDiagnostics';
 
 interface SettingsViewProps {
@@ -85,7 +86,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [goalTests, setGoalTests] = useState(settings.dailyGoalTests);
 
   // AI settings
-  const [aiProvider, setAiProvider] = useState<'gemini' | 'openrouter'>(settings.ai.provider || 'gemini');
+  const [aiProvider, setAiProvider] = useState<NonNullable<AppSettings['ai']['provider']>>(settings.ai.provider || 'gemini');
+  const [groqKey, setGroqKey] = useState(settings.ai.groqKey || '');
+  const [groqModel, setGroqModel] = useState(settings.ai.groqModel || '');
+  const [customKey, setCustomKey] = useState(settings.ai.customKey || '');
+  const [customBaseUrl, setCustomBaseUrl] = useState(settings.ai.customBaseUrl || '');
+  const [customModel, setCustomModel] = useState(settings.ai.customModel || '');
   const [geminiKey, setGeminiKey] = useState(settings.ai.geminiKey);
   const [geminiModel, setGeminiModel] = useState(settings.ai.geminiModel);
   const [openrouterKey, setOpenrouterKey] = useState(settings.ai.openrouterKey || '');
@@ -289,6 +295,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       ai: {
         ...settings.ai,
         provider: aiProvider,
+        groqKey: groqKey.trim(), groqModel: groqModel.trim(),
+        customKey: customKey.trim(), customBaseUrl: customBaseUrl.trim(), customModel: customModel.trim(),
         geminiKey: geminiKey.trim(),
         geminiModel,
         openrouterKey: openrouterKey.trim(),
@@ -313,6 +321,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleTestAi = async () => {
     setIsTesting(true);
     setTestResult(null);
+    if (aiProvider === 'groq' || aiProvider === 'custom') {
+      try {
+        await callCompatibleAi({base: aiProvider === 'groq' ? 'https://api.groq.com/openai/v1' : customBaseUrl, key: aiProvider === 'groq' ? groqKey : customKey, model: aiProvider === 'groq' ? groqModel : customModel, prompt:'فقط بنویس: سلام', maxTokens:32});
+        setTestResult({ok:true,message:'اتصال به مدل انتخاب‌شده تأیید شد.'});
+      } catch {setTestResult({ok:false,message:'اتصال برقرار نشد؛ آدرس، کلید، مدل و دسترسی مرورگر را بررسی کن.'});}
+      finally {setIsTesting(false);}
+      return;
+    }
     const res =
       aiProvider === 'openrouter'
         ? await testAiConnection('openrouter', openrouterKey, openrouterModel)
@@ -322,6 +338,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleRunFullDiagnostics = async () => {
+    if (aiProvider === 'groq' || aiProvider === 'custom') { await handleTestAi(); return; }
     setIsRunningDiag(true);
     setDiagnosticReport(null);
     const activeKey = aiProvider === 'openrouter' ? openrouterKey : geminiKey;
@@ -644,8 +661,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 >
                   سرویس پشتیبان
                 </button>
+                {(['groq', 'custom'] as const).map(provider => <button key={provider} type="button" onClick={() => setAiProvider(provider)} className={`py-3 rounded-xl border font-bold cursor-pointer ${aiProvider === provider ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'border-[var(--border-hairline)]'}`}>{provider === 'groq' ? 'Groq' : 'سرویس دلخواه'}</button>)}
               </div>
             </div>
+            {aiProvider === 'groq' && <CompatibleAiFields key="groq" base="https://api.groq.com/openai/v1" apiKey={groqKey} model={groqModel} onKey={setGroqKey} onModel={setGroqModel} />}
+            {aiProvider === 'custom' && <CompatibleAiFields key="custom" base={customBaseUrl} apiKey={customKey} model={customModel} onBase={setCustomBaseUrl} onKey={setCustomKey} onModel={setCustomModel} />}
 
             {/* Provider 1: Gemini */}
             {aiProvider === 'gemini' && (
@@ -654,30 +674,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1 text-xs">
                     نسخه مدل
                   </label>
-                  <select
+                  <input
                     value={geminiModel}
                     onChange={(e) => setGeminiModel(e.target.value)}
+                    placeholder="gemini-3.5-flash-lite"
                     className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-medium text-xs font-mono"
-                  >
-                    <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (مدل نسل ۴ هوشمند — پیشنهادی)</option>
-                    <option value="gemini-3.8-flash">gemini-3.8-flash (جدیدترین و باهوش‌ترین)</option>
-                    <option value="gemini-3.5-flash">gemini-3.5-flash (پرسرعت و متعادل)</option>
-                    <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (فوق‌العاده سریع و سبک)</option>
-                    <option value="gemini-2.5-flash">gemini-2.5-flash (استاندارد پایدار)</option>
-                  </select>
+                    dir="ltr"
+                    aria-label="شناسهٔ مدل Gemini"
+                  />
 
                   {/* Model Transparent Tier & Pricing Card */}
                   <div className="p-3 mt-2 rounded-xl bg-[var(--accent-soft)]/70 border border-[var(--border-strong)] text-[11px] space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="font-extrabold text-[var(--accent-ink)]">
-                        {geminiModel === 'gemini-4-hydrogen' ? 'مدل پیشنهادی: Gemini 4 Hydrogen' : `مدل انتخابی: ${geminiModel}`}
+                        مدل انتخابی: {geminiModel || 'شناسهٔ مدل را وارد کن'}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--accent-ink)] border border-[var(--border-hairline)] font-bold text-[10px]">
-                        طرح ارزیابی رایگان (Free Tier)
+                        نیازمند کلید و دسترسی مدل
                       </span>
                     </div>
                     <p className="text-[var(--ink-secondary)] leading-relaxed">
-                      سهمیه رایگان Google AI Studio: تا ۱۵ درخواست در دقیقه (RPM) و ۱۵۰۰ درخواست در روز. سامانه هرگز پرداخت خودکار انجام نمی‌دهد.
+                      شناسهٔ مدل را مطابق مدلی که کلید و حساب تو پشتیبانی می‌کند وارد کن؛ پیش‌فرض روی مدلی است که برای این برنامه گزارش شده. دسترسی، سهمیه و هزینه را از پنل ارائه‌دهنده بررسی کن.
                     </p>
                   </div>
                 </div>
@@ -918,13 +935,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 disabled={isTesting || isRunningDiag}
                 className="px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft-hover)] text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
               >
-                {isTesting ? 'در حال تست پینگ…' : `تست پینگ ${aiProvider === 'openrouter' ? 'OpenRouter' : 'Gemini'}`}
+                {isTesting ? 'در حال تست اتصال…' : `تست اتصال ${aiProvider}`}
               </button>
 
               <button
                 type="button"
                 onClick={handleRunFullDiagnostics}
-                disabled={isRunningDiag || isTesting}
+                disabled={isRunningDiag || isTesting || aiProvider === 'groq' || aiProvider === 'custom'}
                 className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
               >
                 <Activity className={`w-3.5 h-3.5 ${isRunningDiag ? 'animate-spin' : ''}`} />

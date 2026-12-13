@@ -29,6 +29,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
   onApply,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const requestVersion = useRef(0);
   const [imageData, setImageData] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
@@ -36,13 +37,15 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
   const [parsedDays, setParsedDays] = useState<ImportedPlanDay[]>([]);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [title, setTitle] = useState('');
+  const [targetWeek, setTargetWeek] = useState(() => getWeekDays(studyDayKey())[0].iso);
 
   if (!isOpen) return null;
 
-  const weekStart = getWeekDays(studyDayKey())[0].iso;
-  const weekEnd = getWeekDays(studyDayKey())[6].iso;
+  const weekStart = getWeekDays(targetWeek)[0].iso;
+  const weekEnd = getWeekDays(targetWeek)[6].iso;
 
   const reset = () => {
+    requestVersion.current++;
     setImageData('');
     setError('');
     setParsedDays([]);
@@ -69,6 +72,8 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
       setError('حجم عکس باید کمتر از ۲۰ مگابایت باشد.');
       return;
     }
+    const version = ++requestVersion.current;
+    setIsParsing(false);
     setIsProcessing(true);
     setError('');
     setParsedDays([]);
@@ -77,11 +82,12 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
       // Text in a planner needs to stay legible for the vision model. This
       // larger cap is only for the AI request, not for localStorage.
       const optimized = await shrinkImageDataUrl(compressed, 900_000);
+      if (version !== requestVersion.current) return;
       setImageData(optimized);
     } catch {
-      setError('خواندن عکس ممکن نشد. یک عکس واضح‌تر انتخاب کن.');
+      if (version === requestVersion.current) setError('خواندن عکس ممکن نشد. یک عکس واضح‌تر انتخاب کن.');
     } finally {
-      setIsProcessing(false);
+      if (version === requestVersion.current) setIsProcessing(false);
     }
   };
 
@@ -92,9 +98,11 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
       return;
     }
     setIsParsing(true);
+    const version = ++requestVersion.current;
     setError('');
     try {
       const result = await parsePlanFromImage(imageData, { weekStart });
+      if (version !== requestVersion.current) return;
       if (!result.days.length) {
         setError('هیچ برنامه‌ای در عکس پیدا نشد. یک عکس واضح‌تر یا نزدیک‌تر بگیر.');
         return;
@@ -107,9 +115,9 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
       });
       setSelected(sel);
     } catch (err: any) {
-      setError(err?.message || 'خواندن برنامه از عکس ناموفق بود.');
+      if (version === requestVersion.current) setError(err?.message || 'خواندن برنامه از عکس ناموفق بود.');
     } finally {
-      setIsParsing(false);
+      if (version === requestVersion.current) setIsParsing(false);
     }
   };
 
@@ -127,9 +135,9 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
 
   const handleApply = () => {
     const chosen = parsedDays
-      .filter((d) => selected[d.day] && d.items.length > 0)
-      .map((d) => ({ ...d, day: normalizeStudyDay(d.day) }))
-      .filter((d) => d.day);
+      .filter((d) => selected[d.day])
+      .map((d) => ({ ...d, day: normalizeStudyDay(d.day), items: d.items.map(item => item.trim()).filter(Boolean) }))
+      .filter((d) => d.day >= weekStart && d.day <= weekEnd && d.items.length);
     if (!chosen.length) {
       setError('حداقل یک روز با برنامه انتخاب کن.');
       return;
@@ -174,10 +182,12 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
             ref={fileInputRef}
             type="file"
             accept="image/*"
-            capture="environment"
             onChange={handlePick}
             className="hidden"
           />
+          <label className="block text-xs font-bold">تاریخ هفتهٔ برنامه
+            <input type="date" value={targetWeek} onChange={e => { if(e.target.value) { requestVersion.current++; setIsParsing(false); setIsProcessing(false); setTargetWeek(e.target.value); setParsedDays([]); } }} className="block mt-2 w-full p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)]" />
+          </label>
 
           {!imageData ? (
             <button
@@ -192,7 +202,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
                 <ImagePlus className="w-8 h-8 text-[var(--accent-ink)]" />
               )}
               <span className="text-xs font-bold text-[var(--ink-primary)]">
-                {isProcessing ? 'در حال آماده‌سازی عکس…' : 'انتخاب عکس برنامه'}
+                 {isProcessing ? 'در حال آماده‌سازی عکس…' : 'انتخاب عکس برنامه از گالری یا فایل‌ها'}
               </span>
               <span className="text-[10px] text-[var(--ink-muted)]">
                 {formatPersianDate(weekStart, 'short')} تا {formatPersianDate(weekEnd, 'short')}
@@ -205,6 +215,8 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    requestVersion.current++;
+                    setIsParsing(false);
                     setImageData('');
                     setParsedDays([]);
                     setError('');
@@ -250,6 +262,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
 
         {parsedDays.length > 0 && (
           <div className="mt-4 space-y-3">
+            <p className="rounded-xl bg-[var(--accent-soft)] p-3 text-xs leading-6">پیش‌نویس قابل ویرایش است. نوشتهٔ نامطمئن را با عکس مقایسه کن؛ خواندن عکس و تطبیق با فهرست دروس تضمین بی‌خطا بودن نیست. فقط پس از تأیید تو ذخیره می‌شود.</p>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <CalendarDays className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -307,9 +320,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
                           key={`${day.day}-${idx}`}
                           className="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-surface)] px-2 py-1"
                         >
-                          <span className="text-[10.5px] text-[var(--ink-primary)] leading-relaxed">
-                            {item}
-                          </span>
+                           <textarea aria-label={`ویرایش هدف ${idx + 1}`} value={item} onChange={e => setParsedDays(prev => prev.map(d => d.day === day.day ? {...d, items:d.items.map((text,i) => i === idx ? e.target.value : text)} : d))} rows={2} className="w-full min-w-0 bg-transparent text-xs text-[var(--ink-primary)] leading-6 resize-y p-2 rounded-lg border border-[var(--border-hairline)]" />
                           <button
                             type="button"
                             onClick={() => removeItem(day.day, idx)}
@@ -340,7 +351,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
                 className="flex-1 h-9 rounded-xl neu-btn-primary text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                افزودن به برنامه من
+                 تأیید و ذخیرهٔ برنامهٔ هفتگی
               </button>
             </div>
           </div>

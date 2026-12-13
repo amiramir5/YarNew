@@ -22,6 +22,8 @@ import {
   loadProgress,
 } from './storage';
 import { getSupabaseClient } from './supabase';
+import { SUBJECT_CHAPTERS } from './constants';
+import { callCompatibleAi } from './compatibleAi';
 import {
   executeAiToolCall,
   ToolCallResult,
@@ -98,20 +100,12 @@ function cleanAndParseJson<T = any>(text: string): T {
 }
 
 /**
- * Builds model-aware thinking config for Gemini models.
- * - gemini-4-hydrogen: low thinking depth
- * - gemini-2.5 family: thinking can be fully disabled via thinkingBudget: 0
- * - gemini-3.x family: thinking only supports "low"/"high"/"dynamic" levels
+ * Only send thinking options for the Gemini 2.5 API family. Other model IDs
+ * may be provider-specific aliases and should not receive guessed parameters.
  */
 function buildGeminiThinkingConfig(model: string): Record<string, unknown> | undefined {
-  if (model === 'gemini-4-hydrogen' || model.includes('hydrogen')) {
-    return { thinkingLevel: 'low' };
-  }
   if (model.includes('gemini-2.5')) {
     return { thinkingBudget: 0 };
-  }
-  if (/^gemini-3/.test(model)) {
-    return { thinkingLevel: 'low' };
   }
   return undefined;
 }
@@ -142,7 +136,7 @@ async function callGeminiDirect(params: {
   maxOutputTokens?: number;
   onChunk?: (partialText: string) => void;
 }): Promise<string> {
-  const model = params.model || 'gemini-3.5-flash';
+  const model = params.model || 'gemini-3.5-flash-lite';
 
   const parts: any[] = [];
   if (params.inlineData) {
@@ -360,15 +354,19 @@ async function callOpenRouterDirect(params: {
   temperature?: number;
   responseMimeType?: string;
   maxOutputTokens?: number;
+  inlineData?: { mimeType: string; data: string };
 }): Promise<string> {
   const model = params.model || 'deepseek/deepseek-chat';
   const url = 'https://openrouter.ai/api/v1/chat/completions';
 
-  const messages: Array<{ role: string; content: string }> = [];
+  const messages: Array<{ role: string; content: unknown }> = [];
   if (params.systemInstruction) {
     messages.push({ role: 'system', content: params.systemInstruction });
   }
-  messages.push({ role: 'user', content: params.prompt });
+  messages.push({ role: 'user', content: params.inlineData ? [
+    { type: 'text', text: params.prompt },
+    { type: 'image_url', image_url: { url: `data:${params.inlineData.mimeType};base64,${params.inlineData.data}` } },
+  ] : params.prompt });
 
   const body: any = {
     model,
@@ -436,6 +434,8 @@ async function callOpenRouterDirect(params: {
 export function isAiKeyConfigured(): boolean {
   const settings = loadSettings();
   const provider = settings.ai.provider || 'gemini';
+  if (provider === 'groq') return !!settings.ai.groqKey?.trim();
+  if (provider === 'custom') return !!(settings.ai.customKey?.trim() && settings.ai.customBaseUrl?.trim() && settings.ai.customModel?.trim());
   if (provider === 'openrouter') {
     return !!settings.ai.openrouterKey?.trim();
   }
@@ -463,9 +463,18 @@ async function executeAiTask(params: {
   const provider = settings.ai.provider || 'gemini';
   const geminiKey = params.customKey || settings.ai.geminiKey?.trim() || '';
   const openrouterKey = settings.ai.openrouterKey?.trim() || '';
-  const geminiModel = params.preferredModel || settings.ai.geminiModel || 'gemini-3.5-flash';
+  const geminiModel = params.preferredModel || settings.ai.geminiModel || 'gemini-3.5-flash-lite';
   const openrouterModel = settings.ai.openrouterModel || 'minimax/minimax-m3.1-flash:free';
   const baseUrl = getApiBaseUrl();
+  if (provider === 'groq' || provider === 'custom') {
+    return callCompatibleAi({
+      base: provider === 'groq' ? 'https://api.groq.com/openai/v1' : settings.ai.customBaseUrl || '',
+      key: (provider === 'groq' ? settings.ai.groqKey : settings.ai.customKey) || '',
+      model: (provider === 'groq' ? settings.ai.groqModel : settings.ai.customModel) || '',
+      prompt: params.userPrompt, system: params.systemInstruction, image: params.inlineData,
+      temperature: params.temperature, maxTokens: params.maxOutputTokens, json: params.responseMimeType === 'application/json',
+    });
+  }
 
   // Track whether streaming already produced visible output — a failed
   // mid-stream attempt must not be silently re-run on the other provider.
@@ -497,6 +506,7 @@ async function executeAiTask(params: {
         callOpenRouterDirect({
           apiKey: openrouterKey,
           model: openrouterModel,
+          inlineData: params.inlineData,
           systemInstruction: params.systemInstruction,
           prompt: params.userPrompt,
           temperature: params.temperature,
@@ -1130,10 +1140,8 @@ export async function parsePlanFromImage(
     if (idx < 0) return '';
     const current = weekDays[idx]?.iso || '';
     const next = nextWeekDays[idx]?.iso || '';
-    // Prefer this week, but a day that already passed is more likely meant
-    // for the coming week.
-    if (current && current >= todayIso) return current;
-    return next || current;
+    // The user explicitly chose a week; never scatter its days across two weeks.
+    return current || next;
   };
 
   const dayMap = weekDays
@@ -1174,6 +1182,12 @@ export async function parsePlanFromImage(
 - هر خط برنامه را به یک آیتم جداگانه و کوتاه تبدیل کن؛ ساعت‌ها و نام درس را حفظ کن.
 - اگر ساعت بیدارباش نوشته شده در wake_time بگذار، وگرنه "06:00".
 - آیتم‌های تکراری یا نامفهوم را حذف نکن مگر کاملاً ناخوانا باشند.
+- تصویر را یک بار کامل رونویسی و سپس ترتیب روزها، ساعت‌ها، فصل و گفتار را دوباره با خود تصویر بررسی کن.
+- نام درس و مبحث را با فهرست زیر تطبیق بده. این فهرست راهنمای محلی است و ممکن است کامل نباشد؛ متن واضح تصویر را صرفاً به خاطر نبودن در فهرست تغییر نده.
+- غلط احتمالی را تنها با قرینهٔ روشن اصلاح کن و صورت اولیه را در پرانتز نگه دار. کنار متن ناخوانا یا استنباطی بنویس «نیاز به بررسی»؛ چیزی را از خودت نساز.
+- گفتار، صفحه، تعداد تست، ساعت شروع و پایان و توضیحات را در متن هر هدف حفظ کن.
+- برنامه را فقط برای همان هفتهٔ انتخاب‌شده نگه دار؛ روزهای گذشته را خودسرانه به هفتهٔ بعد نبر.
+- راهنمای مبحث‌ها: ${JSON.stringify(SUBJECT_CHAPTERS)}
 - حداکثر ۷ روز و برای هر روز حداکثر ۳۰ آیتم برگردان.
 - اگر هیچ برنامه‌ای قابل خواندن نبود، خروجی {"title":"","days":[]} بده.`;
 
@@ -1204,12 +1218,12 @@ export async function parsePlanFromImage(
     let iso = normalizeStudyDay(row?.day);
     if (!iso && row?.weekday) iso = resolveWeekday(String(row.weekday));
     if (!iso && row?.day) iso = resolveWeekday(String(row.day));
-    if (!iso) continue;
+    if (!iso || iso < weekStart || iso > weekDays[6].iso) continue;
 
     const wakeRaw =
       typeof row?.wake_time === 'string' ? toEnNum(row.wake_time).trim() : '';
     const wake =
-      /^\d{1,2}:\d{2}$/.test(wakeRaw) ? wakeRaw.padStart(5, '0') : '06:00';
+      /^([01]?\d|2[0-3]):[0-5]\d$/.test(wakeRaw) ? wakeRaw.padStart(5, '0') : '06:00';
 
     const items = Array.from(
       new Set(
@@ -1226,7 +1240,9 @@ export async function parsePlanFromImage(
     ).slice(0, 30);
 
     if (!items.length) continue;
-    days.push({ day: iso, wake_time: wake, items });
+    const existing = days.find(day => day.day === iso);
+    if (existing) existing.items = [...new Set([...existing.items, ...items])].slice(0, 30);
+    else days.push({ day: iso, wake_time: wake, items });
   }
 
   days.sort((a, b) => a.day.localeCompare(b.day));
@@ -1630,7 +1646,7 @@ export async function testAiConnection(
   } else if (customKeyOrProvider === 'gemini') {
     provider = 'gemini';
     key = modelOrKey;
-    targetModel = extraModel || 'gemini-3.5-flash';
+      targetModel = extraModel || 'gemini-3.5-flash-lite';
   } else {
     key = customKeyOrProvider;
     targetModel = modelOrKey;
@@ -1666,7 +1682,7 @@ export async function testAiConnection(
       // Cheap connectivity ping instead of a full topic-generation task
       const res = await callGeminiDirect({
         apiKey: key || '',
-        model: targetModel || 'gemini-3.5-flash',
+        model: targetModel || 'gemini-3.5-flash-lite',
         prompt: 'فقط یک کلمه بنویس: سلام',
         temperature: 0.1,
         maxOutputTokens: 16,

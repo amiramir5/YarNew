@@ -11,10 +11,9 @@ describe('Web integration contracts', () => {
     assert.ok(view.includes('پارتنر درسی'));
     assert.ok(!view.includes('همسر'));
   });
-  it('keeps the configured Gemini model available in settings and AI', () => {
-    for (const path of ['src/lib/storage.ts', 'src/lib/ai.ts']) {
-      assert.ok(readFileSync(path, 'utf8').includes('gemini-4-hydrogen'));
-    }
+  it('keeps the user-reported Gemini model as a fallback in settings and AI', () => {
+    assert.ok(readFileSync('src/lib/storage.ts', 'utf8').includes('gemini-3.5-flash-lite'));
+    assert.ok(readFileSync('src/lib/ai.ts', 'utf8').includes('gemini-3.5-flash-lite'));
   });
   it('supports light, dark and system themes', () => {
     assert.match(readFileSync('src/types/index.ts', 'utf8'), /theme:\s*'light'\s*\|\s*'dark'\s*\|\s*'system'/);

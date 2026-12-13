@@ -43,28 +43,11 @@ export function uid(): string {
   return 'ky-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
 }
 
-export const OFFICIAL_GEMINI_MODELS = [
-  'gemini-4-hydrogen',
-  'gemini-2.5-flash',
-  'gemini-2.5-pro',
-  'gemini-2.0-flash',
-  'gemini-1.5-flash',
-  'gemini-1.5-pro',
-] as const;
-
 export const ALLOWED_GEMINI_MODELS = [
-  'gemini-4-hydrogen',
-  'gemini-3.8-flash',
-  'gemini-3.7-flash',
-  'gemini-3.6-flash',
-  'gemini-3.5-flash',
   'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
   'gemini-2.5-flash',
   'gemini-2.5-pro',
   'gemini-2.0-flash',
-  'gemini-1.5-flash',
-  'gemini-1.5-pro',
 ] as const;
 
 export const ALLOWED_OPENROUTER_MODELS = [
@@ -93,7 +76,8 @@ export function getDefaultSettings(): AppSettings {
     ai: {
       provider: 'gemini',
       geminiKey: '',
-      geminiModel: 'gemini-4-hydrogen',
+      // The user reported this as the Gemini model that works with their key.
+      geminiModel: 'gemini-3.5-flash-lite',
       autoRotation: true,
       proactiveEnabled: true,
       poofyMode: 'dynamic',
@@ -425,10 +409,11 @@ export function loadSettings(customEmail?: string): AppSettings {
   }
 
   const savedModel = current?.ai?.geminiModel;
-  const validModel =
-    typeof savedModel === 'string' && (ALLOWED_GEMINI_MODELS as readonly string[]).includes(savedModel)
-      ? savedModel
-      : defaults.ai.geminiModel;
+  // Keep custom/new model IDs entered by the user instead of silently replacing
+  // them with a possibly unsupported hard-coded model.
+  const validModel = typeof savedModel === 'string' && savedModel.trim()
+    ? (savedModel === 'gemini-4-hydrogen' ? defaults.ai.geminiModel : savedModel.trim())
+    : defaults.ai.geminiModel;
 
   const savedOpenrouterModel = current?.ai?.openrouterModel;
   const validOpenrouterModel =
@@ -440,7 +425,12 @@ export function loadSettings(customEmail?: string): AppSettings {
     ...defaults,
     ...current,
     ai: {
-      provider: current?.ai?.provider === 'openrouter' ? 'openrouter' : 'gemini',
+      provider: ['openrouter', 'groq', 'custom'].includes(current?.ai?.provider) ? current.ai.provider : 'gemini',
+      groqKey: typeof current?.ai?.groqKey === 'string' ? current.ai.groqKey : '',
+      groqModel: typeof current?.ai?.groqModel === 'string' ? current.ai.groqModel : '',
+      customKey: typeof current?.ai?.customKey === 'string' ? current.ai.customKey : '',
+      customBaseUrl: typeof current?.ai?.customBaseUrl === 'string' ? current.ai.customBaseUrl : '',
+      customModel: typeof current?.ai?.customModel === 'string' ? current.ai.customModel : '',
       geminiKey: typeof current?.ai?.geminiKey === 'string' ? current.ai.geminiKey : defaults.ai.geminiKey,
       geminiModel: validModel,
       ...(current?.ai?.openrouterKey ? { openrouterKey: current.ai.openrouterKey } : {}),
@@ -527,6 +517,8 @@ export function buildBackupPayload(stripImages = false, stripHistory = false) {
       ...settings.ai,
       geminiKey: '',
       openrouterKey: '',
+      groqKey: '',
+      customKey: '',
     },
   };
 
@@ -833,6 +825,8 @@ export async function importAllDataJson(jsonText: string): Promise<ImportDataRes
         ...(d.settings.ai || {}),
         geminiKey: cur.ai.geminiKey,
         openrouterKey: cur.ai.openrouterKey,
+        groqKey: cur.ai.groqKey,
+        customKey: cur.ai.customKey,
       },
     };
     writes.push({
