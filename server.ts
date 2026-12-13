@@ -1,4 +1,5 @@
 import express from 'express';
+import { planImagePrompt } from './src/lib/planImagePrompt';
 import type { Request, Response, NextFunction } from 'express';
 import dotenv from 'dotenv';
 import path from 'path';
@@ -797,10 +798,12 @@ app.post('/api/ai/coach', async (req: Request, res: Response) => {
 
     const promptText = `هدف اعلام‌شدهٔ داوطلب:
 ${(context && context.goal) || '—'}
+ترجیحات و محدودیت‌های کاربر؛ پیشنهاد ردشده را بدون درخواست دوباره تکرار نکن:
+${String(context?.coachMemory || '').slice(0, 6000)}
 ${snapshotClause}
 ${sourceClause}
 تاریخچه گفتگوی اخیر:
-${(history || []).slice(-6).map((h: any) => `${h.role === 'user' ? 'داوطلب' : 'مشاور'}: ${h.text}`).join('\n')}
+${(history || []).slice(-24).map((h: any) => `${h.role === 'user' ? 'داوطلب' : 'مشاور'}: ${h.text}`).join('\n')}
 
 حالت پیام: ${mode || 'عمومی'}
 پرسش یا پیام داوطلب: ${message || 'وضعیت من را تحلیل کن و یک برنامه تخصصی و عملیاتی بگو'}
@@ -969,33 +972,10 @@ app.post('/api/ai/plan-image', async (req: Request, res: Response) => {
     }
 
     const ai = getGeminiClient(apiKey);
-    const userPrompt = `این عکس، برنامه مطالعه روزانه یا هفتگی دست‌نویس/چاپی یک دانش‌آموز کنکوری است.
-برنامه را دقیق بخوان و به این ساختار JSON تبدیل کن:
-{
-  "title": "عنوان کوتاه برنامه (اختیاری)",
-  "days": [
-    {
-      "day": "YYYY-MM-DD",
-      "weekday": "نام روز",
-      "wake_time": "HH:mm",
-      "items": ["هدف اول", "هدف دوم"]
-    }
-  ]
-}
-
-قواعد:
-- هفته از شنبه شروع می‌شود و شروع این هفته ${weekStart || 'نامشخص'} است.
-- اگر در عکس نام روز نوشته شده، تاریخ همان روز از همان هفته را به ISO میلادی بده.
-- اگر روز مشخص نیست، برنامه را به شنبه همین هفته نسبت بده.
-- هر خط برنامه را به یک آیتم جداگانه و کوتاه تبدیل کن؛ ساعت‌ها و نام درس را حفظ کن.
-- اگر ساعت بیدارباش نوشته شده در wake_time بگذار، وگرنه "06:00".
-- حداکثر ۷ روز و برای هر روز حداکثر ۳۰ آیتم برگردان.
-- اگر هیچ برنامه‌ای قابل خواندن نبود، خروجی {"title":"","days":[]} بده.`;
-
     const response = await generateWithFallback(ai, {
       contents: [
         { inlineData: { mimeType, data } },
-        { text: userPrompt },
+        { text: planImagePrompt(String(weekStart || ''), 'روزهای شنبه تا جمعه در هفتهٔ انتخاب‌شده؛ weekday را حتماً بنویس') },
       ],
       config: {
         systemInstruction: 'تو یک دستیار دقیق استخراج برنامه مطالعاتی از عکس هستی. فقط JSON معتبر برگردان و هیچ متنی بیرون از JSON ننویس.',

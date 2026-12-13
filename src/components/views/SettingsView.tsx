@@ -47,6 +47,7 @@ import {
 import { testAiConnection } from '../../lib/ai';
 import { callCompatibleAi } from '../../lib/compatibleAi';
 import { CompatibleAiFields } from '../common/CompatibleAiFields';
+import { ModelLab } from '../common/ModelLab';
 import {
   getSupabaseConfig,
   saveSupabaseConfig,
@@ -664,6 +665,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {(['groq', 'custom'] as const).map(provider => <button key={provider} type="button" onClick={() => setAiProvider(provider)} className={`py-3 rounded-xl border font-bold cursor-pointer ${aiProvider === provider ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'border-[var(--border-hairline)]'}`}>{provider === 'groq' ? 'Groq' : 'سرویس دلخواه'}</button>)}
               </div>
             </div>
+            <ModelLab provider={aiProvider} base={aiProvider === 'custom' ? customBaseUrl : ''} apiKey={aiProvider === 'groq' ? groqKey : aiProvider === 'custom' ? customKey : aiProvider === 'openrouter' ? openrouterKey : geminiKey} model={aiProvider === 'groq' ? groqModel : aiProvider === 'custom' ? customModel : aiProvider === 'openrouter' ? openrouterModel : geminiModel} onModel={aiProvider === 'groq' ? setGroqModel : aiProvider === 'custom' ? setCustomModel : aiProvider === 'openrouter' ? setOpenrouterModel : setGeminiModel} />
             {aiProvider === 'groq' && <CompatibleAiFields key="groq" base="https://api.groq.com/openai/v1" apiKey={groqKey} model={groqModel} onKey={setGroqKey} onModel={setGroqModel} />}
             {aiProvider === 'custom' && <CompatibleAiFields key="custom" base={customBaseUrl} apiKey={customKey} model={customModel} onBase={setCustomBaseUrl} onKey={setCustomKey} onModel={setCustomModel} />}
 
@@ -748,6 +750,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-medium text-xs font-mono"
                     dir="ltr"
                   >
+                    <option value="auto">خودکار · مدل‌های تست‌شده</option>
+                    {openrouterModel && !['auto','minimax/minimax-m3.1-flash:free','openrouter/free','google/gemma-4-31b-it:free'].includes(openrouterModel) && <option value={openrouterModel}>{openrouterModel}</option>}
                     <option value="minimax/minimax-m3.1-flash:free">minimax-m3.1-flash (رایگان و پرسرعت — پیشنهادی)</option>
                     <option value="openrouter/free">openrouter/free (انتخاب خودکار بهترین مدل رایگان)</option>
                     <option value="google/gemma-4-31b-it:free">google/gemma-4-31b-it (رایگان و باکیفیت)</option>

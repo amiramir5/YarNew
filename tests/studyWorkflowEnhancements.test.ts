@@ -82,8 +82,8 @@ test('OpenAI-compatible endpoints preserve user model IDs and image plan parsing
       assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer test-secret');
       requestImageFound = request.messages.some((message: any) => Array.isArray(message.content) && message.content.some((part: any) => part.type === 'image_url'));
       return Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'برنامه', days: [
-        { day: start, wake_time: '07:30', items: ['زیست فصل ۳', 'زیست فصل ۳'] },
-        { day: start, items: ['ریاضی'] },
+        { day: start, wake_time: '07:30', items: [{text:'زیست فصل ۳',evidence:'زیست',confidence:'clear'}, {text:'زیست فصل ۳',evidence:'زیست',confidence:'clear'}, 'برنامهٔ ساختگی بدون شاهد'] },
+        { day: start, items: [{text:'ریاضی',evidence:'ریاضی',confidence:'clear'}] },
         { day: outside, items: ['خارج از هفته'] },
       ] }) } }] });
     };

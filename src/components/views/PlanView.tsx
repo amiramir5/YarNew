@@ -589,6 +589,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
         isOpen={importOpen}
         onClose={() => setImportOpen(false)}
         plans={plans}
+        sessions={sessions}
+        progressList={progressList}
         onApply={handleImportPlan}
       />
     </div>

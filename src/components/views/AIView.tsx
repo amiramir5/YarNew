@@ -125,6 +125,7 @@ export const AIView: React.FC<AIViewProps> = ({
   // Coach Chat State — smart first-time onboarding instead of pre-filled dummy data
   const [coachGoal, setCoachGoal] = useState(() => settings?.ai?.coachPlanGoal || '');
   const [chatInput, setChatInput] = useState('');
+  const [coachMemory, setCoachMemory] = useState(() => settings?.coachMemory || '');
   const [chatMessages, setChatMessages] = useState<
     Array<{
       role: 'user' | 'assistant';
@@ -133,7 +134,7 @@ export const AIView: React.FC<AIViewProps> = ({
       actionApplied?: boolean;
       actionRejected?: boolean;
     }>
-  >(() => [
+  >(() => settings?.coachConversation?.length ? settings.coachConversation : [
     {
       role: 'assistant',
       text:
@@ -143,6 +144,13 @@ export const AIView: React.FC<AIViewProps> = ({
     },
   ]);
   const [isCoachLoading, setIsCoachLoading] = useState(false);
+
+  const persistCoach = (messages: Array<{role:'user'|'assistant';text:string}>, memory: string, goal = coachGoal) => {
+    const current = loadSettings();
+    const updated = {...current, coachMemory: memory.slice(-6000), coachConversation: messages.filter(m => m.text.trim()).slice(-80).map(({role,text}) => ({role,text: text.slice(0, 12000)})), ai: {...current.ai, coachPlanGoal:goal}};
+    saveSettings(updated);
+    onUpdateSettings?.(updated);
+  };
 
   // Auto-scroll ref
   const chatBottomRef = useRef<HTMLDivElement>(null);
@@ -198,13 +206,13 @@ export const AIView: React.FC<AIViewProps> = ({
   const [mistakesError, setMistakesError] = useState('');
 
   // Schedule Generator & Diagnostic Assessment State
-  const [scheduleGoalHours, setScheduleGoalHours] = useState<number>(10);
+  const [scheduleGoalHours, setScheduleGoalHours] = useState<number>((settings?.dailyGoalMinutes || 240) / 60);
   const [scheduleGradeFocus, setScheduleGradeFocus] = useState('ترکیب دوازدهم و پایه (پیشنهادی)');
   const [scheduleWakeTime, setScheduleWakeTime] = useState('06:00');
-  const [scheduleWeakSubjects, setScheduleWeakSubjects] = useState<string[]>(['زیست', 'شیمی', 'فیزیک']);
+  const [scheduleWeakSubjects, setScheduleWeakSubjects] = useState<string[]>([]);
   const [scheduleSchoolStatus, setScheduleSchoolStatus] = useState('فارغ‌التحصیل و پشت کنکور (تمام‌وقت در خانه)');
-  const [scheduleTargetExam, setScheduleTargetExam] = useState('کنکور سراسری تجربی - هدف رتبه زیر ۵۰۰ (جهش از رتبه ۲۰ هزار)');
-  const [scheduleCurrentPosition, setScheduleCurrentPosition] = useState('سال سوم کنکور؛ مطالعه از صفر؛ ترکیب دوازدهم و دهم (یازدهم هنوز نه)؛ ۳ ساعت زیست ۱۲ + ۱.۵ ساعت زیست ۱۰، ۲ ساعت شیمی ۱۲ + ۱ ساعت شیمی ۱۰، ۲ ساعت فیزیک ۱۲ + ۱ ساعت فیزیک ۱۰ (فردا ریاضی)');
+  const [scheduleTargetExam, setScheduleTargetExam] = useState(settings?.ai.coachPlanGoal || '');
+  const [scheduleCurrentPosition, setScheduleCurrentPosition] = useState('');
   const [scheduleStudyStyle, setScheduleStudyStyle] = useState('ترکیب تست‌محور سرعتی با مرور خط‌به‌خط قیدهای کتاب درسی');
 
   const [isScheduleLoading, setIsScheduleLoading] = useState(false);
@@ -407,9 +415,14 @@ export const AIView: React.FC<AIViewProps> = ({
   // Coach Send
   const handleSendCoach = async (textToSend?: string, mode?: string) => {
     const text = (textToSend || chatInput).trim();
+    if (isCoachLoading) return;
     if (!text && !mode) return;
 
     const newHistory = [...chatMessages, { role: 'user' as const, text: text || mode || '' }];
+    const memory = /نمی[‌ ]?خوام|نمی[‌ ]?خواهم|پیشنهاد نده|تکرار نکن|دوست ندارم|ترجیح می/i.test(text)
+      ? `${coachMemory}\n${text}`.trim().slice(-6000) : coachMemory;
+    setCoachMemory(memory);
+    persistCoach(newHistory, memory);
     setChatMessages(newHistory);
     setChatInput('');
     setIsCoachLoading(true);
@@ -432,8 +445,7 @@ export const AIView: React.FC<AIViewProps> = ({
 
       const context = {
         goal: coachGoal,
-        userHistory:
-          'داوطلب سال سوم کنکور تجربی با اهداف رتبه برتر و تراز بالای کانون قلم‌چی و دانشگاه‌های علوم پزشکی',
+        coachMemory: memory,
         snapshot,
         snapshotText: formatSnapshotForPrompt(snapshot),
         activeResource: activeResource
@@ -461,6 +473,8 @@ export const AIView: React.FC<AIViewProps> = ({
           });
         },
       });
+
+      persistCoach([...newHistory, {role:'assistant',text:agentResult.text}], memory);
 
       setChatMessages((prev) => {
         const copy = [...prev];
@@ -910,8 +924,9 @@ export const AIView: React.FC<AIViewProps> = ({
             </div>
           </div>
 
-          {/* Goal & constraints settings */}
-          <div className="p-3 rounded-xl editorial-card-subtle space-y-1.5">
+          <details className="p-3 rounded-xl editorial-card-subtle space-y-3">
+            <summary className="cursor-pointer text-xs font-bold">حافظه و ترجیحات من · قابل ویرایش</summary>
+            <p className="text-xs leading-6 text-[var(--ink-muted)]">گفت‌وگوها ذخیره می‌شوند؛ ۲۴ پیام اخیر به همراه ترجیحات زیر برای مشاور ارسال می‌شود. درخواست‌های صریح «پیشنهاد نده» هم اینجا نگه داشته می‌شوند.</p>
             <span className="text-[11px] font-extrabold text-[var(--ink-primary)] block">
               هدف‌گذاری شما برای مشاور:
             </span>
@@ -921,7 +936,9 @@ export const AIView: React.FC<AIViewProps> = ({
               onChange={(e) => setCoachGoal(e.target.value)}
               className="w-full h-9 px-3 rounded-lg bg-[var(--bg-surface)] text-xs border border-[var(--border-hairline)] focus:outline-none focus:border-[var(--accent)]"
             />
-          </div>
+            <label className="block text-xs font-bold">چیزهایی که باید یادش بماند<textarea value={coachMemory} disabled={isCoachLoading} onChange={e => setCoachMemory(e.target.value)} rows={4} maxLength={6000} className="mt-2 w-full rounded-xl p-3 bg-[var(--bg-surface)] border border-[var(--border-hairline)]" placeholder="مثلاً: مطالعهٔ صبح زود را پیشنهاد نده؛ عصرها بهتر تمرکز می‌کنم." /></label>
+            <div className="flex flex-wrap gap-2"><button type="button" className="neu-btn-primary px-4 py-3 rounded-xl text-xs" onClick={() => persistCoach(chatMessages,coachMemory)}>ذخیرهٔ ترجیحات و هدف</button><button type="button" disabled={isCoachLoading} className="yar-surface px-4 py-3 rounded-xl text-xs" onClick={() => {if(window.confirm('تاریخچهٔ گفت‌وگو پاک شود؟ ترجیحات حفظ می‌شوند.')) {setChatMessages([]);persistCoach([],coachMemory);}}}>پاک‌کردن گفت‌وگو</button></div>
+          </details>
 
           {/* Quick Prompts */}
           <div className="flex flex-wrap items-center gap-2 text-xs">

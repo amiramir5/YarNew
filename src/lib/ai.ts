@@ -1,3 +1,5 @@
+import { planImagePrompt } from './planImagePrompt';
+import { rankedModels, savedModelTrials } from './modelRouting';
 import {
   MistakesAnalysis,
   QuizQuestion,
@@ -460,17 +462,33 @@ async function executeAiTask(params: {
   onChunk?: (partialText: string) => void;
 }): Promise<string> {
   const settings = loadSettings();
+  if (params.apiPath !== '/api/ai/plan-image' && settings.coachMemory?.trim()) {
+    params = {...params, systemInstruction: `${params.systemInstruction}\nترجیحات صریح کاربر را رعایت کن؛ توصیهٔ ردشده را تکرار نکن مگر خودش درخواست کند:\n${settings.coachMemory.slice(-6000)}`};
+  }
   const provider = settings.ai.provider || 'gemini';
   const geminiKey = params.customKey || settings.ai.geminiKey?.trim() || '';
   const openrouterKey = settings.ai.openrouterKey?.trim() || '';
   const geminiModel = params.preferredModel || settings.ai.geminiModel || 'gemini-3.5-flash-lite';
-  const openrouterModel = settings.ai.openrouterModel || 'minimax/minimax-m3.1-flash:free';
+  const openrouterModel = params.preferredModel || settings.ai.openrouterModel || 'minimax/minimax-m3.1-flash:free';
   const baseUrl = getApiBaseUrl();
+  const selectedModel = provider === 'groq' ? settings.ai.groqModel : provider === 'custom' ? settings.ai.customModel : provider === 'openrouter' ? settings.ai.openrouterModel : settings.ai.geminiModel;
+  if (selectedModel === 'auto' && !params.preferredModel) {
+    const candidates = rankedModels(savedModelTrials(provider, provider === 'custom' ? settings.ai.customBaseUrl || '' : ''), !!params.inlineData).slice(0,5);
+    if (!candidates.length) throw new Error('برای حالت خودکار، ابتدا در تنظیمات مدل‌ها را تست کن؛ برای عکس، تست تصویری لازم است.');
+    for (const candidate of candidates) {
+      try {
+        const text = await executeAiTask({...params, preferredModel:candidate, onChunk:undefined});
+        if (params.responseMimeType === 'application/json') cleanAndParseJson(text);
+        return text;
+      }
+      catch (error) { if(candidate === candidates.at(-1)) throw error; }
+    }
+  }
   if (provider === 'groq' || provider === 'custom') {
     return callCompatibleAi({
       base: provider === 'groq' ? 'https://api.groq.com/openai/v1' : settings.ai.customBaseUrl || '',
       key: (provider === 'groq' ? settings.ai.groqKey : settings.ai.customKey) || '',
-      model: (provider === 'groq' ? settings.ai.groqModel : settings.ai.customModel) || '',
+      model: params.preferredModel || (provider === 'groq' ? settings.ai.groqModel : settings.ai.customModel) || '',
       prompt: params.userPrompt, system: params.systemInstruction, image: params.inlineData,
       temperature: params.temperature, maxTokens: params.maxOutputTokens, json: params.responseMimeType === 'application/json',
     });
@@ -515,9 +533,9 @@ async function executeAiTask(params: {
         })
     : null;
 
-  const rotationOn = settings.ai.autoRotation !== false;
+  const rotationOn = selectedModel !== 'auto' && settings.ai.autoRotation !== false;
   let first = provider === 'openrouter' ? tryOpenRouter : tryGemini;
-  let second = provider === 'openrouter' ? tryGemini : tryOpenRouter;
+  let second = rotationOn ? (provider === 'openrouter' ? tryGemini : tryOpenRouter) : null;
 
   // Sticky preference: start with the provider that succeeded last time.
   if (rotationOn && lastGoodProvider === 'gemini' && second === tryGemini) {
@@ -858,8 +876,9 @@ export async function runAiAgentCoachTurn(params: {
 
   // 1. Planning intent detection: propose a real, structured plan and gate with confirmation
   const isPlanningIntent =
-    /برنامه|برنامه‌ریزی|برنامه‌ام|پلن|schedule|daily plan|برنامه فردا/i.test(message) &&
-    !/چطور برنامه بریزم|روش برنامه‌ریزی/i.test(message);
+    /(?:برنامه.*(?:بساز|بچین|طراحی کن|تولید کن)|(?:بساز|بچین).*برنامه|generate.*plan)/i.test(message) &&
+    !/عکس|تصویر|نمی[‌ ]?خوا|پیشنهاد نده|تکرار نکن/i.test(message) &&
+    !String(context?.coachMemory || '').trim();
 
   if (isPlanningIntent) {
     const proposal = generateIntelligentDailyPlan({
@@ -966,7 +985,7 @@ export async function runAiAgentCoachTurn(params: {
   }
 
   const historyText = (history || [])
-    .slice(-6)
+    .slice(-24)
     .map((h) => `${h.role === 'user' ? 'دانش‌آموز' : 'مشاور'}: ${h.text}`)
     .join('\n');
 
@@ -985,6 +1004,8 @@ export async function runAiAgentCoachTurn(params: {
 
   const userPrompt = `هدف اعلام‌شدهٔ دانش‌آموز:
 ${(context && context.goal) || '—'}
+ترجیحات و محدودیت‌های اعلام‌شدهٔ کاربر (این‌ها را رعایت کن؛ پیشنهاد ردشده را تکرار نکن مگر خودش درخواست کند):
+${String(context?.coachMemory || '').slice(0, 6000)}
 ${snapshotClause}
 ${supplementalClauses.join('\n')}
 ${sourceClause}
@@ -1159,38 +1180,7 @@ export async function parsePlanFromImage(
   const systemInstruction =
     'تو یک دستیار دقیق استخراج برنامه مطالعاتی از عکس هستی. فقط JSON معتبر برگردان و هیچ متنی بیرون از JSON ننویس.';
 
-  const userPrompt = `این عکس، برنامه مطالعه روزانه یا هفتگی دست‌نویس/چاپی یک دانش‌آموز کنکوری است.
-برنامه را دقیق بخوان و به این ساختار JSON تبدیل کن:
-{
-  "title": "عنوان کوتاه برنامه (اختیاری)",
-  "days": [
-    {
-      "day": "YYYY-MM-DD",
-      "weekday": "نام روز",
-      "wake_time": "HH:mm",
-      "items": ["هدف اول", "هدف دوم"]
-    }
-  ]
-}
-
-قواعد:
-- هفته از شنبه شروع می‌شود و شروع این هفته ${weekStart} است.
-- نگاشت روزها: ${dayMap}
-- اگر در عکس نام روز نوشته شده (شنبه، یکشنبه، ...)، تاریخ ISO همان روز را از نگاشت بالا بردار.
-- اگر در عکس تاریخ شمسی/میلادی واضح نوشته شده، همان را به میلادی ISO تبدیل کن.
-- اگر روز مشخص نیست، برنامه را به شنبه همین هفته نسبت بده.
-- هر خط برنامه را به یک آیتم جداگانه و کوتاه تبدیل کن؛ ساعت‌ها و نام درس را حفظ کن.
-- اگر ساعت بیدارباش نوشته شده در wake_time بگذار، وگرنه "06:00".
-- آیتم‌های تکراری یا نامفهوم را حذف نکن مگر کاملاً ناخوانا باشند.
-- تصویر را یک بار کامل رونویسی و سپس ترتیب روزها، ساعت‌ها، فصل و گفتار را دوباره با خود تصویر بررسی کن.
-- نام درس و مبحث را با فهرست زیر تطبیق بده. این فهرست راهنمای محلی است و ممکن است کامل نباشد؛ متن واضح تصویر را صرفاً به خاطر نبودن در فهرست تغییر نده.
-- غلط احتمالی را تنها با قرینهٔ روشن اصلاح کن و صورت اولیه را در پرانتز نگه دار. کنار متن ناخوانا یا استنباطی بنویس «نیاز به بررسی»؛ چیزی را از خودت نساز.
-- گفتار، صفحه، تعداد تست، ساعت شروع و پایان و توضیحات را در متن هر هدف حفظ کن.
-- برنامه را فقط برای همان هفتهٔ انتخاب‌شده نگه دار؛ روزهای گذشته را خودسرانه به هفتهٔ بعد نبر.
-- راهنمای مبحث‌ها: ${JSON.stringify(SUBJECT_CHAPTERS)}
-- حداکثر ۷ روز و برای هر روز حداکثر ۳۰ آیتم برگردان.
-- اگر هیچ برنامه‌ای قابل خواندن نبود، خروجی {"title":"","days":[]} بده.`;
-
+  const userPrompt = planImagePrompt(weekStart, dayMap);
   const raw = await executeAiTask({
     apiPath: '/api/ai/plan-image',
     backendPayload: { imageBase64, weekStart },
@@ -1199,12 +1189,13 @@ export async function parsePlanFromImage(
     inlineData: { mimeType, data: cleanData },
     temperature: 0.1,
     responseMimeType: 'application/json',
-    maxOutputTokens: 4096,
+    maxOutputTokens: 8192,
     preferredModel: opts?.model,
   });
 
   const parsed = cleanAndParseJson<{
     title?: string;
+    warnings?: unknown[];
     days?: Array<{
       day?: string;
       weekday?: string;
@@ -1214,6 +1205,7 @@ export async function parsePlanFromImage(
   }>(raw);
 
   const days: ImportedPlanDay[] = [];
+  let rejectedCells = 0;
   for (const row of Array.isArray(parsed?.days) ? parsed.days : []) {
     let iso = normalizeStudyDay(row?.day);
     if (!iso && row?.weekday) iso = resolveWeekday(String(row.weekday));
@@ -1223,17 +1215,22 @@ export async function parsePlanFromImage(
     const wakeRaw =
       typeof row?.wake_time === 'string' ? toEnNum(row.wake_time).trim() : '';
     const wake =
-      /^([01]?\d|2[0-3]):[0-5]\d$/.test(wakeRaw) ? wakeRaw.padStart(5, '0') : '06:00';
+      /^([01]?\d|2[0-3]):[0-5]\d$/.test(wakeRaw) ? wakeRaw.padStart(5, '0') : '';
 
     const items = Array.from(
       new Set(
         (Array.isArray(row?.items) ? row.items : [])
           .map((item) => {
-            if (typeof item === 'string') return item.trim();
-            if (item && typeof item === 'object' && typeof (item as any).text === 'string') {
-              return String((item as any).text).trim();
+             if (item && typeof item === 'object' && typeof (item as any).text === 'string') {
+               const cell = item as any;
+               const text = cell.text.trim();
+               const evidence = typeof cell.evidence === 'string' ? cell.evidence.trim() : '';
+               if (!evidence || !text.includes(evidence)) { rejectedCells++; return ''; }
+               const label = typeof cell.location === 'string' ? cell.location.trim() : '';
+               return `${label ? `${label}: ` : ''}${text}${cell.confidence !== 'clear' ? ' [نیاز به بررسی]' : ''}`;
             }
-            return '';
+             rejectedCells++;
+             return '';
           })
           .filter(Boolean)
       )
@@ -1246,7 +1243,8 @@ export async function parsePlanFromImage(
   }
 
   days.sort((a, b) => a.day.localeCompare(b.day));
-  return { title: typeof parsed?.title === 'string' ? parsed.title.trim() : '', days };
+   return { title: typeof parsed?.title === 'string' ? parsed.title.trim() : '', days,
+     warnings: [...(Array.isArray(parsed?.warnings) ? parsed.warnings : []).filter((v): v is string => typeof v === 'string').slice(0, 20), ...(rejectedCells ? [`${rejectedCells} خانه بدون شاهد متنی معتبر کنار گذاشته شد؛ عکس را دوباره بررسی کن.`] : [])] };
 }
 
 /**

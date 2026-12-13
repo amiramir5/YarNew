@@ -10,7 +10,9 @@ import {
   AlertTriangle,
   ImagePlus,
 } from 'lucide-react';
-import { DailyPlan, ImportedPlanDay } from '../../types';
+import { DailyPlan, ImportedPlanDay, ProgressEntry, Session } from '../../types';
+import { latestSubjectProgress } from '../../lib/studyWorkflow';
+import { getSubject } from '../../lib/constants';
 import { compressImage, shrinkImageDataUrl } from '../../lib/imageUtils';
 import { parsePlanFromImage, isAiKeyConfigured } from '../../lib/ai';
 import { getWeekDays, studyDayKey, formatPersianDate, normalizeStudyDay } from '../../lib/jalali';
@@ -19,6 +21,8 @@ interface PlanImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   plans: DailyPlan[];
+  progressList?: ProgressEntry[];
+  sessions?: Session[];
   onApply: (days: ImportedPlanDay[]) => void;
 }
 
@@ -26,6 +30,8 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
   isOpen,
   onClose,
   plans,
+  progressList = [],
+  sessions = [],
   onApply,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -37,6 +43,8 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
   const [parsedDays, setParsedDays] = useState<ImportedPlanDay[]>([]);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [title, setTitle] = useState('');
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [reviewed, setReviewed] = useState(false);
   const [targetWeek, setTargetWeek] = useState(() => getWeekDays(studyDayKey())[0].iso);
 
   if (!isOpen) return null;
@@ -51,6 +59,8 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
     setParsedDays([]);
     setSelected({});
     setTitle('');
+    setWarnings([]);
+    setReviewed(false);
     setIsProcessing(false);
     setIsParsing(false);
   };
@@ -78,10 +88,10 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
     setError('');
     setParsedDays([]);
     try {
-      const compressed = await compressImage(file, 1600, 0.8);
+       const compressed = await compressImage(file, 2400, 0.92);
       // Text in a planner needs to stay legible for the vision model. This
       // larger cap is only for the AI request, not for localStorage.
-      const optimized = await shrinkImageDataUrl(compressed, 900_000);
+       const optimized = await shrinkImageDataUrl(compressed, 2_000_000);
       if (version !== requestVersion.current) return;
       setImageData(optimized);
     } catch {
@@ -108,6 +118,8 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
         return;
       }
       setParsedDays(result.days);
+      setWarnings(result.warnings || []);
+      setReviewed(false);
       setTitle(result.title || '');
       const sel: Record<string, boolean> = {};
       result.days.forEach((d) => {
@@ -134,6 +146,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
   };
 
   const handleApply = () => {
+    if (!reviewed) { setError('ابتدا رونویسی را با عکس مقایسه و تأیید کن.'); return; }
     const chosen = parsedDays
       .filter((d) => selected[d.day])
       .map((d) => ({ ...d, day: normalizeStudyDay(d.day), items: d.items.map(item => item.trim()).filter(Boolean) }))
@@ -163,7 +176,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
             <div>
               <h2 className="text-sm font-black text-[var(--ink-primary)]">ثبت برنامه از عکس</h2>
               <p className="text-[11px] text-[var(--ink-muted)]">
-                عکس برنامه دست‌نویس یا جدول را بده؛ هوش مصنوعی آن را به اهداف روزانه تبدیل می‌کند.
+                ۱. انتخاب عکس ← ۲. رونویسی و بازبینی ← ۳. تأیید و ثبت
               </p>
             </div>
           </div>
@@ -246,7 +259,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
                   ) : (
                     <Sparkles className="w-3.5 h-3.5" />
                   )}
-                  {isParsing ? 'در حال خواندن برنامه…' : 'خواندن برنامه با AI'}
+                  {isParsing ? 'در حال رونویسی خانه‌های عکس…' : 'فقط رونویسی همین عکس'}
                 </button>
               </div>
             </div>
@@ -262,6 +275,9 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
 
         {parsedDays.length > 0 && (
           <div className="mt-4 space-y-3">
+            {warnings.length > 0 && <div role="alert" className="rounded-xl p-3 bg-amber-100 dark:bg-amber-950 text-xs leading-6">{warnings.map((warning,i) => <p key={i}>{warning}</p>)}</div>}
+            <details className="rounded-xl border border-[var(--border-hairline)] p-3 text-xs leading-6"><summary className="font-bold cursor-pointer">مرحلهٔ دوم · مقایسه با پیشرفت واقعی درس‌ها</summary><p className="text-[var(--ink-muted)]">این اطلاعات جدا از رونویسی است و هیچ پارت عکس را جایگزین نمی‌کند.</p>{latestSubjectProgress(progressList,sessions,studyDayKey()).map(entry => <p key={entry.subject} className="mt-2"><strong>{getSubject(entry.subject).name}</strong> · {entry.chapter} · {entry.note}</p>)}</details>
+            <label className="flex items-start gap-3 rounded-xl border border-[var(--border-hairline)] p-3 text-xs leading-6"><input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} className="mt-1" />رونویسی روزها و پارت‌ها را با عکس مقایسه کردم. فقط همین متن‌های تأییدشده ثبت شوند؛ پیشرفت درسی نباید متن عکس را تغییر دهد.</label>
             <p className="rounded-xl bg-[var(--accent-soft)] p-3 text-xs leading-6">پیش‌نویس قابل ویرایش است. نوشتهٔ نامطمئن را با عکس مقایسه کن؛ خواندن عکس و تطبیق با فهرست دروس تضمین بی‌خطا بودن نیست. فقط پس از تأیید تو ذخیره می‌شود.</p>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
@@ -310,7 +326,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
                         )}
                       </span>
                       <span className="text-[10px] text-[var(--ink-muted)]">
-                        بیدارباش {day.wake_time}
+                        {day.wake_time ? `بیدارباش ${day.wake_time}` : 'ساعت بیداری در عکس مشخص نیست'}
                       </span>
                     </button>
 

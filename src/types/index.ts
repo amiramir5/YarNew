@@ -113,6 +113,7 @@ export interface ImportedPlanDay {
 export interface ImportedPlan {
   title: string;
   days: ImportedPlanDay[];
+  warnings?: string[];
 }
 
 export interface ProgressEntry {
@@ -214,6 +215,8 @@ export interface AppSettings {
   deviceId: string;
   /** Study days the student explicitly marked as a day off (ISO YYYY-MM-DD). */
   daysOff?: string[];
+  coachMemory?: string;
+  coachConversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
   ai: {
     geminiKey: string;
     geminiModel: string;

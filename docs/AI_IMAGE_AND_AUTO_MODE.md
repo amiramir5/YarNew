@@ -1,0 +1,11 @@
+# Photo transcription and automatic model selection
+
+Photo import sends the image without progress, curriculum or chat memory. The shared browser/server prompt requests cell-by-cell transcription with a quoted evidence fragment, location and uncertainty flag. The client rejects entries without internally consistent evidence. This checks response structure, not visual truth: a model can still invent an evidence fragment. Users must compare the editable draft with the image and explicitly confirm before import. Actual progress is shown in a separate comparison panel and does not rewrite the transcription.
+
+Coach conversation text (up to 80 messages) and editable preferences are saved in the existing account-scoped settings/backup/sync path. The latest 24 messages are sent to the coach. Explicit negative preferences are also captured locally with a small Persian phrase matcher; it is not a complete natural-language memory extractor. Users can edit or remove preferences and clear conversation history. Action approval tokens are never restored from chat history.
+
+Model discovery and probes require user action. Probes consume provider quota and run sequentially; cancellation prevents further requests but does not abort a request already sent. Results contain model identifiers, elapsed response time and success flags, never keys. They are scoped to account/provider/base URL and expire for routing after seven days. The probe measures a short response, not network ping, OCR accuracy or reasoning quality. An optional red-image probe gates image routing. Groq does not expose universal per-model free pricing in this catalog; actual free-tier access is determined by the user's Groq account. OpenRouter discovery filters free model entries.
+
+Automatic mode chooses the fastest successful candidate, then an explicitly selected backup if present, then the remaining candidates by speed (at most five attempts). Transport errors, empty replies and malformed JSON can trigger retry. A syntactically valid but incorrect answer cannot be reliably detected this way. No automatic purchase or cross-provider paid upgrade is performed. A selected backup is user-assessed quality, not a quality inferred from latency.
+
+Provider calls and handwriting extraction were verified with mocked responses; no personal API keys were used in development validation.
