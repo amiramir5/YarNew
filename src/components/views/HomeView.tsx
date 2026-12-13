@@ -625,18 +625,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </Card>
           </StaggerItem>
 
-          {/* Proactive AI Advice Banner (YarNew intelligence) */}
-          <StaggerItem>
-            <ProactiveAiBanner
-              sessions={sessions}
-              exams={exams}
-              mistakes={mistakes}
-              plans={plans}
-              settings={settings}
-              onNavigate={onNavigate}
-              onSavePlan={onSavePlan}
-            />
-          </StaggerItem>
         </div>
       </div>
     </StaggerGroup>

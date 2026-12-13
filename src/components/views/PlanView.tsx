@@ -32,6 +32,8 @@ import { PlanImportModal } from '../common/PlanImportModal';
 import { VoiceMicButton } from '../common/VoiceMicButton';
 import { latestSubjectProgress, studyHabitAdvice } from '../../lib/studyWorkflow';
 import { getWeekDays } from '../../lib/jalali';
+import { WeeklyPlanSheet } from '../planner/WeeklyPlanSheet';
+import { ChapterCoverage } from '../planner/ChapterCoverage';
 
 interface PlanViewProps {
   plans: DailyPlan[];
@@ -46,7 +48,7 @@ interface PlanViewProps {
   onDeleteProgress: (id: string) => void;
   onAddNote: (note: QuickNote) => void;
   onDeleteNote: (id: string) => void;
-  onOpenTimeWheelModal: (currentTime: string) => void;
+  onOpenTimeWheelModal: (currentTime: string, day: string) => void;
   onAiSuggestPlan: () => void;
 }
 
@@ -89,7 +91,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
     plans.find((p) => !p.deleted_at && p.day === selectedDay) || {
       id: uid(),
       day: selectedDay,
-      wake_time: '06:00',
+      wake_time: '',
       items: [],
       created_at: Date.now(),
       updated_at: Date.now(),
@@ -161,7 +163,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
         const created: DailyPlan = {
           id: uid(),
           day,
-          wake_time: incoming.wake_time || '06:00',
+           wake_time: incoming.wake_time || '',
           items: incoming.items
             .map((text) => text.trim())
             .filter(Boolean)
@@ -244,21 +246,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           <button type="button" onClick={() => setWeekOpen(v => !v)} className="h-9 px-3 rounded-xl yar-surface text-xs font-bold cursor-pointer">برنامهٔ هفتگی</button>
-          {onToggleDayOff && (
-            <button
-              type="button"
-              onClick={() => onToggleDayOff(selectedDay)}
-              className={`h-9 px-2.5 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-colors ${
-                isSelectedDayOff
-                  ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
-                  : 'yar-surface text-[var(--ink-muted)]'
-              }`}
-              title={isSelectedDayOff ? 'روز تعطیل — برای حذف کلیک کن' : 'این روز را تعطیل کن'}
-            >
-              {isSelectedDayOff ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-              <span>{isSelectedDayOff ? 'روز تعطیل' : 'تعطیل'}</span>
-            </button>
-          )}
 
           <button
             type="button"
@@ -272,11 +259,11 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
           <button
             type="button"
-            onClick={() => onOpenTimeWheelModal(todayPlan.wake_time || '06:00')}
+            onClick={() => onOpenTimeWheelModal(todayPlan.wake_time || '06:00', selectedDay)}
             className="h-9 px-3 rounded-xl yar-surface text-[11px] font-bold text-[var(--ink-primary)] flex items-center gap-1.5 cursor-pointer shrink-0"
           >
             <Clock className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            <span>بیدارباش: {faNum(todayPlan.wake_time || '۰۶:۰۰')}</span>
+            <span>بیدارباش: {todayPlan.wake_time ? faNum(todayPlan.wake_time) : 'ثبت نشده'}</span>
           </button>
         </div>
       </div>
@@ -288,18 +275,14 @@ export const PlanView: React.FC<PlanViewProps> = ({
       )}
 
       {/* AI Studio Jalali Desk Calendar */}
-      {weekOpen && <section className="editorial-card p-4 space-y-4 weekly-plan-print" aria-label="برنامهٔ تایپ‌شدهٔ هفتگی">
-        <div className="flex justify-between items-center gap-2"><h2 className="font-bold">برنامهٔ هفتگی من</h2><button type="button" onClick={() => window.print()} className="flex items-center gap-2 text-xs yar-surface rounded-xl p-3 cursor-pointer"><Printer size={16} /> چاپ</button></div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{getWeekDays(selectedDay).map(day => {
-          const items = plans.filter(p => !p.deleted_at && normalizeStudyDay(p.day) === day.iso).flatMap(p => p.items);
-          return <article key={day.iso} className="rounded-xl border border-[var(--border-hairline)] p-3"><h3 className="font-bold text-sm mb-2">{formatPersianDate(day.iso, 'weekday')}</h3><ul className="space-y-2 text-xs leading-6">{items.map((item,i) => <li key={item.id || i} className={item.done ? 'line-through text-[var(--ink-muted)]' : ''}>{item.text}</li>)}{!items.length && <li className="text-[var(--ink-muted)]">برنامه‌ای ثبت نشده</li>}</ul></article>;
-        })}</div>
-        <p className="text-xs leading-6 text-[var(--ink-muted)]">{studyHabitAdvice(sessions)}</p>
-      </section>}
+      {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} onSave={onSavePlan}/>}
+      <details className="editorial-card p-3"><summary className="font-bold text-sm cursor-pointer">نقشهٔ پیشرفت فصل‌ها · دهم، یازدهم، دوازدهم</summary><div className="mt-3"><ChapterCoverage entries={progressList} sessions={sessions} day={selectedDay}/></div></details>
       <PersianCalendar
         selectedDate={selectedDay}
         onSelectDate={setSelectedDay}
         dayStatusMap={dayStatusMap}
+        daysOff={daysOff.map(normalizeStudyDay)}
+        onToggleDayOff={onToggleDayOff}
       />
 
       {/* Mobile Compact Segmented Tabs */}

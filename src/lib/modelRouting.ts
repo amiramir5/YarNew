@@ -1,8 +1,30 @@
 import { getStored, getUserScopedKey, setStored } from './storage';
 import { callCompatibleAi, fetchCompatibleModels } from './compatibleAi';
+import type { AppSettings } from '../types';
 
 export type ModelProvider = 'gemini' | 'openrouter' | 'groq' | 'custom';
 export interface ModelTrial { id: string; ms: number; ok: boolean; vision: boolean; testedAt: number; fallback?: boolean; }
+export function modelCandidates(ai: AppSettings['ai'], image = false, only?: ModelProvider): Array<{provider: ModelProvider; model: string}> {
+  const providers: ModelProvider[] = only ? [only] : ['gemini','openrouter','groq','custom'];
+  const candidates: Array<{provider: ModelProvider; model: string; ms: number}> = [];
+  for (const provider of providers) {
+    const key = provider === 'gemini' ? ai.geminiKey : provider === 'openrouter' ? ai.openrouterKey : provider === 'groq' ? ai.groqKey : ai.customKey;
+    if (!key?.trim() || (provider === 'custom' && !ai.customBaseUrl?.trim())) continue;
+    const trials = savedModelTrials(provider, provider === 'custom' ? ai.customBaseUrl || '' : '');
+    for (const model of rankedModels(trials,image)) candidates.push({provider,model,ms:trials.find(t=>t.id===model)!.ms});
+    const selected = provider === 'gemini' ? ai.geminiModel : provider === 'openrouter' ? ai.openrouterModel : provider === 'groq' ? ai.groqModel : ai.customModel;
+    const seeds = provider === 'gemini' ? ['gemini-2.5-flash','gemini-2.5-flash-lite'] : provider === 'openrouter' ? ['openrouter/free'] : [];
+    for (const model of [selected,...seeds]) {
+      if (!model || model === 'auto' || candidates.some(c=>c.provider===provider&&c.model===model)) continue;
+      const failed = trials.some(t=>t.id===model&&!t.ok&&Date.now()-t.testedAt<86400000);
+      if (!failed) candidates.push({provider,model,ms:Number.MAX_SAFE_INTEGER});
+    }
+  }
+  const ordered = candidates.sort((a,b)=>a.ms-b.ms);
+  const first = ordered[0];
+  const fallback = ordered.find(c => c !== first && savedModelTrials(c.provider,c.provider==='custom' ? ai.customBaseUrl || '' : '').some(t=>t.id===c.model&&t.fallback&&t.ok));
+  return [first,fallback,...ordered.filter(c=>c!==first&&c!==fallback)].filter((c):c is typeof ordered[number]=>!!c).map(({provider,model})=>({provider,model}));
+}
 const trialKey = (provider: ModelProvider, base: string) => getUserScopedKey(`yarnew_model_trials_${provider}_${encodeURIComponent(base)}`);
 export function savedModelTrials(provider: ModelProvider, base = ''): ModelTrial[] {
   return getStored<ModelTrial[]>(trialKey(provider,base), []).filter(t => typeof t.id === 'string' && Number.isFinite(t.ms));

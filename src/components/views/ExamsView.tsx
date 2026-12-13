@@ -14,6 +14,7 @@ import { uid } from '../../lib/storage';
 import { generateQuiz, extractDocumentText } from '../../lib/ai';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { Subject3DIcon } from '../common/Subject3DIcon';
+import {ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid} from 'recharts';
 
 interface ExamsViewProps {
   exams: Exam[];
@@ -29,6 +30,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
   onLaunchQuizModal,
 }) => {
   const [activeTab, setActiveTab] = useState<'list' | 'add' | 'ai'>('list');
+  const [chartSubject,setChartSubject]=useState('all');
 
   const [subject, setSubject] = useState('bio');
   const [correct, setCorrect] = useState('20');
@@ -134,6 +136,16 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
   const sortedExams = [...exams]
     .filter((e) => !e.deleted_at)
     .sort((a, b) => b.created_at - a.created_at);
+  const monthMap=new Map<string, number[]>();
+  for(const exam of sortedExams) {
+    if(chartSubject!=='all' && exam.subject!==chartSubject || !Number.isFinite(exam.percent))continue;
+    const examDate=new Date(`${exam.day}T12:00:00`);
+    if (!Number.isFinite(examDate.getTime())) continue;
+    const month=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'2-digit'}).format(examDate);
+    const [m,y]=month.split('/');const key=`${y}/${m}`;
+    monthMap.set(key,[...(monthMap.get(key)||[]),exam.percent]);
+  }
+  const monthly=[...monthMap].sort(([a],[b])=>a.localeCompare(b)).map(([month,values])=>({month,average:values.reduce((s,v)=>s+v,0)/values.length,min:Math.min(...values),max:Math.max(...values),count:values.length}));
 
   return (
     <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
@@ -173,6 +185,10 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
       {/* TAB: Historical Exams */}
       {activeTab === 'list' && (
         <div className="editorial-card p-3.5 sm:p-4 space-y-3">
+          <section aria-label="روند ماهانهٔ آزمون‌ها" className="space-y-3 pb-4 border-b border-[var(--border-hairline)]">
+            <div className="flex flex-wrap justify-between gap-3 items-center"><h2 className="text-sm font-bold">روند درصد آزمون‌ها</h2><select aria-label="درس نمودار آزمون" value={chartSubject} onChange={e=>setChartSubject(e.target.value)} className="yar-surface p-2 rounded-lg text-xs"><option value="all">همهٔ دروس</option>{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+            {monthly.length ? <><div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><LineChart data={monthly} margin={{left:0,right:15,top:10,bottom:10}}><CartesianGrid stroke="var(--border-hairline)" strokeDasharray="3 3"/><XAxis dataKey="month" tick={{fontSize:11,fill:'var(--ink-muted)'}}/><YAxis domain={[-34,100]} tick={{fontSize:11,fill:'var(--ink-muted)'}}/><Tooltip formatter={(value:any,name:any)=>[fmtPercent(Number(value)),name==='average'?'میانگین':name==='min'?'کمترین':'بیشترین']}/><Line type="monotone" dataKey="average" stroke="var(--accent)" strokeWidth={3} name="average"/><Line dataKey="min" stroke="#d97706" strokeDasharray="4 4" name="min"/><Line dataKey="max" stroke="#059669" strokeDasharray="4 4" name="max"/></LineChart></ResponsiveContainer></div><p className="text-xs text-[var(--ink-muted)]">خط اصلی: میانگین سادهٔ درصد آزمون‌های هر ماه؛ خطوط نقطه‌چین: کمترین و بیشترین. ماهِ بدون آزمون عدد ساختگی ندارد.</p><div className="flex flex-wrap gap-2">{monthly.map(m=><span key={m.month} className="yar-surface p-2 rounded-lg text-xs">{faNum(m.month)}: {fmtPercent(m.average)} · {faNum(m.count)} آزمون</span>)}</div></> : <p className="text-xs text-[var(--ink-muted)]">برای این فیلتر هنوز آزمونی ثبت نشده است.</p>}
+          </section>
           {sortedExams.length === 0 ? (
             <div className="text-center py-8 text-xs text-[#767C86] editorial-card-subtle space-y-2.5">
               <p>هنوز آزمونی ثبت نشده است.</p>

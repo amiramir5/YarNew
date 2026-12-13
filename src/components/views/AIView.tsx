@@ -1,4 +1,5 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
+import {chapterCoverage} from '../../lib/chapterCoverage';
 import {
   Sparkles,
   Send,
@@ -414,7 +415,7 @@ export const AIView: React.FC<AIViewProps> = ({
 
   // Coach Send
   const handleSendCoach = async (textToSend?: string, mode?: string) => {
-    const text = (textToSend || chatInput).trim();
+    const text = (textToSend || mode || chatInput).trim();
     if (isCoachLoading) return;
     if (!text && !mode) return;
 
@@ -426,6 +427,7 @@ export const AIView: React.FC<AIViewProps> = ({
     setChatMessages(newHistory);
     setChatInput('');
     setIsCoachLoading(true);
+    requestAnimationFrame(()=>document.querySelector('[data-coach-chat]')?.scrollIntoView({behavior:'smooth',block:'start'}));
 
     try {
       // A real snapshot of the student's data. Previously only session/mistake
@@ -448,6 +450,7 @@ export const AIView: React.FC<AIViewProps> = ({
         coachMemory: memory,
         snapshot,
         snapshotText: formatSnapshotForPrompt(snapshot),
+        chapterCoverage: chapterCoverage(progressList,sessions,studyDayKey()),
         activeResource: activeResource
           ? { name: activeResource.name, subject: activeResource.subject }
           : undefined,
@@ -925,7 +928,7 @@ export const AIView: React.FC<AIViewProps> = ({
           </div>
 
           <details className="p-3 rounded-xl editorial-card-subtle space-y-3">
-            <summary className="cursor-pointer text-xs font-bold">حافظه و ترجیحات من · قابل ویرایش</summary>
+            <summary className="cursor-pointer text-xs font-bold flex justify-between gap-3"><span className="truncate">{coachGoal ? `هدف من: ${coachGoal}` : 'هدف، حافظه و ترجیحات من'}</span><span className="shrink-0 text-[var(--accent-ink)]">ویرایش</span></summary>
             <p className="text-xs leading-6 text-[var(--ink-muted)]">گفت‌وگوها ذخیره می‌شوند؛ ۲۴ پیام اخیر به همراه ترجیحات زیر برای مشاور ارسال می‌شود. درخواست‌های صریح «پیشنهاد نده» هم اینجا نگه داشته می‌شوند.</p>
             <span className="text-[11px] font-extrabold text-[var(--ink-primary)] block">
               هدف‌گذاری شما برای مشاور:
@@ -989,6 +992,7 @@ export const AIView: React.FC<AIViewProps> = ({
           {/* Chat Logs */}
           <div
             ref={chatContainerRef}
+            data-coach-chat
             className="h-88 overflow-y-auto space-y-3 p-3 bg-[var(--bg-subtle)] rounded-xl border border-[var(--border-hairline)] text-xs scroll-smooth"
           >
             {chatMessages.map((msg, idx) => (
@@ -1057,7 +1061,7 @@ export const AIView: React.FC<AIViewProps> = ({
             {isCoachLoading && !chatMessages[chatMessages.length - 1]?.text?.trim() && (
               <div className="flex items-center gap-2 text-[var(--accent-ink)] text-xs py-2 animate-pulse">
                 <div className="w-3.5 h-3.5 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin" />
-                <span>مشاور در حال تحلیل کارشناسی، بررسی مصوبات و تدوین پاسخ مستند است…</span>
+                <span role="status">دارم پاسخ را آماده می‌کنم…</span>
               </div>
             )}
             <div ref={chatBottomRef} />

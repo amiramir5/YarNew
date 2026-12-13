@@ -250,12 +250,12 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   const partnerTodaySessionList = (partnerSessions || []).filter((s) => s && !s.deleted_at && s.day === today);
   const partnerLoggedTodaySeconds = partnerTodaySessionList.reduce((sum, s) => sum + (s.seconds || 0), 0);
   const partnerLiveTodaySeconds = Math.max(
-    partnerState.todaySeconds || 0,
-    partnerLoggedTodaySeconds + (partnerState.isStudying ? partnerState.sessionElapsedSeconds || 0 : 0)
+    partnerState.studyDay===today ? partnerState.todaySeconds || 0 : 0,
+    partnerLoggedTodaySeconds + (partnerState.studyDay===today && partnerState.isStudying ? partnerState.sessionElapsedSeconds || 0 : 0)
   );
   const partnerTodayMinutes = Math.round(partnerLiveTodaySeconds / 60);
   const partnerTodayTests = Math.max(
-    partnerState.todayTests || 0,
+    partnerState.studyDay===today ? partnerState.todayTests || 0 : 0,
     partnerTodaySessionList.reduce((sum, s) => sum + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0), 0)
   );
   const diffMinutes = ownTodayMinutes - partnerTodayMinutes;
@@ -442,12 +442,16 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
 
   return (
     <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
+      <section className="duo-pressure rounded-2xl p-4 border border-[var(--border-hairline)] relative overflow-hidden" style={{'--duo-fill':`${Math.min(100,Math.abs(diffMinutes)/360*100)}%`} as React.CSSProperties} data-behind={!isAhead}>
+        <div className="duo-pressure-wave" aria-hidden="true"/>
+        <div className="relative z-10 flex flex-wrap justify-between gap-3 text-xs"><strong>{Math.abs(diffMinutes)>=360 ? (isAhead?'موجِ پیشتازی تو':'موجِ پارتنرت به این‌سو رسیده') : 'رقابتِ امروز'}</strong><span>{faNum(Math.abs(diffMinutes))} دقیقه {isAhead?'جلوتر':'عقب‌تر'}</span></div><p className="relative z-10 mt-2 text-xs text-[var(--ink-secondary)]">هر روز از نو شروع می‌شود؛ یک پارت کوتاه هم فاصله را کمتر می‌کند. آمار و کنترل‌ها همیشه در دسترس‌اند.</p>
+      </section>
       {/* Periwinkle-Lavender Shared Study Hero (Matching Reference Screen 7) */}
       <div className="hero-periwinkle rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
           <div className="flex -space-x-3 space-x-reverse shrink-0">
             <Avatar name={displayMyName} avatarId={settings.avatarId} size="lg" className="relative z-10" />
-            <Avatar name={displayPartnerName} avatarId="glasses-fox" variant="partner" size="lg" />
+            <Avatar name={displayPartnerName} avatarId={partnerState.avatar as AppSettings['avatarId']} variant="partner" size="lg" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -654,7 +658,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             <div className="editorial-card p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Avatar name={displayPartnerName} avatarId="glasses-fox" variant="partner" size="md" />
+                  <Avatar name={displayPartnerName} avatarId={partnerState.avatar as AppSettings['avatarId']} variant="partner" size="md" />
                   <div className="min-w-0">
                     <span className="font-extrabold text-sm text-[var(--ink-primary)] block truncate">
                       {displayPartnerName}

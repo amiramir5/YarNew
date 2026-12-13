@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useId} from 'react';
 
 export type PoofyMood =
   | 'idle'
@@ -27,6 +27,7 @@ export const PoofyMascot: React.FC<PoofyMascotProps> = ({
   onClick,
   className = '',
 }) => {
+  const gradientId=`poofy-${useId().replace(/:/g,'')}`;
   const sizeMap = {
     xs: 'w-9 h-9',
     sm: 'w-12 h-12',
@@ -41,7 +42,7 @@ export const PoofyMascot: React.FC<PoofyMascotProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`relative inline-flex items-center justify-center bg-transparent select-none transition-transform duration-200 hover:scale-105 active:scale-95 ${
+      className={`poofy-soft relative inline-flex items-center justify-center bg-transparent select-none ${
         onClick ? 'cursor-pointer' : ''
       } ${currentSize} ${className}`}
       title="پوفی — همراه هوشمند یارنو"
@@ -63,17 +64,17 @@ export const PoofyMascot: React.FC<PoofyMascotProps> = ({
         aria-label="پوفی"
       >
         <defs>
-          <linearGradient id="poofyCloudGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+          <radialGradient id={gradientId} cx="35%" cy="25%" r="80%">
             <stop offset="0%" stopColor="#FFFFFF" />
             <stop offset="62%" stopColor="#F0F6FF" />
             <stop offset="100%" stopColor="var(--accent-soft)" />
-          </linearGradient>
+          </radialGradient>
         </defs>
 
         {/* Soft fluffy cloud silhouette */}
         <path
           d="M21 50 C12.5 50 7 44.5 7 37.5 C7 31.3 11.4 26.2 17.4 25.1 C19.2 16.4 26.8 10.5 36 10.5 C44.8 10.5 52.1 16 54.3 24.1 C60.5 24.9 65 30 65 36.5 C65 44 59 50 51 50 Z"
-          fill="url(#poofyCloudGrad)"
+          fill={`url(#${gradientId})`}
           stroke="var(--accent)"
           strokeOpacity="0.28"
           strokeWidth="1.6"

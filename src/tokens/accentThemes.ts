@@ -345,7 +345,8 @@ export const ACCENT_THEME_LIST: AccentThemePreset[] = [
 
 export function applyAccentThemeTokens(
   accentId: AccentThemeId,
-  mode: 'light' | 'dark'
+  mode: 'light' | 'dark',
+  customAccent?: string
 ): void {
   if (typeof document === 'undefined') return;
   const preset = ACCENT_THEME_PRESETS[accentId] ?? ACCENT_THEME_PRESETS['royal-blue'];
@@ -369,6 +370,22 @@ export function applyAccentThemeTokens(
   root.style.setProperty('--accent-shadow', t.accentShadow);
   root.style.setProperty('--chart-accent-start', t.chartStart);
   root.style.setProperty('--chart-accent-end', t.chartEnd);
+  if(customAccent && /^#[0-9a-f]{6}$/i.test(customAccent)) {
+    const rgb=[1,3,5].map(i=>parseInt(customAccent.slice(i,i+2),16));
+    const mix=(target:number,weight:number)=>`#${rgb.map(v=>Math.round(v*(1-weight)+target*weight).toString(16).padStart(2,'0')).join('')}`;
+    const linear=rgb.map(v=>{const s=v/255;return s<=.04045?s/12.92:((s+.055)/1.055)**2.4;});
+    const luminance=.2126*linear[0]+.7152*linear[1]+.0722*linear[2];
+    root.style.setProperty('--accent',customAccent);
+    root.style.setProperty('--accent-hover',mix(mode==='dark'?255:0,.15));
+    root.style.setProperty('--accent-on-solid',luminance>.179?'#111827':'#ffffff');
+    root.style.setProperty('--accent-soft',mix(mode==='dark'?0:255,mode==='dark'?.78:.90));
+    root.style.setProperty('--accent-soft-hover',mix(mode==='dark'?0:255,mode==='dark'?.65:.82));
+    root.style.setProperty('--accent-ink',mix(mode==='dark'?255:0,mode==='dark'?.58:.5));
+    root.style.setProperty('--accent-gradient-end',mix(mode==='dark'?255:0,.2));
+    root.style.setProperty('--accent-shadow',`${customAccent}33`);
+    root.style.setProperty('--chart-accent-start',customAccent);
+    root.style.setProperty('--chart-accent-end',mix(mode==='dark'?255:0,.2));
+  }
 
   root.style.colorScheme = mode;
   root.style.backgroundColor = t.canvas;

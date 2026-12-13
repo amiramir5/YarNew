@@ -1,4 +1,5 @@
 ﻿import React, { useState } from 'react';
+import {PrintableStudyReport} from '../common/PrintableStudyReport';
 import {
   Settings,
   Target,
@@ -48,6 +49,7 @@ import { testAiConnection } from '../../lib/ai';
 import { callCompatibleAi } from '../../lib/compatibleAi';
 import { CompatibleAiFields } from '../common/CompatibleAiFields';
 import { ModelLab } from '../common/ModelLab';
+import { modelCandidates, probeModel } from '../../lib/modelRouting';
 import {
   getSupabaseConfig,
   saveSupabaseConfig,
@@ -100,6 +102,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     settings.ai.openrouterModel || 'minimax/minimax-m3.1-flash:free'
   );
   const [autoRotation, setAutoRotation] = useState(settings.ai.autoRotation !== false);
+  const [globalAuto, setGlobalAuto] = useState(settings.ai.globalAuto === true);
   const [showOpenrouterKey, setShowOpenrouterKey] = useState(false);
   const [proactiveEnabled, setProactiveEnabled] = useState(settings.ai.proactiveEnabled !== false);
   const [poofyMode, setPoofyMode] = useState<'dynamic' | 'quiet' | 'hidden'>(settings.ai.poofyMode || 'dynamic');
@@ -130,9 +133,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleConfirmPasswordWipe = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!wipeTarget) return;
-    const pwd = wipePassword.trim();
-    if (!pwd) {
-      setWipeError('لطفاً رمز عبور حساب یا عبارت تایید را وارد کنید.');
+    const pwd = wipePassword;
+    if (!pwd.trim()) {
+      setWipeError('لطفاً رمز عبور حساب را وارد کن.');
       return;
     }
 
@@ -150,8 +153,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           setIsVerifyingWipe(false);
           return;
         }
-      } else if (pwd !== 'حذف-قطعی' && pwd.length < 6) {
-        setWipeError('در حالت آفلاین، برای تایید عبارت «حذف-قطعی» یا رمز حداقل ۶ کاراکتری وارد کنید.');
+      } else {
+        setWipeError('برای پاکسازی باید آنلاین و وارد حساب باشی؛ تأیید رمز حساب الزامی است.');
         setIsVerifyingWipe(false);
         return;
       }
@@ -302,7 +305,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         geminiModel,
         openrouterKey: openrouterKey.trim(),
         openrouterModel,
-        autoRotation,
+        autoRotation: false,
+        globalAuto,
         proactiveEnabled,
         poofyMode,
         poofyPosition,
@@ -322,20 +326,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleTestAi = async () => {
     setIsTesting(true);
     setTestResult(null);
-    if (aiProvider === 'groq' || aiProvider === 'custom') {
-      try {
-        await callCompatibleAi({base: aiProvider === 'groq' ? 'https://api.groq.com/openai/v1' : customBaseUrl, key: aiProvider === 'groq' ? groqKey : customKey, model: aiProvider === 'groq' ? groqModel : customModel, prompt:'فقط بنویس: سلام', maxTokens:32});
-        setTestResult({ok:true,message:'اتصال به مدل انتخاب‌شده تأیید شد.'});
-      } catch {setTestResult({ok:false,message:'اتصال برقرار نشد؛ آدرس، کلید، مدل و دسترسی مرورگر را بررسی کن.'});}
-      finally {setIsTesting(false);}
-      return;
-    }
-    const res =
-      aiProvider === 'openrouter'
-        ? await testAiConnection('openrouter', openrouterKey, openrouterModel)
-        : await testAiConnection('gemini', geminiKey, geminiModel);
-    setTestResult(res);
-    setIsTesting(false);
+    const ai = {...settings.ai, geminiKey, geminiModel, openrouterKey, openrouterModel, groqKey, groqModel, customKey, customModel, customBaseUrl};
+    const selected = aiProvider === 'gemini' ? geminiModel : aiProvider === 'openrouter' ? openrouterModel : aiProvider === 'groq' ? groqModel : customModel;
+    const candidates = globalAuto || selected === 'auto' ? modelCandidates(ai,false,globalAuto ? undefined : aiProvider) : [{provider:aiProvider,model:selected}];
+    try {
+      for (const candidate of candidates) {
+        const key = candidate.provider === 'gemini' ? geminiKey : candidate.provider === 'openrouter' ? openrouterKey : candidate.provider === 'groq' ? groqKey : customKey;
+        try {
+          await probeModel(candidate.provider,customBaseUrl,key,candidate.model);
+          setTestResult({ok:true,message:`متصل · ${candidate.provider} · ${candidate.model}`});
+          return;
+        } catch { /* Try the same next candidate used by automatic routing. */ }
+      }
+      setTestResult({ok:false,message:'مدلی پاسخ نداد؛ کلید، آدرس و سهمیه را بررسی کن.'});
+    } finally {setIsTesting(false);}
   };
 
   const handleRunFullDiagnostics = async () => {
@@ -514,7 +518,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <button
                     key={preset.id}
                     type="button"
-                    onClick={() => onUpdateSettings({ ...settings, accentTheme: preset.id })}
+                    onClick={() => onUpdateSettings({ ...settings, accentTheme: preset.id, customAccent: undefined })}
                     className={`p-2.5 rounded-2xl border flex items-center gap-2.5 text-right transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-[var(--accent-soft)] border-[var(--accent)] ring-2 ring-[var(--accent)]/20'
@@ -539,6 +543,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 );
               })}
             </div>
+            <label className="flex gap-3 items-center text-xs font-bold yar-surface p-3 rounded-xl">رنگ دلخواه<input type="color" aria-label="انتخاب رنگ دلخواه" value={settings.customAccent || '#2563eb'} onChange={e=>onUpdateSettings({...settings,customAccent:e.target.value})} className="w-12 h-10 rounded-lg cursor-pointer"/><span className="font-mono text-[var(--ink-muted)]">{settings.customAccent || 'انتخاب کن'}</span></label>
           </div>
 
           {/* Avatar Picker */}
@@ -554,7 +559,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Goal & Exam Target */}
-        <div className="neu-card p-5 space-y-4">
+        <details className="neu-card p-5 space-y-4">
+          <summary className="cursor-pointer text-sm font-bold">{settings.examTitle} · {settings.examDate} · ویرایش هدف</summary>
           <div className="flex items-center gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800">
             <Target className="w-4 h-4 text-[var(--accent-ink)]" />
             <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
@@ -584,7 +590,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 onClick={onOpenDatePicker}
                 className="w-full px-3 py-2.5 rounded-xl neu-raised-sm text-[var(--ink-primary)] text-right flex items-center justify-between cursor-pointer"
               >
-                <span>{settings.examDate} (تیر ۱۴۰۶)</span>
+                <span>{settings.examDate}</span>
                 <Calendar className="w-4 h-4 text-[var(--accent-ink)]" />
               </button>
             </div>
@@ -619,7 +625,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </div>
           </div>
-        </div>
+        </details>
 
         {/* AI Engine Configuration */}
         <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
@@ -638,32 +644,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1.5 text-xs">
                 انتخاب سرویس‌دهنده هوش مصنوعی
               </label>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setAiProvider('gemini')}
-                  className={`py-2.5 rounded-xl font-bold transition-all cursor-pointer border ${
-                    aiProvider === 'gemini'
-                      ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent-ink)] shadow-xs'
-                      : 'border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]'
-                  }`}
-                >
-                  سرویس اصلی (پرسرعت)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setAiProvider('openrouter')}
-                  className={`py-2.5 rounded-xl font-bold transition-all cursor-pointer border ${
-                    aiProvider === 'openrouter'
-                      ? 'bg-purple-50 dark:bg-purple-950/70 border-purple-500 text-purple-700 dark:text-purple-300 shadow-xs'
-                      : 'border-[var(--border-hairline)] text-slate-600 dark:text-slate-400 hover:bg-slate-100'
-                  }`}
-                >
-                  سرویس پشتیبان
-                </button>
-                {(['groq', 'custom'] as const).map(provider => <button key={provider} type="button" onClick={() => setAiProvider(provider)} className={`py-3 rounded-xl border font-bold cursor-pointer ${aiProvider === provider ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-ink)]' : 'border-[var(--border-hairline)]'}`}>{provider === 'groq' ? 'Groq' : 'سرویس دلخواه'}</button>)}
-              </div>
+              <select aria-label="سرویس هوش مصنوعی" value={globalAuto ? 'auto' : aiProvider} onChange={e=>{if(e.target.value==='auto')setGlobalAuto(true);else {setGlobalAuto(false);setAiProvider(e.target.value as typeof aiProvider);}}} className="w-full yar-surface rounded-xl p-3 text-sm font-bold">
+                <option value="auto">✦ خودکار · بین همهٔ سرویس‌های متصل</option>
+                <option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter · مدل‌های رایگان</option><option value="groq">Groq</option><option value="custom">سرویس دلخواه · OpenAI Compatible</option>
+              </select>
+              {globalAuto && <div className="mt-3 flex flex-wrap gap-2">{(['gemini','openrouter','groq','custom'] as const).map(p=><button type="button" key={p} onClick={()=>setAiProvider(p)} className={`px-3 py-2 rounded-lg text-xs ${aiProvider===p?'bg-[var(--accent-soft)] text-[var(--accent-ink)]':'yar-surface'}`}>{p === 'custom' ? 'کلید سرویس دلخواه' : p}</button>)}</div>}
             </div>
             <ModelLab provider={aiProvider} base={aiProvider === 'custom' ? customBaseUrl : ''} apiKey={aiProvider === 'groq' ? groqKey : aiProvider === 'custom' ? customKey : aiProvider === 'openrouter' ? openrouterKey : geminiKey} model={aiProvider === 'groq' ? groqModel : aiProvider === 'custom' ? customModel : aiProvider === 'openrouter' ? openrouterModel : geminiModel} onModel={aiProvider === 'groq' ? setGroqModel : aiProvider === 'custom' ? setCustomModel : aiProvider === 'openrouter' ? setOpenrouterModel : setGeminiModel} />
             {aiProvider === 'groq' && <CompatibleAiFields key="groq" base="https://api.groq.com/openai/v1" apiKey={groqKey} model={groqModel} onKey={setGroqKey} onModel={setGroqModel} />}
@@ -751,10 +736,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     dir="ltr"
                   >
                     <option value="auto">خودکار · مدل‌های تست‌شده</option>
-                    {openrouterModel && !['auto','minimax/minimax-m3.1-flash:free','openrouter/free','google/gemma-4-31b-it:free'].includes(openrouterModel) && <option value={openrouterModel}>{openrouterModel}</option>}
-                    <option value="minimax/minimax-m3.1-flash:free">minimax-m3.1-flash (رایگان و پرسرعت — پیشنهادی)</option>
-                    <option value="openrouter/free">openrouter/free (انتخاب خودکار بهترین مدل رایگان)</option>
-                    <option value="google/gemma-4-31b-it:free">google/gemma-4-31b-it (رایگان و باکیفیت)</option>
+                    {openrouterModel && !['auto','openrouter/free'].includes(openrouterModel) && <option value={openrouterModel}>{openrouterModel}</option>}
+                    <option value="openrouter/free">openrouter/free · مسیریاب مدل‌های رایگان</option>
                   </select>
                 </div>
 
@@ -790,38 +773,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-relaxed">
-                    با وارد کردن کلید OpenRouter، کلیه پاسخ‌ها توسط مدل‌های پیشرفته <b>DeepSeek</b> یا Gemini بدون نیاز به سرور واسط مستقیماً اجرا می‌شوند.
+                    فهرست زندهٔ مدل‌های رایگان را با «دریافت مدل‌ها» ببین؛ موجودی مدل، سهمیه و دسترسی تصویری ممکن است تغییر کند.
                   </p>
                 </div>
               </div>
             )}
 
-            {/* Automatic provider rotation (Gemini ↔ OpenRouter) */}
-            <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]/50">
-              <div>
-                <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  چرخش خودکار بین Gemini و OpenRouter
-                </p>
-                <p className="text-[10px] text-slate-500 mt-0.5 leading-relaxed">
-                  هر سرویسی که آخرین بار جواب داده اولویت می‌گیرد؛ اگر لحظه‌ای خطا داد، سرویس دیگر بلافاصله جواب می‌دهد (هر دو کلید لازم است).
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={autoRotation}
-                onClick={() => setAutoRotation(!autoRotation)}
-                className={`relative w-11 h-6 rounded-full transition-colors shrink-0 cursor-pointer ${
-                  autoRotation ? 'bg-[var(--accent)]' : 'bg-slate-300 dark:bg-slate-700'
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${
-                    autoRotation ? 'left-[22px]' : 'left-0.5'
-                  }`}
-                />
-              </button>
-            </div>
 
             {/* Proactive Counselor & Poofy Settings */}
             <div className="pt-3 border-t border-[var(--border-hairline)] space-y-3">
@@ -944,12 +901,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <button
                 type="button"
-                onClick={handleRunFullDiagnostics}
-                disabled={isRunningDiag || isTesting || aiProvider === 'groq' || aiProvider === 'custom'}
+                onClick={handleTestAi}
+                disabled={isRunningDiag || isTesting}
                 className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
               >
                 <Activity className={`w-3.5 h-3.5 ${isRunningDiag ? 'animate-spin' : ''}`} />
-                <span>{isRunningDiag ? 'در حال اجرای آزمون‌های هفت‌گانه…' : 'اجرای عیب‌یابی جامع ۷ مرحله‌ای'}</span>
+                <span>بررسی مسیر پاسخ‌گویی</span>
               </button>
 
               {testResult && (
@@ -1021,7 +978,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Supabase Cloud Database Configuration */}
-        <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+        <details className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+          <summary className="cursor-pointer text-xs font-bold text-[var(--ink-muted)]">تنظیمات فنی اتصال ابری (پیشرفته)</summary>
           <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
               <Database className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -1087,7 +1045,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </div>
           </div>
-        </div>
+        </details>
 
         {/* Save Button */}
         <div className="flex items-center gap-3">
@@ -1107,6 +1065,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </form>
 
       {/* Export to Excel (CSV) */}
+      <PrintableStudyReport sessions={sessions} exams={exams}/>
       <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
           <FileSpreadsheet className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -1356,7 +1315,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Selective Data Wiping */}
-      <div className="rounded-2xl bg-[var(--bg-surface)] border border-rose-200/80 dark:border-rose-900/40 p-5 shadow-xs space-y-4">
+      <details className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 space-y-4">
+        <summary className="cursor-pointer font-bold text-sm flex items-center gap-2"><ShieldCheck size={18}/>حریم خصوصی و امنیت داده‌ها</summary>
         <div className="flex items-center gap-2 pb-3 border-b border-rose-100 dark:border-rose-950">
           <Trash2 className="w-4 h-4 text-rose-600" />
           <h3 className="text-sm font-extrabold text-rose-600">
@@ -1417,7 +1377,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             پاکسازی برنامه‌های روزانه
           </button>
         </div>
-      </div>
+      </details>
 
       {/* Password Verification Modal for Data Wipe */}
       {wipeTarget && (
@@ -1431,7 +1391,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <h4 className="text-sm font-black">تایید رمز عبور برای پاکسازی</h4>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-              این عملیات غیرقابل بازگشت است. برای پاکسازی بخش انتخاب‌شده، رمز عبور حساب کاربری خود (یا در حالت آفلاین عبارت «حذف-قطعی») را وارد کنید:
+              برای پاکسازی بخش انتخاب‌شده، رمز عبور حساب کاربری خود را وارد کنید. اتصال به حساب برای تأیید الزامی است.
             </p>
             <input
               type="password"

@@ -27,6 +27,7 @@ import {
   loadProgress,
   saveProgress,
   loadSettings,
+  getUserScopedKey,
   saveSettings,
   loadChecklist,
   saveChecklist,
@@ -93,7 +94,7 @@ import { ProactiveFloatingWidget } from './components/common/ProactiveFloatingWi
 import { HomeView } from './components/views/HomeView';
 import { TimerView } from './components/views/TimerView';
 import { CompanionsView } from './components/views/CompanionsView';
-import { companionAchievement } from './lib/studyCompanions';
+import { companionAchievement, studyMilestones } from './lib/studyCompanions';
 import { sessionProgress, sessionReview } from './lib/studyWorkflow';
 import { ExamsView } from './components/views/ExamsView';
 import { MistakesView } from './components/views/MistakesView';
@@ -221,6 +222,7 @@ export default function App() {
   const [authInitialError, setAuthInitialError] = useState('');
   const [timeWheelOpen, setTimeWheelOpen] = useState(false);
   const [timeWheelCurrent, setTimeWheelCurrent] = useState('06:00');
+  const [timeWheelDay, setTimeWheelDay] = useState(studyDayKey);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [datePickerTarget, setDatePickerTarget] = useState<'exam' | 'session'>('exam');
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
@@ -286,7 +288,7 @@ export default function App() {
         document.documentElement.setAttribute('data-theme', 'light');
       }
 
-      applyAccentThemeTokens(settings.accentTheme ?? 'royal-blue', shouldBeDark ? 'dark' : 'light');
+      applyAccentThemeTokens(settings.accentTheme ?? 'royal-blue', shouldBeDark ? 'dark' : 'light', settings.customAccent);
     };
 
     applyTheme();
@@ -297,7 +299,7 @@ export default function App() {
       mediaQuery.addEventListener('change', listener);
       return () => mediaQuery.removeEventListener('change', listener);
     }
-  }, [settings.theme, settings.accentTheme]);
+  }, [settings.theme, settings.accentTheme, settings.customAccent]);
 
   // Restore saved timer state on mount
   useEffect(() => {
@@ -1014,13 +1016,16 @@ export default function App() {
 
   useEffect(() => {
     const saved = settings.studyCompanionAchievements?.steadyWeekEarnedOn;
-    if (saved) return;
-    const earnedOn = companionAchievement(sessions).earnedOn;
-    if (!earnedOn) return;
+    const earnedOn = companionAchievement(sessions,studyDayKey(),saved).earnedOn;
+    const previous=settings.studyCompanionAchievements?.milestones || {};
+    const milestones={...previous};
+    for(const step of studyMilestones(sessions,studyDayKey(),previous))if(step.earnedOn)milestones[step.id]=step.earnedOn;
+    if (saved===earnedOn && JSON.stringify(previous)===JSON.stringify(milestones)) return;
+    if (!earnedOn && !Object.keys(milestones).length) return;
     // Persist once in the existing account-scoped settings/backup/cloud path.
     handleUpdateSettings({
       ...settings,
-      studyCompanionAchievements: { ...settings.studyCompanionAchievements, steadyWeekEarnedOn: earnedOn },
+      studyCompanionAchievements: { ...settings.studyCompanionAchievements, steadyWeekEarnedOn: earnedOn || undefined, milestones },
     });
   }, [sessions, settings]);
 
@@ -1167,6 +1172,18 @@ export default function App() {
   ).length;
 
   const todayPlan = plans.find((p) => !p.deleted_at && p.day === studyDayKey());
+  useEffect(() => {
+    if (!isHydrated || todayPlan?.wake_time || timeWheelOpen) return;
+    const day=studyDayKey();
+    const key=getUserScopedKey('yarnew_wake_prompt_day');
+    try {
+      if(localStorage.getItem(key)===day)return;
+      localStorage.setItem(key,day);
+    } catch { return; }
+    setTimeWheelDay(day);
+    setTimeWheelCurrent(new Date().toTimeString().slice(0,5));
+    setTimeWheelOpen(true);
+  },[isHydrated,todayPlan?.wake_time]);
   const dueTasksCount = todayPlan ? todayPlan.items.filter((it) => !it.done).length : 0;
 
   const isDark =
@@ -1195,6 +1212,7 @@ export default function App() {
       {/* Top Header */}
       <Header
         settings={settings}
+        onSelectTheme={theme => handleUpdateSettings({...settings,theme})}
         streak={streak}
         activeView={activeView}
         onNavigate={setActiveView}
@@ -1352,7 +1370,8 @@ export default function App() {
               onDeleteProgress={handleDeleteProgress}
               onAddNote={handleAddNote}
               onDeleteNote={handleDeleteNote}
-              onOpenTimeWheelModal={(cur) => {
+              onOpenTimeWheelModal={(cur, day) => {
+                setTimeWheelDay(day);
                 setTimeWheelCurrent(cur || '06:00');
                 setTimeWheelOpen(true);
               }}
@@ -1493,8 +1512,8 @@ export default function App() {
         initialTime={timeWheelCurrent}
         onClose={() => setTimeWheelOpen(false)}
         onSave={(timeStr) => {
-          const today = studyDayKey();
-          const plan = todayPlan || {
+          const today = timeWheelDay;
+          const plan = plans.find(p => !p.deleted_at && normalizeStudyDay(p.day) === today) || {
             id: uid(),
             day: today,
             wake_time: '06:00',

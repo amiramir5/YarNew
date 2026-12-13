@@ -1,6 +1,7 @@
 import { getSupabaseClient } from './supabase';
 import { studyDayKey } from './jalali';
 import { sanitizePayload } from './payload';
+import {loadSettings} from './storage';
 
 export interface CoupleMemberState {
   role: 'husband' | 'wife';
@@ -415,7 +416,7 @@ export function computePartnerLive(
   return {
     role: partnerRole,
     name: partnerName,
-    avatar: '3d-badge',
+    avatar: getStoredPartnerState().avatar || 'scholar-boy',
     isStudying,
     online,
     subject: row?.subject || (partnerRole === 'wife' ? 'bio' : 'chem'),
@@ -498,7 +499,7 @@ export function getOrCreatePairChannel(pairCode: string): any {
         const updatedState: CoupleMemberState = {
           role: partnerRole,
           name: payload.name || settings.partnerName,
-          avatar: '3d-badge',
+          avatar: typeof payload.avatar==='string' ? payload.avatar : 'scholar-boy',
           isStudying: Boolean(payload.isStudying),
           online: Boolean(payload.online !== false),
           subject: payload.subject || (partnerRole === 'wife' ? 'bio' : 'chem'),
@@ -579,7 +580,7 @@ function getStoredMyState(): CoupleMemberState {
   return {
     role: settings.myRole,
     name: settings.myName,
-    avatar: '3d-badge',
+    avatar: loadSettings().avatarId || 'scholar-boy',
     isStudying: false,
     online: true,
     subject: 'bio',
@@ -612,7 +613,7 @@ export async function broadcastMyState(
   const fullState: CoupleMemberState = {
     role: settings.myRole,
     name: settings.myName,
-    avatar: '3d-badge',
+    avatar: state.avatar || loadSettings().avatarId || 'scholar-boy',
     isStudying: state.isStudying !== undefined ? Boolean(state.isStudying) : prev.isStudying,
     online: state.online !== undefined ? Boolean(state.online) : prev.online,
     subject: state.subject !== undefined ? state.subject : prev.subject,
@@ -727,7 +728,7 @@ export function getStoredPartnerState(): CoupleMemberState {
     return {
       role: partnerRole,
       name: settings.partnerName,
-      avatar: '3d-badge',
+      avatar: 'scholar-boy',
       isStudying: false,
       online: false,
       subject: partnerRole === 'wife' ? 'bio' : 'chem',
@@ -757,7 +758,7 @@ export function getStoredPartnerState(): CoupleMemberState {
   return {
     role: partnerRole,
     name: settings.partnerName,
-    avatar: '3d-badge',
+    avatar: 'scholar-boy',
     isStudying: false,
     online: false,
     subject: partnerRole === 'wife' ? 'bio' : 'chem',

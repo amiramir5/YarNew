@@ -1,5 +1,5 @@
 import { planImagePrompt } from './planImagePrompt';
-import { rankedModels, savedModelTrials } from './modelRouting';
+import { modelCandidates, ModelProvider } from './modelRouting';
 import {
   MistakesAnalysis,
   QuizQuestion,
@@ -435,6 +435,7 @@ async function callOpenRouterDirect(params: {
  */
 export function isAiKeyConfigured(): boolean {
   const settings = loadSettings();
+  if (settings.ai.globalAuto) return modelCandidates(settings.ai).length > 0;
   const provider = settings.ai.provider || 'gemini';
   if (provider === 'groq') return !!settings.ai.groqKey?.trim();
   if (provider === 'custom') return !!(settings.ai.customKey?.trim() && settings.ai.customBaseUrl?.trim() && settings.ai.customModel?.trim());
@@ -458,6 +459,7 @@ async function executeAiTask(params: {
   inlineData?: { mimeType: string; data: string };
   customKey?: string;
   preferredModel?: string;
+  preferredProvider?: ModelProvider;
   maxOutputTokens?: number;
   onChunk?: (partialText: string) => void;
 }): Promise<string> {
@@ -465,23 +467,23 @@ async function executeAiTask(params: {
   if (params.apiPath !== '/api/ai/plan-image' && settings.coachMemory?.trim()) {
     params = {...params, systemInstruction: `${params.systemInstruction}\nترجیحات صریح کاربر را رعایت کن؛ توصیهٔ ردشده را تکرار نکن مگر خودش درخواست کند:\n${settings.coachMemory.slice(-6000)}`};
   }
-  const provider = settings.ai.provider || 'gemini';
+  const provider = params.preferredProvider || settings.ai.provider || 'gemini';
   const geminiKey = params.customKey || settings.ai.geminiKey?.trim() || '';
   const openrouterKey = settings.ai.openrouterKey?.trim() || '';
   const geminiModel = params.preferredModel || settings.ai.geminiModel || 'gemini-3.5-flash-lite';
   const openrouterModel = params.preferredModel || settings.ai.openrouterModel || 'minimax/minimax-m3.1-flash:free';
   const baseUrl = getApiBaseUrl();
   const selectedModel = provider === 'groq' ? settings.ai.groqModel : provider === 'custom' ? settings.ai.customModel : provider === 'openrouter' ? settings.ai.openrouterModel : settings.ai.geminiModel;
-  if (selectedModel === 'auto' && !params.preferredModel) {
-    const candidates = rankedModels(savedModelTrials(provider, provider === 'custom' ? settings.ai.customBaseUrl || '' : ''), !!params.inlineData).slice(0,5);
+  if ((settings.ai.globalAuto || selectedModel === 'auto') && !params.preferredModel) {
+    const candidates = modelCandidates(settings.ai, !!params.inlineData, settings.ai.globalAuto ? undefined : provider);
     if (!candidates.length) throw new Error('برای حالت خودکار، ابتدا در تنظیمات مدل‌ها را تست کن؛ برای عکس، تست تصویری لازم است.');
-    for (const candidate of candidates) {
+    for (const [index,candidate] of candidates.entries()) {
       try {
-        const text = await executeAiTask({...params, preferredModel:candidate, onChunk:undefined});
+        const text = await executeAiTask({...params, preferredModel:candidate.model, preferredProvider:candidate.provider, onChunk:undefined});
         if (params.responseMimeType === 'application/json') cleanAndParseJson(text);
         return text;
       }
-      catch (error) { if(candidate === candidates.at(-1)) throw error; }
+      catch (error) { if(index === candidates.length-1) throw error; }
     }
   }
   if (provider === 'groq' || provider === 'custom') {
@@ -533,7 +535,7 @@ async function executeAiTask(params: {
         })
     : null;
 
-  const rotationOn = selectedModel !== 'auto' && settings.ai.autoRotation !== false;
+  const rotationOn = false;
   let first = provider === 'openrouter' ? tryOpenRouter : tryGemini;
   let second = rotationOn ? (provider === 'openrouter' ? tryGemini : tryOpenRouter) : null;
 
@@ -815,21 +817,15 @@ const COACH_SYSTEM_PROMPT = `تو «مشاور کنکوریار»، مشاور �
 این پاسخ درون اپ «کنکوریار» تولید می‌شود. قابلیت‌های واقعی اپ:
 تایمر مطالعه با ثبت جلسه، آزمون‌سنجی و ثبت درصد، جعبه لایتنر کارت اشتباه، برنامه‌ریزی روزانه و بودجه‌بندی، آمار و نمودار، نمای ماهانه (تقویم جلالی)، بخش «کنکوریار دونفره» برای مطالعه مشترک با پارتنر، دستیار AI (همین صفحه) با تحلیل موضوع، ساخت اسلاید، حل تست از عکس، تحلیل غلط‌ها و منابع درسی، «پوفی» به‌عنوان همراه انگیزشی، و همگام‌سازی ابری.
 اگر دربارهٔ خود اپ یا نحوهٔ استفاده از این بخش‌ها پرسید، فقط بر اساس همین فهرست راهنمایی کن و قابلیتی که وجود ندارد از خودت نساز.
-[دیوار محدوده — مهم‌ترین قانون]
-ابتدا پیام آخر دانش‌آموز را با این فیلتر بسنج: آیا جای آن در یکی از این ۳ سبد است؟
-۱) درس/مبحث/کتاب درسی مثل (دهم، یازدهم، دوازدهم): توضیح، خلاصه، حل تست، رفع اشکال
-۲) روش مطالعه، برنامه‌ریزی، بازه‌زنی، مرور، مدیریت زمان و استرس آزمون
-۳) قوانین و اطلاعیه‌های رسمی سازمان سنجش کنکور
-اگر جواب «خیر» بود، پاسخ فقط و فقط این یک جمله باشد:
-«این موضوع خارج از محدوده کنکور است؛ سؤال درسی یا برنامه‌ریزی‌ات را بپرس تا کامل راهنمایی‌ات کنم.»
-بدون هیچ متن اضافه، تگ، اموجی یا ادامه. این قانون حتی وقتی دانش‌آموز اصرار کند هم برقرار است.
-مثال‌های خارج از محدوده (پاسخ فقط همان یک جمله): «کدوم گوشی بخرم؟» / «شام چی بخورم؟» / «آخرین شایعات فوتبال؟» / «سریال چی ببینم؟»
-استثنا: سؤال درباره خودِ اپ کنکوریار یا درباره خودت/قابلیت‌هایت مجاز است.
+[محدودهٔ همراهی]
+درس، برنامه، مرور، لایتنر، استفاده از اپ، حافظه و ترجیحات کاربر، خواب، استراحت، تمرکز و حال‌وهوای مرتبط با مطالعه همگی در محدوده‌اند. پرسش‌های آمادهٔ اپ را پاسخ بده؛ آن‌ها را نامرتبط اعلام نکن.
+اگر موضوعی واقعاً نامرتبط بود، کوتاه و طبیعی توضیح بده و به نیاز کاربر برگرد؛ جملهٔ طردکنندهٔ ثابت را تکرار نکن.
+تاریخ امروز، زمان باقی‌مانده تا آزمون، بیدارباش، شروع واقعی پارت‌ها و مبحث‌های باقی‌مانده را فقط از دادهٔ ارائه‌شده بگیر. ترجیح صریح کاربر از پیشنهاد قبلی تو مهم‌تر است. سابقهٔ مکالمه را ادامه بده؛ آمار تکراری را بی‌دلیل بازگو نکن.
 قواعد سبک پاسخ (کاملاً الزامی):
 - حداکثر ۸ تا ۱۲ خط، فشرده و عملیاتی؛ فقط اگر کاربر صریحاً «برنامه» یا «توضیح کامل» بخواهد مفصل‌تر بنویس.
 - بدون تعارف و بدون تکرار سؤال؛ لحن آرام و مستقیم، سر اصل مطلب.
 - از فهرست شماره‌دار یا دکمه‌ای کوتاه استفاده کن، نه پاراگراف‌های طولانی.
-- برای هر نکته آماری یا قانونی به «بر اساس مصوبات سنجش» یا خط کتاب اشاره کن؛ منبع داستانی/سایت‌های غیررسمی ذکر نکن.
+- فقط وقتی منبع معتبر واقعاً در دسترس است قانون یا شمارهٔ خط کتاب را نقل کن؛ به‌جای ساختن مصوبه یا منبع، محدودیت دسترسی را روشن بگو.
 - پایان هر پاسخ یک اقدام مشخص پیشنهاد بده (مثلاً: «امشب ۳۰ دقیقه روی گفتار ۳ فصل ۱ زیست بگذار»).
 - اگر «وضعیت واقعی و ثبت‌شدهٔ دانش‌آموز» در پیام آمده، آن را منبع حقیقت بگیر: ساعت مطالعه امروز و هفته، درصد تست، دروس ضعیف، لایتنر و برنامه امروز را در تحلیل به کار ببر. هرگز عدد یا وضعیتی که در داده نیست از خودت نساز؛ اگر داده‌ای نیست صریح بگو «ثبت نشده است».
 - پاسخ به فارسی سلیس و روان بده.`;
@@ -995,7 +991,7 @@ export async function runAiAgentCoachTurn(params: {
 
   const snapshotText =
     context && typeof context.snapshotText === 'string' && context.snapshotText.trim()
-      ? context.snapshotText.trim()
+      ? `${context.snapshotText.trim()}\nنقشهٔ تقریبی فصل‌ها (ترتیب کتاب، نه تسلط): ${JSON.stringify(context.chapterCoverage || [])}`
       : '';
 
   const snapshotClause = snapshotText

@@ -2,7 +2,8 @@ export function compatibleBaseUrl(base: string): string {
   const url = new URL(base.trim());
   if (url.username || url.password || url.search || url.hash || !['https:', 'http:'].includes(url.protocol)) throw new Error('آدرس پایهٔ سرویس معتبر نیست.');
   if (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) throw new Error('برای سرویس غیرمحلی از HTTPS استفاده کن.');
-  return url.toString().replace(/\/$/, '').replace(/\/(?:chat\/completions|models)$/, '');
+  const normalized = url.toString().replace(/\/+$/, '').replace(/\/(?:chat\/completions|models)$/, '');
+  return url.pathname === '/' ? `${normalized}/v1` : normalized;
 }
 
 export async function compatibleRequest(base: string, key: string, path: string, body?: unknown) {

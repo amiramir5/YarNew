@@ -522,7 +522,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
             )}
           </div>
           <span className={`font-bold tabular-nums shrink-0 ${seasonTheme.badgeTextClass}`}>
-            {faNum(todaySessions.length)} جلسه
+            {formatStudyDuration(Math.floor((todaySessions.filter(s=>s.subject===activeSubject).reduce((sum,s)=>sum+s.seconds,0)+elapsedSeconds)/60), true)}
           </span>
         </div>
       </div>

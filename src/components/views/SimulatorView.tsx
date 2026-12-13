@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Hourglass,
+  Timer,
   Play,
   RotateCcw,
   CheckCircle2,
@@ -147,7 +147,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
         <div className="editorial-card p-5 sm:p-6 max-w-xl mx-auto space-y-5">
           <div className="flex items-center gap-3 pb-3 border-b border-[var(--border-hairline)]">
             <div className="w-10 h-10 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <Hourglass className="w-5 h-5" />
+              <Timer className="w-5 h-5" />
             </div>
             <div>
               <h2 className="font-extrabold text-sm text-[var(--ink-primary)]">
@@ -249,12 +249,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
           </div>
 
           {/* Countdown Display */}
-          <div className="text-center py-6 px-4 editorial-card-subtle">
+          <div className="relative w-64 h-64 mx-auto rounded-full flex flex-col justify-center items-center text-center">
+            <svg viewBox="0 0 260 260" className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" aria-hidden="true"><circle cx="130" cy="130" r="120" fill="none" stroke="var(--border-hairline)" strokeWidth="8"/><circle cx="130" cy="130" r="120" fill="none" stroke="var(--accent)" strokeWidth="8" strokeLinecap="round" strokeDasharray={2*Math.PI*120} strokeDashoffset={2*Math.PI*120*progressFraction}/></svg>
             <span className="text-[11px] text-[var(--ink-muted)] font-bold block mb-1">
               زمان باقی‌مانده
             </span>
             <span
-              className={`font-black text-5xl font-mono tracking-tight tabular-nums ${
+              className={`font-black text-4xl font-mono tracking-tight tabular-nums ${
                 remainingSeconds < 300
                   ? 'text-rose-600 dark:text-rose-400 animate-pulse'
                   : 'text-[var(--ink-primary)]'
@@ -264,12 +265,6 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
               {fmtClock(remainingSeconds)}
             </span>
 
-            <div className="w-full h-2 rounded-full bg-black/5 dark:bg-white/10 overflow-hidden mt-4">
-              <div
-                className="h-full bg-amber-500 transition-all duration-300"
-                style={{ width: `${progressFraction * 100}%` }}
-              />
-            </div>
           </div>
 
           {/* Live Answer Counts */}

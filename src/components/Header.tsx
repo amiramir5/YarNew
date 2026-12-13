@@ -17,6 +17,7 @@ import { getCoupleSettings } from '../lib/coupleSync';
 import { useAuth } from '../hooks/useAuth';
 import { YarLogo } from './common/YarLogo';
 import { Avatar } from './common/Avatar';
+import { ThemeSwitch } from './common/ThemeSwitch';
 
 interface HeaderProps {
   settings: AppSettings;
@@ -24,6 +25,7 @@ interface HeaderProps {
   activeView: ViewId;
   onNavigate: (view: ViewId) => void;
   onToggleTheme: () => void;
+  onSelectTheme: (theme: AppSettings['theme']) => void;
   onToggleSound: () => void;
   onOpenCommandPalette: () => void;
   onOpenAuth?: () => void;
@@ -35,6 +37,7 @@ export const Header: React.FC<HeaderProps> = ({
   activeView,
   onNavigate,
   onToggleTheme,
+  onSelectTheme,
   onToggleSound,
   onOpenCommandPalette,
   onOpenAuth,
@@ -149,6 +152,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {/* Theme Toggle: Light / Dark / System */}
+          <ThemeSwitch value={settings.theme} onChange={onSelectTheme} />
           <button
             type="button"
             onClick={onToggleTheme}
@@ -159,7 +163,7 @@ export const Header: React.FC<HeaderProps> = ({
                 ? 'پوسته فعلی: تاریک (کلیک برای خودکار/سیستم)'
                 : 'پوسته فعلی: خودکار بر اساس سیستم (کلیک برای روشن)'
             }
-            className="h-9 px-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] flex items-center gap-1.5 cursor-pointer text-[var(--ink-primary)] transition-colors"
+            className="hidden"
             aria-label="تغییر پوسته روشنایی"
           >
             {settings.theme === 'system' ? (

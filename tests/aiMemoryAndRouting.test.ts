@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {rankedModels,saveModelTrials,savedModelTrials} from '../src/lib/modelRouting';
+import {rankedModels,saveModelTrials,savedModelTrials,modelCandidates} from '../src/lib/modelRouting';
 import {planImagePrompt} from '../src/lib/planImagePrompt';
 import {getDefaultSettings,saveSettings,loadSettings,buildBackupPayload} from '../src/lib/storage';
 import {installLocalStorage} from './idbMockHarness';
@@ -16,6 +16,9 @@ test('auto routing uses recent successful models and requires a successful image
   assert.deepEqual(rankedModels(trials,true),['slow-vision']);
   assert.deepEqual(rankedModels([...trials,{id:'chosen-backup',ms:1500,ok:true,vision:true,testedAt,fallback:true}],false),['fast-text','chosen-backup','slow-vision']);
   assert.deepEqual(savedModelTrials('custom','https://other.example'),[]);
+  saveModelTrials('custom','https://private.example/v1',[{id:'faster-custom',ms:20,ok:true,vision:true,testedAt}]);
+  const configured={...getDefaultSettings().ai,globalAuto:true,groqKey:'test-only',groqModel:'auto',customKey:'test-only',customBaseUrl:'https://private.example/v1',customModel:'auto',geminiKey:'',openrouterKey:''};
+  assert.deepEqual(modelCandidates(configured,true).slice(0,2),[{provider:'custom',model:'faster-custom'},{provider:'groq',model:'slow-vision'}]);
 });
 
 test('persistent preferences and conversation survive settings and backup without retaining action approvals',()=>{

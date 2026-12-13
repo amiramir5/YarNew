@@ -23,6 +23,20 @@ export const DENTAL_SPRITE_IDS = [...DENTAL_STAGES.map((stage) => stage.id), 'po
 const progression = [...DENTAL_STAGES].sort((a, b) => a.seconds - b.seconds);
 export const STEADY_WEEK_DAYS = 7;
 export const STEADY_WEEK_SECONDS = 4 * 3600;
+export function studyMilestones(sessions: Session[], today=studyDayKey(), saved:Record<string,string>={}) {
+  const totals=savedStudyByDay(sessions,today);
+  const rows=[...totals].sort(([a],[b])=>a.localeCompare(b));
+  const definitions=[{id:'first',title:'اولین قدم',hours:1,reward:'دفتر شروع'},{id:'ten',title:'روی ریتم',hours:10,reward:'چراغ مطالعه'},{id:'fifty',title:'پژوهشگر',hours:50,reward:'کتابخانهٔ کوچک'},{id:'hundred',title:'صد ساعت تلاش',hours:100,reward:'میز افتخار'},{id:'two-fifty',title:'مسیر بلند',hours:250,reward:'نشان پشتکار'}];
+  const total=[...totals.values()].reduce((a,b)=>a+b,0);
+  return definitions.map(d=>{
+    let sum=0;let earnedOn:string|null=null;
+    for(const [day,seconds] of rows){sum+=seconds;if(sum>=d.hours*3600){earnedOn=day;break;}}
+    const previous=normalizeStudyDay(saved[d.id]);
+    if(previous && previous<=today)earnedOn=previous;
+    return {...d,earnedOn,percent:earnedOn?100:Math.min(100,total/(d.hours*3600)*100)};
+  });
+
+}
 
 export function companionCollection(value: unknown): StudyCompanionCollection {
   return value === 'girl' ? 'girl' : 'boy';

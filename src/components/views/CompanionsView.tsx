@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { ArrowRight, Check, CheckCircle2, Trophy } from 'lucide-react';
 import type { AppSettings, Session, StudyCompanionCollection } from '../../types';
 import {
-  companionAchievement, companionCollection, STEADY_WEEK_DAYS, STEADY_WEEK_SECONDS,
+  companionAchievement, companionCollection, STEADY_WEEK_DAYS, STEADY_WEEK_SECONDS, studyMilestones,
 } from '../../lib/studyCompanions';
 import { useCompanionProgress } from '../../hooks/useCompanionProgress';
 import { fmtClock, formatPersianDate } from '../../lib/jalali';
@@ -26,6 +26,7 @@ export function CompanionsView({ sessions, settings, onUpdateSettings, onHome }:
   );
   const earned = !!achievement.earnedOn;
   const todayPercent = Math.min(100, achievement.todaySeconds / STEADY_WEEK_SECONDS * 100);
+  const milestones=studyMilestones(sessions,progress.day,settings.studyCompanionAchievements?.milestones);
 
   return (
     <div className="companion-room" dir="rtl">
@@ -62,6 +63,7 @@ export function CompanionsView({ sessions, settings, onUpdateSettings, onHome }:
         </div>
       </section>
 
+      <section className="editorial-card p-4 space-y-4" aria-label="مسیر مطالعه و تالار افتخار"><h2 className="font-bold flex items-center gap-2"><Trophy size={18}/> مسیر یادگارهای مطالعه</h2><p className="text-xs text-[var(--ink-muted)]">هر مرحله از ساعت‌های واقعیِ ثبت‌شده ساخته می‌شود؛ پاداش‌ها یادگار تصویری‌اند و ظاهر روزانهٔ همراهت را قفل نمی‌کنند.</p><ol className="grid gap-3 sm:grid-cols-5">{milestones.map((step,i)=><li key={step.id} className="yar-surface rounded-2xl p-3 space-y-3 border border-[var(--border-hairline)]"><span className="text-xs text-[var(--accent-ink)]">مرحلهٔ {toPersianDigits(i+1)} · {toPersianDigits(step.hours)} ساعت</span><Trophy size={25} className={step.earnedOn?'text-amber-500':'text-[var(--ink-muted)]'}/><h3 className="font-bold text-sm">{step.title}</h3><p className="text-xs">{step.reward}</p><div className="h-1 rounded bg-[var(--border-hairline)]"><div className="h-full rounded bg-[var(--accent)]" style={{width:`${step.percent}%`}}/></div><p className="text-[11px] text-[var(--ink-muted)]">{step.earnedOn?formatPersianDate(step.earnedOn,'short'):'در مسیر کسب'}</p></li>)}</ol><details><summary className="text-sm font-bold cursor-pointer">تالار افتخار من · {toPersianDigits(milestones.filter(m=>m.earnedOn).length+(earned?1:0))} یادگار</summary><div className="flex flex-wrap gap-2 mt-3">{milestones.filter(m=>m.earnedOn).map(m=><span key={m.id} className="yar-surface rounded-xl p-3 text-xs">{m.reward} · {formatPersianDate(m.earnedOn!,'short')}</span>)}{earned&&<span className="yar-surface rounded-xl p-3 text-xs">نشان هفتهٔ پیوسته</span>}{!earned&&!milestones.some(m=>m.earnedOn)&&<p className="text-xs text-[var(--ink-muted)]">اولین یادگارت با یک ساعت مطالعهٔ ثبت‌شده می‌رسد.</p>}</div></details></section>
       <section className="companion-achievement" aria-labelledby="steady-week-title" data-earned={earned}>
         <div className="companion-reward-shelf">
           <span className="companion-reward-label"><Trophy size={14} /> نشانِ هفتهٔ پیوسته</span>

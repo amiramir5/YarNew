@@ -11,8 +11,8 @@
 /* The home companion occupies a corner of the existing progress card. */
 .companion-home-widget {
   --companion-mint: #a5e0cd;
-  width: 88px;
-  flex: 0 0 88px;
+  width: 124px;
+  flex: 0 0 124px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -24,10 +24,10 @@
   color: var(--ink-primary);
   cursor: pointer;
 }
-.companion-home-sprite { width: 72px; height: 64px; }
+.companion-home-sprite { width: 108px; height: 88px; }
 .companion-home-widget[data-studying="false"] .dental-sprite { filter: grayscale(1); opacity: .65; }
 .companion-home-widget[data-studying="true"] .companion-home-sprite { animation: companion-study 3.2s steps(1, end) infinite; }
-.companion-pixel-clock { display: block; width: auto; height: 10px; max-width: 72px; fill: currentColor; }
+.companion-pixel-clock { display: block; width: auto; height: 12px; max-width: 108px; fill: currentColor; }
 .companion-home-state { color: var(--ink-muted); font-size: 9px; line-height: 1.4; }
 @keyframes companion-study { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1px); } }
 

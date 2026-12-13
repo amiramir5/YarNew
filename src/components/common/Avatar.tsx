@@ -76,15 +76,15 @@ export const Avatar: React.FC<AvatarProps> = ({
 
   return (
     <div
-      className={`${SIZE_CLASSES[size]} rounded-full overflow-hidden border border-white/85 dark:border-[var(--border-strong)] shadow-xs flex items-center justify-center shrink-0 select-none ${meta.bgClass} ${className}`}
+      className={`${SIZE_CLASSES[size]} rounded-full overflow-hidden flex items-center justify-center shrink-0 select-none ${className}`}
       aria-label={name}
     >
-      <img
+      {resolvedId==='scholar-boy' || resolvedId==='scholar-girl' ? <svg viewBox="0 0 80 80" className="w-full h-full" aria-hidden="true"><circle cx="40" cy="40" r="40" fill="var(--accent-soft)"/><path d="M12 80Q13 55 40 55T68 80" fill="var(--accent)"/><path d="M30 51h20v14q-10 9-20 0" fill="#f1cbb8"/><path d={resolvedId==='scholar-girl'?'M17 53V28Q17 5 40 5T63 28v32H17Z':'M18 37V27Q17 6 40 7T63 29v13Z'} fill="#493e3d"/><ellipse cx="40" cy="35" rx="20" ry="24" fill="#ffe4d2"/><path d="M20 29Q15 10 36 10q23-5 26 20Q50 29 43 19q-10 12-23 10" fill="#493e3d"/><path d="M29 36h7m8 0h7" stroke="#58464b" strokeWidth="2" strokeLinecap="round"/><path d="M35 47q5 4 10 0" fill="none" stroke="#b87b7e" strokeWidth="2" strokeLinecap="round"/><ellipse cx="27" cy="43" rx="4" ry="2" fill="#f4b6ad"/><ellipse cx="53" cy="43" rx="4" ry="2" fill="#f4b6ad"/>{resolvedId==='scholar-girl' && <path d="M19 24q-5 22 0 37h9q-6-17-4-34M61 24q5 22 0 37h-9q6-17 4-34" fill="#493e3d"/>}</svg> : <img
         src={meta.src}
         alt={name}
-        className="w-[84%] h-[84%] object-contain drop-shadow-xs pointer-events-none"
+        className="w-full h-full object-contain pointer-events-none"
         loading="lazy"
-      />
+      />}
     </div>
   );
 };

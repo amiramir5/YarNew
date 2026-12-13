@@ -202,10 +202,11 @@ export type StudyCompanionCollection = 'boy' | 'girl';
 export interface AppSettings {
   theme: 'light' | 'dark' | 'system';
   accentTheme?: AccentThemeId;
+  customAccent?: string;
   avatarId?: AvatarId;
   seasonPreference?: SeasonPreference;
   studyCompanionCollection?: StudyCompanionCollection;
-  studyCompanionAchievements?: { steadyWeekEarnedOn?: string };
+  studyCompanionAchievements?: { steadyWeekEarnedOn?: string; milestones?: Record<string,string> };
   examDate: string; // YYYY-MM-DD
   examTitle: string;
   dailyGoalMinutes: number;
@@ -222,6 +223,7 @@ export interface AppSettings {
     geminiModel: string;
     coachPlanGoal?: string;
     provider?: 'gemini' | 'openrouter' | 'groq' | 'custom';
+    globalAuto?: boolean;
     groqKey?: string;
     groqModel?: string;
     customKey?: string;

@@ -65,6 +65,8 @@ export interface StudySnapshot {
     timerRunning: boolean;
     activeSubject: string | null;
     isDayOff: boolean;
+    firstStudyAt: string | null;
+    remainingGoalMinutes: number;
   };
   last7Days: {
     minutes: number;
@@ -149,6 +151,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
 
   // ── Today ────────────────────────────────────────────────────────────────
   const todaySessions = liveSessions.filter((s) => s.day === today);
+  const startTimes=todaySessions.filter(s=>Number.isFinite(s.created_at)&&Number.isFinite(s.seconds)&&s.seconds>0).map(s=>s.created_at-s.seconds*1000);
   const todayStaticSeconds = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
   const liveSeconds = input.isTimerRunning ? Math.max(0, input.liveTimerSeconds || 0) : 0;
   const todayMinutes = Math.round((todayStaticSeconds + liveSeconds) / 60);
@@ -296,6 +299,8 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
       timerRunning: !!input.isTimerRunning,
       activeSubject: input.isTimerRunning ? subjectName(input.activeTimerSubject) : null,
       isDayOff: daysOff.includes(today),
+      firstStudyAt: startTimes.length ? new Date(Math.min(...startTimes)).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}) : null,
+      remainingGoalMinutes: Math.max(0,dailyGoalMinutes-todayMinutes),
     },
     last7Days: {
       minutes: weekMinutes,
@@ -342,6 +347,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
 export function formatSnapshotForPrompt(snapshot: StudySnapshot): string {
   const lines: string[] = [];
   const t = snapshot.today;
+  lines.push(`زمان فعلی: ${new Date().toLocaleString('fa-IR')}؛ بیدارباش ثبت‌شده: ${snapshot.planToday?.wakeTime || 'ثبت نشده'}؛ شروع تقریبی اولین پارت ذخیره‌شده: ${t.firstStudyAt || 'ثبت نشده'}؛ مانده تا هدف امروز: ${faNum(t.remainingGoalMinutes)} دقیقه. زمان شروع از پایان ثبت و مدت پارت تخمین زده شده و لزوماً حضور واقعی نیست.`);
 
   if (snapshot.examTarget) {
     lines.push(

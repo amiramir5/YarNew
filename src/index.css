@@ -2,6 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @media print {
+  .theme-glow { display: none; }
   @page { size: A4; margin: 12mm; }
   body * { visibility: hidden !important; }
   .weekly-plan-print,
@@ -25,6 +26,20 @@
   .weekly-plan-print li,
   .weekly-plan-print p { color: #172033 !important; }
 }
+
+.theme-switch { position:relative; display:flex; padding:3px; gap:2px; border:1px solid var(--border-hairline); background:var(--bg-subtle); border-radius:14px; }
+.theme-switch button { position:relative; display:grid; place-items:center; width:30px; height:30px; border-radius:10px; color:var(--ink-muted); cursor:pointer; }
+.theme-switch button svg { position:relative; z-index:1; }
+.theme-switch button[aria-pressed="true"] { color:var(--accent-ink); }
+.theme-switch-thumb { position:absolute; inset:0; border-radius:10px; background:var(--bg-surface); box-shadow:0 1px 5px #0001; }
+.theme-switch button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.theme-glow { position:fixed; pointer-events:none; top:-80px; inset-inline-end:-80px; width:280px; height:280px; border-radius:50%; animation:theme-corner-glow 900ms ease-out both; }
+.theme-glow-dark { background:radial-gradient(circle,#b9d3ff55,transparent 68%); }
+.theme-glow-light { background:radial-gradient(circle,#ffcf6a66,transparent 68%); }
+@keyframes theme-corner-glow { 0% { opacity:0; transform:scale(.8); } 30% { opacity:1; } 100% { opacity:0; transform:scale(1.2); } }
+.recharts-wrapper:focus:not(:focus-visible), .recharts-surface:focus:not(:focus-visible), .recharts-layer:focus:not(:focus-visible) { outline:none; }
+.recharts-wrapper:focus-visible, .recharts-surface:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:8px; }
+@media (prefers-reduced-motion:reduce) { .theme-glow { display:none; } }
 
 @theme {
   --font-sans: "Vazirmatn", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
@@ -448,4 +463,26 @@ code, kbd, samp, pre, .font-mono {
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(120, 126, 140, 0.45);
+}
+.note-rich-editor:empty::before {content:attr(data-placeholder);color:var(--ink-muted);pointer-events:none;}
+.dark .note-rich-editor {--note-warm:#fcd34d;--note-success:#6ee7b7;}
+.weekly-paper th,.weekly-paper td {border:1px solid var(--border-strong);vertical-align:top;}
+.weekly-paper th {padding:10px 4px;background:var(--bg-subtle);font-weight:800;}
+.weekly-paper td {background:var(--bg-surface);}
+@media print {.weekly-paper {min-width:0!important;font-size:9pt;} .weekly-paper textarea {display:none!important;} .weekly-plan-print .overflow-x-auto {overflow:visible;} }
+.poofy-soft {transition:transform 380ms cubic-bezier(.23,1,.32,1);}
+@media(hover:hover) and (pointer:fine) {.poofy-soft:hover {transform:translateY(-2px) rotate(-3deg);} }
+.poofy-soft:active {transform:scale(.96);}
+@media(prefers-reduced-motion:reduce) {.poofy-soft {transition:none;} .poofy-soft svg,.poofy-soft .yar-poofy-eye {animation:none!important;} }
+.duo-pressure {background:var(--bg-surface);isolation:isolate;}
+.duo-pressure-wave {position:absolute;inset-block:0;inset-inline-start:0;width:var(--duo-fill);background:var(--accent-soft);border-inline-end:2px solid var(--accent);transition:width 500ms cubic-bezier(.23,1,.32,1);z-index:0;}
+.duo-pressure[data-behind="true"] .duo-pressure-wave {background:color-mix(in srgb,var(--accent-soft) 60%,#e7bcad);}
+@media(prefers-reduced-motion:reduce) {.duo-pressure-wave {transition:none;} }
+@media print {
+  body.printing-study-report * {visibility:hidden;}
+  body.printing-study-report .study-report-print,body.printing-study-report .study-report-print * {visibility:visible!important;}
+  body.printing-study-report .study-report-print {position:absolute;inset:0;background:white!important;color:#111!important;padding:0;}
+  body.printing-study-report .study-report-print button {display:none!important;}
+  body.printing-study-report .study-report-print article {break-inside:avoid;}
+  body.printing-study-report .study-report-print * {color:#111!important;print-color-adjust:exact;}
 }
