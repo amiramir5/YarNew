@@ -14,6 +14,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import '@fontsource/jetbrains-mono/800.css';
 import './index.css';
 import App from './App.tsx';
+import { prepareCardImages } from './lib/storage';
 import { initAuthListener } from './lib/auth';
 
 interface Props {
@@ -81,12 +82,32 @@ initAuthListener();
 
 // Offline shell: register the service worker once in production builds so the app
 // keeps working with no internet — writes stay in the outbox until back online.
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  let accepting=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(accepting) location.reload()});
+  window.addEventListener('vite:preloadError',()=>{
+    if(window.confirm('بارگیری صفحه ممکن نشد. برنامه دوباره باز شود؟')) location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL || './'}sw.js`)
       .then((reg) => {
-        console.log('ServiceWorker registered with scope:', reg.scope);
+        const announce = () => {
+          if(!navigator.serviceWorker.controller || !reg.active || !reg.waiting || document.querySelector('#yar-update')) return;
+          const notice=document.createElement('div');
+          notice.id='yar-update'; notice.className='fixed top-3 inset-x-4 z-[9999] p-3 rounded-xl yar-surface text-sm';
+          notice.textContent='نسخهٔ تازه آماده است. ';
+          const apply=document.createElement('button'); apply.textContent='به‌روزرسانی و بازکردن دوباره';
+          apply.onclick=()=>{accepting=true;reg.waiting?.postMessage('activate-update')};
+          const later=document.createElement('button'); later.textContent='بعداً';later.className='mx-3 p-2';later.onclick=()=>notice.remove();
+          notice.append(apply,later); document.body.append(notice);
+        };
+        const track=()=>reg.installing?.addEventListener('statechange',announce);
+        track(); announce(); reg.addEventListener('updatefound',track);
+        window.addEventListener('yar-check-update',()=>reg.update().then(()=>{
+          if(reg.waiting) announce();
+          else window.alert(reg.installing?'نسخهٔ تازه در حال دریافت است.':'نسخهٔ تازه‌ای پیدا نشد.');
+        }).catch(()=>window.alert('بررسی نسخه ممکن نشد.')));
       })
       .catch((err) => {
         console.warn('Service worker registration skipped:', err);
@@ -94,9 +115,9 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   });
 }
 
-createRoot(document.getElementById('root')!).render(
+void prepareCardImages().catch(() => console.warn('خواندن تصاویر ممکن نشد')).finally(() => createRoot(document.getElementById('root')!).render(
   <RootErrorBoundary>
     <App />
   </RootErrorBoundary>
-);
+));
 

@@ -4,9 +4,13 @@
  * index.html, so Vite's hashed bundle names are never hardcoded here. This
  * keeps the first offline launch working after every deploy.
  */
-const SHELL_CACHE = 'yarnew-shell-v4';
-const RUNTIME_CACHE = 'yarnew-runtime-v4';
-const SHELL_URLS = ['./', './index.html'];
+const REQUIRED = [];
+const SHELL_CACHE = 'yarnew-shell-v5-dev';
+const RUNTIME_CACHE = 'yarnew-runtime-v5-dev';
+self.addEventListener('message',event=>{
+  if(event.data==='activate-update') event.waitUntil(self.skipWaiting());
+});
+const staticUrls = new Set(REQUIRED.map(path=>scopeUrl(path)));
 const SCHEMA_CACHE_PREFIX = 'yarnew-';
 
 /** Resolve an app-relative path against the SW scope (works under /YarNew/). */
@@ -54,7 +58,12 @@ self.addEventListener('install', (event) => {
     (async () => {
       const cache = await caches.open(SHELL_CACHE);
 
-      await Promise.all(SHELL_URLS.map((path) => cacheUrl(cache, scopeUrl(path))));
+      if(!await cacheUrl(cache,scopeUrl('./index.html'))) throw new Error('Missing index');
+      await cacheUrl(cache,scopeUrl('./icons/icon-192.png'));
+      for(let i=0;i<REQUIRED.length;i+=8){
+        const ok=await Promise.all(REQUIRED.slice(i,i+8).map(path=>cacheUrl(cache,scopeUrl(path))));
+        if(ok.includes(false)) throw new Error('Offline bundle incomplete');
+      }
 
       // Read the freshly built HTML and precache the hashed JS/CSS it points
       // to. Without this, the first offline run has no app bundle.
@@ -90,7 +99,7 @@ self.addEventListener('install', (event) => {
       if (cachedCompanions.some((cached) => !cached)) throw new Error('Companion precache incomplete');
       await cache.put(manifestUrl, manifestResponse.clone());
 
-      await self.skipWaiting();
+      if (!self.registration.active) await self.skipWaiting();
     })()
   );
 });
@@ -144,6 +153,8 @@ self.addEventListener('fetch', (event) => {
   if (isNavigation || acceptsHtml) {
     event.respondWith(
       (async () => {
+        const installed = await (await caches.open(SHELL_CACHE)).match(scopeUrl('./index.html'));
+        if (installed) return installed;
         try {
           const response = await fetch(request);
           if (response && response.ok) {
@@ -167,6 +178,10 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     (async () => {
+      if(staticUrls.has(url.href)) {
+        const bundled = await (await caches.open(SHELL_CACHE)).match(url.href,{ignoreVary:true});
+        if(bundled) return bundled;
+      }
       const cache = await caches.open(RUNTIME_CACHE);
       const cached = (await cache.match(request)) || (await caches.match(request));
       if (cached) return cached;

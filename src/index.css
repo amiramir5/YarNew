@@ -200,7 +200,12 @@
   font-family: "Plus Jakarta Sans", "Vazirmatn", sans-serif;
 }
 
-code, kbd, samp, pre, .font-mono {
+.font-mono, .tabular-nums {
+  font-family: Vazirmatn, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+code, kbd, samp, pre {
   font-family: var(--font-mono);
 }
 

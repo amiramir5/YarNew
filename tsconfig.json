@@ -1,5 +1,8 @@
 {
   "compilerOptions": {
+    "strictBindCallApply": true,
+    "strictFunctionTypes": true,
+    "noImplicitThis": true,
     "target": "ES2022",
     "experimentalDecorators": true,
     "useDefineForClassFields": false,
