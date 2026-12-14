@@ -28,7 +28,7 @@ import {
   getTopicsForSubjectAndChapter,
   getChaptersForSubjectAndBook,
 } from '../../lib/constants';
-import { fmtClock, faNum, studyDayKey, fmtHM, formatSessionTimeRange, normalizeStudyDay } from '../../lib/jalali';
+import { fmtClock, faNum, studyDayKey, fmtHM, formatSessionTimeRange, normalizeStudyDay, formatPersianDate } from '../../lib/jalali';
 import { playSound, triggerHaptic } from '../../lib/audio';
 import { AppSettings, DailyPlan, Exam, MistakeCard, Session, ViewId } from '../../types';
 import { CoupleMemberState } from '../../lib/coupleSync';
@@ -316,18 +316,6 @@ export const TimerView: React.FC<TimerViewProps> = ({
     if (targetFiredRef.current) return;
     targetFiredRef.current = true;
     setTargetReached(true);
-    playSound('finish', soundEnabled);
-    if (vibrationEnabled) triggerHaptic([120, 60, 120]);
-    if (isRunning) onPause();
-    try {
-      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification('زمان مطالعه به پایان رسید', {
-          body: `هدف ${faNum(targetMinutes)} دقیقه‌ای کامل شد. جلسه را ثبت کن یا استراحت کن.`,
-        });
-      }
-    } catch {
-      // Notification is best-effort and may be blocked by the browser.
-    }
   }, [elapsedSeconds, targetSeconds, timerMode, targetMinutes, isRunning, soundEnabled, vibrationEnabled, onPause]);
 
   const todayKey = studyDayKey();
@@ -335,6 +323,8 @@ export const TimerView: React.FC<TimerViewProps> = ({
     () => sessions.filter((s) => !s.deleted_at && normalizeStudyDay(s.day) === todayKey),
     [sessions, todayKey]
   );
+  const [historyLimit,setHistoryLimit]=useState(0);
+  const visibleSessions=useMemo(()=>historyLimit ? sessions.filter(s=>!s.deleted_at) : todaySessions,[sessions,todaySessions,historyLimit]);
   const todayTotalMinutes = useMemo(
     () => Math.round(todaySessions.reduce((sum, s) => sum + s.seconds, 0) / 60),
     [todaySessions]
@@ -525,11 +515,11 @@ export const TimerView: React.FC<TimerViewProps> = ({
               onClick={() => {
                 playSound('click', soundEnabled);
                 setTargetReached(false);
-                if (isPaused) onResume();
+                onFinish();
               }}
               className="px-4 py-2 rounded-xl bg-black/30 border border-white/25 text-xs font-bold hover:bg-black/45 transition-colors cursor-pointer"
             >
-              ادامهٔ مطالعه
+              ثبت و استراحت
             </button>
           </div>
         </div>
@@ -982,21 +972,22 @@ export const TimerView: React.FC<TimerViewProps> = ({
                     <Clock className="w-3.5 h-3.5" />
                   </span>
                   <h3 className="text-[13px] font-extrabold text-[var(--ink-primary)]">
-                    جلسات امروز
+                    {historyLimit?'سوابق مطالعه':'جلسات امروز'}
                   </h3>
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--accent-ink)] tabular-nums">
-                  {todaySessions.length > 0
+                  {historyLimit?`${faNum(visibleSessions.length)} جلسه`:todaySessions.length > 0
                     ? `${toPersianDigits(todaySessions.length)} جلسه · ${formatStudyDuration(todayTotalMinutes, true)}`
                     : `${toPersianDigits(0)} جلسه`}
                 </span>
               </div>
 
-              {todaySessions.length > 0 ? (
+              <button type="button" className="text-xs py-3 font-bold text-[var(--accent-ink)]" onClick={()=>setHistoryLimit(historyLimit?0:30)}>{historyLimit?'فقط امروز':'همهٔ جلسات و ویرایش'}</button>
+              {visibleSessions.length > 0 ? (
                 <div className="space-y-2 max-h-56 overflow-y-auto pl-0.5">
-                  {[...todaySessions]
-                    .sort((a, b) => (b.created_at || 0) - (a.created_at || 0))
-                    .slice(0, 6)
+                  {[...visibleSessions]
+                    .sort((a, b) => normalizeStudyDay(b.day).localeCompare(normalizeStudyDay(a.day)) || (b.created_at || 0) - (a.created_at || 0))
+                    .slice(0, historyLimit || todaySessions.length)
                     .map((s) => {
                       const sub = getSubject(s.subject);
                       const totalTests = (s.correct || 0) + (s.wrong || 0) + (s.blank || 0);
@@ -1017,7 +1008,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                                 {s.chapter ? ` · ${s.chapter}` : ''}
                               </div>
                               <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5 tabular-nums">
-                                {timeRange ? `${timeRange} · ` : ''}
+                                {historyLimit ? `${formatPersianDate(normalizeStudyDay(s.day),'short')} · ` : timeRange ? `${timeRange} · ` : ''}
                                 {s.type || 'مطالعه'} · {faNum(totalTests)} تست
                               </div>
                             </div>
@@ -1056,10 +1047,11 @@ export const TimerView: React.FC<TimerViewProps> = ({
                         </div>
                       );
                     })}
+                  {historyLimit>0 && historyLimit<visibleSessions.length && <button type="button" className="p-3 text-xs" onClick={()=>setHistoryLimit(n=>n+30)}>جلسات قدیمی‌تر</button>}
                 </div>
               ) : (
                 <div className="py-5 text-center text-xs text-[var(--ink-muted)]">
-                  هنوز جلسه‌ای برای امروز ثبت نشده است.
+                  {historyLimit?'هنوز جلسه‌ای ثبت نشده است.':'هنوز جلسه‌ای برای امروز ثبت نشده است.'}
                 </div>
               )}
             </Card>

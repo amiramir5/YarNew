@@ -46,6 +46,7 @@ export interface Session {
 }
 
 export interface Exam {
+  sheet?: import('../lib/simulator').Sheet;
   id: string;
   created_at: number;
   updated_at: number;
@@ -81,6 +82,7 @@ export interface MistakeCard {
   history?: Array<{
     ts: number;
     right: boolean;
+    hard?: boolean;
     box: number;
     interval: number;
   }>;

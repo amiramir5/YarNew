@@ -48,8 +48,12 @@ import { AnimatedStudyBarChart } from '../charts/AnimatedCharts';
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
 import konkurCapImg from '../../assets/images/konkur_cap_books_3d_cutout_v2.png';
 import { CompanionHomeCard } from '../companions/CompanionHomeCard';
+import {StudyBrief} from '../common/StudyBrief';
 
 interface HomeViewProps {
+  checklist:Record<string,boolean>;
+  toggle:(key:string)=>void;
+  finish:()=>void;
   sessions: Session[];
   exams?: Exam[];
   mistakes?: MistakeCard[];
@@ -67,6 +71,7 @@ interface HomeViewProps {
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
+  checklist,toggle,finish,
   sessions,
   exams = [],
   mistakes = [],
@@ -178,21 +183,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     icon: React.FC<{ className?: string }>;
     accent: string;
   }> = [
-    {
-      id: 'plan',
-      label: 'برنامه روزانه',
-      sub: `${toPersianDigits(completedTasksCount)} از ${toPersianDigits(todayPlanItems.length)}`,
-      icon: CalendarDays,
-      accent: 'text-[var(--accent-ink)] bg-[var(--accent-soft)]',
-    },
-    {
-      id: 'mistakes',
-      label: 'دفترچه اشتباهات',
-      sub: `${toPersianDigits(dueMistakesCount)} آماده مرور`,
-      icon: BookOpenCheck,
-      accent:
-        'text-[var(--accent-ink)] bg-[color-mix(in_srgb,var(--accent-gradient-end)_15%,var(--bg-surface))] border border-[var(--accent)]/15',
-    },
     {
       id: 'exams',
       label: 'آزمون‌ها و نتایج',
@@ -406,6 +396,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </StaggerItem>
 
           {/* Collapsible Upcoming Tasks Today */}
+          <StaggerItem className="space-y-2">
+            {!isTimerRunning&&liveTimerSeconds>0&&<div className="text-xs flex items-center justify-between yar-surface rounded-xl px-3">زمان ثبت‌نشده {fmtClock(liveTimerSeconds)}<button className="p-3 font-bold" onClick={finish}>ثبت کن</button></div>}
+            <StudyBrief sessions={validSessions} cards={mistakes} checklist={checklist} toggle={toggle} go={onNavigate} task={todayPlanItems.find(i=>!i.done)?.text} remaining={Math.max(0,targetMinutes-currentMinutes)}/>
+          </StaggerItem>
           <StaggerItem className="scroll-mt-20">
             <Card padding="none" className="overflow-hidden">
               <button
@@ -495,7 +489,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               >
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-[var(--ink-primary)]">
-                    عملکرد ۷ روز اخیر
+                    مطالعهٔ این هفته از شنبه تا جمعه
                   </span>
                   <span className="text-xs text-[var(--ink-muted)]">· ساعات مطالعه</span>
                 </div>
@@ -566,7 +560,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
 
               <div className="flex items-center justify-between text-xs px-1 pt-0.5">
-                <span className="text-[var(--ink-muted)]">زمان مشترک امروز</span>
+                <span className="text-[var(--ink-muted)]">مجموع مطالعهٔ دو نفر</span>
                 <span className="font-extrabold text-sm text-[var(--accent-ink)] tabular-nums" dir="ltr">
                   {fmtClock(sharedTodaySeconds)}
                 </span>

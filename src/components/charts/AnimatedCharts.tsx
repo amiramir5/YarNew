@@ -200,6 +200,7 @@ export const AnimatedStudyBarChart = memo<AnimatedStudyBarChartProps>(
                     />
                   )}
                   <XAxis
+                    reversed
                     dataKey="label"
                     interval={data.length <= 7 ? 0 : 'preserveStartEnd'}
                     padding={{ left: 8, right: 8 }}
@@ -226,6 +227,7 @@ export const AnimatedStudyBarChart = memo<AnimatedStudyBarChartProps>(
                   />
                   <Bar
                     dataKey="hours"
+                    label={{position:'top',fontSize:10,fill:'var(--ink-secondary)',formatter:(v:unknown)=>toPersianDigits(Number(v))}}
                     fill={`url(#${gradId})`}
                     maxBarSize={maxBarSize}
                     isAnimationActive={false}

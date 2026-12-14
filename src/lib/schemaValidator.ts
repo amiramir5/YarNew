@@ -106,6 +106,7 @@ export function mapExamToDatabase(exam: Exam, userId: string, pairCode?: string 
     duration: exam.duration || 0,
     percent: exam.percent || 0,
     note: exam.note || '',
+    ...(exam.sheet ? {sheet:exam.sheet} : {}),
     // Compatibility fields
     title: exam.subject || 'آزمون',
     total_questions: totalQuestions,
@@ -129,6 +130,7 @@ export function mapDatabaseToExam(row: any): Exam {
     duration: Number(row.duration ?? row.duration_minutes) || 0,
     percent: Number(row.percent ?? row.percentage) || 0,
     note: row.note || '',
+    ...(Array.isArray(row.sheet?.answers) && typeof row.sheet.key === 'string' && Array.isArray(row.sheet.milliseconds) ? {sheet:row.sheet} : {}),
   };
 }
 

@@ -19,6 +19,7 @@ import {
   loadExams,
   saveExams,
   loadMistakes,
+  prepareCardImages,
   saveMistakes,
   loadPlans,
   savePlans,
@@ -49,7 +50,9 @@ import {
   normalizeStudyDay,
   fmtClock,
 } from './lib/jalali';
-import { LEITNER_DAYS, SESSION_TYPES, getSubject } from './lib/constants';
+import { SESSION_TYPES, getSubject } from './lib/constants';
+import { gradeCard, type Grade } from './lib/recall';
+import { loadSavedTimerMode, loadSavedTargetMinutes } from './lib/timerDisplay';
 import { playSound, triggerHaptic } from './lib/audio';
 import {
   pushSessionToCloud,
@@ -410,17 +413,7 @@ export default function App() {
             day: saved.day || studyDayKey(),
             severe: timeSinceStarted > STALE_TIMER_SEVERE_MS,
           });
-          saveTimerState(
-            savedElapsedSecs > 0
-              ? {
-                  subject: saved.subject || 'bio',
-                  status: 'paused',
-                  started_at: null,
-                  accumulated_ms: saved.accumulated_ms || 0,
-                  day: saved.day || studyDayKey(),
-                }
-              : null
-          );
+          // Preserve the original running record if the prompt is interrupted.
         } else {
           setTimerStartedAt(saved.started_at);
           setIsTimerRunning(true);
@@ -702,6 +695,7 @@ export default function App() {
       timerPersistenceSkipRef.current -= 1;
       return;
     }
+    if(staleTimer) return;
     const currentStatus = isTimerRunning ? 'running' : isTimerPaused ? 'paused' : 'idle';
     if (currentStatus === 'idle') {
       saveTimerState(null);
@@ -752,7 +746,8 @@ export default function App() {
   const handlePauseTimer = () => {
     if (!timerStartedAt) return;
     const additional = Date.now() - timerStartedAt;
-    const newAccum = accumulatedMs + additional;
+    const limit = loadSavedTimerMode()==='stopwatch' ? Infinity : loadSavedTargetMinutes()*60000;
+    const newAccum = Math.min(Math.max(limit,accumulatedMs), accumulatedMs + Math.max(0,additional));
     const newElapsed = Math.floor(newAccum / 1000);
     setAccumulatedMs(newAccum);
     setTimerStartedAt(null);
@@ -813,6 +808,17 @@ export default function App() {
     );
   };
 
+  useEffect(() => {
+    if (!isTimerRunning || !timerStartedAt || loadSavedTimerMode()==='stopwatch' || elapsedSeconds < loadSavedTargetMinutes()*60) return;
+    handlePauseTimer();
+    playSound('finish',settings.soundEnabled);
+    if (settings.vibrationEnabled) triggerHaptic([120,60,120]);
+    pushToast('زمان مطالعه به پایان رسید. جلسه را ثبت کن یا استراحت کن.', 'info');
+    if (typeof Notification !== 'undefined' && Notification.permission==='granted') {
+      navigator.serviceWorker?.getRegistration().then(reg=>reg?.showNotification('زمان مطالعه به پایان رسید')).catch(()=>pushToast('اعلان دستگاه ارسال نشد.', 'info'));
+    }
+  }, [isTimerRunning,timerStartedAt,elapsedSeconds]);
+
   const handleResetTimer = (skipStaleBroadcast = false) => {
     setIsTimerRunning(false);
     setIsTimerPaused(false);
@@ -840,10 +846,15 @@ export default function App() {
     }
   };
 
+  const [selectedMinutes,setSelectedMinutes]=useState('');
   const handleStaleTimerChoice = (mode: 'record' | 'continue' | 'keep') => {
     const info = staleTimer;
-    setStaleTimer(null);
     if (!info) return;
+    const seconds=selectedMinutes ? Math.round(Number(selectedMinutes)*60) : info.elapsedSecs;
+    if(mode==='record' && (!Number.isFinite(seconds)||seconds<=0||seconds>info.elapsedSecs)) {
+      pushToast('مدت را بین صفر و کل زمان تایمر وارد کن.', 'info');return;
+    }
+    if(mode!=='record') setStaleTimer(null);
 
     if (mode === 'continue') {
       setActiveSubject(info.subject);
@@ -873,7 +884,7 @@ export default function App() {
         deleted_at: null,
         device_id: 'client',
         subject: info.subject,
-        seconds: Math.max(1, info.elapsedSecs),
+        seconds,
         correct: 0,
         wrong: 0,
         blank: 0,
@@ -881,10 +892,11 @@ export default function App() {
         day: normalizeStudyDay(info.day) || studyDayKey(),
         type: SESSION_TYPES[0],
       };
-      handleAddSession(session);
+      if (handleAddSession(session) === false) return;
+      setStaleTimer(null);
       handleResetTimer(true);
       pushToast(
-        `کل زمان رهاشده (${fmtClock(info.elapsedSecs)}) به‌عنوان یک جلسه ثبت شد.`,
+        `زمان انتخابی (${fmtClock(seconds)}) ثبت شد.`,
         'success'
       );
       return;
@@ -941,7 +953,8 @@ export default function App() {
     // Pause timer synchronously while modal is open so time doesn't jump or read stale React state
     if (isTimerRunning && timerStartedAt) {
       const additional = curNow - timerStartedAt;
-      const newAccum = accumulatedMs + additional;
+      const limit = loadSavedTimerMode()==='stopwatch' ? Infinity : loadSavedTargetMinutes()*60000;
+    const newAccum = Math.min(Math.max(limit,accumulatedMs), accumulatedMs + Math.max(0,additional));
       setAccumulatedMs(newAccum);
       setTimerStartedAt(null);
       setIsTimerRunning(false);
@@ -962,8 +975,8 @@ export default function App() {
 
   const handleSaveFinishedSession = async (newSession: Session) => {
     const updated = [newSession, ...sessions];
+    if (!saveSessions(updated).ok) return;
     setSessions(updated);
-    saveSessions(updated);
     pushSessionToCloud(newSession);
     recordStudyFollowUp(newSession);
 
@@ -1005,8 +1018,8 @@ export default function App() {
     const updated = exists
       ? sessions.map((s) => (s.id === session.id ? session : s))
       : [session, ...sessions];
+    if (!saveSessions(updated).ok) return false;
     setSessions(updated);
-    saveSessions(updated);
     pushSessionToCloud(session);
     if (!exists) recordStudyFollowUp(session);
 
@@ -1033,8 +1046,8 @@ export default function App() {
     if (!target || target.deleted_at) return;
     const deleted: Session = { ...target, deleted_at: now, updated_at: now };
     const updated = sessions.map((s) => (s.id === sessionId ? deleted : s));
+    if (!saveSessions(updated).ok) return;
     setSessions(updated);
-    saveSessions(updated);
     pushSessionToCloud(deleted);
 
     const todayKey = studyDayKey();
@@ -1054,39 +1067,39 @@ export default function App() {
   };
 
   const handleAddExam = (exam: Exam) => {
-    const updated = [exam, ...exams];
+    const updated = [exam, ...exams.filter(e=>e.id!==exam.id)];
+    if (!saveExams(updated).ok) return false;
     setExams(updated);
-    saveExams(updated);
     pushExamToCloud(exam);
+    return true;
   };
 
   const handleDeleteExam = (id: string) => {
     const now = Date.now();
     const target = exams.find((e) => e.id === id);
+    const updated = exams.map((e) => (e.id === id ? { ...e, deleted_at: now, updated_at: now } : e));
+    if (!saveExams(updated).ok) return;
+    setExams(updated);
     if (target) {
       pushExamToCloud({ ...target, deleted_at: now, updated_at: now });
     }
-    const updated = exams.map((e) => (e.id === id ? { ...e, deleted_at: now, updated_at: now } : e));
-    setExams(updated);
-    saveExams(updated);
+
   };
 
   const handleAddMistake = (card: MistakeCard) => {
     const updated = [card, ...mistakes];
+    if (!saveMistakes(updated).ok) return false;
     setMistakes(updated);
-    saveMistakes(updated);
     pushMistakeToCloud(card);
+    return true;
   };
 
-  const handleReviewResult = (cardId: string, remembered: boolean) => {
+  const handleReviewResult = (cardId: string, remembered: Grade) => {
     const today = studyDayKey();
     let updatedCard: MistakeCard | null = null;
     const updated = mistakes.map((card) => {
       if (card.id !== cardId) return card;
-      const curBox = card.box || 1;
-      const nextBox = remembered ? Math.min(5, curBox + 1) : 1;
-      const intervalDays = LEITNER_DAYS[nextBox - 1];
-      const nextReview = addDays(today, intervalDays);
+      const {box: nextBox, interval: intervalDays, day: nextReview} = gradeCard(card.box, remembered, today);
 
       const history = card.history || [];
       updatedCard = {
@@ -1096,46 +1109,48 @@ export default function App() {
         updated_at: Date.now(),
         history: [
           ...history,
-          { ts: Date.now(), right: remembered, box: nextBox, interval: intervalDays },
+          { ts: Date.now(), right: !!remembered, hard: remembered === 'hard', box: nextBox, interval: intervalDays },
         ],
       };
       return updatedCard;
     });
 
+    if (!saveMistakes(updated).ok) return false;
     setMistakes(updated);
-    saveMistakes(updated);
     if (updatedCard) {
       pushMistakeToCloud(updatedCard);
     }
+    return true;
   };
 
   const handleDeleteMistake = (cardId: string) => {
     const now = Date.now();
     const target = mistakes.find((m) => m.id === cardId);
-    if (target) {
-      pushMistakeToCloud({ ...target, deleted_at: now, updated_at: now });
-    }
     const updated = mistakes.map((m) =>
       m.id === cardId ? { ...m, deleted_at: now, updated_at: now } : m
     );
+    if (!saveMistakes(updated).ok) return;
     setMistakes(updated);
-    saveMistakes(updated);
+    if (target) {
+      pushMistakeToCloud({ ...target, deleted_at: now, updated_at: now });
+    }
+
   };
 
   const handleUpdateMistake = (card: MistakeCard) => {
     const now = Date.now();
     const withTs: MistakeCard = { ...card, updated_at: now };
     const updated = mistakes.map((m) => (m.id === card.id ? withTs : m));
+    if (!saveMistakes(updated).ok) return;
     setMistakes(updated);
-    saveMistakes(updated);
     pushMistakeToCloud(withTs);
     idbPut(IDB_STORES.MISTAKES, withTs).catch(() => {});
   };
 
   const handleRestoreMistake = (cardId: string) => {
     const { updatedCards, restoredCard } = restoreDeletedMistakeCard(cardId, mistakes);
+    if (!saveMistakes(updatedCards).ok) return;
     setMistakes(updatedCards);
-    saveMistakes(updatedCards);
     if (restoredCard) {
       pushMistakeToCloud(restoredCard);
       idbPut(IDB_STORES.MISTAKES, restoredCard).catch(() => {});
@@ -1144,8 +1159,8 @@ export default function App() {
 
   const handlePermanentDeleteMistake = (cardId: string) => {
     const updated = mistakes.filter((m) => m.id !== cardId);
+    if (!saveMistakes(updated).ok) return;
     setMistakes(updated);
-    saveMistakes(updated);
     idbDelete(IDB_STORES.MISTAKES, cardId).catch(() => {});
   };
 
@@ -1168,7 +1183,7 @@ export default function App() {
     let toSave: DailyPlan = incoming;
     const tombstones: DailyPlan[] = [];
     if (sameDayDuplicates.length > 0) {
-      const merged = mergePlansForDay([incoming, ...sameDayDuplicates], isoDay);
+      const merged = plans.some(p=>p.id===incoming.id) ? incoming : mergePlansForDay([incoming, ...sameDayDuplicates], isoDay);
       if (merged) {
         toSave = {
           ...merged,
@@ -1190,8 +1205,8 @@ export default function App() {
     } else {
       updated = [toSave, ...plans.map((p) => tombstoneById.get(p.id) || p)];
     }
+    if (!savePlans(updated).ok) return;
     setPlans(updated);
-    savePlans(updated);
     pushPlanToCloud(toSave);
     tombstones.forEach((t) => pushPlanToCloud(t));
   };
@@ -1201,8 +1216,8 @@ export default function App() {
     const byId = new Map(plans.map((p) => [p.id, p]));
     incoming.forEach((p) => byId.set(p.id, p));
     const updated = Array.from(byId.values());
+    if (!savePlans(updated).ok) return;
     setPlans(updated);
-    savePlans(updated);
     incoming.forEach((p) => pushPlanToCloud(p));
   };
 
@@ -1226,8 +1241,8 @@ export default function App() {
 
   const handleAddProgress = (entry: ProgressEntry) => {
     const updated = [entry, ...progressList];
+    if (!saveProgress(updated).ok) return;
     setProgressList(updated);
-    saveProgress(updated);
     pushProgressToCloud(entry);
   };
 
@@ -1240,42 +1255,44 @@ export default function App() {
 
   const handleDeleteProgress = (id: string) => {
     const now = Date.now();
-    const target = progressList.find((p) => p.id === id);
-    if (target) {
-      pushProgressToCloud({ ...target, deleted_at: now, updated_at: now } as any);
-    }
     const updated = progressList.map((p) => (p.id === id ? { ...p, deleted_at: now, updated_at: now } : p));
+    if (!saveProgress(updated).ok) return;
     setProgressList(updated);
-    saveProgress(updated);
+    const target = updated.find(p=>p.id===id);
+    if(target) pushProgressToCloud(target);
   };
 
   const handleAddNote = (note: QuickNote) => {
     const updated = [note, ...notes];
+    if (!saveNotes(updated).ok) return;
     setNotes(updated);
-    saveNotes(updated);
     pushNoteToCloud(note);
   };
 
   const handleDeleteNote = (id: string) => {
-    const target = notes.find((n) => n.id === id);
-    if (target) {
-      pushNoteToCloud({ ...target, deleted_at: Date.now(), updated_at: Date.now() } as any);
-    }
-    const updated = notes.map((n) => (n.id === id ? { ...n, deleted_at: Date.now(), updated_at: Date.now() } : n));
+    const now = Date.now();
+    const updated = notes.map((n) => (n.id === id ? { ...n, deleted_at: now, updated_at: now } : n));
+    if (!saveNotes(updated).ok) return;
     setNotes(updated);
-    saveNotes(updated);
+    const target = updated.find(n=>n.id===id);
+    if(target) pushNoteToCloud(target);
   };
 
   const handleToggleChecklistItem = (key: string) => {
     const updated = { ...checklist, [key]: !checklist[key] };
+    if(key.endsWith('|study')){
+      const suffix='|'+key.slice(0,-6);
+      for(const k of Object.keys(updated)) if(k.startsWith('review|')&&k.endsWith(suffix)) updated[k]=false;
+      if(updated[key]) updated[`review|${studyDayKey()}${suffix}`]=true;
+    }
+    if (!saveChecklist(updated).ok) return;
     setChecklist(updated);
-    saveChecklist(updated);
     pushChecklistToCloud(studyDayKey(), updated);
   };
 
   const handleUpdateSettings = (newSettings: AppSettings) => {
+    if (!saveSettings(newSettings).ok) return;
     setSettings(newSettings);
-    saveSettings(newSettings);
     pushSettingsToCloud(newSettings);
   };
 
@@ -1298,23 +1315,23 @@ export default function App() {
     const now = Date.now();
     if (cat === 'sessions') {
       const updated = sessions.map((s) => ({ ...s, deleted_at: now, updated_at: now }));
+      if(!saveSessions(updated).ok) return;
       setSessions(updated);
-      saveSessions(updated);
       updated.forEach((s) => pushSessionToCloud(s));
     } else if (cat === 'exams') {
       const updated = exams.map((e) => ({ ...e, deleted_at: now, updated_at: now }));
+      if(!saveExams(updated).ok) return;
       setExams(updated);
-      saveExams(updated);
       updated.forEach((e) => pushExamToCloud(e));
     } else if (cat === 'mistakes') {
       const updated = mistakes.map((m) => ({ ...m, deleted_at: now, updated_at: now }));
+      if(!saveMistakes(updated).ok) return;
       setMistakes(updated);
-      saveMistakes(updated);
       updated.forEach((m) => pushMistakeToCloud(m));
     } else if (cat === 'plans') {
       const updated = plans.map((p) => ({ ...p, deleted_at: now, updated_at: now }));
+      if(!savePlans(updated).ok) return;
       setPlans(updated);
-      savePlans(updated);
       updated.forEach((p) => pushPlanToCloud(p));
     }
   };
@@ -1325,6 +1342,12 @@ export default function App() {
     setSessions(loadSessions(email));
     setExams(loadExams(email));
     setMistakes(loadMistakes(email));
+    void prepareCardImages(email).then(() => {
+      if (reqId !== refreshCounterRef.current || email !== getActiveUserEmail()) return;
+      const hydrated = new Map(loadMistakes(email).map(card => [card.id, card]));
+      setMistakes(prev => prev.map(card => card.image_data?.startsWith('yar-image:')
+        ? {...card, image_data: hydrated.get(card.id)?.image_data || card.image_data} : card));
+    });
     setPlans(loadPlans(email));
     setNotes(loadNotes(email));
     setProgressList(loadProgress(email));
@@ -1343,43 +1366,37 @@ export default function App() {
         if (remote.sessions !== undefined) {
           setSessions((prev) => {
             const merged = mergeWithLastWriteWins(prev, remote.sessions || []);
-            saveSessions(merged, email);
-            return merged;
+            return saveSessions(merged, email).ok ? merged : prev;
           });
         }
         if (remote.exams !== undefined) {
           setExams((prev) => {
             const merged = mergeWithLastWriteWins(prev, remote.exams || []);
-            saveExams(merged, email);
-            return merged;
+            return saveExams(merged, email).ok ? merged : prev;
           });
         }
         if (remote.mistakes !== undefined) {
           setMistakes((prev) => {
             const merged = mergeWithLastWriteWins(prev, remote.mistakes || []);
-            saveMistakes(merged, email);
-            return merged;
+            return saveMistakes(merged, email).ok ? merged : prev;
           });
         }
         if (remote.plans !== undefined) {
           setPlans((prev) => {
             const merged = mergeWithLastWriteWins(prev, remote.plans || []);
-            savePlans(merged, email);
-            return merged;
+            return savePlans(merged, email).ok ? merged : prev;
           });
         }
         if (remote.notes !== undefined) {
           setNotes((prev) => {
             const merged = mergeWithLastWriteWins(prev, remote.notes || []);
-            saveNotes(merged, email);
-            return merged;
+            return saveNotes(merged, email).ok ? merged : prev;
           });
         }
         if (remote.progress !== undefined) {
           setProgressList((prev) => {
             const merged = mergeWithLastWriteWins(prev, remote.progress || []);
-            saveProgress(merged, email);
-            return merged;
+            return saveProgress(merged, email).ok ? merged : prev;
           });
         }
         if (remote.checklist !== undefined) {
@@ -1391,8 +1408,7 @@ export default function App() {
             // is at least as new; otherwise push local back so devices converge.
             if (remoteChecklistAt >= localChecklistAt) {
               const merged = { ...prev, ...remote.checklist };
-              saveChecklist(merged, email);
-              return merged;
+              return saveChecklist(merged, email, remoteChecklistAt).ok ? merged : prev;
             }
             if (Object.keys(prev).length > 0) {
               pushChecklistToCloud(studyDayKey(), prev);
@@ -1408,7 +1424,7 @@ export default function App() {
         if (reqId !== refreshCounterRef.current || getActiveUserEmail() !== email) return;
         setSettings((cur) => {
           const localAt = loadSettingsUpdatedAt(email);
-          if (cloud.updatedAt > 0 && cloud.updatedAt < localAt) {
+          if (cloud.updatedAt < localAt) {
             // Local settings are newer than the cloud row — push local instead
             // of silently overwriting recent local changes with stale cloud data.
             pushSettingsToCloud(cur);
@@ -1429,8 +1445,7 @@ export default function App() {
               customKey: cur.ai.customKey,
             },
           };
-          saveSettings(merged, email);
-          return merged;
+          return saveSettings(merged, email, cloud.updatedAt).ok ? merged : cur;
         });
       });
     }
@@ -1566,6 +1581,7 @@ export default function App() {
           }>
           {activeView === 'home' && (
             <HomeView
+              checklist={checklist} toggle={handleToggleChecklistItem} finish={handleFinishTimer}
               sessions={sessions}
               exams={exams}
               mistakes={mistakes}
@@ -1632,6 +1648,14 @@ export default function App() {
 
           {activeView === 'exams' && (
             <ExamsView
+              cards={mistakes}
+              saveCards={batch=>{
+                const updated=[...batch,...mistakes];
+                if(!saveMistakes(updated).ok) return false;
+                setMistakes(updated);
+                batch.forEach(card=>pushMistakeToCloud(card));
+                return true;
+              }}
               exams={exams}
               onAddExam={handleAddExam}
               onDeleteExam={handleDeleteExam}
@@ -1657,8 +1681,7 @@ export default function App() {
           {activeView === 'sim' && (
             <SimulatorView
               onSaveExam={(exam, session) => {
-                handleAddExam(exam);
-                handleAddSession(session);
+                return handleAddExam(exam) && handleAddSession(session) !== false;
               }}
               soundEnabled={settings.soundEnabled}
               vibrationEnabled={settings.vibrationEnabled}
@@ -1901,12 +1924,15 @@ export default function App() {
             </div>
 
             <div className="space-y-2 pt-1">
+              <label className="text-xs">مدت دلخواه به دقیقه، برای ثبت کل زمان خالی بگذار
+                <input type="number" min="1" value={selectedMinutes} onChange={e=>setSelectedMinutes(e.target.value)} className="yar-surface w-full p-2"/>
+              </label>
               <button
                 type="button"
                 onClick={() => handleStaleTimerChoice('record')}
                 className="w-full py-2.5 px-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] font-extrabold text-xs transition-colors cursor-pointer"
               >
-                ثبت کل زمان ({fmtClock(staleTimer.elapsedSecs)}) و پایان تایمر
+                ثبت زمان و پایان تایمر
               </button>
               <button
                 type="button"
@@ -1934,8 +1960,7 @@ export default function App() {
           setEditingSession(null);
         }}
         onSave={(session) => {
-          handleAddSession(session);
-          setEditingSession(null);
+          return handleAddSession(session) !== false;
         }}
         defaultSubject={activeSubject}
         editingSession={editingSession}

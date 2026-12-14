@@ -63,7 +63,22 @@ export function CompanionsView({ sessions, settings, onUpdateSettings, onHome }:
         </div>
       </section>
 
-      <section className="editorial-card p-4 space-y-4" aria-label="مسیر مطالعه و تالار افتخار"><h2 className="font-bold flex items-center gap-2"><Trophy size={18}/> مسیر یادگارهای مطالعه</h2><p className="text-xs text-[var(--ink-muted)]">هر مرحله از ساعت‌های واقعیِ ثبت‌شده ساخته می‌شود؛ پاداش‌ها یادگار تصویری‌اند و ظاهر روزانهٔ همراهت را قفل نمی‌کنند.</p><ol className="grid gap-3 sm:grid-cols-5">{milestones.map((step,i)=><li key={step.id} className="yar-surface rounded-2xl p-3 space-y-3 border border-[var(--border-hairline)]"><span className="text-xs text-[var(--accent-ink)]">مرحلهٔ {toPersianDigits(i+1)} · {toPersianDigits(step.hours)} ساعت</span><Trophy size={25} className={step.earnedOn?'text-amber-500':'text-[var(--ink-muted)]'}/><h3 className="font-bold text-sm">{step.title}</h3><p className="text-xs">{step.reward}</p><div className="h-1 rounded bg-[var(--border-hairline)]"><div className="h-full rounded bg-[var(--accent)]" style={{width:`${step.percent}%`}}/></div><p className="text-[11px] text-[var(--ink-muted)]">{step.earnedOn?formatPersianDate(step.earnedOn,'short'):'در مسیر کسب'}</p></li>)}</ol><details><summary className="text-sm font-bold cursor-pointer">تالار افتخار من · {toPersianDigits(milestones.filter(m=>m.earnedOn).length+(earned?1:0))} یادگار</summary><div className="flex flex-wrap gap-2 mt-3">{milestones.filter(m=>m.earnedOn).map(m=><span key={m.id} className="yar-surface rounded-xl p-3 text-xs">{m.reward} · {formatPersianDate(m.earnedOn!,'short')}</span>)}{earned&&<span className="yar-surface rounded-xl p-3 text-xs">نشان هفتهٔ پیوسته</span>}{!earned&&!milestones.some(m=>m.earnedOn)&&<p className="text-xs text-[var(--ink-muted)]">اولین یادگارت با یک ساعت مطالعهٔ ثبت‌شده می‌رسد.</p>}</div></details></section>
+      <section className="editorial-card p-4 space-y-3" aria-label="مسیر مطالعه و تالار افتخار">
+        <h2 className="font-bold flex items-center gap-2"><Trophy size={18}/> مسیر یادگارهای مطالعه</h2>
+        <p className="text-xs text-[var(--ink-muted)]">هر مرحله از ساعت‌های واقعیِ ثبت‌شده ساخته می‌شود؛ پاداش‌ها یادگار تصویری‌اند و ظاهر روزانهٔ همراهت را قفل نمی‌کنند.</p>
+        <ol className="grid gap-2">{milestones.map((step,i)=>{
+          const next=i===milestones.findIndex(m=>!m.earnedOn);
+          return <li key={step.id} className="yar-surface rounded-xl p-3 text-xs">
+            <div className="flex items-center gap-2"><Trophy size={16} className={step.earnedOn?'text-amber-500':'text-[var(--ink-muted)]'}/>
+              <h3 className="font-bold flex-1">{step.title}</h3><span>{toPersianDigits(step.hours)} ساعت</span></div>
+            {next&&<><p className="my-2 text-[var(--accent-ink)]">هدف بعدی · {step.reward}</p>
+              <div className="h-1 rounded bg-[var(--border-hairline)]"><div className="h-full rounded bg-[var(--accent)]" style={{width:`${step.percent}%`}}/></div></>}
+          </li>;
+        })}</ol>
+        <details><summary className="text-sm font-bold cursor-pointer">تالار افتخار من · {toPersianDigits(milestones.filter(m=>m.earnedOn).length+(earned?1:0))} یادگار</summary>
+          <div className="flex flex-wrap gap-2 mt-3">{milestones.filter(m=>m.earnedOn).map(m=><span key={m.id} className="yar-surface rounded-xl p-3 text-xs">{m.reward} · {formatPersianDate(m.earnedOn!,'short')}</span>)}{earned&&<span className="yar-surface rounded-xl p-3 text-xs">نشان هفتهٔ پیوسته</span>}{!earned&&!milestones.some(m=>m.earnedOn)&&<p className="text-xs text-[var(--ink-muted)]">اولین یادگارت با یک ساعت مطالعهٔ ثبت‌شده می‌رسد.</p>}</div>
+        </details>
+      </section>
       <section className="companion-achievement" aria-labelledby="steady-week-title" data-earned={earned}>
         <div className="companion-reward-shelf">
           <span className="companion-reward-label"><Trophy size={14} /> نشانِ هفتهٔ پیوسته</span>
@@ -93,11 +108,12 @@ export function CompanionsView({ sessions, settings, onUpdateSettings, onHome }:
             </div>
           )}
 
+          <p className="text-xs">عدد هر روز، ساعت کامل مطالعه است. تیک یعنی رسیدن به هدف.</p>
           <div className="companion-week" aria-label="مطالعهٔ ثبت‌شده در هفت روز اخیر">
             {achievement.days.map((entry, index) => (
               <div key={entry.day} className="companion-week-day" data-completed={entry.completed}
                 aria-label={`${formatPersianDate(entry.day, 'short')}، ${fmtClock(entry.seconds)} مطالعه${entry.completed ? '، هدف تکمیل شد' : ''}`}>
-                <span>{index === STEADY_WEEK_DAYS - 1 ? 'امروز' : formatPersianDate(entry.day, 'weekday').split(' ')[0]}</span>
+                <span>{index === STEADY_WEEK_DAYS - 1 ? 'امروز' : formatPersianDate(entry.day, 'weekday').split(/[،, ]/)[0]}</span>
                 <span className="companion-week-dot" aria-hidden="true">
                   {entry.completed ? <Check size={16} /> : toPersianDigits(Math.floor(entry.seconds / 3600))}
                 </span>

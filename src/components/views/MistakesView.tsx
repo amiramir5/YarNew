@@ -27,7 +27,7 @@ import {
 } from '../../lib/constants';
 import { Subject3DIcon } from '../common/Subject3DIcon';
 import { addDays, faNum, studyDayKey, normalizeStudyDay } from '../../lib/jalali';
-import { uid } from '../../lib/storage';
+import { uid,stageCardImage } from '../../lib/storage';
 import { extractOcrText } from '../../lib/ai';
 import { resolveMistakeImageUrl } from '../../lib/cloudSync';
 import { compressImage, shrinkImageDataUrl } from '../../lib/imageUtils';
@@ -40,8 +40,8 @@ import { similarNotes } from '../../lib/noteFormatting';
 interface MistakesViewProps {
   mistakes: MistakeCard[];
   checklist: Record<string, boolean>;
-  onAddMistake: (card: MistakeCard) => void;
-  onReviewResult: (cardId: string, remembered: boolean) => void;
+  onAddMistake: (card: MistakeCard) => boolean;
+  onReviewResult: (cardId: string, remembered: Grade) => boolean;
   onDeleteMistake: (cardId: string) => void;
   onToggleChecklistItem: (key: string) => void;
   onOpenLightbox: (src: string) => void;
@@ -115,13 +115,17 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   const handleRevealCard = (cardId: string) => {
     setRevealedCardIds((prev) => new Set(prev).add(cardId));
   };
-  const handleReviewResult = (cardId: string, remembered: boolean) => {
+  const [answer, setAnswer] = useState('');
+  const [reviewed, setReviewed] = useState(0);
+  const [filters, setFilters] = useState({subject:'',chapter:'',box:'',query:''});
+  const handleReviewResult = (cardId: string, remembered: Grade) => {
+    if (!onReviewResult(cardId, remembered)) return;
+    setReviewed(n => n + 1);
     setRevealedCardIds((prev) => {
       const next = new Set(prev);
       next.delete(cardId);
       return next;
     });
-    onReviewResult(cardId, remembered);
   };
   const [permanentDeleteCardId, setPermanentDeleteCardId] = useState<string | null>(null);
 
@@ -166,6 +170,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       // exhaust localStorage. Compress before the image ever reaches storage.
       const compressed = await compressImage(file, 1280, 0.72);
       const shrunk = await shrinkImageDataUrl(compressed, 220_000);
+      await stageCardImage(shrunk);
       setImageBase64(shrunk);
     } catch {
       setOcrError('خطا در فشرده‌سازی تصویر. یک تصویر دیگر امتحان کنید.');
@@ -195,7 +200,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     const warnings = similarNotes(question, subject, mistakes);
     if (warnings.length && approvedNote !== signature) { setNoteWarnings(warnings); return; }
     const now = Date.now();
-    onAddMistake({
+    if (!onAddMistake({
       id: uid(),
       created_at: now,
       updated_at: now,
@@ -204,15 +209,17 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       subject,
       chapter: chapter || undefined,
       cause,
-      question: question.trim(),
+      question: question.trim() + (answer.trim() ? answerMarker + answer.trim() : ''),
       source: source.trim() || undefined,
       importance,
       image_data: imageBase64,
       box: 1,
       next_review: addDays(today, LEITNER_DAYS[0]),
       history: [],
-    });
+    })) return;
     setQuestion('');
+    setAnswer('');
+    setReviewed(0);
     setNoteWarnings([]); setApprovedNote('');
     setSource('');
     setImageBase64(null);
@@ -282,6 +289,20 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       </div>
 
       {/* TAB: Review Due Cards */}
+      {activeTab === 'review' && <details className="editorial-card p-3 text-xs space-y-2">
+        <summary className="cursor-pointer">جست‌وجو و مدیریت همهٔ کارت‌ها</summary>
+        <p>ستاره‌ها اهمیت کارت را نشان می‌دهند. مرحلهٔ بالاتر یعنی فاصلهٔ بیشتر تا مرور بعدی. کارت سخت فردا در همین مرحله مرور می‌شود.</p>
+        <input placeholder="جست‌وجوی متن کارت" className="w-full p-2 yar-surface" value={filters.query} onChange={e=>setFilters({...filters,query:e.target.value})}/>
+        <div className="grid grid-cols-3 gap-1">{(['subject','chapter','box'] as const).map((key,i)=><select key={key} className="min-w-0 yar-surface h-11" value={filters[key]} onChange={e=>setFilters({...filters,[key]:e.target.value})}>
+          <option value="">{['درس','فصل','مرحله'][i]}</option>
+          {[...new Set(activeMistakes.map(c=>String(c[key]||'')))].filter(Boolean).sort().map(v=><option key={v} value={v}>{key==='subject'?getSubject(v).name:faNum(v)}</option>)}
+        </select>)}</div>
+        {activeMistakes.filter(c=>(!filters.subject||filters.subject===c.subject)&&(!filters.chapter||filters.chapter===c.chapter)&&(!filters.box||filters.box===String(c.box))&&c.question.includes(filters.query.trim()))
+          .sort((a,b)=>`${a.subject}${a.chapter}`.localeCompare(`${b.subject}${b.chapter}`,'fa')).map((c,i,list)=><div key={c.id}>
+          {(!i||list[i-1].chapter!==c.chapter||list[i-1].subject!==c.subject)&&<strong>{getSubject(c.subject).name} · {c.chapter||'بدون فصل'}</strong>}
+          <button className="block text-right w-full truncate min-h-11" onClick={()=>setEditingCard(c)}>ویرایش · {c.question}</button>
+        </div>)}
+      </details>}
       {activeTab === 'review' && (
         <div className="editorial-card p-3.5 sm:p-4 space-y-3">
           {dueTodayCards.length === 0 ? (
@@ -302,8 +323,10 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             </div>
           ) : (
             <div className="space-y-3">
-              {dueTodayCards.map((card) => {
+              <p className="text-xs">{faNum(reviewed+1)} از {faNum(reviewed+dueTodayCards.length)}</p>
+              {dueTodayCards.slice(0,1).map((card) => {
                 const subj = getSubject(card.subject);
+                const sides = recallSides(card.question, `نکتهٔ ${card.chapter || subj.name} را به یاد بیاور.`);
                 const isRevealed = revealedCardIds.has(card.id);
                 return (
                   <div key={card.id} className="p-3.5 rounded-xl editorial-card-subtle space-y-2.5">
@@ -332,10 +355,10 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     </div>
 
                     <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs leading-relaxed whitespace-pre-line">
-                      <FormattedNote text={card.question} />
+                      <FormattedNote text={sides.front} />
                     </div>
 
-                    {card.image_data && (
+                    {isRevealed && card.image_data && (
                       <MistakeImageThumbnail imageData={card.image_data} onOpenLightbox={onOpenLightbox} />
                     )}
 
@@ -343,8 +366,9 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                       <div className="p-3 rounded-xl bg-[var(--accent-soft)]/40 dark:bg-[var(--bg-surface)] border border-[var(--accent)]/20 text-[11px] leading-relaxed space-y-1.5">
                         <div className="flex items-center justify-between gap-2 font-bold text-[var(--accent-ink)]">
                           <span>پاسخ و تحلیل خطا</span>
-                          <span>مرور بعدی: {card.next_review}</span>
+                          <span>موعد مرور {faNum(card.next_review)}</span>
                         </div>
+                        <FormattedNote text={sides.back}/>
                         <p className="text-[var(--ink-primary)]">
                           <span className="font-bold">علت اشتباه: </span>
                           {card.cause}
@@ -358,15 +382,16 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                         {card.history && card.history.length > 0 && (
                           <p className="text-[var(--ink-muted)]">
                             تعداد مرورهای قبلی: {faNum(card.history.length)} · آخرین نتیجه:{' '}
-                            {card.history[card.history.length - 1]?.right ? 'بلد بودم' : 'فراموش کردم'}
+                            {card.history.at(-1)?.hard ? 'سخت بود' : card.history.at(-1)?.right ? 'بلد بودم' : 'فراموش کردم'}
                           </p>
                         )}
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                       {isRevealed ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5 [&>button]:min-h-11">
+                          <button className="text-xs px-2 rounded-xl yar-surface" onClick={()=>handleReviewResult(card.id,'hard')}>سخت بود</button>
                           <button
                             type="button"
                             onClick={() => handleReviewResult(card.id, true)}
@@ -489,7 +514,9 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             </div>
 
             <div className="relative">
+              <p className="mb-2">سؤال یا نکته را بنویس. برای جای خالی، واژه را بین {'{{'} و {'}}'} بگذار.</p>
               <NoteEditor value={question} onChange={value => {setQuestion(value);setNoteWarnings([]);setApprovedNote('');}} />
+              <textarea placeholder="پاسخ اختیاری" value={answer} onChange={e=>setAnswer(e.target.value)} className="w-full mt-2 rounded-xl yar-surface p-3"/>
               <div className="absolute bottom-2 left-2">
                 <VoiceMicButton
                   onTranscript={(text) =>
@@ -700,3 +727,4 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     </div>
   );
 };
+import { answerMarker, recallSides, type Grade } from '../../lib/recall';

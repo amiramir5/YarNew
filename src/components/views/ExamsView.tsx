@@ -7,7 +7,10 @@ import {
   Upload,
   BookOpen,
 } from 'lucide-react';
-import { Exam, QuizQuestion } from '../../types';
+import { Exam, QuizQuestion, MistakeCard } from '../../types';
+import {ExamRecall} from '../common/ExamRecall';
+import {weightedScore} from '../../lib/studyReport';
+import {JalaliDatePickerModal} from '../common/JalaliDatePickerModal';
 import { SUBJECT_CHAPTERS, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
 import { calcKonkoorPercent, faNum, formatPersianDate, fmtPercent, studyDayKey, toInt } from '../../lib/jalali';
 import { uid } from '../../lib/storage';
@@ -18,13 +21,16 @@ import {ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGr
 
 interface ExamsViewProps {
   exams: Exam[];
-  onAddExam: (exam: Exam) => void;
+  cards:MistakeCard[];
+  saveCards:(cards:MistakeCard[])=>boolean;
+  onAddExam: (exam: Exam) => boolean;
   onDeleteExam: (id: string) => void;
   onLaunchQuizModal: (questions: QuizQuestion[], subject: string, topic: string) => void;
 }
 
 export const ExamsView: React.FC<ExamsViewProps> = ({
   exams,
+  cards,saveCards,
   onAddExam,
   onDeleteExam,
   onLaunchQuizModal,
@@ -38,6 +44,12 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
   const [blank, setBlank] = useState('5');
   const [duration, setDuration] = useState('30');
   const [note, setNote] = useState('');
+  const [editing,setEditing]=useState<Exam>();
+  const [date,setDate]=useState('');
+  const [picker,setPicker]=useState(false);
+  const [selected,setSelected]=useState<string[]>([]);
+  const [weights,setWeights]=useState<Record<string,string>>({});
+  const score=weightedScore(exams.filter(e=>!e.deleted_at && selected.includes(e.id)),weights);
 
   const [aiSourceMode, setAiSourceMode] = useState<'textbook' | 'custom_source'>('textbook');
   const [aiSubject, setAiSubject] = useState('bio');
@@ -61,22 +73,24 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
     e.preventDefault();
     if (previewTotal === 0) return;
 
-    onAddExam({
-      id: uid(),
-      created_at: Date.now(),
+    if(!onAddExam({
+      ...editing,
+      id: editing?.id || uid(),
+      created_at: editing?.created_at || Date.now(),
       updated_at: Date.now(),
       deleted_at: null,
       device_id: 'client',
       subject,
       // Record the actual submission day, not the day this view was mounted.
-      day: studyDayKey(),
+      day: date || studyDayKey(),
       correct: previewCorrect,
       wrong: previewWrong,
       blank: previewBlank,
       duration: toInt(duration, 0),
       percent: previewPercent,
       note: note.trim(),
-    });
+    })) return;
+    setEditing(undefined); setDate('');
     setNote('');
     setActiveTab('list');
   };
@@ -169,7 +183,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
             <button
               key={t.id}
               type="button"
-              onClick={() => setActiveTab(t.id)}
+              onClick={() => {if(t.id==='add' && editing){setEditing(undefined);setDate('');setNote('')} setActiveTab(t.id)}}
               className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer truncate ${
                 activeTab === t.id
                   ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
@@ -203,11 +217,16 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              <p className="md:col-span-2 text-xs p-3">کارنامهٔ چنددرسی · {score===null?'نتایج را انتخاب و ضریب هر درس را وارد کن.':`امتیاز وزنی ${fmtPercent(score)}`}</p>
               {sortedExams.map((exam) => {
                 const subj = getSubject(exam.subject);
                 const isPassing = exam.percent >= 50;
                 return (
                   <div key={exam.id} className="p-3 rounded-xl editorial-card-subtle flex flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs"><label className="py-2"><input type="checkbox" checked={selected.includes(exam.id)} onChange={e=>setSelected(e.target.checked?[...selected,exam.id]:selected.filter(id=>id!==exam.id))}/> مقایسه · {faNum(exam.correct+exam.wrong+exam.blank)} سؤال</label>
+                    {selected.includes(exam.id)&&<input type="number" min="0" step="any" placeholder="ضریب" aria-label="ضریب درس" className="w-16 yar-surface p-2" value={weights[exam.subject]||''} onChange={e=>setWeights({...weights,[exam.subject]:e.target.value})}/>}
+                    <button className="p-2" onClick={()=>{setEditing(exam);setSubject(exam.subject);setCorrect(String(exam.correct));setWrong(String(exam.wrong));setBlank(String(exam.blank));setDate(exam.day);setDuration(String(exam.duration||0));setNote(exam.note||'');setActiveTab('add')}}>ویرایش</button></div>
+                    <ExamRecall exam={exam} cards={cards} save={saveCards}/>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <Subject3DIcon subject={subj} size="xs" />
@@ -258,6 +277,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           </div>
 
           <form onSubmit={handleManualSubmit} className="space-y-3 text-xs">
+            <button type="button" className="p-3" onClick={()=>setPicker(true)}>{editing?'ویرایش آزمون':'تاریخ آزمون'} · {formatPersianDate(date||studyDayKey(),'short')}</button>
+            {picker&&<JalaliDatePickerModal isOpen initialIso={date||studyDayKey()} title="تاریخ آزمون" onClose={()=>setPicker(false)} onSelect={iso=>{setDate(iso>studyDayKey()?studyDayKey():iso);setPicker(false)}}/>}
             <div className="grid grid-cols-2 gap-2.5">
               <select
                 value={subject}

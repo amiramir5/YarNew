@@ -3,6 +3,8 @@
  * persistence validation here makes reload/background-tab recovery testable.
  */
 export interface SimulatorPersistedState {
+  ids?: {exam:string;session:string};
+  sheet?: Sheet;
   subject: string;
   questionCount: number;
   allocatedMinutes: number;
@@ -10,6 +12,26 @@ export interface SimulatorPersistedState {
   deadlineAt: number;
   correct: number;
   wrong: number;
+}
+
+export interface Sheet { key: string; answers: number[]; milliseconds: number[]; index: number; since: number }
+
+export function createSheet(key: string, since: number): Sheet {
+  return {key, answers:Array(key.length).fill(0), milliseconds:Array(key.length).fill(0), index:0, since};
+}
+
+export function stepSheet(sheet: Sheet, index: number, now: number, answer?: number): Sheet {
+  const milliseconds = [...sheet.milliseconds];
+  const answers = [...sheet.answers];
+  milliseconds[sheet.index] += Math.max(0, now - sheet.since);
+  if (answer !== undefined) answers[sheet.index] = answer;
+  return {...sheet, index, milliseconds, answers, since:Math.max(now,sheet.since)};
+}
+
+export function scoreSheet({answers,key}: Sheet) {
+  const correct = answers.filter((a,i)=>a===Number(key[i])).length;
+  const blank = answers.filter(a=>!a).length;
+  return {correct,blank,wrong:answers.length-blank-correct};
 }
 
 export function clampInt(value: unknown, min: number, max: number, fallback = min): number {
@@ -57,12 +79,20 @@ export function sanitizeSimulatorState(raw: unknown): SimulatorPersistedState | 
 
   const questionCount = clampInt(source.questionCount, 5, 100, 30);
   const allocatedMinutes = clampInt(source.allocatedMinutes, 1, 240, 35);
+  const sheet = source.sheet as Sheet | undefined;
+  const ids = source.ids as SimulatorPersistedState['ids'];
+  if (sheet && (typeof sheet.key !== 'string' || sheet.key.length !== questionCount || !/^[1-4]+$/.test(sheet.key)
+    || !Array.isArray(sheet.answers) || !Array.isArray(sheet.milliseconds))) return null;
   const counts = normalizeSimulatorCounts(
     questionCount,
     Number(source.correct),
     Number(source.wrong)
   );
   return {
+    ...(typeof ids?.exam === 'string' && ids.exam && typeof ids.session === 'string' && ids.session ? {ids} : {}),
+    ...(sheet ? {sheet:{key:sheet.key, since:clampInt(sheet.since,startedAt,deadlineAt), index:clampInt(sheet.index,0,questionCount-1),
+      answers:Array.from(sheet.key,(_,i)=>clampInt(sheet.answers[i],0,4)),
+      milliseconds:Array.from(sheet.key,(_,i)=>clampInt(sheet.milliseconds[i],0,deadlineAt-startedAt))}} : {}),
     subject,
     questionCount,
     allocatedMinutes,

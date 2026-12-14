@@ -1,4 +1,5 @@
 ﻿import React, { useState, useMemo, useEffect, useRef } from 'react';
+import {getUserScopedKey} from '../../lib/storage';
 import {
   X,
   ArrowRight,
@@ -339,10 +340,10 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
 
     // Check if daily goal reached milestone should fire once today
     if (todayMinutes >= (settings.dailyGoalMinutes || 600)) {
-      const milestoneKey = `ky_milestone_goal_${today}`;
       try {
-        if (!sessionStorage.getItem(milestoneKey)) {
-          sessionStorage.setItem(milestoneKey, 'true');
+        const milestoneKey = getUserScopedKey('ky_milestone_goal');
+        if (localStorage.getItem(milestoneKey) !== today) {
+          localStorage.setItem(milestoneKey, today);
           setMilestoneToast({
             id: milestoneKey,
             text: 'ایول قهرمان! تارگت مطالعه امروز تکمیل شد 🌟',
@@ -377,6 +378,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
     });
   };
 
+  const drag = useRef({x:0,moved:false});
   // If user disabled Poofy, or a view already shows its own Poofy inline
   // (timer tab has Poofy inside the timer circle) — exactly ONE Poofy on screen.
   if (poofyMode === 'hidden' || activeView === 'timer') {
@@ -582,7 +584,12 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
         )}
 
         {/* Mascot Character with Click Trigger */}
-        <div className="relative cursor-pointer group">
+        <div className="relative cursor-grab touch-none group"
+          onPointerDown={e=>{drag.current={x:e.clientX,moved:false}; (e.target as Element).setPointerCapture(e.pointerId)}}
+          onPointerMove={e=>{if(e.buttons && Math.abs(e.clientX-drag.current.x)>10){drag.current.moved=true;e.currentTarget.style.transform=`translateX(${e.clientX-drag.current.x}px)`}}}
+          onPointerCancel={e=>{e.currentTarget.style.transform=''}}
+          onPointerUp={e=>{e.currentTarget.style.transform='';if(drag.current.moved)handleUpdatePosition(e.clientX>innerWidth/2?'right':'left')}}
+          onClickCapture={e=>{if(drag.current.moved){e.stopPropagation();drag.current.moved=false}}}>
           <PoofyMascot
             mood={isTimerRunning ? 'focus' : displayedThought.mood}
             size="md"

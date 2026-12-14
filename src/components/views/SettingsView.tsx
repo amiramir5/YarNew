@@ -40,6 +40,7 @@ import {
   createLocalSnapshot,
   listLocalSnapshots,
   listGuestSnapshots,
+  isBackupEmpty,
   adoptGuestBackup,
   validateBackupPayload,
   executeSafeRestore,
@@ -225,7 +226,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setCloudBackupBusy(true);
     try {
       const payload = buildBackupPayload(true, false);
-      if (!payload) {
+      if (!payload || isBackupEmpty(payload)) {
         setDialogConfig({
           isOpen: true,
           title: 'پشتیبان‌گیری ابری',
@@ -245,10 +246,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       await refreshCloudBackups();
       setDialogConfig({
         isOpen: true,
-        title: ok ? 'پشتیبان ابری ثبت شد' : 'پشتیبان ابری در صف ماند',
+        title: ok ? 'پشتیبان ابری تأیید شد' : 'ذخیرهٔ ابری تأیید نشد',
         message: ok
           ? 'نسخه پشتیبان جدید با موفقیت در حساب شما ذخیره شد. توجه: نسخه پشتیبان ابری شامل تصاویر نیست.'
-          : 'ارتباط با سرور برقرار نشد؛ نسخه پشتیبان در صف همگام‌سازی قرار گرفت و به‌محض اتصال ارسال می‌شود.',
+          : 'اتصال اینترنت و ورود به حساب را بررسی کن. تا تأیید نسخهٔ ابری یک خروجی محلی بگیر.',
         isAlertOnly: true,
         isDestructive: !ok,
         onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
@@ -744,8 +745,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </label>
               <select aria-label="سرویس هوش مصنوعی" value={globalAuto ? 'auto' : aiProvider} onChange={e=>{if(e.target.value==='auto')setGlobalAuto(true);else {setGlobalAuto(false);setAiProvider(e.target.value as typeof aiProvider);}}} className="w-full yar-surface rounded-xl p-3 text-sm font-bold">
                 <option value="auto">✦ خودکار · بین همهٔ سرویس‌های متصل</option>
-                <option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter · مدل‌های رایگان</option><option value="groq">Groq</option><option value="custom">سرویس دلخواه · OpenAI Compatible</option>
+                <option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="custom">سرویس دلخواه · OpenAI Compatible</option>
               </select>
+              <p className="mt-2 text-xs leading-6">ممکن است Gemini در ایران بدون VPN در دسترس نباشد. برای استفادهٔ مستقل از OpenRouter، آن را انتخاب کنید، کلید را از پیوند زیر بگیرید و در کادر OpenRouter وارد کنید. پیش از ذخیره، هزینه و دسترسی مدل را بررسی کنید.</p>
               {globalAuto && <div className="mt-3 flex flex-wrap gap-2">{(['gemini','openrouter','groq','custom'] as const).map(p=><button type="button" key={p} onClick={()=>setAiProvider(p)} className={`px-3 py-2 rounded-lg text-xs ${aiProvider===p?'bg-[var(--accent-soft)] text-[var(--accent-ink)]':'yar-surface'}`}>{p === 'custom' ? 'کلید سرویس دلخواه' : p}</button>)}</div>}
             </div>
             <ModelLab provider={aiProvider} base={aiProvider === 'custom' ? customBaseUrl : ''} apiKey={aiProvider === 'groq' ? groqKey : aiProvider === 'custom' ? customKey : aiProvider === 'openrouter' ? openrouterKey : geminiKey} model={aiProvider === 'groq' ? groqModel : aiProvider === 'custom' ? customModel : aiProvider === 'openrouter' ? openrouterModel : geminiModel} onModel={aiProvider === 'groq' ? setGroqModel : aiProvider === 'custom' ? setCustomModel : aiProvider === 'openrouter' ? setOpenrouterModel : setGeminiModel} />
@@ -1607,7 +1609,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       <p className="text-[10px] text-[var(--ink-muted)] text-center tabular-nums">
+        <p>یادآوری‌ها هنگام اجرای برنامه فعال‌اند. ارسال مطمئن اعلان پس از بستن کامل برنامه به سرور پوش نیاز دارد.</p>
         YarNew نسخه {APP_VERSION}
+        <button className="p-3" onClick={()=>window.dispatchEvent(new Event('yar-check-update'))}>بررسی نسخهٔ تازه</button>
         {getBuildTime() ? ` · زمان ساخت: ${new Date(getBuildTime()).toLocaleString('fa-IR')}` : ''}
       </p>
 

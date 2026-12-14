@@ -44,6 +44,8 @@ export const FormattedCoachMessage: React.FC<FormattedCoachMessageProps> = ({ co
   ];
 
   let headingCount = 0;
+  let tableEnd=-1;
+  const cells=(row:string)=>row.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
 
   // Render inline spans, replacing **bold** and URLs with high-contrast clickable styled elements
   const renderInline = (rawText: string) => {
@@ -110,6 +112,16 @@ export const FormattedCoachMessage: React.FC<FormattedCoachMessageProps> = ({ co
   return (
     <div className="space-y-2 text-xs leading-relaxed text-slate-800 dark:text-slate-200">
       {lines.map((rawLine, idx) => {
+        if(idx<=tableEnd) return null;
+        const headings=cells(rawLine);
+        const rule=cells(lines[idx+1]||'');
+        if(headings.length>1 && rule.length===headings.length && rule.every(c=>/^:?-{3,}:?$/.test(c))){
+          tableEnd=idx+1;
+          while(lines[tableEnd+1]?.includes('|')) tableEnd++;
+          return <div key={idx} className="overflow-x-auto my-2"><table className="text-xs w-full text-right"><thead><tr>{headings.map((c,i)=><th key={i} className="p-2 bg-[var(--bg-subtle)]">{renderInline(c)}</th>)}</tr></thead><tbody>
+            {lines.slice(idx+2,tableEnd+1).map((r,j)=><tr key={j}>{cells(r).map((c,i)=><td key={i} className="p-2 border-b border-[var(--border-hairline)]">{renderInline(c)}</td>)}</tr>)}
+          </tbody></table></div>;
+        }
         const line = rawLine.trim();
         if (!line) {
           return <div key={idx} className="h-1" />;

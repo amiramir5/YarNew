@@ -13,7 +13,7 @@ export function modelCandidates(ai: AppSettings['ai'], image = false, only?: Mod
     const trials = savedModelTrials(provider, provider === 'custom' ? ai.customBaseUrl || '' : '');
     for (const model of rankedModels(trials,image)) candidates.push({provider,model,ms:trials.find(t=>t.id===model)!.ms});
     const selected = provider === 'gemini' ? ai.geminiModel : provider === 'openrouter' ? ai.openrouterModel : provider === 'groq' ? ai.groqModel : ai.customModel;
-    const seeds = provider === 'gemini' ? ['gemini-2.5-flash','gemini-2.5-flash-lite'] : provider === 'openrouter' ? ['openrouter/free'] : [];
+    const seeds = provider === 'gemini' ? ['gemini-3.5-flash-lite','gemini-3.8-flash'] : provider === 'openrouter' ? ['openrouter/free'] : [];
     for (const model of [selected,...seeds]) {
       if (!model || model === 'auto' || candidates.some(c=>c.provider===provider&&c.model===model)) continue;
       const failed = trials.some(t=>t.id===model&&!t.ok&&Date.now()-t.testedAt<86400000);

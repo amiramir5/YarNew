@@ -305,7 +305,7 @@ async function callGeminiDirect(params: {
     const isModelUnavailable =
       /not found|is not supported|does not exist|unknown model|\(404\)/i.test(msg);
     if (isModelUnavailable || /پاسخی تولید نکرد/.test(msg)) {
-      const fallbackModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'].filter(
+      const fallbackModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter(
         (m) => m !== model
       );
       for (const fb of fallbackModels) {

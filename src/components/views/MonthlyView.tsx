@@ -14,6 +14,7 @@ import {
 import { StaggerGroup, StaggerItem } from '../motion/MotionPrimitives';
 import {
   daysInJMonth,
+  getWeekDays,
   faNum,
   fmtHM,
   fmtPercent,
@@ -78,6 +79,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
   const dailyMinutes: number[] = [];
   for (let d = 1; d <= totalDaysInMonth; d++) {
     const iso = isoFromJalali(mYear, mMonth, d);
+    if(iso>studyDayKey()) break;
     const daySec = selectedBucket.sessions
       .filter((s) => normalizeStudyDay(s.day) === iso)
       .reduce((sum, s) => sum + s.seconds, 0);
@@ -95,12 +97,14 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
     hours: Math.round((mins / 60) * 10) / 10,
   }));
 
-  const weeklyTrendData = [0, 1, 2, 3].map((w) => {
-    const start = w * 7;
-    const end = w === 3 ? totalDaysInMonth : (w + 1) * 7;
-    const sumMins = dailyMinutes.slice(start, end).reduce((a, b) => a + b, 0);
+  const weeks = new Map<string,number>();
+  dailyMinutes.forEach((minutes,i)=>{
+    const start=getWeekDays(isoFromJalali(mYear,mMonth,i+1))[0].iso;
+    weeks.set(start,(weeks.get(start)||0)+minutes);
+  });
+  const weeklyTrendData = [...weeks].map(([start,sumMins],w) => {
     return {
-      label: `هفته ${faNum(w + 1)}`,
+      label: `هفته ${faNum(w + 1)}${getWeekDays(start)[6].iso>studyDayKey()?' ناتمام':''}`,
       value: Math.round((sumMins / 60) * 10) / 10,
     };
   });
@@ -149,9 +153,6 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
           <div className="text-xl sm:text-2xl font-black font-mono text-[var(--ink-primary)] tabular-nums" dir="ltr">
             {fmtHM(monthMinutes)}
           </div>
-          <span className="text-[10.5px] text-[var(--ink-muted)] mt-1 block">
-            {faNum(Math.round(monthMinutes / 60))} ساعت
-          </span>
         </div>
 
         <div className="yar-surface rounded-2xl p-3.5 sm:p-4">

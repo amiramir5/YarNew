@@ -316,7 +316,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
           )}
         </AnimatePresence>
       </div>
-      {onToggleDayOff && <p className="px-3 pb-3 text-[11px] text-[var(--ink-muted)]">برای تعطیل‌کردن هر روز، آن را نگه دار یا راست‌کلیک کن. با صفحه‌کلید: Shift + F10.</p>}
+      {onToggleDayOff && <p className="px-3 pb-3 text-[11px] text-[var(--ink-muted)]">انگشتت را روی روز نگه دار تا تعطیل شود یا به برنامه برگردد. هواپیما یعنی روز تعطیل.</p>}
     </div>
   );
 };

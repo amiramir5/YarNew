@@ -1,4 +1,5 @@
 ﻿import React, { useEffect, useState } from 'react';
+import {editedDuration} from '../../lib/sessionDuration';
 import { X, Clock, Plus, Check, Layers, CalendarDays } from 'lucide-react';
 import {
   SUBJECTS,
@@ -20,7 +21,7 @@ import { JalaliDatePickerModal } from './JalaliDatePickerModal';
 interface ManualSessionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (session: Session) => void;
+  onSave: (session: Session) => boolean;
   defaultSubject?: string;
   editingSession?: Session | null;
 }
@@ -108,6 +109,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
     }
 
     const newSession: Session = {
+      ...editingSession,
       id: editingSession?.id || uid(),
       created_at: editingSession?.created_at || now,
       updated_at: now,
@@ -119,7 +121,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
       chapter: finalChapter || undefined,
       goftar: goftar.trim() || undefined,
       type,
-      seconds: cleanMins * 60,
+      seconds: editedDuration(cleanMins,editingSession?.seconds),
       correct: toInt(correct, 0),
       wrong: toInt(wrong, 0),
       blank: toInt(blank, 0),
@@ -129,8 +131,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
       day: day || studyDayKey(),
     };
 
-    onSave(newSession);
-    onClose();
+    if (onSave(newSession)) onClose();
   };
 
   return (
@@ -354,7 +355,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
               <input
                 type="number"
                 min="1"
-                max="720"
+                max={Math.max(1440,Math.ceil((editingSession?.seconds||0)/60))}
                 value={minutes}
                 onChange={(e) => setMinutes(e.target.value)}
                 required

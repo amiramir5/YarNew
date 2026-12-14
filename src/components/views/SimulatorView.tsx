@@ -11,6 +11,7 @@ import { Exam, Session } from '../../types';
 import { uid, loadSimulatorState, saveSimulatorState } from '../../lib/storage';
 import {
   clampInt,
+  createSheet, scoreSheet, stepSheet, type Sheet,
   normalizeSimulatorCounts,
   simulatorElapsedSeconds,
   simulatorRemainingSeconds,
@@ -20,7 +21,7 @@ import { Subject3DIcon } from '../common/Subject3DIcon';
 import achievementTrophyImg from '../../assets/illustrations/achievement-trophy.jpg';
 
 interface SimulatorViewProps {
-  onSaveExam: (exam: Exam, session: Session) => void;
+  onSaveExam: (exam: Exam, session: Session) => boolean;
   soundEnabled: boolean;
   vibrationEnabled: boolean;
 }
@@ -43,6 +44,16 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
   const [, setFinishedExam] = useState<Exam | null>(null);
 
   const deadlineRef = useRef(0);
+  const [keyText,setKeyText] = useState('');
+  const [sheet,setSheet] = useState<Sheet>();
+  const changeSheet = (index:number, answer?:number) => {
+    const time = Date.now();
+    if (!sheet || time >= deadlineRef.current || completedRef.current) return;
+    const next = stepSheet(sheet,index,time,answer);
+    setSheet(next);
+    const score = scoreSheet(next);
+    applyCounts(score.correct,score.wrong);
+  };
   const completedRef = useRef(false);
   const restoredRef = useRef(false);
 
@@ -56,11 +67,14 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
       ? totalSeconds
       : simulatorElapsedSeconds(deadlineRef.current, totalSeconds, now);
     const durationMins = Math.max(1, Math.round(elapsedSeconds / 60));
-    const counts = normalizeSimulatorCounts(questionCount, correct, wrong);
-    const day = studyDayKey();
+    const ended = Math.min(now,deadlineRef.current);
+    const finalSheet = sheet && stepSheet(sheet,sheet.index,ended);
+    const counts = finalSheet ? scoreSheet(finalSheet) : normalizeSimulatorCounts(questionCount, correct, wrong);
+    const day = studyDayKey(new Date(ended));
 
     const exam: Exam = {
-      id: uid(),
+      id: simulationIds.current.exam,
+      sheet: finalSheet,
       created_at: now,
       updated_at: now,
       deleted_at: null,
@@ -76,13 +90,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
     };
 
     const session: Session = {
-      id: uid(),
+      id: simulationIds.current.session,
       created_at: now,
       updated_at: now,
       deleted_at: null,
       device_id: 'client',
       subject,
-      seconds: durationMins * 60,
+      seconds: elapsedSeconds,
       correct: counts.correct,
       wrong: counts.wrong,
       blank: counts.blank,
@@ -91,12 +105,15 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
       type: 'تست سنجشی و زمان‌دار',
     };
 
+    if (!onSaveExam(exam, session)) {
+      setSaveFailed(true);
+      return;
+    }
     setIsActive(false);
     setIsFinished(true);
     setRemainingSeconds(0);
     saveSimulatorState(null);
     setFinishedExam(exam);
-    onSaveExam(exam, session);
 
     if (autoDueToTime) {
       playSound('wrong', soundEnabled);
@@ -105,6 +122,8 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
     }
   };
 
+  const simulationIds = useRef({exam:uid(),session:uid()});
+  const [saveFailed,setSaveFailed] = useState(false);
   // Restore an in-progress simulation after reload or app resume. Deadline is
   // wall-clock based, so throttled/background tabs cannot freeze the countdown.
   useEffect(() => {
@@ -112,6 +131,8 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
     restoredRef.current = true;
     const saved = loadSimulatorState();
     if (!saved) return;
+    setSheet(saved.sheet);
+    if(saved.ids) simulationIds.current = saved.ids;
     const counts = normalizeSimulatorCounts(saved.questionCount, saved.correct, saved.wrong);
     deadlineRef.current = saved.deadlineAt;
     completedRef.current = false;
@@ -131,6 +152,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
   useEffect(() => {
     if (!isActive || completedRef.current) return;
     saveSimulatorState({
+      sheet, ids:simulationIds.current,
       subject,
       questionCount,
       allocatedMinutes,
@@ -139,7 +161,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
       correct,
       wrong,
     });
-  }, [isActive, subject, questionCount, allocatedMinutes, correct, wrong]);
+  }, [isActive, subject, questionCount, allocatedMinutes, correct, wrong, sheet]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -152,7 +174,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
     tick();
     const interval = setInterval(tick, 500);
     return () => clearInterval(interval);
-  }, [isActive, subject, questionCount, allocatedMinutes, correct, wrong, blank]);
+  }, [isActive, subject, questionCount, allocatedMinutes, correct, wrong, blank, sheet]);
 
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,6 +183,11 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
     const now = Date.now();
     const totalSecs = safeMinutes * 60;
     const deadlineAt = now + totalSecs * 1000;
+    if (keyText && keyText.length !== safeQuestions) return;
+    const initial = keyText ? createSheet(keyText, now) : undefined;
+    simulationIds.current = {exam:uid(),session:uid()};
+    setSheet(initial);
+    setSaveFailed(false);
 
     completedRef.current = false;
     deadlineRef.current = deadlineAt;
@@ -174,6 +201,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
     setIsFinished(false);
     setFinishedExam(null);
     saveSimulatorState({
+      sheet:initial,ids:simulationIds.current,
       subject,
       questionCount: safeQuestions,
       allocatedMinutes: safeMinutes,
@@ -299,6 +327,10 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
               </div>
             </div>
 
+            <label className="block text-xs">کلید پاسخ برای پاسخ‌برگ اختیاری
+              <input className="block w-full h-11 p-2 yar-surface" dir="ltr" value={keyText} placeholder="۱۲۳۴…" onChange={e=>setKeyText(e.target.value.replace(/[۱-۴]/g,c=>String('۰۱۲۳۴'.indexOf(c))).replace(/\s/g,''))} pattern={`[1-4]{${questionCount}}`} />
+              به ترتیب برای هر سؤال یک رقم از ۱ تا ۴ وارد کن. برای ثبت دستی تعدادها این کادر را خالی بگذار.
+            </label>
             <button
               type="submit"
               className="w-full h-11 rounded-xl neu-btn-primary font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
@@ -349,6 +381,11 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
           </div>
 
           {/* Live Answer Counts */}
+          {sheet ? <div className="text-xs space-y-3">
+            <p>پاسخ‌برگ · سؤال {faNum(sheet.index+1)} · {faNum(Math.floor((sheet.milliseconds[sheet.index]+Math.max(0,Math.min(Date.now(),deadlineRef.current)-sheet.since))/1000))} ثانیه</p>
+            <div className="grid grid-cols-5 gap-1">{[1,2,3,4,0].map(a=><button key={a} className={`h-11 rounded-xl ${sheet.answers[sheet.index]===a?'neu-btn-primary':'yar-surface'}`} onClick={()=>changeSheet(sheet.index,a)}>{a?faNum(a):'نزده'}</button>)}</div>
+            <div className="grid grid-cols-5 gap-1 max-h-48 overflow-auto">{sheet.answers.map((a,i)=><button key={i} className={`rounded-lg h-11 ${sheet.index===i?'neu-btn-primary':'yar-surface'}`} onClick={()=>changeSheet(i)}>س {faNum(i+1)} · {a?faNum(a):'ـ'}</button>)}</div>
+          </div> :
           <div className="space-y-3">
             <h3 className="text-xs font-extrabold text-[var(--ink-secondary)]">
               پاسخنامه زنده
@@ -401,8 +438,8 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                 {fmtPercent(currentPercent)}
               </span>
             </div>
-          </div>
-
+          </div>}
+          {saveFailed && <button className="p-3" onClick={()=>{completedRef.current=false;completeSimulation()}}>ذخیره نشد، تلاش دوباره</button>}
           <div className="flex items-center gap-2.5 pt-1">
             <button
               type="button"

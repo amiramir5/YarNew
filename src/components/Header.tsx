@@ -151,33 +151,6 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </button>
 
-          {/* Theme Toggle: Light / Dark / System */}
-          <ThemeSwitch value={settings.theme} onChange={onSelectTheme} />
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            title={
-              settings.theme === 'light'
-                ? 'پوسته فعلی: روشن (کلیک برای تاریک)'
-                : settings.theme === 'dark'
-                ? 'پوسته فعلی: تاریک (کلیک برای خودکار/سیستم)'
-                : 'پوسته فعلی: خودکار بر اساس سیستم (کلیک برای روشن)'
-            }
-            className="hidden"
-            aria-label="تغییر پوسته روشنایی"
-          >
-            {settings.theme === 'system' ? (
-              <Monitor className="w-4 h-4 text-[var(--accent-ink)]" />
-            ) : isDark ? (
-              <Moon className="w-4 h-4 text-[var(--warning)]" />
-            ) : (
-              <Sun className="w-4 h-4 text-[var(--warning)]" />
-            )}
-            <span className="text-[11px] font-bold hidden sm:inline">
-              {settings.theme === 'system' ? 'سیستم' : isDark ? 'تاریک' : 'روشن'}
-            </span>
-          </button>
-
           {/* Quick Search Button */}
           <button
             type="button"

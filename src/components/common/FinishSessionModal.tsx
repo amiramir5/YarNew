@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect } from 'react';
+import {editedDuration} from '../../lib/sessionDuration';
 import { X, CheckCircle2, BookOpen, Target, Clock, Sparkles, Layers } from 'lucide-react';
 import { Session } from '../../types';
 import {
@@ -84,7 +85,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   const totalTests = cNum + wNum + bNum;
   const percent = totalTests > 0 ? calcKonkoorPercent(cNum, wNum, bNum) : null;
   const durationMins = Math.max(1, toInt(durationMinutes, Math.max(1, Math.round(elapsedSeconds / 60))));
-  const finalSeconds = durationMins * 60;
+  const finalSeconds = editedDuration(durationMins,elapsedSeconds);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -118,7 +119,6 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
     };
 
     onSave(session);
-    onClose();
   };
 
   return (
@@ -163,7 +163,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 <input
                   type="number"
                   min="1"
-                  max="2880"
+                  max={Math.max(2880,Math.ceil(elapsedSeconds/60))}
                   step="1"
                   value={durationMinutes}
                   onChange={(e) => setDurationMinutes(e.target.value)}
