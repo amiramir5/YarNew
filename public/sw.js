@@ -5,6 +5,7 @@
  * keeps the first offline launch working after every deploy.
  */
 const REQUIRED = [];
+const ARTWORK = [];
 const SHELL_CACHE = 'yarnew-shell-v5-dev';
 const RUNTIME_CACHE = 'yarnew-runtime-v5-dev';
 self.addEventListener('message',event=>{
@@ -44,7 +45,7 @@ async function cacheUrl(cache, url) {
   try {
     const response = await fetch(url, { cache: 'reload' });
     if (response && response.ok) {
-      await cache.put(url, response.clone());
+      await cache.put(url, response);
       return true;
     }
   } catch {
@@ -60,14 +61,17 @@ self.addEventListener('install', (event) => {
 
       if(!await cacheUrl(cache,scopeUrl('./index.html'))) throw new Error('Missing index');
       await cacheUrl(cache,scopeUrl('./icons/icon-192.png'));
-      for(let i=0;i<REQUIRED.length;i+=8){
-        const ok=await Promise.all(REQUIRED.slice(i,i+8).map(path=>cacheUrl(cache,scopeUrl(path))));
-        if(ok.includes(false)) throw new Error('Offline bundle incomplete');
-      }
+      const pending = REQUIRED.slice();
+      await Promise.all(Array.from({length:10},async()=>{
+        while(pending.length){
+          const url=scopeUrl(pending.shift());
+          if(!await cacheUrl(cache,url) && !await cacheUrl(cache,url)) throw new Error('Offline bundle incomplete');
+        }
+      }));
 
       // Read the freshly built HTML and precache the hashed JS/CSS it points
       // to. Without this, the first offline run has no app bundle.
-      try {
+      if (!REQUIRED.length) try {
         const indexUrl = scopeUrl('./index.html');
         const response = await fetch(indexUrl, { cache: 'reload' });
         if (response && response.ok) {
@@ -116,6 +120,16 @@ self.addEventListener('activate', (event) => {
       await self.clients.claim();
     })()
   );
+});
+
+self.addEventListener('message',event=>{
+  if(event.data==='cache-artwork') event.waitUntil((async()=>{
+    const cache=await caches.open(SHELL_CACHE);
+    for(const path of ARTWORK){
+      const url=scopeUrl(path);
+      if(!await cache.match(url)) await cacheUrl(cache,url);
+    }
+  })());
 });
 
 function isDataApi(url) {

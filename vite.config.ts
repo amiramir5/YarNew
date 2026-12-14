@@ -10,9 +10,12 @@ export default defineConfig(() => {
     plugins: [react(), tailwindcss(), {
       name:'offline-study-bundle', apply:'build',
       writeBundle(options,bundle) {
-        const files = Object.keys(bundle).filter(name=>/\.(js|css|woff2?|png|webp|jpg|svg)$/.test(name));
+        const files = Object.keys(bundle).filter(name=>/\.(js|css|png|webp|svg)$/.test(name)
+          || /(?:vazirmatn-(?:arabic|latin)|jetbrains-mono-latin)-\d+.*\.woff2$/.test(name));
+        const artwork = Object.keys(bundle).filter(name=>name.endsWith('.jpg'));
         const worker = readFileSync('public/sw.js','utf8').replaceAll('v5-dev',String(Date.now()))
-          .replace('const REQUIRED = [];',`const REQUIRED = ${JSON.stringify(files)};`);
+          .replace('const REQUIRED = [];',`const REQUIRED = ${JSON.stringify(files)};`)
+          .replace('const ARTWORK = [];',`const ARTWORK = ${JSON.stringify(artwork)};`);
         writeFileSync(path.resolve(options.dir || 'dist','sw.js'),worker);
       }
     }],

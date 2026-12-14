@@ -92,6 +92,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL || './'}sw.js`)
       .then((reg) => {
+        void navigator.serviceWorker.ready.then(ready=>ready.active?.postMessage('cache-artwork'));
         const announce = () => {
           if(!navigator.serviceWorker.controller || !reg.active || !reg.waiting || document.querySelector('#yar-update')) return;
           const notice=document.createElement('div');
