@@ -358,7 +358,7 @@ main[data-view=ai] button.text-slate-600 { color: var(--ink-secondary); }
 @media (width < 64rem) {
   body:has(.poofy-dock) header.sticky > div { padding-left: 68px; }
   .poofy-dock {
-    inset: calc(env(safe-area-inset-top, 0px) + 6px) auto auto 10px;
+    inset: calc(var(--update-offset, 0px) + env(safe-area-inset-top, 0px) + 6px) auto auto 10px;
     align-items: flex-end;
     flex-direction: column-reverse;
   }

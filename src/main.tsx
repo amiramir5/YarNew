@@ -100,8 +100,18 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
           notice.dir = 'rtl';
           notice.setAttribute('aria-labelledby', 'update-title');
           document.body.prepend(notice);
+          const syncHeader = () => {
+            const offset = Math.max(0, notice.getBoundingClientRect().bottom);
+            document.body.style.setProperty('--update-offset', `${offset}px`);
+          };
+          const size = new ResizeObserver(syncHeader);
+          size.observe(notice);
+          window.addEventListener('scroll', syncHeader, {passive:true});
           const root = createRoot(notice);
           const dismiss = () => {
+            size.disconnect();
+            window.removeEventListener('scroll', syncHeader);
+            document.body.style.removeProperty('--update-offset');
             root.unmount();
             notice.remove();
           };

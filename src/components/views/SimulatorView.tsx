@@ -309,13 +309,14 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               {[
-                {label:'تعداد سؤال', value:questions, set:setQuestions, valid:safeQuestions, hint:'۵ تا ۱۰۰ سؤال'},
-                {label:'زمان مجاز (دقیقه)', value:minutes, set:setMinutes, valid:safeMinutes, hint:'۱ تا ۲۴۰ دقیقه'},
+                {id:'count', label:'تعداد سؤال', value:questions, set:setQuestions, valid:safeQuestions, hint:'۵ تا ۱۰۰ سؤال'},
+                {id:'time', label:'زمان مجاز (دقیقه)', value:minutes, set:setMinutes, valid:safeMinutes, hint:'۱ تا ۲۴۰ دقیقه'},
               ].map(field => <label key={field.label} className="min-w-0 text-[13px] font-bold">{field.label}
-                <input type="text" inputMode="numeric" required dir="ltr" value={field.value}
+                <input type="text" inputMode="numeric" required dir="ltr" value={field.value} aria-label={field.label}
+                  aria-describedby={!field.valid ? `sim-${field.id}-error` : undefined}
                   onChange={e=>editDigits(e.currentTarget, field.set)} aria-invalid={!field.valid}
                   className="w-full mt-2 h-12 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-center text-lg tabular-nums" />
-                {!field.valid && <span className="text-xs text-[var(--danger)]" role="alert">{field.hint}</span>}
+                {!field.valid && <span id={`sim-${field.id}-error`} className="text-xs text-[var(--danger)]" role="alert">{field.hint}</span>}
               </label>)}
             </div>
 
