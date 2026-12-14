@@ -26,7 +26,7 @@ import {
   getTopicsForSubjectAndChapter,
   getChaptersForSubjectAndBook,
 } from '../../lib/constants';
-import { fmtClock, faNum, studyDayKey, fmtHM, formatSessionTimeRange } from '../../lib/jalali';
+import { fmtClock, faNum, studyDayKey, fmtHM, formatSessionTimeRange, normalizeStudyDay } from '../../lib/jalali';
 import { playSound, triggerHaptic } from '../../lib/audio';
 import { AppSettings, DailyPlan, Exam, MistakeCard, Session, ViewId } from '../../types';
 import { CoupleMemberState } from '../../lib/coupleSync';
@@ -291,7 +291,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
   const todayKey = studyDayKey();
   const todaySessions = useMemo(
-    () => sessions.filter((s) => !s.deleted_at && s.day === todayKey),
+    () => sessions.filter((s) => !s.deleted_at && normalizeStudyDay(s.day) === todayKey),
     [sessions, todayKey]
   );
   const todayTotalMinutes = useMemo(

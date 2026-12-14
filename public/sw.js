@@ -4,8 +4,8 @@
  * index.html, so Vite's hashed bundle names are never hardcoded here. This
  * keeps the first offline launch working after every deploy.
  */
-const SHELL_CACHE = 'yarnew-shell-v3';
-const RUNTIME_CACHE = 'yarnew-runtime-v3';
+const SHELL_CACHE = 'yarnew-shell-v4';
+const RUNTIME_CACHE = 'yarnew-runtime-v4';
 const SHELL_URLS = ['./', './index.html'];
 const SCHEMA_CACHE_PREFIX = 'yarnew-';
 

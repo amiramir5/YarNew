@@ -1,9 +1,11 @@
 import type {ProgressEntry,Session} from '../types';
 import {SUBJECT_CHAPTERS,getChapterGrade} from './constants';
 import {sessionProgress} from './studyWorkflow';
+import {normalizeStudyDay} from './jalali';
 /** Book position is an estimate, never a claim of mastery or completion. */
 export function chapterCoverage(entries:ProgressEntry[],sessions:Session[],throughDay:string) {
-  const records=[...entries.filter(e=>!e.id.startsWith('session-progress-')),...sessions.map(sessionProgress).filter((e):e is ProgressEntry=>!!e)].filter(e=>!e.deleted_at && e.day<=throughDay).sort((a,b)=>b.day.localeCompare(a.day)||b.updated_at-a.updated_at);
+  const through=normalizeStudyDay(throughDay);
+  const records=[...entries.filter(e=>!e.id.startsWith('session-progress-')),...sessions.map(sessionProgress).filter((e):e is ProgressEntry=>!!e)].filter(e=>!e.deleted_at && normalizeStudyDay(e.day) && normalizeStudyDay(e.day)<=through).sort((a,b)=>normalizeStudyDay(b.day).localeCompare(normalizeStudyDay(a.day))||b.updated_at-a.updated_at);
   return Object.entries(SUBJECT_CHAPTERS).flatMap(([subject,chapters])=>(['دهم','یازدهم','دوازدهم'] as const).map(grade=>{
     const book=chapters.filter(c=>getChapterGrade(c)===grade);
     const latest=records.find(e=>e.subject===subject && getChapterGrade(e.chapter)===grade);

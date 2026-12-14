@@ -150,6 +150,39 @@ export async function reconcileCollection<T extends IdentifiableEntity>(
   return { merged, recoveredCount, hasNewerIdbData };
 }
 
+interface ReconcileEntityOptions<T extends IdentifiableEntity> {
+  scopedKey: string;
+  storeName: StoreName;
+  localItems: T[];
+  email?: string;
+  errorLabel: string;
+  setCount: (count: number) => void;
+}
+
+async function reconcileEntityCollection<T extends IdentifiableEntity>(
+  result: ReconciliationResult,
+  options: ReconcileEntityOptions<T>
+): Promise<void> {
+  try {
+    const { merged, recoveredCount, hasNewerIdbData } = await reconcileCollection<T>(
+      options.scopedKey,
+      options.storeName,
+      options.localItems,
+      options.email
+    );
+
+    options.setCount(merged.length);
+    if (recoveredCount > 0 || hasNewerIdbData) {
+      setStored(options.scopedKey, merged);
+      result.recoveredFromIdb = true;
+    }
+    await idbPutBulk(options.storeName, merged);
+    await idbSetVal(options.scopedKey, merged);
+  } catch (err: any) {
+    result.errors.push(`${options.errorLabel} error: ${err.message || String(err)}`);
+  }
+}
+
 /**
  * Main startup recovery and reconciliation orchestrator
  */
@@ -190,172 +223,96 @@ export async function reconcileStartupData(customEmail?: string): Promise<Reconc
       await idbSetVal('last_active_email', email);
     }
 
-    // 1. Sessions
-    try {
-      const scopedKey = getUserScopedKey(STORAGE_KEYS.SESSIONS, email);
-      const local = loadSessions(email);
-      const { merged, recoveredCount, hasNewerIdbData } = await reconcileCollection<Session>(
-        scopedKey,
-        IDB_STORES.SESSIONS,
-        local,
-        email
-      );
-
-      result.sessionsCount = merged.length;
-      if (recoveredCount > 0 || hasNewerIdbData) {
-        setStored(scopedKey, merged);
-        result.recoveredFromIdb = true;
-      }
-      await idbPutBulk(IDB_STORES.SESSIONS, merged);
-      await idbSetVal(scopedKey, merged);
-    } catch (err: any) {
-      result.errors.push(`Sessions error: ${err.message || String(err)}`);
-    }
-
-    // 2. Exams
-    try {
-      const scopedKey = getUserScopedKey(STORAGE_KEYS.EXAMS, email);
-      const local = loadExams(email);
-      const { merged, recoveredCount, hasNewerIdbData } = await reconcileCollection<Exam>(
-        scopedKey,
-        IDB_STORES.EXAMS,
-        local,
-        email
-      );
-
-      result.examsCount = merged.length;
-      if (recoveredCount > 0 || hasNewerIdbData) {
-        setStored(scopedKey, merged);
-        result.recoveredFromIdb = true;
-      }
-      await idbPutBulk(IDB_STORES.EXAMS, merged);
-      await idbSetVal(scopedKey, merged);
-    } catch (err: any) {
-      result.errors.push(`Exams error: ${err.message || String(err)}`);
-    }
-
-    // 3. Mistakes (Leitner)
-    try {
-      const scopedKey = getUserScopedKey(STORAGE_KEYS.MISTAKES, email);
-      const local = loadMistakes(email);
-      const { merged, recoveredCount, hasNewerIdbData } = await reconcileCollection<MistakeCard>(
-        scopedKey,
-        IDB_STORES.MISTAKES,
-        local,
-        email
-      );
-
-      result.mistakesCount = merged.length;
-      if (recoveredCount > 0 || hasNewerIdbData) {
-        setStored(scopedKey, merged);
-        result.recoveredFromIdb = true;
-      }
-      await idbPutBulk(IDB_STORES.MISTAKES, merged);
-      await idbSetVal(scopedKey, merged);
-    } catch (err: any) {
-      result.errors.push(`Mistakes error: ${err.message || String(err)}`);
-    }
-
-    // 4. Plans
-    try {
-      const scopedKey = getUserScopedKey(STORAGE_KEYS.PLANS, email);
-      const local = loadPlans(email);
-      const { merged, recoveredCount, hasNewerIdbData } = await reconcileCollection<DailyPlan>(
-        scopedKey,
-        IDB_STORES.PLANS,
-        local,
-        email
-      );
-
-      result.plansCount = merged.length;
-      if (recoveredCount > 0 || hasNewerIdbData) {
-        setStored(scopedKey, merged);
-        result.recoveredFromIdb = true;
-      }
-      await idbPutBulk(IDB_STORES.PLANS, merged);
-      await idbSetVal(scopedKey, merged);
-    } catch (err: any) {
-      result.errors.push(`Plans error: ${err.message || String(err)}`);
-    }
-
-    // 5. Notes
-    try {
-      const scopedKey = getUserScopedKey(STORAGE_KEYS.NOTES, email);
-      const local = loadNotes(email);
-      const { merged, recoveredCount, hasNewerIdbData } = await reconcileCollection<QuickNote>(
-        scopedKey,
-        IDB_STORES.NOTES,
-        local,
-        email
-      );
-
-      result.notesCount = merged.length;
-      if (recoveredCount > 0 || hasNewerIdbData) {
-        setStored(scopedKey, merged);
-        result.recoveredFromIdb = true;
-      }
-      await idbPutBulk(IDB_STORES.NOTES, merged);
-      await idbSetVal(scopedKey, merged);
-    } catch (err: any) {
-      result.errors.push(`Notes error: ${err.message || String(err)}`);
-    }
-
-    // 6. Progress
-    try {
-      const scopedKey = getUserScopedKey(STORAGE_KEYS.PROGRESS, email);
-      const local = loadProgress(email);
-      const { merged, recoveredCount, hasNewerIdbData } = await reconcileCollection<ProgressEntry>(
-        scopedKey,
-        IDB_STORES.PROGRESS,
-        local,
-        email
-      );
-
-      result.progressCount = merged.length;
-      if (recoveredCount > 0 || hasNewerIdbData) {
-        setStored(scopedKey, merged);
-        result.recoveredFromIdb = true;
-      }
-      await idbPutBulk(IDB_STORES.PROGRESS, merged);
-      await idbSetVal(scopedKey, merged);
-    } catch (err: any) {
-      result.errors.push(`Progress error: ${err.message || String(err)}`);
-    }
-
-    // 7. Settings recovery
-    try {
-      const scopedKey = getUserScopedKey(STORAGE_KEYS.SETTINGS, email);
-      const localSettings = getStored<AppSettings | null>(scopedKey, null);
-      if (!localSettings) {
-        const idbSettings = await idbGetVal<AppSettings | null>(scopedKey, null);
-        if (idbSettings) {
-          saveSettings(idbSettings, email);
-          result.settingsRecovered = true;
-          result.recoveredFromIdb = true;
+    // 1-6. Entity collections. Each collection is independent, so reconcile
+    // them concurrently: startup no longer waits for six serial IndexedDB
+    // round-trips before the data is available.
+    await Promise.all([
+      reconcileEntityCollection(result, {
+        scopedKey: getUserScopedKey(STORAGE_KEYS.SESSIONS, email),
+        storeName: IDB_STORES.SESSIONS,
+        localItems: loadSessions(email),
+        email,
+        errorLabel: 'Sessions',
+        setCount: (count) => { result.sessionsCount = count; },
+      }),
+      reconcileEntityCollection(result, {
+        scopedKey: getUserScopedKey(STORAGE_KEYS.EXAMS, email),
+        storeName: IDB_STORES.EXAMS,
+        localItems: loadExams(email),
+        email,
+        errorLabel: 'Exams',
+        setCount: (count) => { result.examsCount = count; },
+      }),
+      reconcileEntityCollection(result, {
+        scopedKey: getUserScopedKey(STORAGE_KEYS.MISTAKES, email),
+        storeName: IDB_STORES.MISTAKES,
+        localItems: loadMistakes(email),
+        email,
+        errorLabel: 'Mistakes',
+        setCount: (count) => { result.mistakesCount = count; },
+      }),
+      reconcileEntityCollection(result, {
+        scopedKey: getUserScopedKey(STORAGE_KEYS.PLANS, email),
+        storeName: IDB_STORES.PLANS,
+        localItems: loadPlans(email),
+        email,
+        errorLabel: 'Plans',
+        setCount: (count) => { result.plansCount = count; },
+      }),
+      reconcileEntityCollection(result, {
+        scopedKey: getUserScopedKey(STORAGE_KEYS.NOTES, email),
+        storeName: IDB_STORES.NOTES,
+        localItems: loadNotes(email),
+        email,
+        errorLabel: 'Notes',
+        setCount: (count) => { result.notesCount = count; },
+      }),
+      reconcileEntityCollection(result, {
+        scopedKey: getUserScopedKey(STORAGE_KEYS.PROGRESS, email),
+        storeName: IDB_STORES.PROGRESS,
+        localItems: loadProgress(email),
+        email,
+        errorLabel: 'Progress',
+        setCount: (count) => { result.progressCount = count; },
+      }),
+      // 7. Settings recovery
+      (async () => {
+        try {
+          const scopedKey = getUserScopedKey(STORAGE_KEYS.SETTINGS, email);
+          const localSettings = getStored<AppSettings | null>(scopedKey, null);
+          if (!localSettings) {
+            const idbSettings = await idbGetVal<AppSettings | null>(scopedKey, null);
+            if (idbSettings) {
+              saveSettings(idbSettings, email);
+              result.settingsRecovered = true;
+              result.recoveredFromIdb = true;
+            }
+          } else {
+            await idbSetVal(scopedKey, localSettings);
+          }
+        } catch (err: any) {
+          result.errors.push(`Settings error: ${err.message || String(err)}`);
         }
-      } else {
-        await idbSetVal(scopedKey, localSettings);
-      }
-    } catch (err: any) {
-      result.errors.push(`Settings error: ${err.message || String(err)}`);
-    }
-
-    // 8. Checklist recovery
-    try {
-      const scopedKey = getUserScopedKey(STORAGE_KEYS.CHECKLIST, email);
-      const localChecklist = getStored<Record<string, boolean> | null>(scopedKey, null);
-      if (!localChecklist) {
-        const idbChecklist = await idbGetVal<Record<string, boolean> | null>(scopedKey, null);
-        if (idbChecklist) {
-          saveChecklist(idbChecklist, email);
-          result.recoveredFromIdb = true;
+      })(),
+      // 8. Checklist recovery
+      (async () => {
+        try {
+          const scopedKey = getUserScopedKey(STORAGE_KEYS.CHECKLIST, email);
+          const localChecklist = getStored<Record<string, boolean> | null>(scopedKey, null);
+          if (!localChecklist) {
+            const idbChecklist = await idbGetVal<Record<string, boolean> | null>(scopedKey, null);
+            if (idbChecklist) {
+              saveChecklist(idbChecklist, email);
+              result.recoveredFromIdb = true;
+            }
+          } else {
+            await idbSetVal(scopedKey, localChecklist);
+          }
+        } catch (err: any) {
+          result.errors.push(`Checklist error: ${err.message || String(err)}`);
         }
-      } else {
-        await idbSetVal(scopedKey, localChecklist);
-      }
-    } catch (err: any) {
-      result.errors.push(`Checklist error: ${err.message || String(err)}`);
-    }
+      })(),
+    ]);
 
     result.status = result.errors.length === 0 ? 'clean' : result.recoveredFromIdb ? 'partial' : 'error';
     return result;

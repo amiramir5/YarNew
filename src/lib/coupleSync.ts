@@ -222,27 +222,41 @@ export async function leavePairRoom(): Promise<{ ok: boolean; error?: string }> 
     localStorage.removeItem(STORAGE_KEYS.PARTNER_STATE);
   }
   lastMyState = null;
-  if (!supabase) {
-    saveCoupleSettings({ pairCode: '', partnerEmail: '', partnerName: '' });
-    return { ok: true };
-  }
 
-  try {
-    const { error } = await supabase.rpc('leave_pair');
-    if (error) {
-      console.warn('RPC leave_pair notice:', error.message);
-    }
+  const clearLocalPair = () => {
     saveCoupleSettings({ pairCode: '', partnerEmail: '', partnerName: '' });
     if (sharedPairChannel) {
       try {
-        supabase.removeChannel(sharedPairChannel);
+        supabase?.removeChannel(sharedPairChannel);
       } catch {}
       sharedPairChannel = null;
       channelSubscribed = false;
     }
+  };
+
+  if (!supabase) {
+    clearLocalPair();
+    return { ok: true };
+  }
+
+  try {
+    // leave_pair requires an authenticated user. Calling it while signed out
+    // waits for a network round-trip and can only return an auth error, so the
+    // local room is cleared immediately instead.
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData?.session?.user?.id) {
+      clearLocalPair();
+      return { ok: true };
+    }
+
+    const { error } = await supabase.rpc('leave_pair');
+    if (error) {
+      console.warn('RPC leave_pair notice:', error.message);
+    }
+    clearLocalPair();
     return { ok: true };
   } catch {
-    saveCoupleSettings({ pairCode: '', partnerEmail: '', partnerName: '' });
+    clearLocalPair();
     return { ok: true };
   }
 }
@@ -463,6 +477,9 @@ function drainPendingBroadcasts(channel: any) {
 export function getOrCreatePairChannel(pairCode: string): any {
   const supabase = getSupabaseClient();
   if (!supabase || !pairCode) return null;
+  // Realtime channels are a browser-only concern. Node-based tests and SSR
+  // imports must not open a WebSocket (which would keep the process alive).
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return null;
 
   if (sharedPairChannel && currentPairCodeForChannel === pairCode) {
     return sharedPairChannel;

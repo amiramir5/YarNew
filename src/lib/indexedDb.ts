@@ -6,6 +6,8 @@
 
 const DB_NAME = 'YarNew_OfflineDB_v1';
 const DB_VERSION = 1;
+const OPEN_TIMEOUT_MS = 8000;
+const READ_TIMEOUT_MS = 8000;
 
 export const IDB_STORES = {
   SESSIONS: 'sessions',
@@ -76,6 +78,22 @@ export function openYarNewDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
 
   dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
+    let settled = false;
+    const timeoutId = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      dbPromise = null;
+      reject(new Error('IndexedDB open timed out'));
+    }, OPEN_TIMEOUT_MS);
+
+    const fail = (error: unknown) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutId);
+      dbPromise = null;
+      reject(error);
+    };
+
     try {
       const idb = typeof indexedDB !== 'undefined' ? indexedDB : window.indexedDB;
       const request = idb.open(DB_NAME, DB_VERSION);
@@ -110,20 +128,25 @@ export function openYarNewDb(): Promise<IDBDatabase> {
       };
 
       request.onsuccess = () => {
+        if (settled) {
+          try { request.result?.close?.(); } catch {}
+          return;
+        }
+        settled = true;
+        clearTimeout(timeoutId);
         resolve(request.result);
       };
 
       request.onerror = () => {
-        dbPromise = null;
-        reject(request.error || new Error('Failed to open IndexedDB'));
+        fail(request.error || new Error('Failed to open IndexedDB'));
       };
 
       request.onblocked = () => {
         console.warn('[IndexedDB] Database open blocked by another tab.');
+        fail(new Error('IndexedDB open blocked by another tab'));
       };
     } catch (err) {
-      dbPromise = null;
-      reject(err);
+      fail(err);
     }
   });
 
@@ -135,11 +158,27 @@ export async function idbGet<T>(storeName: StoreName, id: string): Promise<T | n
   try {
     const db = await openYarNewDb();
     return new Promise<T | null>((resolve, reject) => {
+      let settled = false;
+      const timeoutId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        resolve(null);
+      }, READ_TIMEOUT_MS);
       const tx = db.transaction(storeName, 'readonly');
       const store = tx.objectStore(storeName);
       const req = store.get(id);
-      req.onsuccess = () => resolve((req.result as T) || null);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        resolve((req.result as T) || null);
+      };
+      req.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        reject(req.error);
+      };
     });
   } catch (err) {
     console.warn(`[IDB] Error reading ${storeName}/${id}:`, err);
@@ -152,11 +191,27 @@ export async function idbGetAll<T>(storeName: StoreName): Promise<T[]> {
   try {
     const db = await openYarNewDb();
     return new Promise<T[]>((resolve, reject) => {
+      let settled = false;
+      const timeoutId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        resolve([]);
+      }, READ_TIMEOUT_MS);
       const tx = db.transaction(storeName, 'readonly');
       const store = tx.objectStore(storeName);
       const req = store.getAll();
-      req.onsuccess = () => resolve((req.result as T[]) || []);
-      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        resolve((req.result as T[]) || []);
+      };
+      req.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        reject(req.error);
+      };
     });
   } catch (err) {
     console.warn(`[IDB] Error reading all from ${storeName}:`, err);

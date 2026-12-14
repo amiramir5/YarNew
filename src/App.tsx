@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { MotionConfig } from 'motion/react';
 import { applyAccentThemeTokens } from './tokens/accentThemes';
 import { PageTransition } from './components/motion/MotionPrimitives';
@@ -73,6 +73,7 @@ import {
 } from './lib/coupleSync';
 import { requestAppWakeLock, releaseAppWakeLock } from './lib/wakeLock';
 import { reconcileStartupData } from './lib/startupRecovery';
+import { mergePlansForDay } from './lib/planMerge';
 import { restoreDeletedMistakeCard } from './lib/leitnerProtection';
 import { createLocalSnapshot } from './lib/autoBackup';
 import { idbPut, idbDelete, IDB_STORES } from './lib/indexedDb';
@@ -92,20 +93,23 @@ import { ProactiveFloatingWidget } from './components/common/ProactiveFloatingWi
 
 // Views
 import { HomeView } from './components/views/HomeView';
-import { TimerView } from './components/views/TimerView';
-import { CompanionsView } from './components/views/CompanionsView';
 import { companionAchievement, studyMilestones } from './lib/studyCompanions';
 import { sessionProgress, sessionReview } from './lib/studyWorkflow';
-import { ExamsView } from './components/views/ExamsView';
-import { MistakesView } from './components/views/MistakesView';
-import { SimulatorView } from './components/views/SimulatorView';
-import { PlanView } from './components/views/PlanView';
-import { StatsView } from './components/views/StatsView';
-import { MonthlyView } from './components/views/MonthlyView';
-import { CoupleView } from './components/views/CoupleView';
-import { AIView } from './components/views/AIView';
-import { SettingsView } from './components/views/SettingsView';
-import { DiagView } from './components/views/DiagView';
+
+// Non-home views are split into separate chunks so the first screen does not
+// wait for charts, simulator and settings code to download.
+const TimerView = lazy(() => import('./components/views/TimerView').then((m) => ({ default: m.TimerView })));
+const CompanionsView = lazy(() => import('./components/views/CompanionsView').then((m) => ({ default: m.CompanionsView })));
+const ExamsView = lazy(() => import('./components/views/ExamsView').then((m) => ({ default: m.ExamsView })));
+const MistakesView = lazy(() => import('./components/views/MistakesView').then((m) => ({ default: m.MistakesView })));
+const SimulatorView = lazy(() => import('./components/views/SimulatorView').then((m) => ({ default: m.SimulatorView })));
+const PlanView = lazy(() => import('./components/views/PlanView').then((m) => ({ default: m.PlanView })));
+const StatsView = lazy(() => import('./components/views/StatsView').then((m) => ({ default: m.StatsView })));
+const MonthlyView = lazy(() => import('./components/views/MonthlyView').then((m) => ({ default: m.MonthlyView })));
+const CoupleView = lazy(() => import('./components/views/CoupleView').then((m) => ({ default: m.CoupleView })));
+const AIView = lazy(() => import('./components/views/AIView').then((m) => ({ default: m.AIView })));
+const SettingsView = lazy(() => import('./components/views/SettingsView').then((m) => ({ default: m.SettingsView })));
+const DiagView = lazy(() => import('./components/views/DiagView').then((m) => ({ default: m.DiagView })));
 
 // Modals
 import { TimeWheelModal } from './components/common/TimeWheelModal';
@@ -125,32 +129,42 @@ export default function App() {
   const [notes, setNotes] = useState<QuickNote[]>(() => loadNotes());
   const [progressList, setProgressList] = useState<ProgressEntry[]>(() => loadProgress());
   const [checklist, setChecklist] = useState<Record<string, boolean>>(() => loadChecklist());
-  const [isHydrated, setIsHydrated] = useState(false);
+  const [recoverySettled, setRecoverySettled] = useState(false);
 
-  // Startup IndexedDB Reconciliation & Hydration
+  // Startup IndexedDB reconciliation runs in the background. The UI renders
+  // immediately from localStorage and is never blocked by a locked database,
+  // a hung request, or a slow browser. Recovered rows are merged into whatever
+  // is already in memory instead of replacing edits made while this ran.
   useEffect(() => {
     let isMounted = true;
+    const timeoutId = window.setTimeout(() => {
+      if (isMounted) setRecoverySettled(true);
+    }, 5000);
+
     reconcileStartupData()
       .then((res) => {
         if (!isMounted) return;
         if (res.recoveredFromIdb) {
-          setSessions(loadSessions());
-          setExams(loadExams());
-          setMistakes(loadMistakes());
-          setPlans(loadPlans());
-          setNotes(loadNotes());
-          setProgressList(loadProgress());
-          setChecklist(loadChecklist());
+          setSessions((prev) => mergeWithLastWriteWins(prev, loadSessions()));
+          setExams((prev) => mergeWithLastWriteWins(prev, loadExams()));
+          setMistakes((prev) => mergeWithLastWriteWins(prev, loadMistakes()));
+          setPlans((prev) => mergeWithLastWriteWins(prev, loadPlans()));
+          setNotes((prev) => mergeWithLastWriteWins(prev, loadNotes()));
+          setProgressList((prev) => mergeWithLastWriteWins(prev, loadProgress()));
+          setChecklist((prev) => ({ ...loadChecklist(), ...prev }));
           setSettings(loadSettings());
         }
-        setIsHydrated(true);
       })
       .catch((err) => {
         console.warn('[StartupRecovery] Notice:', err);
-        if (isMounted) setIsHydrated(true);
+      })
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (isMounted) setRecoverySettled(true);
       });
     return () => {
       isMounted = false;
+      window.clearTimeout(timeoutId);
     };
   }, []);
 
@@ -537,7 +551,7 @@ export default function App() {
   // Helper to calculate current user's today study statistics
   const getTodayOwnStats = () => {
     const todayKey = studyDayKey();
-    const todaySessions = (sessions || []).filter((s) => s && !s.deleted_at && s.day === todayKey);
+    const todaySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
     const completedSecs = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
     const totalSecs = completedSecs + (isTimerRunning ? elapsedSeconds : 0);
     const totalTests = todaySessions.reduce(
@@ -571,7 +585,7 @@ export default function App() {
 
     const heartbeatTimer = setInterval(() => {
       const todayKey = studyDayKey();
-      const todaySessions = (sessionsRef.current || []).filter((s) => s && !s.deleted_at && s.day === todayKey);
+      const todaySessions = (sessionsRef.current || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
       const completedSecs = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
       const totalSecs = completedSecs + elapsedSecondsRef.current;
       const totalTests = todaySessions.reduce(
@@ -783,7 +797,7 @@ export default function App() {
 
     // Broadcast new updated today totals after finishing session
     const todayKey = studyDayKey();
-    const todayUpdated = updated.filter((s) => s && !s.deleted_at && s.day === todayKey);
+    const todayUpdated = updated.filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
     const newTotalSecs = todayUpdated.reduce((acc, s) => acc + (s.seconds || 0), 0);
     const newTotalTests = todayUpdated.reduce(
       (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
@@ -815,7 +829,7 @@ export default function App() {
 
     // Manual sessions also refresh the partner's "today" view
     const todayKey = studyDayKey();
-    const todayUpdated = updated.filter((s) => s && !s.deleted_at && s.day === todayKey);
+    const todayUpdated = updated.filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
     broadcastMyState(
       {
         isStudying: false,
@@ -1015,12 +1029,12 @@ export default function App() {
   };
 
   useEffect(() => {
-    const saved = settings.studyCompanionAchievements?.steadyWeekEarnedOn;
-    const earnedOn = companionAchievement(sessions,studyDayKey(),saved).earnedOn;
+    const saved = settings.studyCompanionAchievements?.steadyWeekEarnedOn || null;
+    const earnedOn = companionAchievement(sessions,studyDayKey(),saved || undefined).earnedOn;
     const previous=settings.studyCompanionAchievements?.milestones || {};
     const milestones={...previous};
     for(const step of studyMilestones(sessions,studyDayKey(),previous))if(step.earnedOn)milestones[step.id]=step.earnedOn;
-    if (saved===earnedOn && JSON.stringify(previous)===JSON.stringify(milestones)) return;
+    if (saved === earnedOn && JSON.stringify(previous)===JSON.stringify(milestones)) return;
     if (!earnedOn && !Object.keys(milestones).length) return;
     // Persist once in the existing account-scoped settings/backup/cloud path.
     handleUpdateSettings({
@@ -1168,12 +1182,12 @@ export default function App() {
   // Streak calculation
   const streak = computeStreak(sessions, settings.daysOff || []);
   const dueMistakesCount = mistakes.filter(
-    (m) => !m.deleted_at && m.next_review <= studyDayKey()
+    (m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= studyDayKey()
   ).length;
 
-  const todayPlan = plans.find((p) => !p.deleted_at && p.day === studyDayKey());
+  const todayPlan = mergePlansForDay(plans, studyDayKey());
   useEffect(() => {
-    if (!isHydrated || todayPlan?.wake_time || timeWheelOpen) return;
+    if (!recoverySettled || todayPlan?.wake_time || timeWheelOpen) return;
     const day=studyDayKey();
     const key=getUserScopedKey('yarnew_wake_prompt_day');
     try {
@@ -1183,7 +1197,7 @@ export default function App() {
     setTimeWheelDay(day);
     setTimeWheelCurrent(new Date().toTimeString().slice(0,5));
     setTimeWheelOpen(true);
-  },[isHydrated,todayPlan?.wake_time]);
+  },[recoverySettled,todayPlan?.wake_time]);
   const dueTasksCount = todayPlan ? todayPlan.items.filter((it) => !it.done).length : 0;
 
   const isDark =
@@ -1192,19 +1206,6 @@ export default function App() {
       typeof window !== 'undefined' &&
       window.matchMedia &&
       window.matchMedia('(prefers-color-scheme: dark)').matches);
-
-  if (!isHydrated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center font-sans bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-9 h-9 border-[3px] border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs font-bold text-[var(--ink-secondary)]">
-            در حال اعتبارسنجی و بازیابی امن پایگاه داده...
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1257,6 +1258,11 @@ export default function App() {
         {/* Main Content Area */}
         <main className="flex-1 min-w-0 px-3.5 pt-4 pb-32 sm:p-6 sm:pb-28 lg:p-8 lg:pb-24 max-w-5xl">
           <PageTransition pageKey={activeView}>
+          <Suspense fallback={
+            <div className="min-h-[45vh] flex items-center justify-center">
+              <div className="w-8 h-8 border-[3px] border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          }>
           {activeView === 'home' && (
             <HomeView
               sessions={sessions}
@@ -1451,6 +1457,7 @@ export default function App() {
               onRefresh={handleRefreshData}
             />
           )}
+          </Suspense>
           </PageTransition>
         </main>
       </div>
@@ -1513,7 +1520,7 @@ export default function App() {
         onClose={() => setTimeWheelOpen(false)}
         onSave={(timeStr) => {
           const today = timeWheelDay;
-          const plan = plans.find(p => !p.deleted_at && normalizeStudyDay(p.day) === today) || {
+          const plan = mergePlansForDay(plans, today) || {
             id: uid(),
             day: today,
             wake_time: '06:00',

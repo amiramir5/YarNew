@@ -14,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { DailyPlan, Exam, MistakeCard, Session, ScheduleProposal, AppSettings, ViewId } from '../../types';
-import { studyDayKey, faNum } from '../../lib/jalali';
+import { studyDayKey, faNum, normalizeStudyDay } from '../../lib/jalali';
 import { getSubject } from '../../lib/constants';
 import { generateProactiveSchedule } from '../../lib/ai';
 import { buildScheduleStudyContext } from '../../lib/studySnapshot';
@@ -70,7 +70,7 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
 
   // 1. Calculate today's study metrics
   const todaySessions = useMemo(() => {
-    return sessions.filter((s) => !s.deleted_at && s.day === today);
+    return sessions.filter((s) => !s.deleted_at && normalizeStudyDay(s.day) === today);
   }, [sessions, today]);
 
   const todayMinutes = useMemo(() => {
@@ -88,7 +88,7 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
 
   // 2. Due Leitner cards
   const dueCardsCount = useMemo(() => {
-    return mistakes.filter((m) => !m.deleted_at && m.next_review <= today).length;
+    return mistakes.filter((m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= today).length;
   }, [mistakes, today]);
 
   // 3. Days to exam

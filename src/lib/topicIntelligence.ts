@@ -9,7 +9,7 @@
 
 import { Session, ProgressEntry, Exam } from '../types';
 import { KONKOOR_SUBJECTS, getSubject } from './constants';
-import { studyDayKey } from './jalali';
+import { studyDayKey, normalizeStudyDay } from './jalali';
 
 export type TopicStatus =
   | 'mastered'          // High accuracy on tests/exams, multiple spaced sessions
@@ -177,13 +177,15 @@ export function computeTopicIntelligence(
     // Find latest study day
     let lastStudiedDay: string | null = null;
     for (const s of item.sessions) {
-      if (!lastStudiedDay || s.day > lastStudiedDay) {
-        lastStudiedDay = s.day;
+      const day = normalizeStudyDay(s.day);
+      if (day && (!lastStudiedDay || day > lastStudiedDay)) {
+        lastStudiedDay = day;
       }
     }
     for (const p of item.progressEntries) {
-      if (!lastStudiedDay || p.day > lastStudiedDay) {
-        lastStudiedDay = p.day;
+      const day = normalizeStudyDay(p.day);
+      if (day && (!lastStudiedDay || day > lastStudiedDay)) {
+        lastStudiedDay = day;
       }
     }
 

@@ -7,6 +7,7 @@ import {
   Session,
 } from '../types';
 import { getSubject, KONKOOR_SUBJECTS } from './constants';
+import { mergePlansForDay } from './planMerge';
 import {
   addDays,
   calcDaysLeft,
@@ -150,7 +151,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
   const liveExams = (input.exams || []).filter((e) => e && !e.deleted_at);
 
   // ── Today ────────────────────────────────────────────────────────────────
-  const todaySessions = liveSessions.filter((s) => s.day === today);
+  const todaySessions = liveSessions.filter((s) => normalizeStudyDay(s.day) === today);
   const startTimes=todaySessions.filter(s=>Number.isFinite(s.created_at)&&Number.isFinite(s.seconds)&&s.seconds>0).map(s=>s.created_at-s.seconds*1000);
   const todayStaticSeconds = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
   const liveSeconds = input.isTimerRunning ? Math.max(0, input.liveTimerSeconds || 0) : 0;
@@ -184,7 +185,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
   for (let i = 6; i >= 0; i--) {
     const day = addDays(today, -i);
     const minutes = liveSessions
-      .filter((s) => s.day === day)
+      .filter((s) => normalizeStudyDay(s.day) === day)
       .reduce((acc, s) => acc + minutesOf(s.seconds), 0);
     days.push({ day, minutes: i === 0 ? Math.max(minutes, todayMinutes) : minutes });
   }
@@ -193,13 +194,17 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
 
   // ── Overall ──────────────────────────────────────────────────────────────
   const totalMinutes = liveSessions.reduce((acc, s) => acc + minutesOf(s.seconds), 0);
-  const sortedDays = liveSessions.map((s) => s.day).filter(Boolean).sort();
+  const sortedDays = liveSessions.map((s) => normalizeStudyDay(s.day)).filter(Boolean).sort();
 
   // ── Mistakes / Leitner ───────────────────────────────────────────────────
-  const dueToday = liveMistakes.filter((m) => m.next_review && m.next_review <= today).length;
-  const overdue = liveMistakes.filter(
-    (m) => m.next_review && m.next_review < today
-  ).length;
+  const dueToday = liveMistakes.filter((m) => {
+    const reviewDay = normalizeStudyDay(m.next_review);
+    return reviewDay && reviewDay <= today;
+  }).length;
+  const overdue = liveMistakes.filter((m) => {
+    const reviewDay = normalizeStudyDay(m.next_review);
+    return reviewDay && reviewDay < today;
+  }).length;
 
   const mistakeSubjectMap: Record<string, number> = {};
   const mistakeCauseMap: Record<string, number> = {};
@@ -217,7 +222,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
     : null;
 
   const recentExams = [...liveExams]
-    .sort((a, b) => (b.day || '').localeCompare(a.day || ''))
+    .sort((a, b) => normalizeStudyDay(b.day).localeCompare(normalizeStudyDay(a.day)))
     .slice(0, 6)
     .map((e) => ({ subject: e.subject, day: e.day, percent: e.percent }));
 
@@ -240,7 +245,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
   // ── Subject coverage ─────────────────────────────────────────────────────
   const weekDates = new Set(days.map((d) => d.day));
   const weekSubjectMap = groupMinutes(
-    liveSessions.filter((s) => weekDates.has(s.day)),
+    liveSessions.filter((s) => weekDates.has(normalizeStudyDay(s.day))),
     (s) => s.subject
   );
   const studiedLast7Days = Object.entries(weekSubjectMap)
@@ -254,10 +259,10 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
     .slice(0, 8);
 
   // ── Today's plan ─────────────────────────────────────────────────────────
-  const plan = (input.plans || []).find((p) => p && !p.deleted_at && p.day === today);
+  const plan = mergePlansForDay(input.plans || [], today);
   const planToday = plan
     ? {
-        day: plan.day,
+        day: today,
         wakeTime: plan.wake_time || '—',
         done: plan.items.filter((i) => i.done).length,
         total: plan.items.length,

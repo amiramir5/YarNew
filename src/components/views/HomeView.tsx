@@ -29,10 +29,11 @@ import {
   fmtHM,
   formatPersianDate,
   getWeekDays,
+  normalizeStudyDay,
   studyDayKey,
 } from '../../lib/jalali';
 import { getCoupleSettings, getStoredPartnerState, CoupleMemberState } from '../../lib/coupleSync';
-import { ProactiveAiBanner } from '../common/ProactiveAiBanner';
+import { mergePlansForDay } from '../../lib/planMerge';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { ProgressBar } from '../ui/ProgressBar';
@@ -94,7 +95,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   );
 
   const todaySessions = useMemo(
-    () => validSessions.filter((s) => s.day === today),
+    () => validSessions.filter((s) => normalizeStudyDay(s.day) === today),
     [validSessions, today]
   );
 
@@ -118,7 +119,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const goalPercent = Math.min(100, Math.round((currentMinutes / Math.max(1, targetMinutes)) * 100));
 
   const todayPlan = useMemo(
-    () => plans.find((p) => !p.deleted_at && p.day === today),
+    () => mergePlansForDay(plans, today),
     [plans, today]
   );
   const todayPlanItems = todayPlan?.items || [];
@@ -129,7 +130,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       : 0;
 
   const dueMistakesCount = useMemo(
-    () => mistakes.filter((m) => !m.deleted_at && m.next_review <= today).length,
+    () => mistakes.filter((m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= today).length,
     [mistakes, today]
   );
 
@@ -143,7 +144,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     const weekDays = getWeekDays(today);
     return weekDays.map((wd) => {
       const mins = validSessions
-        .filter((s) => s.day === wd.iso)
+        .filter((s) => normalizeStudyDay(s.day) === wd.iso)
         .reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
       return {
         label: wd.weekdayName,

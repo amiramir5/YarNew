@@ -8,7 +8,7 @@
 
 import { Exam } from '../types';
 import { getSubject } from './constants';
-import { calcKonkoorPercent } from './jalali';
+import { calcKonkoorPercent, normalizeStudyDay } from './jalali';
 
 export type ErrorClassification =
   | 'knowledge_gap'    // Low accuracy (<40%) or heavy blanks with low attempts
@@ -160,7 +160,7 @@ function evaluateTrend(percentages: number[]): 'improving' | 'declining' | 'stab
 export function analyzeExams(exams: Exam[]): ComprehensiveExamReport {
   const activeExams = exams
     .filter((e) => !e.deleted_at)
-    .sort((a, b) => a.day.localeCompare(b.day));
+    .sort((a, b) => normalizeStudyDay(a.day).localeCompare(normalizeStudyDay(b.day)));
 
   const subjectMap = new Map<string, ExamAnalysisItem[]>();
   const errorCounts: Record<ErrorClassification, number> = {

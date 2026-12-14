@@ -22,7 +22,8 @@ import {
   loadTimerState,
   getActiveUserEmail,
 } from './storage';
-import { studyDayKey } from './jalali';
+import { studyDayKey, normalizeStudyDay } from './jalali';
+import { mergePlansForDay } from './planMerge';
 import { buildStudySnapshot, formatSnapshotForPrompt } from './studySnapshot';
 import { computeTopicIntelligence } from './topicIntelligence';
 import { analyzeExams } from './examAnalysis';
@@ -274,8 +275,8 @@ export async function executeAiToolCall(
   try {
     switch (request.toolName) {
       case 'getDailyStudySummary': {
-        const day = request.arguments.day || studyDayKey();
-        const sessions = loadSessions().filter((s) => !s.deleted_at && s.day === day);
+        const day = normalizeStudyDay(String(request.arguments.day || studyDayKey())) || studyDayKey();
+        const sessions = loadSessions().filter((s) => !s.deleted_at && normalizeStudyDay(s.day) === day);
         const timerState = loadTimerState();
         let activeSeconds = 0;
         let isRunning = false;
@@ -326,8 +327,14 @@ export async function executeAiToolCall(
       case 'getLeitnerStatistics': {
         const mistakes = loadMistakes().filter((m) => !m.deleted_at);
         const today = studyDayKey();
-        const due = mistakes.filter((m) => m.next_review <= today);
-        const overdue = mistakes.filter((m) => m.next_review < today);
+        const due = mistakes.filter((m) => {
+          const reviewDay = normalizeStudyDay(m.next_review);
+          return reviewDay && reviewDay <= today;
+        });
+        const overdue = mistakes.filter((m) => {
+          const reviewDay = normalizeStudyDay(m.next_review);
+          return reviewDay && reviewDay < today;
+        });
         return {
           callId: request.callId,
           success: true,
@@ -389,15 +396,15 @@ export async function executeAiToolCall(
       }
 
       case 'getStudyPlan': {
-        const day = request.arguments.day || studyDayKey();
+        const day = normalizeStudyDay(String(request.arguments.day || studyDayKey())) || studyDayKey();
         const plans = loadPlans();
-        const found = plans.find((p) => !p.deleted_at && p.day === day) || null;
+        const found = mergePlansForDay(plans, day);
         return { callId: request.callId, success: true, data: found };
       }
 
       // --- MUTATIONS (Executed only after user approval) ---
       case 'suggestStudyPlan': {
-        const day = String(request.arguments.day || studyDayKey());
+        const day = normalizeStudyDay(String(request.arguments.day || studyDayKey())) || studyDayKey();
         const wakeTime = String(request.arguments.wake_time || '06:30');
         let parsedItems: Array<{ text: string; done?: boolean }> = [];
         try {
@@ -414,7 +421,7 @@ export async function executeAiToolCall(
         }));
 
         const existingPlans = loadPlans();
-        const prevIdx = existingPlans.findIndex((p) => !p.deleted_at && p.day === day);
+        const prevIdx = existingPlans.findIndex((p) => !p.deleted_at && normalizeStudyDay(p.day) === day);
         const previousSnapshot = prevIdx !== -1 ? existingPlans[prevIdx] : null;
 
         const newPlan: DailyPlan = {

@@ -20,6 +20,7 @@ import {
   isoFromJalali,
   jalaliMonthKey,
   jalaliPartsFromIso,
+  normalizeStudyDay,
   studyDayKey,
 } from '../../lib/jalali';
 
@@ -41,7 +42,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
   sessions
     .filter((s) => !s.deleted_at)
     .forEach((s) => {
-      const mk = jalaliMonthKey(s.day);
+      const mk = jalaliMonthKey(normalizeStudyDay(s.day));
       if (!mk) return;
       if (!monthBuckets[mk]) monthBuckets[mk] = { sessions: [], exams: [] };
       monthBuckets[mk].sessions.push(s);
@@ -50,7 +51,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
   exams
     .filter((e) => !e.deleted_at)
     .forEach((e) => {
-      const mk = jalaliMonthKey(e.day);
+      const mk = jalaliMonthKey(normalizeStudyDay(e.day));
       if (!mk) return;
       if (!monthBuckets[mk]) monthBuckets[mk] = { sessions: [], exams: [] };
       monthBuckets[mk].exams.push(e);
@@ -69,7 +70,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
       ? monthExams.reduce((sum, e) => sum + e.percent, 0) / monthExams.length
       : null;
 
-  const activeDays = new Set(selectedBucket.sessions.map((s) => s.day)).size;
+  const activeDays = new Set(selectedBucket.sessions.map((s) => normalizeStudyDay(s.day))).size;
 
   const [mYear, mMonth] = selectedMonthKey.split('-').map(Number);
   const totalDaysInMonth = daysInJMonth(mYear, mMonth);
@@ -78,7 +79,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
   for (let d = 1; d <= totalDaysInMonth; d++) {
     const iso = isoFromJalali(mYear, mMonth, d);
     const daySec = selectedBucket.sessions
-      .filter((s) => s.day === iso)
+      .filter((s) => normalizeStudyDay(s.day) === iso)
       .reduce((sum, s) => sum + s.seconds, 0);
     dailyMinutes.push(Math.round(daySec / 60));
   }

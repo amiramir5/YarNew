@@ -8,7 +8,7 @@
  */
 
 import { DailyPlan, PlanItem, Session, Exam, MistakeCard, AppSettings, ProgressEntry } from '../types';
-import { calcDaysLeft, studyDayKey, addDays } from './jalali';
+import { calcDaysLeft, studyDayKey, addDays, normalizeStudyDay } from './jalali';
 import { getSubject, KONKOOR_SUBJECTS } from './constants';
 import { computeTopicIntelligence } from './topicIntelligence';
 import { analyzeExams } from './examAnalysis';
@@ -66,6 +66,7 @@ export function generateIntelligentDailyPlan(params: {
     plans,
     progressList = [],
   } = params;
+  const normalizedTargetDay = normalizeStudyDay(targetDay) || studyDayKey();
 
   const daysToExam = settings.examDate ? calcDaysLeft(settings.examDate) : null;
   const historicalAvgMinutes = calculateHistoricalDailyAverage(sessions, 7);
@@ -79,8 +80,11 @@ export function generateIntelligentDailyPlan(params: {
 
   // Overdue tasks from previous plans
   const previousPlans = plans
-    .filter((p) => !p.deleted_at && p.day < targetDay)
-    .sort((a, b) => b.day.localeCompare(a.day))
+    .filter((p) => {
+      const planDay = normalizeStudyDay(p.day);
+      return !p.deleted_at && planDay && planDay < normalizedTargetDay;
+    })
+    .sort((a, b) => normalizeStudyDay(b.day).localeCompare(normalizeStudyDay(a.day)))
     .slice(0, 3);
 
   const overdueTasks: string[] = [];
@@ -95,7 +99,10 @@ export function generateIntelligentDailyPlan(params: {
   // Study intelligence diagnostics
   const topicIntel = computeTopicIntelligence(sessions, progressList, exams, targetDay);
   const examIntel = analyzeExams(exams);
-  const dueMistakes = mistakes.filter((m) => !m.deleted_at && m.next_review <= targetDay);
+  const dueMistakes = mistakes.filter((m) => {
+    const reviewDay = normalizeStudyDay(m.next_review);
+    return !m.deleted_at && reviewDay && reviewDay <= normalizedTargetDay;
+  });
 
   const blocks: PlannedStudyBlock[] = [];
   let allocatedMinutes = 0;
@@ -192,10 +199,10 @@ export function generateIntelligentDailyPlan(params: {
     workloadWarning = `ساعت مطالعه پیشنهادی (${Math.round(allocatedMinutes / 60)} ساعت) جهش زیادی نسبت به میانگین هفته گذشته شما (${Math.round(historicalAvgMinutes / 60)} ساعت) دارد. پیشنهاد می‌شود گام‌به‌گام افزایش دهید.`;
   }
 
-  const rationale = `برنامه روز ${targetDay} بر پایه ${Math.round(allocatedMinutes / 60)} ساعت و ${blocks.length} پارت مطالعاتی هدفمند تنظیم شده است؛ اولویت با تثبیت لایتنر و رفع نقاط ضعف آزمون‌ها است.`;
+  const rationale = `برنامه روز ${normalizedTargetDay} بر پایه ${Math.round(allocatedMinutes / 60)} ساعت و ${blocks.length} پارت مطالعاتی هدفمند تنظیم شده است؛ اولویت با تثبیت لایتنر و رفع نقاط ضعف آزمون‌ها است.`;
 
   return {
-    day: targetDay,
+    day: normalizedTargetDay,
     wakeTime: '06:30',
     targetTotalMinutes: allocatedMinutes,
     targetTotalTests: Math.round(allocatedMinutes * 0.35),

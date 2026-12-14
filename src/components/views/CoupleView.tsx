@@ -31,7 +31,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { AppSettings, Session } from '../../types';
-import { faNum, fmtHM, fmtClock, fmtPercent, getWeekDays, studyDayKey, jalaliMonthKey, jalaliPartsFromIso } from '../../lib/jalali';
+import { faNum, fmtHM, fmtClock, fmtPercent, getWeekDays, studyDayKey, jalaliMonthKey, jalaliPartsFromIso, normalizeStudyDay } from '../../lib/jalali';
 import {
   CoupleMemberState,
   getCoupleSettings,
@@ -163,7 +163,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
       ? partnerName
       : 'پارتنر درسی';
 
-  const todaySessions = (sessions || []).filter((s) => s && !s.deleted_at && s.day === today);
+  const todaySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === today);
   const ownTodaySessionSeconds = todaySessions.reduce((sum, s) => sum + (s.seconds || 0), 0);
   const ownTodayTotalSeconds = ownTodaySessionSeconds + (liveTimerSeconds || 0);
   const ownTodayMinutes = Math.round(ownTodayTotalSeconds / 60);
@@ -247,7 +247,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ownTodaySessionSeconds, ownTodayTests, pairCode]);
 
-  const partnerTodaySessionList = (partnerSessions || []).filter((s) => s && !s.deleted_at && s.day === today);
+  const partnerTodaySessionList = (partnerSessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === today);
   const partnerLoggedTodaySeconds = partnerTodaySessionList.reduce((sum, s) => sum + (s.seconds || 0), 0);
   const partnerLiveTodaySeconds = Math.max(
     partnerState.studyDay===today ? partnerState.todaySeconds || 0 : 0,
@@ -401,12 +401,12 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   };
 
   const weeklyData = weekDays.map((wd) => {
-    const daySessions = (sessions || []).filter((s) => s && !s.deleted_at && s.day === wd.iso);
+    const daySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === wd.iso);
     const daySecs = daySessions.reduce((sum, s) => sum + (s.seconds || 0), 0);
     const isToday = wd.iso === today;
     const myMins = Math.round((daySecs + (isToday ? liveTimerSeconds : 0)) / 60);
 
-    const pDaySessions = (partnerSessions || []).filter((s) => s && !s.deleted_at && s.day === wd.iso);
+    const pDaySessions = (partnerSessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === wd.iso);
     const pDaySecs = pDaySessions.reduce((sum, s) => sum + (s.seconds || 0), 0);
     const partnerMins = isToday
       ? Math.max(partnerTodayMinutes, Math.round(pDaySecs / 60))
@@ -428,7 +428,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   const passedDaysInMonth = Math.max(1, curJalaliParts[2]);
   const myMonthTotalMinutes = Math.round(
     ((sessions || [])
-      .filter((s) => !s.deleted_at && jalaliMonthKey(s.day) === curJalaliMonthKey)
+      .filter((s) => !s.deleted_at && jalaliMonthKey(normalizeStudyDay(s.day)) === curJalaliMonthKey)
       .reduce((sum, s) => sum + (s.seconds || 0), 0) +
       liveTimerSeconds) /
       60
@@ -436,7 +436,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   const partnerMonthTotalMinutes =
     Math.round(
       (partnerSessions || [])
-        .filter((s) => !s.deleted_at && jalaliMonthKey(s.day) === curJalaliMonthKey && s.day !== today)
+        .filter((s) => !s.deleted_at && jalaliMonthKey(normalizeStudyDay(s.day)) === curJalaliMonthKey && normalizeStudyDay(s.day) !== today)
         .reduce((sum, s) => sum + (s.seconds || 0), 0) / 60
     ) + partnerTodayMinutes;
 

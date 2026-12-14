@@ -7,7 +7,7 @@
 
 import { MistakeCard } from '../types';
 import { getSubject } from './constants';
-import { studyDayKey } from './jalali';
+import { studyDayKey, normalizeStudyDay } from './jalali';
 
 export interface MistakePatternSummary {
   cause: string;
@@ -67,9 +67,10 @@ export function analyzeMistakesAndLeitner(
     boxCounts[b]++;
 
     // Check due / overdue
-    if (card.next_review <= currentDay) {
+    const reviewDay = normalizeStudyDay(card.next_review);
+    if (reviewDay && reviewDay <= currentDay) {
       dueCount++;
-      if (card.next_review < currentDay) {
+      if (reviewDay < currentDay) {
         overdueCount++;
       }
     }

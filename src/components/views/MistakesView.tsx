@@ -25,7 +25,7 @@ import {
   FINAL_SUBJECTS,
 } from '../../lib/constants';
 import { Subject3DIcon } from '../common/Subject3DIcon';
-import { addDays, faNum, studyDayKey } from '../../lib/jalali';
+import { addDays, faNum, studyDayKey, normalizeStudyDay } from '../../lib/jalali';
 import { uid } from '../../lib/storage';
 import { extractOcrText } from '../../lib/ai';
 import { resolveMistakeImageUrl } from '../../lib/cloudSync';
@@ -206,7 +206,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     setActiveTab('review');
   };
 
-  const dueTodayCards = mistakes.filter((m) => !m.deleted_at && m.next_review <= today);
+  const dueTodayCards = mistakes.filter((m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= today);
   const activeMistakes = mistakes.filter((m) => !m.deleted_at);
   const deletedMistakes = mistakes.filter((m) => m.deleted_at);
   const boxCounts = [1, 2, 3, 4, 5].map((b) => activeMistakes.filter((m) => m.box === b).length);

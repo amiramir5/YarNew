@@ -9,9 +9,6 @@ import {
   BookOpen,
   StickyNote,
   Camera,
-  Moon,
-  Sun,
-  Printer,
 } from 'lucide-react';
 import { DailyPlan, ImportedPlanDay, PlanItem, ProgressEntry, QuickNote, Session } from '../../types';
 import {
@@ -30,8 +27,8 @@ import { Subject3DIcon } from '../common/Subject3DIcon';
 import { PersianCalendar } from '../planner/PersianCalendar';
 import { PlanImportModal } from '../common/PlanImportModal';
 import { VoiceMicButton } from '../common/VoiceMicButton';
-import { latestSubjectProgress, studyHabitAdvice } from '../../lib/studyWorkflow';
-import { getWeekDays } from '../../lib/jalali';
+import { latestSubjectProgress } from '../../lib/studyWorkflow';
+import { groupPlansByDay, mergePlansForDay, summarizePlansForDay } from '../../lib/planMerge';
 import { WeeklyPlanSheet } from '../planner/WeeklyPlanSheet';
 import { ChapterCoverage } from '../planner/ChapterCoverage';
 
@@ -75,29 +72,29 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const subjectPreviews = React.useMemo(() => latestSubjectProgress(progressList, sessions, selectedDay), [progressList, sessions, selectedDay]);
   const isSelectedDayOff = daysOff.map((d) => normalizeStudyDay(d)).includes(selectedDay);
 
+  const plansByDay = React.useMemo(() => groupPlansByDay(plans), [plans]);
   const dayStatusMap = React.useMemo(() => {
     const map: Record<string, { total: number; completed: number }> = {};
-    for (const p of plans) {
-      if (p.deleted_at) continue;
-      map[p.day] = {
-        total: p.items.length,
-        completed: p.items.filter((i) => i.done).length,
-      };
+    for (const day of plansByDay.keys()) {
+      map[day] = summarizePlansForDay(plansByDay, day);
     }
     return map;
-  }, [plans]);
+  }, [plansByDay]);
 
-  const todayPlan =
-    plans.find((p) => !p.deleted_at && p.day === selectedDay) || {
-      id: uid(),
-      day: selectedDay,
-      wake_time: '',
-      items: [],
-      created_at: Date.now(),
-      updated_at: Date.now(),
-      device_id: 'client',
-      deleted_at: null,
-    };
+  const todayPlan = React.useMemo(
+    () =>
+      mergePlansForDay(plansByDay, selectedDay) || {
+        id: uid(),
+        day: selectedDay,
+        wake_time: '',
+        items: [],
+        created_at: Date.now(),
+        updated_at: Date.now(),
+        device_id: 'client',
+        deleted_at: null,
+      },
+    [plansByDay, selectedDay]
+  );
 
   const [mobileTab, setMobileTab] = useState<'tasks' | 'progress' | 'notes'>('tasks');
   const [newTaskText, setNewTaskText] = useState('');
@@ -111,8 +108,9 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const progressFraction = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
 
   const handleToggleItem = (index: number) => {
-    const updatedItems = [...todayPlan.items];
-    updatedItems[index].done = !updatedItems[index].done;
+    const updatedItems = todayPlan.items.map((item, itemIndex) =>
+      itemIndex === index ? { ...item, done: !item.done } : item
+    );
     onSavePlan({ ...todayPlan, items: updatedItems, updated_at: Date.now() });
   };
 
@@ -228,8 +226,12 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const totalTests = totalCorrect + totalWrong + totalBlank;
   const masteryPercent = calcKonkoorPercent(totalCorrect, totalWrong, totalBlank);
 
-  const todayProgressList = progressList.filter((p) => !p.deleted_at && p.day === selectedDay);
-  const todayNotesList = notes.filter((n) => !n.deleted_at && n.day === selectedDay);
+  const todayProgressList = progressList.filter(
+    (p) => !p.deleted_at && normalizeStudyDay(p.day) === selectedDay
+  );
+  const todayNotesList = notes.filter(
+    (n) => !n.deleted_at && normalizeStudyDay(n.day) === selectedDay
+  );
 
   return (
     <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">

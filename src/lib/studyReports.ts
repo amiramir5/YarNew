@@ -8,7 +8,8 @@
 
 import { Session, Exam, MistakeCard, DailyPlan, ProgressEntry, AppSettings } from '../types';
 import { getSubject } from './constants';
-import { studyDayKey, addDays } from './jalali';
+import { studyDayKey, addDays, normalizeStudyDay } from './jalali';
+import { mergePlansForDay } from './planMerge';
 import { analyzeExams } from './examAnalysis';
 import { analyzeMistakesAndLeitner } from './mistakeIntelligence';
 import { computeTopicIntelligence } from './topicIntelligence';
@@ -94,9 +95,11 @@ export function generateDailyReport(params: {
   mistakes: MistakeCard[];
   settings: AppSettings;
 }): DailyStudyReport {
-  const day = params.day || studyDayKey();
-  const todaySessions = params.sessions.filter((s) => !s.deleted_at && s.day === day);
-  const todayPlan = params.plans.find((p) => !p.deleted_at && p.day === day);
+  const day = normalizeStudyDay(params.day || studyDayKey()) || studyDayKey();
+  const todaySessions = params.sessions.filter(
+    (s) => !s.deleted_at && normalizeStudyDay(s.day) === day
+  );
+  const todayPlan = mergePlansForDay(params.plans, day);
 
   const totalMinutes = Math.round(todaySessions.reduce((acc, s) => acc + s.seconds, 0) / 60);
   const correct = todaySessions.reduce((acc, s) => acc + (s.correct || 0), 0);
@@ -142,7 +145,9 @@ export function generateDailyReport(params: {
   const uncompletedTasks = plannedItems.filter((i) => !i.done).map((i) => i.text);
 
   // Leitner status
-  const dueCount = params.mistakes.filter((m) => !m.deleted_at && m.next_review <= day).length;
+  const dueCount = params.mistakes.filter(
+    (m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= day
+  ).length;
 
   let topAchievement = `ثبت ${Math.round(totalMinutes / 60)} ساعت و ${totalMinutes % 60} دقیقه مطالعه مفید`;
   if (totalTests >= 50 && accuracyPercent && accuracyPercent >= 75) {
@@ -206,15 +211,17 @@ export function generateWeeklyReport(params: {
   settings: AppSettings;
   currentDay?: string;
 }): WeeklyStudyReport {
-  const endDay = params.currentDay || studyDayKey();
+  const endDay = normalizeStudyDay(params.currentDay || studyDayKey()) || studyDayKey();
   const startDay = addDays(endDay, -6);
 
-  const weekSessions = params.sessions.filter(
-    (s) => !s.deleted_at && s.day >= startDay && s.day <= endDay
-  );
+  const weekSessions = params.sessions.filter((s) => {
+    if (!s || s.deleted_at) return false;
+    const sessionDay = normalizeStudyDay(s.day);
+    return Boolean(sessionDay) && sessionDay >= startDay && sessionDay <= endDay;
+  });
 
   const totalMinutes = Math.round(weekSessions.reduce((acc, s) => acc + s.seconds, 0) / 60);
-  const activeDays = new Set(weekSessions.map((s) => s.day)).size;
+  const activeDays = new Set(weekSessions.map((s) => normalizeStudyDay(s.day))).size;
   const dailyAverageMinutes = Math.round(totalMinutes / 7);
 
   const correct = weekSessions.reduce((acc, s) => acc + (s.correct || 0), 0);
@@ -248,9 +255,11 @@ export function generateWeeklyReport(params: {
   subjectDistribution.sort((a, b) => b.minutes - a.minutes);
 
   // Exam analysis for the week
-  const weekExams = params.exams.filter(
-    (e) => !e.deleted_at && e.day >= startDay && e.day <= endDay
-  );
+  const weekExams = params.exams.filter((e) => {
+    if (!e || e.deleted_at) return false;
+    const examDay = normalizeStudyDay(e.day);
+    return Boolean(examDay) && examDay >= startDay && examDay <= endDay;
+  });
   const examIntel = analyzeExams(params.exams);
   const mistakeIntel = analyzeMistakesAndLeitner(params.mistakes, endDay);
   const topicIntel = computeTopicIntelligence(params.sessions, params.progressList || [], params.exams, endDay);
@@ -299,7 +308,11 @@ export function generateWeeklyReport(params: {
       weakestSubject: examIntel.weakestSubject?.subjectName || null,
     },
     mistakePatterns: {
-      newMistakesLogged: params.mistakes.filter((m) => !m.deleted_at && m.next_review >= startDay).length,
+      newMistakesLogged: params.mistakes.filter((m) => {
+        if (!m || m.deleted_at) return false;
+        const reviewDay = normalizeStudyDay(m.next_review);
+        return Boolean(reviewDay) && reviewDay >= startDay && reviewDay <= endDay;
+      }).length,
       dominantCause: mistakeIntel.dominantCause,
       leitnerDuePending: mistakeIntel.dueCardsCount,
     },

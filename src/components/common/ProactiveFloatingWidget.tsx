@@ -14,7 +14,7 @@ import {
   Send,
 } from 'lucide-react';
 import { Session, AppSettings, MistakeCard, ViewId } from '../../types';
-import { studyDayKey, faNum, calcKonkoorPercent } from '../../lib/jalali';
+import { studyDayKey, faNum, calcKonkoorPercent, normalizeStudyDay } from '../../lib/jalali';
 import { getSubject } from '../../lib/constants';
 import { consultPoofyLive } from '../../lib/ai';
 import { buildScheduleStudyContext } from '../../lib/studySnapshot';
@@ -51,7 +51,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
   } | null>(null);
 
   const today = studyDayKey();
-  const todaySessions = useMemo(() => sessions.filter((s) => !s.deleted_at && s.day === today), [sessions, today]);
+  const todaySessions = useMemo(() => sessions.filter((s) => !s.deleted_at && normalizeStudyDay(s.day) === today), [sessions, today]);
   const todayMinutes = useMemo(
     () => Math.round(todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0) / 60),
     [todaySessions]
@@ -68,7 +68,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
 
   // Due mistakes count
   const dueMistakesCount = useMemo(
-    () => mistakes.filter((m) => !m.deleted_at && m.next_review <= today).length,
+    () => mistakes.filter((m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= today).length,
     [mistakes, today]
   );
 
