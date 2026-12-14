@@ -210,6 +210,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [cloudBackups, setCloudBackups] = useState<CloudBackupVersionMeta[]>([]);
   const [cloudBackupsLoading, setCloudBackupsLoading] = useState(false);
   const [cloudBackupBusy, setCloudBackupBusy] = useState(false);
+  const [snapshotError, setSnapshotError] = useState(false);
+  const [cloudListError, setCloudListError] = useState(false);
 
   const refreshSnapshots = async () => {
     try {
@@ -219,7 +221,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       ]);
       setLocalSnapshots(snaps);
       setGuestSnapshots(guests);
-    } catch {}
+      setSnapshotError(false);
+    } catch { setSnapshotError(true); }
   };
 
   const refreshCloudBackups = async () => {
@@ -227,8 +230,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     try {
       const list = await listCloudBackups();
       setCloudBackups(Array.isArray(list) ? list : []);
+      setCloudListError(false);
     } catch {
-      setCloudBackups([]);
+      setCloudListError(true);
     } finally {
       setCloudBackupsLoading(false);
     }
@@ -324,7 +328,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setDialogConfig({
         isOpen: true,
         title: 'نسخهٔ محلی ذخیره شد',
-        message: `${new Date(res.createdAt).toLocaleString('fa-IR')}\n${res.recordCount.sessions} جلسه و ${res.recordCount.mistakes} کارت\nدر فهرست نسخه‌های محلی همین دستگاه در دسترس است.`,
+        message: `${new Date(res.createdAt).toLocaleString('fa-IR')}\n${res.recordCount.sessions.toLocaleString('fa-IR')} جلسه و ${res.recordCount.mistakes.toLocaleString('fa-IR')} کارت`,
         isAlertOnly: true,
         onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
       });
@@ -1290,11 +1294,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
 
+          {snapshotError && <p role="alert">فهرست نسخه‌های محلی به‌روز نشد. <button className="study-action" onClick={refreshSnapshots}>تلاش دوباره</button></p>}
           {backupInfo.meta && (
             <p className="text-[11px] text-[var(--ink-muted)]">
               آخرین نسخهٔ خودکار: <span className="font-bold text-emerald-700 dark:text-emerald-300">{new Date(backupInfo.meta.takenAt).toLocaleString('fa-IR')}</span>
               {' · '}
-              {(backupInfo.meta.sizeBytes / 1024).toFixed(0)} کیلوبایت
+              {Math.round(backupInfo.meta.sizeBytes / 1024).toLocaleString('fa-IR')} کیلوبایت
               {backupInfo.meta.strippedImages ? ' · بدون عکس (صرفه‌جویی ظرفیت)' : ' · کامل'}
             </p>
           )}
@@ -1306,7 +1311,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span className="text-[11px] text-[var(--ink-muted)] truncate">
                     {s.exportedAt ? new Date(s.exportedAt).toLocaleString('fa-IR') : s.slot}
                     {' · '}
-                    {(s.sizeBytes / 1024).toFixed(0)} KB
+                    {Math.round(s.sizeBytes / 1024).toLocaleString('fa-IR')} کیلوبایت
                   </span>
                   <button
                     disabled={!!operation || cloudBackupBusy}
@@ -1404,7 +1409,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               })}
             </div>
           ) : (
-            <p className="text-[11px] text-slate-400">هنوز هیچ اسنپ‌شاتی در IndexedDB ذخیره نشده است.</p>
+            !snapshotError && <p className="text-xs text-[var(--ink-secondary)]">هنوز نسخهٔ محلی ذخیره نشده است.</p>
           )}
 
           {guestSnapshots.length > 0 && (
@@ -1474,6 +1479,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
+          {cloudListError && <p role="alert">فهرست نسخه‌های ابری به‌روز نشد. <button className="study-action" onClick={refreshCloudBackups}>تلاش دوباره</button></p>}
           {cloudBackups.length > 0 ? (
             <div className="space-y-1.5 max-h-48 overflow-y-auto pl-1">
               {cloudBackups.map((version) => (
@@ -1518,9 +1524,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           ) : (
             <p className="text-[11px] text-slate-400">
-              {cloudBackupsLoading
+              {!cloudListError && (cloudBackupsLoading
                 ? 'در حال دریافت فهرست نسخه‌های ابری…'
-                : 'هنوز نسخه پشتیبان ابری برای این حساب ثبت نشده است (یا وارد حساب نشده‌اید).'}
+                : 'هنوز نسخه پشتیبان ابری برای این حساب ثبت نشده است (یا وارد حساب نشده‌اید).')}
             </p>
           )}
         </div>
@@ -1648,7 +1654,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {getBuildTime() ? ` · زمان ساخت: ${new Date(getBuildTime()).toLocaleString('fa-IR')}` : ''}
       </p>
 
-      {operation && <div role="status" className="sticky bottom-24 yar-surface p-3 rounded-xl text-sm">{operation}</div>}
+      {operation && <div role="status" aria-busy="true" className="pointer-events-none sticky bottom-24 yar-surface p-3 rounded-xl text-sm">{operation}</div>}
       <ConfirmModal
         isOpen={dialogConfig.isOpen}
         title={dialogConfig.title}

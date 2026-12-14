@@ -5,6 +5,7 @@ import { MISTAKE_CAUSES, getSubject } from '../../lib/constants';
 import { Subject3DIcon } from './Subject3DIcon';
 import { faNum } from '../../lib/jalali';
 import {NoteEditor} from './NoteEditor';
+import {answerMarker} from '../../lib/recall';
 import { similarNotes } from '../../lib/noteFormatting';
 
 interface EditMistakeModalProps {
@@ -23,6 +24,7 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
   cards = [],
 }) => {
   const [question, setQuestion] = useState('');
+  const [answer, setAnswer] = useState('');
   const [cause, setCause] = useState(MISTAKE_CAUSES[0]);
   const [source, setSource] = useState('');
   const [importance, setImportance] = useState(3);
@@ -33,7 +35,9 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
 
   useEffect(() => {
     if (card) {
-      setQuestion(card.question || '');
+      const [front, ...rest] = (card.question || '').split(answerMarker);
+      setQuestion(front);
+      setAnswer(rest.join(answerMarker));
       setCause(card.cause || MISTAKE_CAUSES[0]);
       setSource(card.source || '');
       setImportance(card.importance || 3);
@@ -63,7 +67,7 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
 
     const updated: MistakeCard = {
       ...card,
-      question: question.trim(),
+      question: question.trim() + (answer.trim() ? answerMarker + answer.trim() : ''),
       cause,
       source: source.trim() || undefined,
       importance,
@@ -139,9 +143,12 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
           {/* Question / Note Text */}
           <div>
             <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              صورت تست یا نکته اشتباه <span className="text-rose-500">*</span>
+              یادداشت یا سؤال <span className="text-rose-500">*</span>
             </label>
             <NoteEditor value={question} onChange={value => {setQuestion(value);setError('');setWarnings([]);setApprovedSignature('');}} />
+            <label className="block mt-3 font-bold">پاسخ جداگانه (اختیاری)
+              <textarea placeholder="پاسخ اختیاری" value={answer} onChange={e=>setAnswer(e.target.value)} className="w-full mt-2 rounded-xl yar-surface p-3 text-sm leading-7 font-normal"/>
+            </label>
             {warnings.length > 0 && <div role="alert" className="mt-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-3 text-amber-950 dark:text-amber-100">
               <p className="text-xs font-bold">نکته‌ای با عبارت مشابه پیدا شد؛ ممکن است تکراری یا متناقض باشد. این بررسی فقط متنی و تقریبی است.</p>
               {warnings.map(({card:match,score,possibleConflict}) => <p key={match.id} className="mt-1 text-xs">{Math.round(score*100)}٪ شباهت{possibleConflict?' · احتمال تفاوت در عبارت نفی':''}: {match.question}</p>)}

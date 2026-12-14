@@ -228,6 +228,10 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
   const dueTodayCards = mistakes.filter((m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= today);
   const activeMistakes = mistakes.filter((m) => !m.deleted_at);
+  const matches = activeMistakes.filter(c => (!filters.subject || filters.subject === c.subject)
+    && (!filters.chapter || filters.chapter === c.chapter)
+    && (!filters.box || filters.box === String(c.box))
+    && [c.question,c.source,c.chapter,getSubject(c.subject).name].some(field=>field?.includes(filters.query.trim())));
   const deletedMistakes = mistakes.filter((m) => m.deleted_at);
   const boxCounts = [1, 2, 3, 4, 5].map((b) => activeMistakes.filter((m) => m.box === b).length);
 
@@ -290,17 +294,18 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
       {/* TAB: Review Due Cards */}
       {activeTab === 'review' && <details className="editorial-card p-3 text-xs space-y-2">
-        <summary className="cursor-pointer">جست‌وجو و مدیریت همهٔ کارت‌ها</summary>
+        <summary className="cursor-pointer font-bold text-sm leading-10">جست‌وجو و مدیریت همهٔ کارت‌ها</summary>
         <p>ستاره‌ها اهمیت کارت را نشان می‌دهند. مرحلهٔ بالاتر یعنی فاصلهٔ بیشتر تا مرور بعدی. کارت سخت فردا در همین مرحله مرور می‌شود.</p>
-        <input placeholder="جست‌وجوی متن کارت" className="w-full p-2 yar-surface" value={filters.query} onChange={e=>setFilters({...filters,query:e.target.value})}/>
-        <div className="grid grid-cols-3 gap-1">{(['subject','chapter','box'] as const).map((key,i)=><select key={key} className="min-w-0 yar-surface h-11" value={filters[key]} onChange={e=>setFilters({...filters,[key]:e.target.value})}>
+        <input type="search" aria-label="جست‌وجوی متن کارت" placeholder="جست‌وجوی متن کارت" className="w-full p-2 yar-surface min-h-11 rounded-lg text-sm" value={filters.query} onChange={e=>setFilters({...filters,query:e.target.value})}/>
+        <div className="grid grid-cols-3 gap-1">{(['subject','chapter','box'] as const).map((key,i)=><select key={key} aria-label={['درس','فصل','مرحله'][i]} className="min-w-0 yar-surface h-11 rounded-lg" value={filters[key]} onChange={e=>setFilters({...filters,[key]:e.target.value})}>
           <option value="">{['درس','فصل','مرحله'][i]}</option>
           {[...new Set(activeMistakes.map(c=>String(c[key]||'')))].filter(Boolean).sort().map(v=><option key={v} value={v}>{key==='subject'?getSubject(v).name:faNum(v)}</option>)}
         </select>)}</div>
-        {activeMistakes.filter(c=>(!filters.subject||filters.subject===c.subject)&&(!filters.chapter||filters.chapter===c.chapter)&&(!filters.box||filters.box===String(c.box))&&c.question.includes(filters.query.trim()))
+        {!matches.length && <p role="status">کارتی پیدا نشد.</p>}
+        {matches
           .sort((a,b)=>`${a.subject}${a.chapter}`.localeCompare(`${b.subject}${b.chapter}`,'fa')).map((c,i,list)=><div key={c.id}>
           {(!i||list[i-1].chapter!==c.chapter||list[i-1].subject!==c.subject)&&<strong>{getSubject(c.subject).name} · {c.chapter||'بدون فصل'}</strong>}
-          <button className="block text-right w-full truncate min-h-11" onClick={()=>setEditingCard(c)}>ویرایش · {c.question}</button>
+          <button className="block text-right w-full truncate min-h-11 text-sm" onClick={()=>setEditingCard(c)}>ویرایش · {recallSides(c.question,c.question).front}</button>
         </div>)}
       </details>}
       {activeTab === 'review' && (
@@ -317,7 +322,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                   onClick={() => setActiveTab('add')}
                   className="h-9 px-4 rounded-xl neu-btn-primary text-xs font-bold cursor-pointer"
                 >
-                  + ثبت تست جدید
+                  + ثبت یادداشت یا سؤال
                 </button>
               </div>
             </div>
