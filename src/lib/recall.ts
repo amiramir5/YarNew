@@ -11,6 +11,9 @@ export function gradeCard(box: number, grade: Grade, today: string) {
 
 // Plain text keeps both sides readable in older clients, exports and editors.
 export const answerMarker = '\nپاسخ کارت:\n';
+export function needsAnswer(text: string) {
+  return text.includes(answerMarker) || /\{\{[^{}]+\}\}/.test(text);
+}
 export function recallSides(text: string, title: string) {
   const [question, ...answer] = text.split(answerMarker);
   const masked = question.replace(/\{\{([^{}]+)\}\}/g, '…');

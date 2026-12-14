@@ -1,6 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {gradeCard, recallSides, answerMarker} from '../src/lib/recall';
+import {gradeCard, needsAnswer, recallSides, answerMarker} from '../src/lib/recall';
+
+test('ordinary and image-only notes are readable immediately while explicit prompts need recall', () => {
+  for (const note of ['', 'نکتهٔ مهم؟\nخط دوم', '{{}}', 'x {a}']) assert.equal(needsAnswer(note),false);
+  for (const prompt of ['آب در {{صد}} درجه', 'سؤال'+answerMarker+'پاسخ']) assert.equal(needsAnswer(prompt),true);
+});
 import {weightedScore, weekSummary} from '../src/lib/studyReport';
 import {createSheet,stepSheet,sanitizeSimulatorState,scoreSheet} from '../src/lib/simulator';
 import type {Session} from '../src/types';

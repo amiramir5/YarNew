@@ -144,7 +144,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
       </StaggerItem>
 
       {/* 4 KPI Tiles */}
-      <StaggerItem className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <StaggerItem className="report-summary grid grid-cols-2 lg:grid-cols-4">
         <div className="yar-surface rounded-2xl p-3.5 sm:p-4">
           <div className="flex items-center justify-between text-[var(--ink-muted)] mb-1.5">
             <span className="text-[11px] font-bold">مطالعه ماه</span>

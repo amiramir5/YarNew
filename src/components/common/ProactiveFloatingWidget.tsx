@@ -396,7 +396,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
 
   return (
     <div
-      className={`fixed bottom-[76px] lg:bottom-5 z-40 flex flex-col ${positionClass} select-none font-sans transition-all duration-300 pointer-events-none`}
+      className={`poofy-dock fixed lg:bottom-5 z-40 flex flex-col ${positionClass} select-none font-sans pointer-events-none`}
     >
       {/* 1. Milestone Gentle Toast (Auto-dismisses in 5s, non-intrusive) */}
       {showToast && (
@@ -420,7 +420,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
 
       {/* 2. Interactive Companion Dialogue Card (Opens ONLY when user clicks Poofy) */}
       {isDrawerOpen && (
-        <div className="mb-2 w-76 sm:w-84 p-4 rounded-3xl bg-[var(--bg-surface)]/95 backdrop-blur-md border border-[var(--border-strong)] shadow-2xl space-y-3 text-right animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
+        <div className="mb-2 w-76 sm:w-84 max-w-[92vw] max-h-[70dvh] overflow-y-auto overscroll-contain p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-xl space-y-3 text-right animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
           {/* Header */}
           <div className="flex items-center justify-between pb-2 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">

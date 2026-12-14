@@ -123,7 +123,7 @@ const DiagView = lazy(() => import('./components/views/DiagView').then((m) => ({
 import { TimeWheelModal } from './components/common/TimeWheelModal';
 import { JalaliDatePickerModal } from './components/common/JalaliDatePickerModal';
 import { ImageLightbox } from './components/common/ImageLightbox';
-import { AIQuizModal } from './components/common/AIQuizModal';
+const AIQuizModal = lazy(() => import('./components/common/AIQuizModal').then(m => ({default:m.AIQuizModal})));
 import { ManualSessionModal } from './components/common/ManualSessionModal';
 import { FinishSessionModal } from './components/common/FinishSessionModal';
 
@@ -1572,7 +1572,7 @@ export default function App() {
         />
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 px-3.5 pt-4 pb-32 sm:p-6 sm:pb-28 lg:p-8 lg:pb-24 max-w-5xl">
+        <main data-view={activeView} className="flex-1 min-w-0 px-3.5 pt-4 pb-40 sm:p-6 sm:pb-40 lg:p-8 lg:pb-24 max-w-5xl">
           <PageTransition pageKey={activeView}>
           <Suspense fallback={
             <div className="min-h-[45vh] flex items-center justify-center">
@@ -1883,7 +1883,7 @@ export default function App() {
 
       <ImageLightbox src={lightboxSrc} onClose={() => setLightboxSrc(null)} />
 
-      <AIQuizModal
+      {quizModalOpen && <Suspense fallback={<p role="status">در حال آماده‌سازی آزمون…</p>}><AIQuizModal
         isOpen={quizModalOpen}
         onClose={() => setQuizModalOpen(false)}
         questions={quizQuestions}
@@ -1891,7 +1891,7 @@ export default function App() {
         topicTitle={quizTopic}
         soundEnabled={settings.soundEnabled}
         onSaveResult={handleSaveQuizResult}
-      />
+      /></Suspense>}
 
       {staleTimer && (
         <div

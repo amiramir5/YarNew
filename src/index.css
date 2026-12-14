@@ -52,16 +52,24 @@
   --font-mono: "JetBrains Mono", "Vazirmatn", monospace;
 
   /* Layered Indigo-Neutral Light Palette — Clear Card Separation & Subtle Depth */
-  --bg-canvas: #EEF1F8;
+  color-scheme: light;
+  --bg-canvas: #eff3f5;
+  --space-section: clamp(16px, 2vw, 24px);
+  --space-control: 12px;
+  --radius-field: 10px;
+  --caption: .75rem;
+  --reading: .9375rem;
+  --response: 150ms;
+  --touch: 44px;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #F4F6FC;
-  --bg-hover: #E9EEF9;
+  --bg-subtle: #f4f7f8;
+  --bg-hover: #e6edf2;
   --border-hairline: #DDE2F0;
   --border-strong: #C9D1E6;
 
   --ink-primary: #141923;
-  --ink-secondary: #5B637A;
-  --ink-muted: #848BA1;
+  --ink-secondary: #414f60;
+  --ink-muted: #596779;
 
   --accent: #315FEA;
   --accent-hover: #244FD4;
@@ -76,12 +84,12 @@
 
   --success: #12805C;
   --success-soft: #EAF6F1;
-  --warning: #B4690E;
+  --warning: #914f08;
   --warning-soft: #FCF4E6;
   --danger: #C43E4B;
   --danger-soft: #FCEEEF;
 
-  --shadow-xs: 0 1px 2px rgba(23, 33, 74, 0.05), 0 6px 16px -6px rgba(29, 49, 118, 0.08);
+  --shadow-xs: 0 1px 2px #19293c08;
   --shadow-sm: 0 2px 6px rgba(23, 33, 74, 0.06), 0 12px 26px -10px rgba(29, 49, 118, 0.11);
   --shadow-modal: 0 18px 44px rgba(20, 27, 56, 0.16);
   --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
@@ -96,7 +104,7 @@
   --app-text-muted: var(--ink-muted);
   --card-bg: var(--bg-surface);
   --card-border: var(--border-hairline);
-  --card-radius: 18px;
+  --card-radius: 16px;
   --card-shadow: var(--shadow-xs);
   --card-shadow-hover: var(--shadow-sm);
   --neu-raised-shadow: var(--shadow-xs);
@@ -117,16 +125,17 @@
 
 :root.dark {
   /* Architectural Dark Palette — Clear Surface Elevation & Luminous Edge */
-  --bg-canvas: #0D1120;
-  --bg-surface: #161C31;
-  --bg-subtle: #1D2440;
-  --bg-hover: #242D4E;
-  --border-hairline: #283254;
-  --border-strong: #374470;
+  color-scheme: dark;
+  --bg-canvas: #0f151d;
+  --bg-surface: #19222e;
+  --bg-subtle: #22303e;
+  --bg-hover: #2c3c50;
+  --border-hairline: #304052;
+  --border-strong: #50647b;
 
   --ink-primary: #F2F4FA;
-  --ink-secondary: #9EA6BF;
-  --ink-muted: #737C99;
+  --ink-secondary: #c4d1df;
+  --ink-muted: #a7b7cb;
 
   --accent: #5A86FF;
   --accent-hover: #7097FF;
@@ -251,12 +260,70 @@ code, kbd, samp, pre {
   background-image: radial-gradient(color-mix(in srgb, var(--accent) 22%, transparent) 1px, transparent 1px);
 }
 
-/* Charts are visual only; tapping a bar must not leave a browser focus ring. */
-.recharts-wrapper,
-.recharts-wrapper svg,
-.recharts-surface,
-.recharts-tooltip-cursor {
-  outline: none !important;
+.recharts-wrapper, .recharts-wrapper svg * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.recharts-wrapper :focus:not(:focus-visible) { outline: none; }
+.recharts-wrapper :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.recharts-tooltip-wrapper { direction: rtl; max-width: min(60vw, 14rem); overflow-wrap: anywhere; }
+.recharts-default-tooltip { white-space: normal !important; }
+
+.day-sheet {
+  padding: var(--space-section);
+  background: var(--bg-surface);
+  border-radius: var(--card-radius);
+  border-block-start: 4px solid var(--accent);
+}
+.daily-totals {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  text-align: center;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-field);
+  padding-block: var(--space-control);
+  font-size: var(--caption);
+  color: var(--ink-secondary);
+}
+.daily-totals dd { color: var(--ink-primary); font-weight: 800; margin-top: 4px; font-size: var(--reading); }
+.daily-totals div + div { border-inline-start: 1px solid var(--border-hairline); }
+.report-summary { background: var(--bg-surface); border-radius: var(--card-radius); overflow: hidden; }
+.report-summary > .yar-surface { box-shadow: none; border: 0; border-radius: 0; }
+.report-summary > :first-child { background: var(--accent-soft); }
+main[data-view=home] :is(.text-xs,.text-\[11px\]) { font-size: .8125rem; }
+main[data-view=ai] button.text-slate-600 { color: var(--ink-secondary); }
+@media (width < 64rem) {
+  body:has(.poofy-dock) header.sticky > div { padding-left: 68px; }
+  .poofy-dock {
+    inset: calc(env(safe-area-inset-top, 0px) + 6px) auto auto 10px;
+    align-items: flex-end;
+    flex-direction: column-reverse;
+  }
+  .poofy-dock > .relative > :not(.group) { display: none; }
+  .poofy-dock .poofy-soft { width: 48px; height: 48px; }
+  .poofy-dock > .mb-2 { margin-top: 10px; }
+}
+@media (width < 400px) {
+  header.sticky button.group span.text-\[10px\] { display: none; }
+}
+main :where(.text-\[10px\],.text-\[11px\]) { font-size: var(--caption); line-height: 1.65; }
+main :where(h1) { font-size: clamp(1.25rem, 2.2vw, 1.65rem); line-height: 1.6; }
+main :where(input:not([type]),input:is([type=text],[type=password],[type=number],[type=email]),select,textarea) {
+  min-height: var(--touch);
+  font-size: 1rem;
+  max-width: 100%;
+  border-radius: var(--radius-field);
+}
+:where(button, a, input, select, textarea, [contenteditable]) { scroll-margin-block: 5rem 9rem; }
+:where(button, a, input, select, textarea, [contenteditable]):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+button:disabled { cursor: not-allowed; opacity: .62; }
+:is(.neu-btn-primary,.neu-btn-secondary,.yar-confirm button,main button.px-4,main button.px-3) { min-height: var(--touch); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
 /* Smooth GPU-accelerated SVG bar chart rise from X-axis baseline */
@@ -277,7 +344,7 @@ code, kbd, samp, pre {
 .yar-bar-rise {
   transform-box: fill-box;
   transform-origin: bottom center;
-  animation: yarBarRise 800ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: yarBarRise 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Calm atmospheric Ken Burns drift for seasonal Focus Timer scenes */
@@ -387,10 +454,9 @@ code, kbd, samp, pre {
 }
 
 .neu-btn-primary {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-gradient-end) 100%);
+  background: var(--accent);
   color: var(--accent-on-solid) !important;
-  box-shadow: 0 4px 14px -3px var(--accent-shadow);
-  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+  transition: transform var(--response) ease, filter var(--response) ease;
 }
 .neu-btn-primary:hover {
   filter: brightness(1.06);

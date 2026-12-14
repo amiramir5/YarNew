@@ -42,6 +42,14 @@ export const PoofyMascot: React.FC<PoofyMascotProps> = ({
   return (
     <div
       onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={e => {
+        if (onClick && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       className={`poofy-soft relative inline-flex items-center justify-center bg-transparent select-none ${
         onClick ? 'cursor-pointer' : ''
       } ${currentSize} ${className}`}

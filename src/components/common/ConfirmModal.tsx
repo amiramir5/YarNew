@@ -1,5 +1,5 @@
 ﻿import React from 'react';
-import { AlertCircle, AlertTriangle, CheckCircle2, HelpCircle } from 'lucide-react';
+import { AlertCircle, AlertTriangle, X, HelpCircle } from 'lucide-react';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -24,16 +24,41 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  const ref = React.useRef<HTMLDialogElement>(null);
+  const cancel = React.useRef(onCancel);
+  cancel.current = onCancel;
+  React.useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (!dialog || !isOpen) return;
+    dialog.showModal();
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const back = () => cancel.current();
+    // A same-document entry lets Android Back dismiss the sheet first.
+    if (!history.state?.yarConfirm) history.pushState({...history.state, yarConfirm:true}, '');
+    window.addEventListener('popstate', back);
+    return () => {
+      window.removeEventListener('popstate', back);
+      document.body.style.overflow = previous;
+      dialog.close();
+      queueMicrotask(() => {
+        if (history.state?.yarConfirm && !document.querySelector('dialog[open].yar-confirm')) history.back();
+      });
+    };
+  }, [isOpen]);
   if (!isOpen) return null;
 
   return (
-    <div
+    <dialog ref={ref}
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+      onCancel={e => {e.preventDefault(); onCancel();}}
+      onClick={e => {if (e.target === e.currentTarget) onCancel();}}
+      className="yar-confirm m-auto w-[min(24rem,92vw)] max-h-[88dvh] rounded-2xl bg-[var(--bg-surface)] text-[var(--ink-primary)] backdrop:bg-black/55"
     >
-      <div className="bg-white dark:bg-[#0d1627] border border-[var(--border-hairline)] rounded-3xl max-w-sm w-full p-6 text-right shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
+      <div className="p-5 text-right space-y-4">
+        <button className="absolute left-2 top-2 size-11 grid place-items-center" aria-label="بستن" onClick={onCancel} type="button"><X size={18}/></button>
         <div className="flex items-start gap-3">
           <div
             className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
@@ -47,19 +72,19 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             {isDestructive ? (
               <AlertTriangle className="w-5 h-5" />
             ) : isAlertOnly ? (
-              <CheckCircle2 className="w-5 h-5" />
+              <AlertCircle className="w-5 h-5" />
             ) : (
               <HelpCircle className="w-5 h-5" />
             )}
           </div>
-          <div>
+          <div className="min-w-0 [overflow-wrap:anywhere]">
             <h3
               id="confirm-dialog-title"
-              className="text-base font-black text-[#141619] dark:text-[#F3F4F6]"
+              className="text-base font-black pl-8"
             >
               {title}
             </h3>
-            <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-1 leading-relaxed whitespace-pre-line">
+            <p className="text-sm text-[var(--ink-secondary)] mt-2 leading-7 whitespace-pre-line">
               {message}
             </p>
           </div>
@@ -72,7 +97,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             className={`flex-1 py-2.5 rounded-xl font-extrabold text-xs transition-all cursor-pointer shadow-sm ${
               isDestructive
                 ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-600/20'
-                : 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-600/20'
+                : 'bg-[var(--accent)] text-[var(--accent-on-solid)]'
             }`}
           >
             {confirmLabel}
@@ -89,6 +114,6 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 };

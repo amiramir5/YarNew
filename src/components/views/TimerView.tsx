@@ -351,7 +351,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
       className={`relative overflow-hidden bg-[#10152B] text-white flex flex-col justify-between transition-colors duration-500 ${
         isZenMode
           ? 'w-full h-full rounded-none border-0 shadow-none px-4 sm:px-8 md:px-10 py-5 sm:py-8'
-          : `rounded-3xl border ${seasonTheme.borderClass} shadow-[0_18px_40px_-14px_rgba(12,18,42,0.55)] p-4 sm:p-7 min-h-[470px] sm:min-h-[515px]`
+          : `rounded-3xl border ${seasonTheme.borderClass} p-3 sm:p-6`
       }`}
     >
       {/* Full-box Painted Seasonal Mountain Landscape + 60fps Particle Engine */}
@@ -359,11 +359,11 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
       {/* Top Controls + Single-Row 4-Season Switcher */}
       <div className={`relative z-10 w-full space-y-3 ${isZenMode ? 'max-w-2xl mx-auto' : ''}`}>
-        <div className="grid grid-cols-[38px_minmax(0,1fr)_38px] sm:grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-2 w-full">
+        <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] sm:grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-2 w-full">
           <button
             type="button"
             onClick={toggleWakeLock}
-            className={`w-[38px] h-[38px] sm:w-10 sm:h-10 shrink-0 rounded-xl backdrop-blur-md border flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
+            className={`w-[44px] h-[44px] sm:w-10 sm:h-10 shrink-0 rounded-xl backdrop-blur-md border flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
               wakeLockActive
                 ? 'bg-amber-400/25 border-amber-300/50 text-amber-100'
                 : 'bg-black/28 hover:bg-black/45 border-white/14 text-white/95'
@@ -406,7 +406,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
           <button
             type="button"
             onClick={handleToggleZen}
-            className="w-[38px] h-[38px] sm:w-10 sm:h-10 shrink-0 rounded-xl bg-black/28 hover:bg-black/45 backdrop-blur-md border border-white/14 flex items-center justify-center text-white/95 transition-all active:scale-95 cursor-pointer"
+            className="w-[44px] h-[44px] sm:w-10 sm:h-10 shrink-0 rounded-xl bg-black/28 hover:bg-black/45 backdrop-blur-md border border-white/14 flex items-center justify-center text-white/95 transition-all active:scale-95 cursor-pointer"
             aria-label={isZenMode ? 'خروج از حالت تمام‌صفحه' : 'حالت تمرکز کامل (ذن)'}
           >
             {isZenMode ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -448,7 +448,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
       {/* Circular Glowing Ring Timer */}
       <div className="relative z-10 flex flex-col items-center justify-center my-4">
-        <div className="relative w-60 h-60 sm:w-64 sm:h-64 flex items-center justify-center">
+        <div className="relative size-[clamp(184px,54vw,228px)] flex items-center justify-center">
           <svg
             className="w-full h-full -rotate-90 drop-shadow-[0_6px_24px_rgba(0,0,0,0.38)]"
             viewBox="0 0 240 240"
@@ -466,7 +466,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
               r={radius}
               fill={seasonTheme.ringFill}
               stroke={seasonTheme.ringTrack}
-              strokeWidth="10"
+              strokeWidth="7"
             />
             <circle
               cx="120"
@@ -474,7 +474,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
               r={radius}
               fill="none"
               stroke={`url(#focusRingGrad-${season})`}
-              strokeWidth="10"
+              strokeWidth="7"
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={strokeDashoffset}
@@ -483,7 +483,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
           </svg>
 
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <div className="text-[40px] sm:text-[46px] font-extrabold tracking-[-0.03em] leading-none tabular-nums drop-shadow-[0_2px_10px_rgba(0,0,0,0.4)]">
+            <div role="timer" dir="ltr" className="text-[clamp(32px,9vw,40px)] font-extrabold tracking-[-0.03em] leading-none tabular-nums drop-shadow-[0_2px_10px_rgba(0,0,0,0.4)]">
               {fmtClock(displaySeconds)}
             </div>
             <div className={`text-xs mt-2 font-semibold drop-shadow-sm ${seasonTheme.accentTextClass}`}>
@@ -541,7 +541,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
             >
               <RotateCcw className="w-5 h-5" />
             </button>
-            <span className="text-[10px] font-bold text-white/75">بازنشانی</span>
+            <span className="text-xs font-bold text-white">بازنشانی</span>
           </div>
 
           <div className="flex flex-col items-center gap-1">
@@ -557,7 +557,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                 <Play className="w-7 h-7 fill-current mr-[-2px]" />
               )}
             </button>
-            <span className="text-[10px] font-bold text-white/75">
+            <span className="text-xs font-bold text-white">
               {isRunning ? 'توقف موقت' : isPaused ? 'ادامه' : 'شروع'}
             </span>
           </div>
@@ -576,7 +576,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
             >
               <CheckCircle2 className="w-5 h-5" />
             </button>
-            <span className="text-[10px] font-bold text-white/75">پایان و ثبت</span>
+            <span className="text-xs font-bold text-white">پایان و ثبت</span>
           </div>
         </div>
 

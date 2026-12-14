@@ -7,6 +7,16 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     base: process.env.BASE_PATH || './',
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: { groups: [
+            {name:'react-runtime',test:/node_modules[\\/](react|react-dom|scheduler)[\\/]/},
+            {name:'motion',test:/node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/},
+          ] },
+        },
+      },
+    },
     plugins: [react(), tailwindcss(), {
       name:'offline-study-bundle', apply:'build',
       writeBundle(options,bundle) {

@@ -23,11 +23,11 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           {kicker}
         </span>
       )}
-      <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[#141619] dark:text-[#F3F4F6] leading-snug">
+      <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[var(--ink-primary)] leading-snug">
         {title}
       </h1>
       {subtitle && (
-        <p className="text-xs sm:text-[13px] text-[#767C86] dark:text-[#8E95A2] mt-1 leading-relaxed">
+        <p className="text-xs sm:text-[13px] text-[var(--ink-secondary)] mt-1 leading-relaxed">
           {subtitle}
         </p>
       )}
@@ -105,10 +105,10 @@ export const EditorialEmptyState: React.FC<EditorialEmptyStateProps> = ({
       </div>
     ) : null}
 
-    <h3 className="text-sm sm:text-base font-extrabold text-[#141619] dark:text-[#F3F4F6]">
+    <h3 className="text-sm sm:text-base font-extrabold text-[var(--ink-primary)]">
       {title}
     </h3>
-    <p className="text-xs text-[#767C86] dark:text-[#8E95A2] mt-1.5 max-w-xs leading-relaxed">
+    <p className="text-xs text-[var(--ink-secondary)] mt-1.5 max-w-xs leading-relaxed">
       {description}
     </p>
     {actionLabel && onAction && (
@@ -138,7 +138,7 @@ export function SegmentedTabs<T extends string>({
 }: SegmentedTabsProps<T>) {
   return (
     <div
-      className={`inline-flex items-center p-1 rounded-2xl bg-[#F0EFEA] dark:bg-[#191B1F] border border-[var(--border-hairline)] gap-1 overflow-x-auto no-scrollbar max-w-full ${className}`}
+      className={`inline-flex items-center p-1 rounded-2xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] gap-1 overflow-x-auto no-scrollbar max-w-full ${className}`}
     >
       {options.map((opt) => {
         const active = opt.id === value;
@@ -147,10 +147,10 @@ export function SegmentedTabs<T extends string>({
             key={opt.id}
             type="button"
             onClick={() => onChange(opt.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 min-h-[36px] ${
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 min-h-11 ${
               active
-                ? 'bg-white dark:bg-[#252830] text-[#141619] dark:text-[#F3F4F6] shadow-xs border border-[var(--border-hairline)]'
-                : 'text-[#767C86] dark:text-[#8E95A2] hover:text-[#141619] dark:hover:text-white'
+                ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs border border-[var(--border-hairline)]'
+                : 'text-[var(--ink-secondary)] hover:text-[#141619] dark:hover:text-white'
             }`}
           >
             <span>{opt.label}</span>
@@ -159,7 +159,7 @@ export function SegmentedTabs<T extends string>({
                 className={`text-[10px] px-1.5 py-0.2 rounded-full tabular-nums ${
                   active
                     ? 'bg-[#2557D6]/12 text-[#2557D6] dark:bg-[#5B8AF5]/20 dark:text-[#93B4FF]'
-                    : 'bg-black/5 dark:bg-white/10 text-[#767C86] dark:text-[#8E95A2]'
+                    : 'bg-black/5 dark:bg-white/10 text-[var(--ink-secondary)]'
                 }`}
               >
                 {opt.badge}

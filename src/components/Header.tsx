@@ -55,14 +55,14 @@ export const Header: React.FC<HeaderProps> = ({
   const displayEmail = authEmail || couple.myEmail;
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[var(--bg-surface)]/92 backdrop-blur-md border-b border-[var(--border-hairline)] pt-safe transition-colors">
+    <header className="sticky top-0 z-40 w-full bg-[var(--bg-surface)] pt-safe transition-colors">
       <div className="max-w-7xl mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand & Date */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={() => onNavigate('home')}
-            className="flex items-center gap-2.5 text-right focus:outline-none group cursor-pointer min-w-0"
+            className="flex items-center gap-2.5 text-right group cursor-pointer min-w-0"
             aria-label="بازگشت به خانه"
           >
             <YarLogo showTagline />

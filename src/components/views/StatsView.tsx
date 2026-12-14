@@ -341,7 +341,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
           </button>
         </div>
       </StaggerItem>
-      <StaggerItem className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <StaggerItem className="report-summary grid grid-cols-2 lg:grid-cols-4">
         <Card padding="sm" className="space-y-1">
           <div className="text-[11px] text-[var(--ink-muted)]">مجموع مطالعه</div>
           <div className="text-xl font-extrabold text-[var(--accent-ink)] tabular-nums">

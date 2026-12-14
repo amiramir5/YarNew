@@ -19,13 +19,13 @@ export const Button: React.FC<ButtonProps> = ({
 
   const variants: Record<NonNullable<ButtonProps['variant']>, string> = {
     primary:
-      'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] shadow-[0_6px_16px_var(--accent-shadow)]',
+      'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)]',
     secondary:
-      'bg-[var(--bg-surface)] text-[#171B36] dark:text-[#F3F4FC] border border-[var(--border-hairline)] hover:bg-[var(--bg-hover)]',
+      'bg-[var(--bg-subtle)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]',
     soft:
       'bg-[var(--accent-soft)] hover:bg-[var(--accent-soft-hover)] text-[var(--accent-ink)]',
     ghost:
-      'bg-transparent hover:bg-[var(--bg-hover)] text-[#5B627D] dark:text-[#A4ABC4]',
+      'bg-transparent hover:bg-[var(--bg-hover)] text-[var(--ink-secondary)]',
     danger:
       'bg-[#FDECEF] hover:bg-[#FADBE0] text-[#D1485A] dark:bg-[#3A202B] dark:hover:bg-[#492735] dark:text-[#F38C98]',
   };

@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useId, useRef, useState } from 'react';
+import React, { memo, useId } from 'react';
 import {
   Area,
   AreaChart,
@@ -77,12 +77,7 @@ function buildRoundedBarPath(
   ].join(' ');
 }
 
-/**
- * Bulletproof RAF-driven rising bar shape.
- * Animates true SVG height & baseline Y smoothly from 0 -> target once on mount,
- * with crisp staggered wave timing, zero corner distortion, zero CSS override bugs,
- * and zero re-triggering on tooltip hover or unrelated parent renders.
- */
+// Animate the SVG path in CSS to avoid a React update per bar on every frame.
 const StaggeredBarShape: React.FC<CustomBarShapeProps> = ({
   x = 0,
   y = 0,
@@ -92,50 +87,9 @@ const StaggeredBarShape: React.FC<CustomBarShapeProps> = ({
   index = 0,
   radius = [9, 9, 4, 4],
 }) => {
-  const [progress, setProgress] = useState(0);
-  const hasCompletedRef = useRef(false);
-
-  useEffect(() => {
-    if (hasCompletedRef.current) return;
-
-    let rafId = 0;
-    const delayMs = 70 + Math.min(index * 75, 480);
-    const durationMs = 780;
-    const startTime = performance.now() + delayMs;
-
-    const step = (now: number) => {
-      if (now < startTime) {
-        rafId = window.requestAnimationFrame(step);
-        return;
-      }
-      const elapsed = now - startTime;
-      const t = Math.min(1, elapsed / durationMs);
-      // Smooth cubic ease-out for velvety rise and gentle settle
-      const eased = 1 - Math.pow(1 - t, 3);
-      setProgress(eased);
-
-      if (t < 1) {
-        rafId = window.requestAnimationFrame(step);
-      } else {
-        hasCompletedRef.current = true;
-        setProgress(1);
-      }
-    };
-
-    rafId = window.requestAnimationFrame(step);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [index]);
-
-  if (height <= 0 || width <= 0) return null;
-
-  const p = hasCompletedRef.current ? 1 : progress;
-  const currentHeight = height * p;
-  if (currentHeight <= 0.5) return null;
-
-  const currentY = y + height - currentHeight;
-  const d = buildRoundedBarPath(x, currentY, width, currentHeight, radius);
-
-  return <path d={d} fill={fill} opacity={Math.min(1, 0.25 + p * 0.75)} />;
+  if (![x,y,height,width].every(Number.isFinite) || height <= 0 || width <= 0) return null;
+  return <path d={buildRoundedBarPath(x,y,width,height,radius)} fill={fill} stroke="none"
+    className="yar-bar-rise" style={{animationDelay:Math.min(index * 24, 150)+'ms'}} />;
 };
 
 // Stable top-level renderers so Recharts never remounts bar nodes on tooltip hover
@@ -181,7 +135,7 @@ export const AnimatedStudyBarChart = memo<AnimatedStudyBarChartProps>(
           <div className="w-full h-full tabular-nums" dir="ltr">
             {inView && (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart
+                <BarChart aria-label="زمان مطالعه به ساعت"
                   key={animationKey}
                   data={data}
                   margin={{ top: 10, right: 10, left: showYAxis ? 0 : 8, bottom: 4 }}
@@ -205,20 +159,20 @@ export const AnimatedStudyBarChart = memo<AnimatedStudyBarChartProps>(
                     interval={data.length <= 7 ? 0 : 'preserveStartEnd'}
                     padding={{ left: 8, right: 8 }}
                     tickMargin={6}
-                    tick={{ fill: '#7C839F', fontSize: 10.5, fontFamily: 'Vazirmatn' }}
+                    tick={{ fill: 'var(--ink-muted)', fontSize: 12, fontFamily: 'Vazirmatn' }}
                     axisLine={false}
                     tickLine={false}
                   />
                   {showYAxis && (
                     <YAxis
                       width={28}
-                      tick={{ fill: '#7C839F', fontSize: 10.5, fontFamily: 'Vazirmatn' }}
+                      tick={{ fill: 'var(--ink-muted)', fontSize: 12, fontFamily: 'Vazirmatn' }}
                       tickFormatter={(v) => toPersianDigits(v)}
                       axisLine={false}
                       tickLine={false}
                     />
                   )}
-                  <Tooltip
+                  <Tooltip position={{ y: 4 }} isAnimationActive={false}
                     cursor={{ fill: 'var(--accent-soft)', fillOpacity: 0.45, radius: 8, stroke: 'transparent', strokeWidth: 0 }}
                     contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL_STYLE}
@@ -270,7 +224,7 @@ export const AnimatedComparisonBarChart = memo<AnimatedComparisonBarChartProps>(
           <div className="w-full h-full tabular-nums" dir="ltr">
             {inView && (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart
+                <BarChart aria-label="مقایسهٔ زمان مطالعه"
                   key={animationKey}
                   data={data}
                   margin={{ top: 8, right: 10, left: 0, bottom: 4 }}
@@ -295,18 +249,18 @@ export const AnimatedComparisonBarChart = memo<AnimatedComparisonBarChartProps>(
                     interval={data.length <= 7 ? 0 : 'preserveStartEnd'}
                     padding={{ left: 8, right: 8 }}
                     tickMargin={6}
-                    tick={{ fill: '#7C839F', fontSize: 10.5, fontFamily: 'Vazirmatn' }}
+                    tick={{ fill: 'var(--ink-muted)', fontSize: 12, fontFamily: 'Vazirmatn' }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     width={28}
-                    tick={{ fill: '#7C839F', fontSize: 10.5, fontFamily: 'Vazirmatn' }}
+                    tick={{ fill: 'var(--ink-muted)', fontSize: 12, fontFamily: 'Vazirmatn' }}
                     tickFormatter={(v) => toPersianDigits(v)}
                     axisLine={false}
                     tickLine={false}
                   />
-                  <Tooltip
+                  <Tooltip position={{ y: 4 }} isAnimationActive={false}
                     cursor={{ fill: 'var(--accent-soft)', fillOpacity: 0.45, radius: 8, stroke: 'transparent', strokeWidth: 0 }}
                     contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL_STYLE}
@@ -375,7 +329,7 @@ export const AnimatedAreaTrendChart = memo<AnimatedAreaTrendChartProps>(
           <div className="w-full h-full tabular-nums" dir="ltr">
             {inView && (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
+                <AreaChart aria-label={tooltipSeriesLabel}
                   key={animationKey}
                   data={data}
                   margin={{ top: 10, right: 12, left: 0, bottom: 4 }}
@@ -396,19 +350,19 @@ export const AnimatedAreaTrendChart = memo<AnimatedAreaTrendChartProps>(
                     interval="preserveStartEnd"
                     padding={{ left: 8, right: 8 }}
                     tickMargin={6}
-                    tick={{ fill: '#7C839F', fontSize: 10.5, fontFamily: 'Vazirmatn' }}
+                    tick={{ fill: 'var(--ink-muted)', fontSize: 12, fontFamily: 'Vazirmatn' }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     width={30}
                     domain={yDomain}
-                    tick={{ fill: '#7C839F', fontSize: 10.5, fontFamily: 'Vazirmatn' }}
+                    tick={{ fill: 'var(--ink-muted)', fontSize: 12, fontFamily: 'Vazirmatn' }}
                     tickFormatter={(v) => toPersianDigits(v)}
                     axisLine={false}
                     tickLine={false}
                   />
-                  <Tooltip
+                  <Tooltip position={{ y: 4 }} isAnimationActive={false} cursor={{stroke:"var(--accent-ink)",strokeWidth:1,strokeDasharray:"3 4"}}
                     contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                     itemStyle={CHART_TOOLTIP_ITEM_STYLE}
@@ -423,11 +377,11 @@ export const AnimatedAreaTrendChart = memo<AnimatedAreaTrendChartProps>(
                     stroke={strokeColor}
                     strokeWidth={2.5}
                     fill={`url(#${gradientId})`}
-                    dot={{ r: 3.5, fill: strokeColor, strokeWidth: 2, stroke: '#ffffff' }}
-                    activeDot={{ r: 5.5, fill: strokeColor, strokeWidth: 2, stroke: '#ffffff' }}
-                    isAnimationActive={true}
+                    dot={{ r: 3.5, fill: strokeColor, strokeWidth: 2, stroke: 'var(--bg-surface)' }}
+                    activeDot={{ r: 5.5, fill: strokeColor, strokeWidth: 2, stroke: 'var(--bg-surface)' }}
+                    isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches}
                     animationBegin={60}
-                    animationDuration={1000}
+                    animationDuration={320}
                     animationEasing="ease-out"
                   />
                 </AreaChart>
@@ -471,8 +425,8 @@ export const AnimatedDonutChart = memo<AnimatedDonutChartProps>(({ data, animati
         >
           {inView && (
             <ResponsiveContainer width="100%" height="100%">
-              <PieChart key={animationKey}>
-                <Pie
+              <PieChart aria-label="سهم درس‌ها از مطالعه" key={animationKey}>
+                <Pie stroke="var(--bg-surface)" rootTabIndex={-1}
                   data={data}
                   dataKey="minutes"
                   nameKey="name"
@@ -483,16 +437,16 @@ export const AnimatedDonutChart = memo<AnimatedDonutChartProps>(({ data, animati
                   paddingAngle={3}
                   startAngle={90}
                   endAngle={-270}
-                  isAnimationActive={true}
+                  isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches}
                   animationBegin={60}
-                  animationDuration={980}
+                  animationDuration={320}
                   animationEasing="ease-out"
                 >
                   {data.map((entry) => (
                     <Cell key={entry.id} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip
+                <Tooltip cursor={false}
                   contentStyle={CHART_TOOLTIP_CONTENT_STYLE}
                   labelStyle={CHART_TOOLTIP_LABEL_STYLE}
                   itemStyle={CHART_TOOLTIP_ITEM_STYLE}

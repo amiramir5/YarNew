@@ -327,7 +327,8 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               {dueTodayCards.slice(0,1).map((card) => {
                 const subj = getSubject(card.subject);
                 const sides = recallSides(card.question, `نکتهٔ ${card.chapter || subj.name} را به یاد بیاور.`);
-                const isRevealed = revealedCardIds.has(card.id);
+                const note = !needsAnswer(card.question);
+                const isRevealed = note || revealedCardIds.has(card.id);
                 return (
                   <div key={card.id} className="p-3.5 rounded-xl editorial-card-subtle space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -354,8 +355,8 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs leading-relaxed whitespace-pre-line">
-                      <FormattedNote text={sides.front} />
+                    <div className="p-4 rounded-xl bg-[var(--bg-surface)] border-s-4 border-[var(--accent)] text-base leading-8 whitespace-pre-line [overflow-wrap:anywhere]">
+                      <FormattedNote text={note ? card.question : sides.front} />
                     </div>
 
                     {isRevealed && card.image_data && (
@@ -365,10 +366,10 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     {isRevealed && (
                       <div className="p-3 rounded-xl bg-[var(--accent-soft)]/40 dark:bg-[var(--bg-surface)] border border-[var(--accent)]/20 text-[11px] leading-relaxed space-y-1.5">
                         <div className="flex items-center justify-between gap-2 font-bold text-[var(--accent-ink)]">
-                          <span>پاسخ و تحلیل خطا</span>
+                          <span>{note ? 'یادداشت' : 'پاسخ و تحلیل خطا'}</span>
                           <span>موعد مرور {faNum(card.next_review)}</span>
                         </div>
-                        <FormattedNote text={sides.back}/>
+                        {!note && <div className="text-base leading-8"><FormattedNote text={sides.back}/></div>}
                         <p className="text-[var(--ink-primary)]">
                           <span className="font-bold">علت اشتباه: </span>
                           {card.cause}
@@ -514,9 +515,11 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             </div>
 
             <div className="relative">
-              <p className="mb-2">سؤال یا نکته را بنویس. برای جای خالی، واژه را بین {'{{'} و {'}}'} بگذار.</p>
+              <p className="mb-2 text-sm leading-7">یادداشت را مستقیم می‌خوانی. برای مرور پرسشی، پاسخ را جدا بنویس یا از {'{{جای خالی}}'} استفاده کن.</p>
               <NoteEditor value={question} onChange={value => {setQuestion(value);setNoteWarnings([]);setApprovedNote('');}} />
-              <textarea placeholder="پاسخ اختیاری" value={answer} onChange={e=>setAnswer(e.target.value)} className="w-full mt-2 rounded-xl yar-surface p-3"/>
+              <label className="block mt-3 font-bold">پاسخ جداگانه (اختیاری)
+                <textarea placeholder="پاسخ اختیاری" value={answer} onChange={e=>setAnswer(e.target.value)} className="w-full mt-2 rounded-xl yar-surface p-3 text-sm leading-7 font-normal"/>
+              </label>
               <div className="absolute bottom-2 left-2">
                 <VoiceMicButton
                   onTranscript={(text) =>
@@ -727,4 +730,4 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     </div>
   );
 };
-import { answerMarker, recallSides, type Grade } from '../../lib/recall';
+import { answerMarker, needsAnswer, recallSides, type Grade } from '../../lib/recall';

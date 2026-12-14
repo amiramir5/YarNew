@@ -32,7 +32,6 @@ import {
   importAllDataJson,
   getAutoBackupInfo,
   restoreAutoBackupFromSlot,
-  runNightlyAutoBackup,
   buildBackupPayload,
   AutoBackupMeta,
 } from '../../lib/storage';
@@ -192,7 +191,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     onConfirm: () => {},
   });
 
-  const [backupInfo, setBackupInfo] = useState(() => getAutoBackupInfo());
+  const [backupInfo] = useState(() => getAutoBackupInfo());
+  const [operation, setOperation] = useState('');
+  const lock = React.useRef(false);
+  const closeDialog = () => setDialogConfig(prev => ({...prev, isOpen:false}));
+  const runOperation = async (label:string, action:()=>void | Promise<void>) => {
+    if (lock.current) return;
+    lock.current = true;
+    setOperation(label);
+    try { await action(); }
+    catch (error) {
+      setDialogConfig({isOpen:true, title:'عملیات کامل نشد', isDestructive:true, isAlertOnly:true,
+        message:error instanceof Error ? error.message : 'امکان دسترسی به حافظه وجود ندارد.', onConfirm:closeDialog});
+    } finally { lock.current=false; setOperation(''); }
+  };
   const [localSnapshots, setLocalSnapshots] = useState<BackupMetadata[]>([]);
   const [guestSnapshots, setGuestSnapshots] = useState<BackupMetadata[]>([]);
   const [cloudBackups, setCloudBackups] = useState<CloudBackupVersionMeta[]>([]);
@@ -305,14 +317,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     refreshCloudBackups();
   }, []);
 
-  const handleCreateLocalSnapshot = async () => {
+  const handleCreateLocalSnapshot = () => runOperation('در حال ذخیره روی دستگاه…', async () => {
     const res = await createLocalSnapshot('manual');
     if (res) {
       await refreshSnapshots();
       setDialogConfig({
         isOpen: true,
-        title: 'اسنپ‌شات امن ثبت شد',
-        message: `نسخه پشتیبان محلی با شناسه ${res.id} و چک‌سام ${res.checksum} با موفقیت در IndexedDB ذخیره شد. ✅`,
+        title: 'نسخهٔ محلی ذخیره شد',
+        message: `${new Date(res.createdAt).toLocaleString('fa-IR')}\n${res.recordCount.sessions} جلسه و ${res.recordCount.mistakes} کارت\nدر فهرست نسخه‌های محلی همین دستگاه در دسترس است.`,
         isAlertOnly: true,
         onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
       });
@@ -320,13 +332,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setDialogConfig({
         isOpen: true,
         title: 'خطا',
-        message: 'ثبت اسنپ‌شات محلی با شکست مواجه شد.',
+        message: 'نسخهٔ کامل ذخیره نشد. فضای خالی و دسترسی مرورگر به حافظه را بررسی کن و دوباره تلاش کن.',
         isAlertOnly: true,
         isDestructive: true,
         onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
       });
     }
-  };
+  });
 
   const handleRestoreLocalSnapshot = (snapId: string) => {
     setDialogConfig({
@@ -549,12 +561,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-200">
       <div>
-        <h2 className="text-lg font-black text-[var(--ink-primary)]">
+        <h1 className="font-black text-[var(--ink-primary)]">
           تنظیمات و مدیریت داده‌ها
-        </h2>
-        <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-          شخصی‌سازی اهداف، کلیدهای هوش مصنوعی، خروجی‌های استاندارد اکسل و پشتیبان‌گیری
-        </p>
+        </h1>
+        <nav aria-label="دسترسی سریع تنظیمات" className="flex flex-wrap gap-2 mt-3">
+          {['ظاهر','هدف‌ها','هوش مصنوعی','همگام‌سازی','خروجی','پشتیبان‌گیری'].map((name,index) => (
+            <button type="button" key={name} className="yar-surface rounded-lg px-3 py-2 text-xs font-semibold"
+              onClick={()=>{
+                const heading = document.getElementById(`setting-${index}`);
+                const details = heading?.closest('details');
+                if (details) details.open = true;
+                heading?.focus({preventScroll:true});
+                heading?.scrollIntoView({block:'start'});
+              }}>{name}</button>
+          ))}
+        </nav>
       </div>
 
       <form onSubmit={handleSaveGeneral} className="space-y-5 text-xs">
@@ -562,7 +583,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="neu-card p-5 space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800">
             <Sun className="w-4 h-4 text-amber-500" />
-            <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
+            <h3 id="setting-0" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold">
               پوسته و تم بصری برنامه
             </h3>
           </div>
@@ -570,6 +591,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => onUpdateSettings({ ...settings, theme: 'light' })}
+              aria-pressed={settings.theme === 'light'}
               className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
                 settings.theme === 'light'
                   ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[var(--accent)]/20 font-black'
@@ -582,6 +604,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => onUpdateSettings({ ...settings, theme: 'dark' })}
+              aria-pressed={settings.theme === 'dark'}
               className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
                 settings.theme === 'dark'
                   ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[var(--accent)]/25 font-black'
@@ -594,6 +617,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => onUpdateSettings({ ...settings, theme: 'system' })}
+              aria-pressed={settings.theme === 'system'}
               className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
                 settings.theme === 'system'
                   ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent-ink)] ring-2 ring-[var(--accent)]/20 font-black'
@@ -612,10 +636,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {ACCENT_THEME_LIST.map((preset) => {
-                const isSelected = (settings.accentTheme ?? 'royal-blue') === preset.id;
+                const isSelected = !settings.customAccent && (settings.accentTheme ?? 'royal-blue') === preset.id;
                 return (
                   <button
                     key={preset.id}
+                    aria-pressed={isSelected}
                     type="button"
                     onClick={() => onUpdateSettings({ ...settings, accentTheme: preset.id, customAccent: undefined })}
                     className={`p-2.5 rounded-2xl border flex items-center gap-2.5 text-right transition-all cursor-pointer ${
@@ -625,11 +650,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     }`}
                   >
                     <span
-                      className="w-6 h-6 rounded-xl shrink-0 shadow-xs"
+                      className="size-7 rounded-full shrink-0 grid place-items-center text-white"
                       style={{
-                        background: `linear-gradient(135deg, ${preset.swatchHex}, ${preset.swatchSecondaryHex})`,
+                        background: preset.swatchHex,
                       }}
-                    />
+                    >{isSelected && '✓'}</span>
                     <div className="min-w-0">
                       <div className="text-[11px] font-bold text-[var(--ink-primary)] truncate">
                         {preset.label}
@@ -642,7 +667,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 );
               })}
             </div>
-            <label className="flex gap-3 items-center text-xs font-bold yar-surface p-3 rounded-xl">رنگ دلخواه<input type="color" aria-label="انتخاب رنگ دلخواه" value={settings.customAccent || '#2563eb'} onChange={e=>onUpdateSettings({...settings,customAccent:e.target.value})} className="w-12 h-10 rounded-lg cursor-pointer"/><span className="font-mono text-[var(--ink-muted)]">{settings.customAccent || 'انتخاب کن'}</span></label>
+            <label className="flex gap-3 items-center text-sm font-bold cursor-pointer w-fit">
+              <span className="relative size-11 grid place-items-center rounded-full focus-within:outline-2 outline-[var(--accent-ink)]">
+                <span className="size-7 rounded-full grid place-items-center border border-[var(--border-strong)] text-[var(--accent-on-solid)]" style={{background:settings.customAccent || 'var(--accent-soft)'}}>
+                  {settings.customAccent ? '✓' : <span className="text-[var(--accent-ink)]">+</span>}
+                </span>
+                <input type="color" aria-label="انتخاب رنگ دلخواه" value={settings.customAccent || '#2563eb'} onChange={e=>onUpdateSettings({...settings,customAccent:e.target.value})} className="absolute inset-0 size-full opacity-0 cursor-pointer"/>
+              </span>
+              رنگ دلخواه <bdi dir="ltr" className="text-xs text-[var(--ink-secondary)]">{settings.customAccent || 'انتخاب کن'}</bdi>
+            </label>
           </div>
 
           {/* Avatar Picker */}
@@ -662,7 +695,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <summary className="cursor-pointer text-sm font-bold">{settings.examTitle} · {settings.examDate} · ویرایش هدف</summary>
           <div className="flex items-center gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800">
             <Target className="w-4 h-4 text-[var(--accent-ink)]" />
-            <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
+            <h3 id="setting-1" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold">
               اهداف و تاریخ آزمون سراسری
             </h3>
           </div>
@@ -731,7 +764,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
-              <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
+              <h3 id="setting-2" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold">
                 پوفی - مشاور هوشمند کنکور
               </h3>
             </div>
@@ -812,6 +845,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowGeminiKey(!showGeminiKey)}
+                      aria-label={showGeminiKey ? 'پنهان کردن کلید Gemini' : 'نمایش کلید Gemini'}
                       className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                       title={showGeminiKey ? 'مخفی‌سازی' : 'نمایش کلید'}
                     >
@@ -867,6 +901,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowOpenrouterKey(!showOpenrouterKey)}
+                      aria-label={showOpenrouterKey ? 'پنهان کردن کلید OpenRouter' : 'نمایش کلید OpenRouter'}
                       className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                     >
                       {showOpenrouterKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1083,7 +1118,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
               <Database className="w-4 h-4 text-[var(--accent-ink)]" />
-              <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
+              <h3 id="setting-3" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold">
                 پایگاه‌داده و همگام‌سازی ابری Supabase
               </h3>
             </div>
@@ -1169,7 +1204,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
           <FileSpreadsheet className="w-4 h-4 text-[var(--accent-ink)]" />
-          <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
+          <h3 id="setting-4" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold">
             خروجی استاندارد اکسل (CSV)
           </h3>
         </div>
@@ -1209,7 +1244,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
           <Download className="w-4 h-4 text-[var(--accent-ink)]" />
-          <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
+          <h3 id="setting-5" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold">
             پشتیبان‌گیری کامل و انتقال به دستگاه دیگر
           </h3>
         </div>
@@ -1240,27 +1275,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                پشتیبان‌گیری خودکار هر شب
+                پشتیبان‌گیری خودکار و دستی
               </p>
               <p className="text-[11px] text-[var(--ink-muted)] mt-0.5 leading-relaxed">
-                هر روز یک نسخه از اطلاعات شما خودکار ذخیره می‌شود (۷ نسخه آخر روی همین دستگاه + یک نسخه روی سرور).
+                نسخهٔ شبانه سبک است و ممکن است عکس‌ها را نداشته باشد. با دکمهٔ زیر نسخهٔ کامل روی همین دستگاه ذخیره می‌شود.
               </p>
             </div>
             <button
-              onClick={() => {
-                runNightlyAutoBackup();
-                setBackupInfo(getAutoBackupInfo());
-                setDialogConfig({ isOpen: true, title: 'پشتیبان‌گیری', message: 'نسخه شبانه همین لحظه گرفته شد. ✅', isAlertOnly: true, onConfirm: () => {} });
-              }}
+              disabled={!!operation || cloudBackupBusy}
+              onClick={handleCreateLocalSnapshot}
               className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-colors"
             >
-              همین حالا پشتیبان بگیر
+              {operation || 'همین حالا پشتیبان بگیر'}
             </button>
           </div>
 
           {backupInfo.meta && (
             <p className="text-[11px] text-[var(--ink-muted)]">
-              آخرین نسخه: <span className="font-bold text-emerald-700 dark:text-emerald-300">{new Date(backupInfo.meta.takenAt).toLocaleString('fa-IR')}</span>
+              آخرین نسخهٔ خودکار: <span className="font-bold text-emerald-700 dark:text-emerald-300">{new Date(backupInfo.meta.takenAt).toLocaleString('fa-IR')}</span>
               {' · '}
               {(backupInfo.meta.sizeBytes / 1024).toFixed(0)} کیلوبایت
               {backupInfo.meta.strippedImages ? ' · بدون عکس (صرفه‌جویی ظرفیت)' : ' · کامل'}
@@ -1277,9 +1309,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     {(s.sizeBytes / 1024).toFixed(0)} KB
                   </span>
                   <button
-                    onClick={async () => {
-                      if (window.confirm('نسخه فعلی اطلاعات دستگاه با این پشتیبان جایگزین می‌شود. مطمئن هستید؟')) {
+                    disabled={!!operation || cloudBackupBusy}
+                    onClick={() => setDialogConfig({isOpen:true, title:'بازیابی نسخهٔ سبک',
+                      message:'نسخهٔ خودکار ممکن است عکس‌ها و تاریخچه را نداشته باشد. پیش از جایگزینی، نسخهٔ محافظتی کامل می‌سازیم. ادامه می‌دهی؟',
+                      confirmLabel:'بازیابی', isDestructive:true, onConfirm:async () => {
+                        closeDialog();
+                        if (!await createLocalSnapshot('pre_restore_safety')) throw new Error('نسخهٔ محافظتی ثبت نشد. بازیابی متوقف شد.');
                         const result = await restoreAutoBackupFromSlot(s.slot);
+                        if (result.ok) onDataImported();
                         setDialogConfig({
                           isOpen: true,
                           title: result.ok ? 'بازیابی شد' : 'خطا',
@@ -1287,10 +1324,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             ? 'اطلاعات با موفقیت از نسخه خودکار بازیابی شد.'
                             : result.errors[0] || 'بازیابی ناموفق بود.',
                           isAlertOnly: true,
-                          onConfirm: () => {},
+                          isDestructive: !result.ok,
+                          onConfirm: closeDialog,
                         });
                       }
-                    }}
+                    })}
                     className="px-2.5 py-1 shrink-0 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/40 text-[11px] font-bold transition-colors"
                   >
                     بازیابی
@@ -1308,20 +1346,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex items-center gap-1.5">
                 <Database className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                 <p className="text-xs font-bold text-[var(--accent-ink)]">
-                  اسنپ‌شات‌های محلی در حافظه پایدار IndexedDB
+                  نسخه‌های محلی این دستگاه
                 </p>
               </div>
               <p className="text-[11px] text-[var(--ink-muted)] mt-0.5 leading-relaxed">
-                نسخه‌های محافظتی و اسنپ‌شات‌های محلی مصون از محدودیت ۵ مگابایتی LocalStorage با اعتبارسنجی هش و چک‌سام.
+                پیش از بازیابی، یکپارچگی نسخه بررسی می‌شود. با پاک کردن داده‌های مرورگر، این نسخه‌ها هم پاک می‌شوند.
               </p>
             </div>
-            <button
-              onClick={handleCreateLocalSnapshot}
-              className="px-3 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] text-[11px] font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>ایجاد اسنپ‌شات محلی جدید</span>
-            </button>
           </div>
 
           {localSnapshots.length > 0 ? (
@@ -1339,8 +1370,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     key={snap.id}
                     className="flex items-center justify-between gap-2 bg-[var(--bg-surface)] rounded-lg px-2.5 py-2 border border-[var(--border-hairline)] text-[11px]"
                   >
-                    <div className="truncate space-y-0.5">
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-bold text-[var(--ink-primary)]">
                           {new Date(snap.createdAt).toLocaleString('fa-IR')}
                         </span>
@@ -1363,6 +1394,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
                     <button
                       onClick={() => handleRestoreLocalSnapshot(snap.id)}
+                      disabled={!!operation || cloudBackupBusy}
                       className="px-2.5 py-1 shrink-0 rounded-lg border border-[var(--border-strong)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] text-[11px] font-bold transition-colors cursor-pointer"
                     >
                       بازیابی امن
@@ -1434,7 +1466,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={handlePushCloudBackup}
-                disabled={cloudBackupBusy}
+                disabled={cloudBackupBusy || !!operation}
                 className="px-3 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {cloudBackupBusy ? 'در حال ارسال…' : 'ثبت نسخه پشتیبان ابری'}
@@ -1476,6 +1508,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleRestoreCloudBackup(version)}
+                    disabled={!!operation || cloudBackupBusy}
                     className="px-2.5 py-1 shrink-0 rounded-lg border border-[var(--border-strong)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] text-[11px] font-bold transition-colors cursor-pointer"
                   >
                     بازیابی امن
@@ -1615,6 +1648,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {getBuildTime() ? ` · زمان ساخت: ${new Date(getBuildTime()).toLocaleString('fa-IR')}` : ''}
       </p>
 
+      {operation && <div role="status" className="sticky bottom-24 yar-surface p-3 rounded-xl text-sm">{operation}</div>}
       <ConfirmModal
         isOpen={dialogConfig.isOpen}
         title={dialogConfig.title}
@@ -1623,8 +1657,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         cancelLabel={dialogConfig.cancelLabel}
         isDestructive={dialogConfig.isDestructive}
         isAlertOnly={dialogConfig.isAlertOnly}
-        onConfirm={dialogConfig.onConfirm}
-        onCancel={() => setDialogConfig((prev) => ({ ...prev, isOpen: false }))}
+        onConfirm={dialogConfig.isAlertOnly ? dialogConfig.onConfirm : () => runOperation('در حال پردازش…',dialogConfig.onConfirm)}
+        onCancel={dialogConfig.isAlertOnly ? dialogConfig.onConfirm : closeDialog}
       />
     </div>
   );

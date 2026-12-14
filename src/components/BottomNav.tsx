@@ -35,6 +35,19 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   isTimerRunning = false,
 }) => {
   const [moreOpen, setMoreOpen] = useState(false);
+  const sheet = React.useRef<HTMLDialogElement>(null);
+  React.useLayoutEffect(() => {
+    const dialog = sheet.current;
+    if (!moreOpen || !dialog) return;
+    dialog.showModal();
+    const desktop = matchMedia('(min-width: 64rem)');
+    const close = () => setMoreOpen(false);
+    desktop.addEventListener('change', close);
+    return () => {
+      desktop.removeEventListener('change', close);
+      dialog.close();
+    };
+  }, [moreOpen]);
 
   const primaryItems: Array<{
     id: ViewId;
@@ -45,7 +58,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   }> = [
     { id: 'home', label: 'خانه', icon: Home },
     { id: 'timer', label: 'تمرکز', icon: Timer, liveDot: isTimerRunning },
-    { id: 'companions', label: 'دستاوردها', icon: HeartHandshake },
     { id: 'plan', label: 'برنامه', icon: CalendarDays, badge: dueTasksCount },
     { id: 'mistakes', label: 'لایتنر', icon: BookOpenCheck, badge: dueMistakesCount },
   ];
@@ -57,6 +69,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     icon: React.FC<any>;
     accent?: boolean;
   }> = [
+    { id: 'companions', label:'دستاوردها', subtitle:'همراه مطالعه و مسیر پیشرفت', icon:HeartHandshake },
     { id: 'exams', label: 'آزمون‌ها و نتایج', subtitle: 'ثبت کارنامه و کوییز', icon: ClipboardCheck },
     { id: 'sim', label: 'شبیه‌ساز آزمون', subtitle: 'آزمون زمان‌دار کنکور', icon: FileSpreadsheet },
     { id: 'stats', label: 'آمار هفتگی', subtitle: 'نمودار و روند ۷ روزه', icon: BarChart3 },
@@ -78,12 +91,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     <>
       {/* More Views Bottom Sheet Drawer (Mobile & Tablet) */}
       {moreOpen && (
-        <div
-          className="lg:hidden fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+        <dialog ref={sheet} aria-label="همه بخش‌های یارنو" onCancel={() => setMoreOpen(false)}
+          className="fixed inset-x-0 top-auto bottom-0 mx-auto w-full max-w-lg max-h-none bg-transparent text-[var(--ink-primary)] backdrop:bg-black/45"
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="w-full max-w-lg bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] rounded-t-[28px] p-4 pb-6 pb-safe shadow-2xl"
+            className="w-full max-w-lg bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-2xl p-4 pb-6 pb-safe shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-10 h-1 rounded-full bg-[var(--border-strong)] mx-auto mb-3" />
@@ -145,18 +158,19 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               })}
             </div>
           </div>
-        </div>
+        </dialog>
       )}
 
-      {/* Persistent Mobile Bottom Navigation Bar (5 Primary + More) */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-hairline)] pb-safe">
-        <div className="grid grid-cols-6 items-center px-1.5 py-1.5 max-w-lg mx-auto">
+      {/* Persistent Mobile Bottom Navigation Bar (4 Primary + More) */}
+      <nav aria-label="بخش‌های اصلی" className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] pb-safe">
+        <div className="grid grid-cols-5 items-center px-1.5 py-1.5 max-w-lg mx-auto">
           {primaryItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.id;
             return (
               <button
                 key={item.id}
+                aria-current={isActive ? "page" : undefined}
                 type="button"
                 onClick={() => handleSelectView(item.id)}
                 className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all cursor-pointer active:scale-95 ${
@@ -180,7 +194,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                     <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--success)] animate-ping" />
                   )}
                 </div>
-                <span className={`text-[10px] leading-none ${isActive ? 'font-bold' : 'font-medium'}`}>
+                <span className={`text-xs leading-none ${isActive ? 'font-bold' : 'font-medium'}`}>
                   {item.label}
                 </span>
               </button>
@@ -189,6 +203,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
           <button
             type="button"
+            aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
             className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all cursor-pointer active:scale-95 ${
               moreOpen || isSecondaryActive
@@ -203,7 +218,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             >
               <LayoutGrid className="w-[19px] h-[19px]" strokeWidth={moreOpen || isSecondaryActive ? 2.3 : 1.9} />
             </div>
-            <span className={`text-[10px] leading-none ${moreOpen || isSecondaryActive ? 'font-bold' : 'font-medium'}`}>
+            <span className={`text-xs leading-none ${moreOpen || isSecondaryActive ? 'font-bold' : 'font-medium'}`}>
               بیشتر
             </span>
           </button>
