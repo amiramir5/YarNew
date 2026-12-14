@@ -28,7 +28,7 @@ import {
   getTopicsForSubjectAndChapter,
   getChaptersForSubjectAndBook,
 } from '../../lib/constants';
-import { fmtClock, faNum, studyDayKey, fmtHM, formatSessionTimeRange, normalizeStudyDay, formatPersianDate } from '../../lib/jalali';
+import { fmtClock, faNum, studyDayKey, formatSessionTimeRange, normalizeStudyDay, formatPersianDate } from '../../lib/jalali';
 import { playSound, triggerHaptic } from '../../lib/audio';
 import { AppSettings, DailyPlan, Exam, MistakeCard, Session, ViewId } from '../../types';
 import { CoupleMemberState } from '../../lib/coupleSync';
@@ -263,22 +263,10 @@ export const TimerView: React.FC<TimerViewProps> = ({
   const season: SeasonId = seasonPref === 'auto' ? autoSeason : seasonPref;
   const seasonTheme = SEASON_THEMES[season];
 
-  // Scope TimerView's theme variables exclusively to the active season
+  // Keep the seasonal artwork independent of the user's control palette.
   const seasonalCssVars = useMemo(() => {
     const ui = seasonTheme.uiTheme;
     return {
-      '--accent': ui.accent,
-      '--accent-hover': ui.accentHover,
-      '--accent-on-solid': ui.onSolid,
-      '--accent-ink': isDarkMode ? ui.inkDark : ui.inkLight,
-      '--accent-soft': isDarkMode ? ui.softDark : ui.softLight,
-      '--accent-soft-hover': isDarkMode ? ui.softHoverDark : ui.softHoverLight,
-      '--accent-shadow': isDarkMode ? ui.shadowDark : ui.shadowLight,
-      '--bg-surface': isDarkMode ? ui.surfaceDark : ui.surfaceLight,
-      '--bg-subtle': isDarkMode ? ui.subtleDark : ui.subtleLight,
-      '--bg-hover': isDarkMode ? ui.hoverDark : ui.hoverLight,
-      '--border-hairline': isDarkMode ? ui.borderDark : ui.borderLight,
-      '--border-strong': isDarkMode ? ui.borderStrongDark : ui.borderStrongLight,
       '--season-aura': isDarkMode ? ui.auraDark : ui.auraLight,
     } as React.CSSProperties;
   }, [seasonTheme, isDarkMode]);
@@ -632,7 +620,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
             if (m === 'pomodoro') setTargetMinutes(25);
             if (m === 'custom') setTargetMinutes(50);
           }}
-          liquidBackground={seasonTheme.uiTheme.liquidGradient}
+          liquidBackground="var(--accent)"
           options={[
             { id: 'pomodoro', label: 'پومودورو', icon: TimerIcon },
             { id: 'custom', label: 'زمان دلخواه', icon: SlidersHorizontal },
@@ -766,6 +754,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                       key={cat}
                       type="button"
                       onClick={() => setCategoryFilter(cat)}
+                      aria-pressed={categoryFilter === cat}
                       className={`px-2 py-1 rounded-lg font-bold cursor-pointer transition-colors ${
                         categoryFilter === cat
                           ? 'bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs'
@@ -788,12 +777,13 @@ export const TimerView: React.FC<TimerViewProps> = ({
               </div>
 
               {/* Subject Segmented Pills with spring selection */}
-              <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 {displayedSubjects.map((sub) => {
                   const active = activeSubject === sub.id;
                   return (
                     <motion.button
                       key={sub.id}
+                      aria-pressed={active}
                       type="button"
                       whileTap={prefersReduced ? undefined : { scale: 0.96 }}
                       onClick={() => {
@@ -818,7 +808,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                               : { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }
                           }
                           className="absolute inset-0 rounded-xl"
-                          style={{ background: seasonTheme.uiTheme.liquidGradient }}
+                          style={{ background: 'var(--accent)' }}
                           aria-hidden="true"
                         />
                       )}
@@ -949,7 +939,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                                   : { type: 'spring', stiffness: 440, damping: 34 }
                               }
                               className="absolute inset-0 rounded-lg shadow-xs"
-                              style={{ background: seasonTheme.uiTheme.liquidGradient }}
+                              style={{ background: 'var(--accent)' }}
                               aria-hidden="true"
                             />
                           )}
@@ -984,7 +974,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
               <button type="button" className="text-xs py-3 font-bold text-[var(--accent-ink)]" onClick={()=>setHistoryLimit(historyLimit?0:30)}>{historyLimit?'فقط امروز':'همهٔ جلسات و ویرایش'}</button>
               {visibleSessions.length > 0 ? (
-                <div className="space-y-2 max-h-56 overflow-y-auto pl-0.5">
+                <div className="space-y-2 lg:max-h-96 lg:overflow-y-auto">
                   {[...visibleSessions]
                     .sort((a, b) => normalizeStudyDay(b.day).localeCompare(normalizeStudyDay(a.day)) || (b.created_at || 0) - (a.created_at || 0))
                     .slice(0, historyLimit || todaySessions.length)
@@ -995,28 +985,18 @@ export const TimerView: React.FC<TimerViewProps> = ({
                       return (
                         <div
                           key={s.id}
-                          className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]"
+                          className="grid grid-cols-[1fr_auto] gap-1.5 p-3 rounded-xl bg-[var(--bg-subtle)] text-[var(--ink-secondary)] text-xs"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span
-                              className="w-1 h-8 rounded-full shrink-0"
-                              style={{ backgroundColor: sub.color }}
-                            />
-                            <div className="min-w-0">
-                              <div className="text-xs font-bold text-[var(--ink-primary)] truncate">
-                                {sub.name}
-                                {s.chapter ? ` · ${s.chapter}` : ''}
-                              </div>
-                              <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5 tabular-nums">
-                                {historyLimit ? `${formatPersianDate(normalizeStudyDay(s.day),'short')} · ` : timeRange ? `${timeRange} · ` : ''}
-                                {s.type || 'مطالعه'} · {faNum(totalTests)} تست
-                              </div>
-                            </div>
+                          <strong className="text-sm text-[var(--ink-primary)]">{sub.name}</strong>
+                          <bdi dir="ltr" className="text-end text-base font-bold tabular-nums text-[var(--accent-ink)]">{fmtClock(s.seconds)}</bdi>
+                          <div className="col-span-2 leading-6 [overflow-wrap:anywhere]">
+                            {[s.type || 'مطالعه', s.book !== 'all' && s.book, s.chapter, s.goftar, totalTests > 0 && `${faNum(totalTests)} تست`].filter(Boolean).join(' · ')}
+                            {s.note && <p dir="auto">{s.note}</p>}
                           </div>
-                          <span className="px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--accent-ink)] tabular-nums shrink-0">
-                            {fmtHM(Math.round(s.seconds / 60))}
+                          <span className="self-center tabular-nums">
+                            {historyLimit ? formatPersianDate(normalizeStudyDay(s.day),'short') : timeRange || 'امروز'}
                           </span>
-                          <div className="flex items-center gap-0.5 shrink-0">
+                          <div className="flex gap-1 justify-end [&_button]:size-11 [&_svg]:mx-auto">
                             {onEditSession && (
                               <button
                                 type="button"

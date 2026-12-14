@@ -84,12 +84,19 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
   const plansByDay = React.useMemo(() => groupPlansByDay(plans), [plans]);
   const dayStatusMap = React.useMemo(() => {
-    const map: Record<string, { total: number; completed: number }> = {};
+    const map: Record<string, { total: number; completed: number; activity?: boolean }> = {};
     for (const day of plansByDay.keys()) {
       map[day] = summarizePlansForDay(plansByDay, day);
     }
+    for (const list of [sessions, progressList, notes]) {
+      for (const item of list) {
+        if (item.deleted_at) continue;
+        const day = normalizeStudyDay(item.day);
+        (map[day] ??= {total: 0, completed: 0}).activity = true;
+      }
+    }
     return map;
-  }, [plansByDay]);
+  }, [plansByDay, sessions, progressList, notes]);
 
   const todayPlan = React.useMemo(
     () =>
@@ -301,7 +308,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
       {/* AI Studio Jalali Desk Calendar */}
       {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} onSave={onSavePlan}/>}
-      <details className="editorial-card p-3"><summary className="font-bold text-sm cursor-pointer">نقشهٔ پیشرفت فصل‌ها · دهم، یازدهم، دوازدهم</summary><div className="mt-3"><ChapterCoverage entries={progressList} sessions={sessions} day={selectedDay} skippedChapters={skippedChapters} onToggleSkippedChapter={onToggleSkippedChapter}/></div></details>
+      <details><summary className="font-bold text-sm py-3 cursor-pointer">نقشهٔ پیشرفت فصل‌ها <span className="font-normal text-xs text-[var(--ink-secondary)]">دهم، یازدهم، دوازدهم</span></summary><ChapterCoverage entries={progressList} sessions={sessions} day={selectedDay} skippedChapters={skippedChapters} onToggleSkippedChapter={onToggleSkippedChapter}/></details>
       <PersianCalendar
         selectedDate={selectedDay}
         onSelectDate={setSelectedDay}
@@ -321,9 +328,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
             key={t.id}
             type="button"
             onClick={() => setMobileTab(t.id)}
-            className={`py-2 rounded-lg transition-all cursor-pointer truncate px-1 ${
+            aria-pressed={mobileTab === t.id}
+            className={`min-h-11 rounded-lg transition-colors cursor-pointer text-xs ${
               mobileTab === t.id
-                ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
+                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                 : 'text-[var(--ink-muted)]'
             }`}
           >
@@ -340,11 +348,11 @@ export const PlanView: React.FC<PlanViewProps> = ({
             <div className="flex items-center gap-2">
               <CalendarCheck className="w-4 h-4 text-[var(--accent-ink)]" />
               <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
-                چک‌لیست اهداف امروز
+                اهداف {selectedDay === today ? 'امروز' : formatPersianDate(selectedDay,'short')}
               </h2>
             </div>
             <span className="text-[11px] font-mono font-bold text-[var(--accent-ink)] tabular-nums">
-              {faNum(completedCount)}/{faNum(totalCount)} ({fmtPercent(progressFraction)})
+              {totalCount > 0 && `${faNum(completedCount)}/${faNum(totalCount)} (${fmtPercent(progressFraction)})`}
             </span>
           </div>
 
@@ -363,7 +371,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                 </div>
                 <div>
                   <p className="text-xs font-bold text-[var(--ink-primary)]">
-                    برنامه امروز خالی است
+                    برای این روز هدفی ثبت نشده
                   </p>
                   <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
                     اولین هدف را اضافه کن یا از AI پیشنهاد بگیر.
@@ -525,7 +533,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
           <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)] max-h-48 overflow-y-auto">
             {todayProgressList.length === 0 ? (
-              <p className="text-center py-3 text-xs text-[#767C86]">امروز پیشرفتی ثبت نشده است.</p>
+              <p className="text-center py-3 text-xs text-[var(--ink-muted)]">برای این روز پیشرفتی ثبت نشده است.</p>
             ) : (
               todayProgressList.map((p) => {
                 const subj = getSubject(p.subject);
@@ -588,7 +596,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
         <div className="editorial-card p-3.5 sm:p-4 space-y-2.5">
           <h3 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)] pb-2 border-b border-[var(--border-hairline)]">
-            خلاصه عملکرد امروز
+              خلاصه عملکرد {formatPersianDate(selectedDay,'short')}
           </h3>
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">
