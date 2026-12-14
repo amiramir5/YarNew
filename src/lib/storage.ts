@@ -14,6 +14,7 @@ import { sanitizeSimulatorState, type SimulatorPersistedState } from './simulato
 import {
   idbPutBulk,
   idbSetVal,
+  idbGetVal,
   idbGetAll,
   idbApplyScopedRestore,
   isIndexedDbSupported,
@@ -149,7 +150,7 @@ export function getActiveUserEmail(): string {
 
 export function getUserScopedKey(baseKey: string, customEmail?: string): string {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
-  if (!email) return baseKey;
+  if (!email) return getStored(baseKey+'__adopted','') ? baseKey+'__guest' : baseKey;
   // Sanitize key — encodeURIComponent is lossless & collision-free, unlike the old regex
   // that mapped different emails (a+b@x.com vs a_b@x.com) onto the same storage key.
   const safe = encodeURIComponent(email).replace(/%/g, '_');
@@ -301,24 +302,24 @@ export function setStored<T>(key: string, value: T): PersistenceResult {
 }
 
 // Specific Getters & Setters with User Scoping and Pre-Login Migration
+// Keep the original guest key intact, but never import it into another profile.
+function adoptGuestRows<T>(base:string, scoped:string): T[] {
+  if(typeof window==='undefined' || base===scoped || localStorage.getItem(scoped)!=null) return [];
+  const owner=base+'__adopted';
+  const claimed=getStored(owner,'');
+  if(claimed && claimed!==scoped) return [];
+  const rows=getStored<T[]>(base,[]);
+  if(!Array.isArray(rows)||!rows.length) return [];
+  if(!claimed && !setStored(owner,scoped).ok) return [];
+  return setStored(scoped,rows).ok ? rows : [];
+}
+
 export function loadSessions(customEmail?: string): Session[] {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.SESSIONS, customEmail);
   const data = getStored<Session[]>(scopedKey, []);
   if (data.length > 0) return data;
 
-  // Fallback to legacy unscoped key if available, and auto-migrate to scoped key
-  const legacy = getStored<Session[]>(STORAGE_KEYS.SESSIONS, []);
-  if (legacy.length > 0) {
-    const migration = setStored(scopedKey, legacy);
-    // T-08 fix: clear unscoped legacy key after adoption so subsequent users do not inherit it
-    if (scopedKey !== STORAGE_KEYS.SESSIONS && typeof window !== 'undefined') {
-      if (migration.ok) {
-        try { localStorage.removeItem(STORAGE_KEYS.SESSIONS); } catch {}
-      }
-    }
-    return legacy;
-  }
-  return [];
+  return adoptGuestRows(STORAGE_KEYS.SESSIONS,scopedKey);
 }
 export function saveSessions(sessions: Session[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
@@ -335,17 +336,7 @@ export function loadExams(customEmail?: string): Exam[] {
   const data = getStored<Exam[]>(scopedKey, []);
   if (data.length > 0) return data;
 
-  const legacy = getStored<Exam[]>(STORAGE_KEYS.EXAMS, []);
-  if (legacy.length > 0) {
-    const migration = setStored(scopedKey, legacy);
-    if (scopedKey !== STORAGE_KEYS.EXAMS && typeof window !== 'undefined') {
-      if (migration.ok) {
-        try { localStorage.removeItem(STORAGE_KEYS.EXAMS); } catch {}
-      }
-    }
-    return legacy;
-  }
-  return [];
+  return adoptGuestRows(STORAGE_KEYS.EXAMS,scopedKey);
 }
 export function saveExams(exams: Exam[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
@@ -357,27 +348,83 @@ export function saveExams(exams: Exam[], customEmail?: string): PersistenceResul
   return result;
 }
 
+const imageCache = new Map<string, string>();
+const imagePrefix = 'yar-image:';
+const stagedImages = new Map<string,{ref:string; image:string}>();
+
+export async function stageCardImage(image:string) {
+  if(image.length<=32000 || !isIndexedDbSupported()) return;
+  const key=getUserScopedKey(STORAGE_KEYS.MISTAKES);
+  try {
+    const ref=imagePrefix+crypto.randomUUID();
+    const write=await idbSetVal(key+ref,image);
+    if(!write.ok || await idbGetVal<string>(key+ref,'')!==image) throw new Error('Image verification failed');
+    stagedImages.set(key,{ref,image});
+  } catch { reportStorageError({key,isIndexedDb:true}); }
+}
+
+// Immutable, account-scoped references survive subsequent edits and failed transfers.
+export async function prepareCardImages(email = getActiveUserEmail()) {
+  const key = getUserScopedKey(STORAGE_KEYS.MISTAKES, email);
+  const original = localStorage.getItem(key);
+  if (!original || !isIndexedDbSupported()) return;
+  try {
+    const cards: MistakeCard[] = JSON.parse(original);
+    let changed = false;
+    for (const card of cards) {
+      const image = card.image_data;
+      if (!image) continue;
+      if (image.startsWith(imagePrefix)) {
+        let value = await idbGetVal<string>(key + image, '');
+        if (!value && getStored(STORAGE_KEYS.MISTAKES+'__adopted','')===key) {
+          value=await idbGetVal<string>(STORAGE_KEYS.MISTAKES+image,'');
+          if(value) observeIdbWrite(idbSetVal(key+image,value),key,'adopted image');
+        }
+        if (!value) throw new Error('Missing image');
+        imageCache.set(key + image, value);
+      } else if (image.startsWith('data:image/') && image.length > 32000) {
+        const ref = imagePrefix + crypto.randomUUID();
+        const result = await idbSetVal(key + ref, image);
+        if (!result.ok || await idbGetVal(key + ref, '') !== image) throw new Error('Image verification failed');
+        imageCache.set(key + ref, image);
+        card.image_data = ref;
+        changed = true;
+      }
+    }
+    if (changed && localStorage.getItem(key) === original && !setStored(key, cards).ok) return;
+  } catch {
+    reportStorageError({key, isIndexedDb: true});
+  }
+}
+
 export function loadMistakes(customEmail?: string): MistakeCard[] {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.MISTAKES, customEmail);
   const data = getStored<MistakeCard[]>(scopedKey, []);
-  if (data.length > 0) return data;
+  if (data.length > 0) return data.map(card => {
+    const value = card.image_data?.startsWith(imagePrefix) && imageCache.get(scopedKey + card.image_data);
+    return value ? {...card, image_data: value} : card;
+  });
 
-  const legacy = getStored<MistakeCard[]>(STORAGE_KEYS.MISTAKES, []);
-  if (legacy.length > 0) {
-    const migration = setStored(scopedKey, legacy);
-    if (scopedKey !== STORAGE_KEYS.MISTAKES && typeof window !== 'undefined') {
-      if (migration.ok) {
-        try { localStorage.removeItem(STORAGE_KEYS.MISTAKES); } catch {}
-      }
-    }
-    return legacy;
-  }
-  return [];
+  return adoptGuestRows(STORAGE_KEYS.MISTAKES,scopedKey);
 }
 export function saveMistakes(mistakes: MistakeCard[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   const scopedKey = getUserScopedKey(STORAGE_KEYS.MISTAKES, email);
-  const result = setStored(scopedKey, mistakes);
+  const refs = new Map(getStored<MistakeCard[]>(scopedKey, []).map(card => [card.id, card.image_data]));
+  const compact = mistakes.map(card => {
+    const staged=stagedImages.get(scopedKey);
+    if(staged && staged.image===card.image_data){
+      imageCache.set(scopedKey+staged.ref,staged.image);
+      return {...card,image_data:staged.ref};
+    }
+    const ref = refs.get(card.id);
+    return ref?.startsWith(imagePrefix) && card.image_data && imageCache.get(scopedKey + ref) === card.image_data
+      ? {...card, image_data: ref} : card;
+  });
+  const result = setStored(scopedKey, compact);
+  if(!result.ok) return result;
+  if(compact.some(card=>card.image_data===stagedImages.get(scopedKey)?.ref && card.image_data)) stagedImages.delete(scopedKey);
+  if (result.ok && compact.some(card => card.image_data?.startsWith('data:image/') && card.image_data.length > 32000)) void prepareCardImages(email);
   const tagged = email ? mistakes.map((m) => ({ ...m, user_email: email })) : mistakes;
   observeIdbWrite(idbPutBulk(IDB_STORES.MISTAKES, tagged), scopedKey, 'mistakes');
   observeIdbWrite(idbSetVal(scopedKey, mistakes), scopedKey, 'mistakes key');
@@ -389,17 +436,7 @@ export function loadPlans(customEmail?: string): DailyPlan[] {
   const data = getStored<DailyPlan[]>(scopedKey, []);
   if (data.length > 0) return data;
 
-  const legacy = getStored<DailyPlan[]>(STORAGE_KEYS.PLANS, []);
-  if (legacy.length > 0) {
-    const migration = setStored(scopedKey, legacy);
-    if (scopedKey !== STORAGE_KEYS.PLANS && typeof window !== 'undefined') {
-      if (migration.ok) {
-        try { localStorage.removeItem(STORAGE_KEYS.PLANS); } catch {}
-      }
-    }
-    return legacy;
-  }
-  return [];
+  return adoptGuestRows(STORAGE_KEYS.PLANS,scopedKey);
 }
 export function savePlans(plans: DailyPlan[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
@@ -416,17 +453,7 @@ export function loadNotes(customEmail?: string): QuickNote[] {
   const data = getStored<QuickNote[]>(scopedKey, []);
   if (data.length > 0) return data;
 
-  const legacy = getStored<QuickNote[]>(STORAGE_KEYS.NOTES, []);
-  if (legacy.length > 0) {
-    const migration = setStored(scopedKey, legacy);
-    if (scopedKey !== STORAGE_KEYS.NOTES && typeof window !== 'undefined') {
-      if (migration.ok) {
-        try { localStorage.removeItem(STORAGE_KEYS.NOTES); } catch {}
-      }
-    }
-    return legacy;
-  }
-  return [];
+  return adoptGuestRows(STORAGE_KEYS.NOTES,scopedKey);
 }
 export function saveNotes(notes: QuickNote[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
@@ -443,17 +470,7 @@ export function loadProgress(customEmail?: string): ProgressEntry[] {
   const data = getStored<ProgressEntry[]>(scopedKey, []);
   if (data.length > 0) return data;
 
-  const legacy = getStored<ProgressEntry[]>(STORAGE_KEYS.PROGRESS, []);
-  if (legacy.length > 0) {
-    const migration = setStored(scopedKey, legacy);
-    if (scopedKey !== STORAGE_KEYS.PROGRESS && typeof window !== 'undefined') {
-      if (migration.ok) {
-        try { localStorage.removeItem(STORAGE_KEYS.PROGRESS); } catch {}
-      }
-    }
-    return legacy;
-  }
-  return [];
+  return adoptGuestRows(STORAGE_KEYS.PROGRESS,scopedKey);
 }
 export function saveProgress(progress: ProgressEntry[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
@@ -512,9 +529,9 @@ export function loadSettings(customEmail?: string): AppSettings {
   };
   return merged;
 }
-function stampMeta(metaKey: string, customEmail?: string): void {
+function stampMeta(metaKey: string, customEmail?: string, updatedAt = Date.now()): PersistenceResult {
   const scopedKey = getUserScopedKey(metaKey, customEmail);
-  setStored(scopedKey, { updatedAt: Date.now() });
+  return setStored(scopedKey, { updatedAt });
 }
 
 function readMeta(metaKey: string, customEmail?: string): number {
@@ -534,7 +551,7 @@ export function loadChecklistUpdatedAt(customEmail?: string): number {
   return readMeta(STORAGE_KEYS.CHECKLIST_META, customEmail);
 }
 
-export function saveSettings(settings: AppSettings, customEmail?: string): PersistenceResult {
+export function saveSettings(settings: AppSettings, customEmail?: string, updatedAt?: number): PersistenceResult {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.SETTINGS, customEmail);
   let result = setStored(scopedKey, settings);
   observeIdbWrite(idbSetVal(scopedKey, settings), scopedKey, 'settings');
@@ -544,7 +561,7 @@ export function saveSettings(settings: AppSettings, customEmail?: string): Persi
     if (result.ok && !legacyResult.ok) result = legacyResult;
     observeIdbWrite(idbSetVal(STORAGE_KEYS.SETTINGS, settings), STORAGE_KEYS.SETTINGS, 'legacy settings');
   }
-  if (result.ok) stampMeta(STORAGE_KEYS.SETTINGS_META, customEmail);
+  if (result.ok) return stampMeta(STORAGE_KEYS.SETTINGS_META, customEmail, updatedAt);
   return result;
 }
 
@@ -566,7 +583,7 @@ export function loadChecklist(customEmail?: string): Record<string, boolean> {
   }
   return res || {};
 }
-export function saveChecklist(checklist: Record<string, boolean>, customEmail?: string): PersistenceResult {
+export function saveChecklist(checklist: Record<string, boolean>, customEmail?: string, updatedAt?: number): PersistenceResult {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.CHECKLIST, customEmail);
   let result = setStored(scopedKey, checklist);
   observeIdbWrite(idbSetVal(scopedKey, checklist), scopedKey, 'checklist');
@@ -576,7 +593,7 @@ export function saveChecklist(checklist: Record<string, boolean>, customEmail?: 
     if (result.ok && !legacyResult.ok) result = legacyResult;
     observeIdbWrite(idbSetVal(STORAGE_KEYS.CHECKLIST, checklist), STORAGE_KEYS.CHECKLIST, 'legacy checklist');
   }
-  if (result.ok) stampMeta(STORAGE_KEYS.CHECKLIST_META, customEmail);
+  if (result.ok) return stampMeta(STORAGE_KEYS.CHECKLIST_META, customEmail, updatedAt);
   return result;
 }
 
@@ -655,6 +672,10 @@ export function buildBackupPayload(stripImages = false, stripHistory = false) {
     return copy as MistakeCard;
   });
 
+  if (mistakes.some(card => card.image_data?.startsWith(imagePrefix))) {
+    reportStorageError({isBackup: true});
+    return null;
+  }
   return {
     app: 'konkoor-yar-2.0',
     version: 2,

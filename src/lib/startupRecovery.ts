@@ -173,11 +173,12 @@ async function reconcileEntityCollection<T extends IdentifiableEntity>(
 
     options.setCount(merged.length);
     if (recoveredCount > 0 || hasNewerIdbData) {
-      setStored(options.scopedKey, merged);
+      if (!setStored(options.scopedKey, merged).ok) result.errors.push(`${options.errorLabel}: local write failed`);
       result.recoveredFromIdb = true;
     }
-    await idbPutBulk(options.storeName, merged);
-    await idbSetVal(options.scopedKey, merged);
+    const bulk = await idbPutBulk(options.storeName, merged);
+    const mirror = await idbSetVal(options.scopedKey, merged);
+    if (!bulk.ok || !mirror.ok) result.errors.push(`${options.errorLabel}: IndexedDB write failed`);
   } catch (err: any) {
     result.errors.push(`${options.errorLabel} error: ${err.message || String(err)}`);
   }

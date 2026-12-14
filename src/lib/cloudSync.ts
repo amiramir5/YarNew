@@ -21,6 +21,7 @@ import {
   loadSettings,
   getUserScopedKey,
   getActiveUserEmail,
+  setStored,
 } from './storage';
 import { mapDatabaseToExam, mapDatabaseToMistake, mapExamToDatabase, mapMistakeToDatabase } from './schemaValidator';
 import { sanitizePayload, TABLE_COLUMNS } from './payload';
@@ -351,6 +352,10 @@ export async function pushMistakeToCloud(
   setSyncStatus('syncing');
   try {
     let finalImageData = card.image_data || null;
+    if (finalImageData?.startsWith('yar-image:')) {
+      setSyncStatus('error');
+      return false;
+    }
     if (finalImageData && finalImageData.startsWith('data:image/')) {
       const storagePath = await uploadMistakeImageToStorage(card.id, finalImageData, userId);
       if (storagePath) {
@@ -608,7 +613,7 @@ async function pushLegacyAutoBackupToCloud(
       created_at: backup.takenAt || Date.now(),
       data: backup.data,
     });
-    const { error } = await supabase.from('app_backups').upsert(payload);
+    const { error } = await supabase.from('app_backups').insert(payload);
     if (error) {
       console.warn('Error pushing legacy auto-backup:', error.message);
       return false;
@@ -638,7 +643,7 @@ export async function pushAutoBackupToCloud(
   // Never let an empty dataset overwrite/append to cloud history.
   if (isBackupEmpty(backup.data)) {
     console.info('[Backup] Skipped cloud backup because the snapshot has no study records.');
-    return true;
+    return false;
   }
 
   const serialized = JSON.stringify(backup.data);
@@ -646,16 +651,23 @@ export async function pushAutoBackupToCloud(
   const recordCounts = countBackupRecords(backup.data);
   const sizeBytes = typeof Blob !== 'undefined' ? new Blob([serialized]).size : serialized.length;
   const takenAt = backup.takenAt || Date.now();
-  const day = new Date(takenAt).toISOString().slice(0, 10);
-  const versionId = backup.id || `backup-${day}-${checksum}`;
+  const owner = getActiveUserEmail();
+  const queueId = `backup-${takenAt}-${checksum}`;
 
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
   if (!supabase || !userId) {
-    if (!options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
+    if (!options?.skipQueue && owner===getActiveUserEmail()) queueBackupForSync({ ...backup, takenAt, id: queueId });
     return false;
   }
 
+  if(owner!==getActiveUserEmail())return false;
+  const versionId = `${userId}-${queueId}`;
+  const confirmed=()=>{
+    if(owner!==getActiveUserEmail())return false;
+    setStored(getUserScopedKey('ky_last_backup',owner),Date.now());
+    return true;
+  };
   try {
     // Deduplicate identical snapshots (e.g. hourly re-checks on the same day).
     const { data: latest } = await supabase
@@ -666,7 +678,7 @@ export async function pushAutoBackupToCloud(
       .limit(1)
       .maybeSingle();
     if (latest && latest.checksum === checksum) {
-      return true;
+      return confirmed();
     }
 
     const payload = sanitizePayload('app_backup_versions', {
@@ -681,12 +693,13 @@ export async function pushAutoBackupToCloud(
       backup_type: backup.backupType || 'nightly',
       data: backup.data,
     });
-    const { error } = await supabase.from('app_backup_versions').upsert(payload);
+    const { error } = await supabase.from('app_backup_versions').upsert(payload,{ignoreDuplicates:true});
+    if(owner!==getActiveUserEmail())return false;
     if (error) {
       if (isMissingBackupVersionsTable(error)) {
         const legacyOk = await pushLegacyAutoBackupToCloud(userId, { ...backup, takenAt });
         if (!legacyOk && !options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
-        return legacyOk;
+        return legacyOk && confirmed();
       }
       console.warn('Error pushing auto-backup version:', error.message);
       if (!options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
@@ -704,7 +717,7 @@ export async function pushAutoBackupToCloud(
       // ignore
     }
     console.info('[Backup] Cloud backup version synced.');
-    return true;
+    return confirmed();
   } catch (err) {
     console.warn('Network error pushing auto-backup:', err);
     if (!options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
@@ -717,6 +730,7 @@ export async function pushAutoBackupToCloud(
  * Falls back to the legacy single-row table when the new table is absent.
  */
 export async function listCloudBackupVersions(): Promise<CloudBackupVersionMeta[]> {
+  const versions:CloudBackupVersionMeta[]=[];
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
   if (!supabase || !userId) return [];
@@ -728,7 +742,7 @@ export async function listCloudBackupVersions(): Promise<CloudBackupVersionMeta[
       .order('created_at', { ascending: false })
       .limit(50);
     if (!error && Array.isArray(data)) {
-      return data.map((row: any) => ({
+      versions.push(...data.map((row: any) => ({
         id: String(row.id),
         deviceId: row.device_id || null,
         createdAt: Number(row.created_at) || 0,
@@ -738,7 +752,7 @@ export async function listCloudBackupVersions(): Promise<CloudBackupVersionMeta[
         sizeBytes: Number(row.size_bytes) || undefined,
         backupType: row.backup_type || undefined,
         source: 'version' as const,
-      }));
+      })));
     }
     if (error && !isMissingBackupVersionsTable(error)) {
       console.warn('Error listing cloud backup versions:', error.message);
@@ -749,8 +763,9 @@ export async function listCloudBackupVersions(): Promise<CloudBackupVersionMeta[
       .select('device_id, created_at')
       .eq('user_id', userId)
       .maybeSingle();
-    if (legacy.error || !legacy.data) return [];
+    if (legacy.error || !legacy.data) return versions;
     return [
+      ...versions,
       {
         id: 'legacy-current',
         deviceId: (legacy.data as any).device_id || null,
@@ -788,11 +803,11 @@ export async function fetchCloudBackupVersionData(versionId: string): Promise<Cl
     }
     const { data, error } = await supabase
       .from('app_backup_versions')
-      .select('id, created_at, checksum, record_counts, data')
+      .select('id, created_at, checksum, record_counts, schema_version, data')
       .eq('id', versionId)
       .eq('user_id', userId)
       .maybeSingle();
-    if (error || !data || !(data as any).data) return null;
+    if (error || !data || !data.data || !data.checksum || !Number.isInteger(data.schema_version) || data.schema_version<1 || data.schema_version>BACKUP_SCHEMA_VERSION) return null;
     return {
       id: String((data as any).id),
       createdAt: Number((data as any).created_at) || 0,
@@ -914,10 +929,11 @@ export function mergeWithLastWriteWins<T extends { id: string; created_at: numbe
     if (!localItem) {
       map.set(remoteItem.id, remoteItem);
     } else {
-      const localTime = localItem.updated_at || localItem.created_at || 0;
-      const remoteTime = remoteItem.updated_at || remoteItem.created_at || 0;
-      if (remoteTime >= localTime) {
-        map.set(remoteItem.id, remoteItem);
+      const localTime = Math.max(localItem.updated_at || localItem.created_at || 0, localItem.deleted_at || 0);
+      const remoteTime = Math.max(remoteItem.updated_at || remoteItem.created_at || 0, remoteItem.deleted_at || 0);
+      if (remoteTime > localTime || (remoteTime === localTime && (!localItem.deleted_at || remoteItem.deleted_at))) {
+        const retainImage = 'image_data' in localItem && localItem.image_data && 'image_data' in remoteItem && !remoteItem.image_data;
+        map.set(remoteItem.id, retainImage ? {...remoteItem, image_data: localItem.image_data} : remoteItem);
       }
     }
   });

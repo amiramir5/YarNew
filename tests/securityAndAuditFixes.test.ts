@@ -62,6 +62,9 @@ describe('Security & Audit Fixes Verification', () => {
     // Confirm it was migrated and persisted into the scoped key
     const scopedKey = getUserScopedKey('ky_sessions_v2', userEmail);
     assert.ok(mockStorage[scopedKey], 'Scoped storage key must contain the migrated sessions');
+    assert.ok(mockStorage.ky_sessions_v2);
+    assert.deepEqual(loadSessions('other@example.org'), []);
+    assert.deepEqual(loadSessions(''), []);
   });
 
   it('isolates user settings and prevents leaking keys to global unscoped storage', () => {
