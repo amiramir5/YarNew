@@ -294,9 +294,46 @@ main[data-view=home] {
   --ink-secondary: #9EA6BF;
   --ink-muted: #737C99;
 }
-.report-summary { background: var(--bg-surface); border-radius: var(--card-radius); overflow: hidden; }
+#yar-update {
+  position: fixed;
+  z-index: 9999;
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  inset-inline: 12px;
+  margin-inline: auto;
+  max-width: 30rem;
+}
+.update-panel {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px;
+  color: var(--ink-primary);
+  border-radius: var(--card-radius);
+  box-shadow: 0 8px 24px rgba(9, 18, 42, .18);
+}
+.update-actions { display: flex; gap: 8px; }
+.update-actions button {
+  min-height: var(--touch);
+  padding-inline: 14px;
+  border-radius: var(--radius-field);
+  font-size: .8125rem;
+  font-weight: 700;
+  background: var(--bg-subtle);
+  cursor: pointer;
+}
+.update-actions button:first-child { color: var(--accent-on-solid); background: var(--accent); }
+.update-actions button:active { filter: brightness(.92); }
+@media (width < 30rem) {
+  .update-panel { grid-template-columns: auto 1fr; }
+  .update-actions { grid-column: 1 / -1; }
+  .update-actions button:first-child { flex: 1; }
+}
+.analysis-header { padding-bottom: 14px; border-bottom: 1px solid var(--border-strong); }
+.analysis-header button[aria-pressed=true] { background: var(--accent); color: var(--accent-on-solid); }
+.report-summary { background: var(--border-hairline); gap: 1px; border: 1px solid var(--border-hairline); border-radius: var(--card-radius); overflow: hidden; }
 .report-summary > .yar-surface { box-shadow: none; border: 0; border-radius: 0; }
-.report-summary > :first-child { background: var(--accent-soft); }
+.report-summary > :first-child { background: color-mix(in srgb, var(--accent) 10%, var(--bg-surface)); }
 main[data-view=home] .text-\[11px\] { font-size: 11px; line-height: inherit; }
 main[data-view=home] .text-\[10px\] { font-size: 10px; line-height: inherit; }
 main[data-view=ai] button.text-slate-600 { color: var(--ink-secondary); }
@@ -337,7 +374,7 @@ button:disabled { cursor: not-allowed; opacity: .62; }
 @keyframes yarBarRise {
   0% {
     opacity: 0;
-    transform: scaleY(0.01);
+    transform: scaleY(0.08);
   }
   25% {
     opacity: 1;
@@ -348,10 +385,31 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   }
 }
 
-.yar-bar-rise {
-  transform-box: fill-box;
-  transform-origin: bottom center;
-  animation: yarBarRise 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+@keyframes yarChartDraw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+@keyframes yarChartReveal {
+  from { opacity: 0; transform: scale(.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yar-chart { --chart-ease: cubic-bezier(.23, 1, .32, 1); }
+  .yar-chart .yar-bar-rise {
+    transform-box: fill-box;
+    transform-origin: bottom center;
+    animation: yarBarRise 420ms var(--chart-ease) backwards;
+  }
+  .yar-chart :is(.recharts-area, .recharts-line) {
+    animation: yarChartDraw 540ms ease-out backwards;
+  }
+  .yar-chart :is(.recharts-pie-sector, .recharts-label-list) {
+    transform-origin: center;
+    animation: yarChartReveal 280ms var(--chart-ease) backwards;
+  }
+  .yar-chart .recharts-pie-sector:nth-child(2) { animation-delay: 60ms; }
+  .yar-chart .recharts-pie-sector:nth-child(3) { animation-delay: 120ms; }
+  .yar-chart .recharts-pie-sector:nth-child(n+4), .yar-chart .recharts-label-list { animation-delay: 180ms; }
 }
 
 /* Calm atmospheric Ken Burns drift for seasonal Focus Timer scenes */

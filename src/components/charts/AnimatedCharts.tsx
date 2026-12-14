@@ -13,8 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { motion } from 'motion/react';
-import { ChartViewport, EASE_SMOOTH } from '../motion/MotionPrimitives';
+import { ChartViewport } from '../motion/MotionPrimitives';
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
 
 const CHART_TOOLTIP_CONTENT_STYLE: React.CSSProperties = {
@@ -89,7 +88,7 @@ const StaggeredBarShape: React.FC<CustomBarShapeProps> = ({
 }) => {
   if (![x,y,height,width].every(Number.isFinite) || height <= 0 || width <= 0) return null;
   return <path d={buildRoundedBarPath(x,y,width,height,radius)} fill={fill} stroke="none"
-    className="yar-bar-rise" style={{animationDelay:Math.min(index * 24, 150)+'ms'}} />;
+    className="yar-bar-rise" style={{animationDelay:Math.min(index * 35, 210)+'ms'}} />;
 };
 
 // Stable top-level renderers so Recharts never remounts bar nodes on tooltip hover
@@ -379,10 +378,7 @@ export const AnimatedAreaTrendChart = memo<AnimatedAreaTrendChartProps>(
                     fill={`url(#${gradientId})`}
                     dot={{ r: 3.5, fill: strokeColor, strokeWidth: 2, stroke: 'var(--bg-surface)' }}
                     activeDot={{ r: 5.5, fill: strokeColor, strokeWidth: 2, stroke: 'var(--bg-surface)' }}
-                    isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches}
-                    animationBegin={60}
-                    animationDuration={320}
-                    animationEasing="ease-out"
+                    isAnimationActive={false}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -412,17 +408,7 @@ export const AnimatedDonutChart = memo<AnimatedDonutChartProps>(({ data, animati
   return (
     <ChartViewport className="h-44 w-full">
       {(inView) => (
-        <motion.div
-          className="w-full h-full"
-          dir="ltr"
-          initial={{ opacity: 0, scale: 0.84, rotate: -18 }}
-          animate={
-            inView
-              ? { opacity: 1, scale: 1, rotate: 0 }
-              : { opacity: 0, scale: 0.84, rotate: -18 }
-          }
-          transition={{ duration: 0.7, ease: EASE_SMOOTH }}
-        >
+        <div className="w-full h-full" dir="ltr">
           {inView && (
             <ResponsiveContainer width="100%" height="100%">
               <PieChart aria-label="سهم درس‌ها از مطالعه" key={animationKey}>
@@ -437,10 +423,7 @@ export const AnimatedDonutChart = memo<AnimatedDonutChartProps>(({ data, animati
                   paddingAngle={3}
                   startAngle={90}
                   endAngle={-270}
-                  isAnimationActive={!window.matchMedia('(prefers-reduced-motion: reduce)').matches}
-                  animationBegin={60}
-                  animationDuration={320}
-                  animationEasing="ease-out"
+                  isAnimationActive={false}
                 >
                   {data.map((entry) => (
                     <Cell key={entry.id} fill={entry.color} />
@@ -455,7 +438,7 @@ export const AnimatedDonutChart = memo<AnimatedDonutChartProps>(({ data, animati
               </PieChart>
             </ResponsiveContainer>
           )}
-        </motion.div>
+        </div>
       )}
     </ChartViewport>
   );

@@ -18,6 +18,9 @@ import { generateQuiz, extractDocumentText } from '../../lib/ai';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { Subject3DIcon } from '../common/Subject3DIcon';
 import {ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid} from 'recharts';
+import { ChartViewport } from '../motion/MotionPrimitives';
+
+const monthFormatter = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: '2-digit' });
 
 interface ExamsViewProps {
   exams: Exam[];
@@ -155,15 +158,15 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
     if(chartSubject!=='all' && exam.subject!==chartSubject || !Number.isFinite(exam.percent))continue;
     const examDate=new Date(`${exam.day}T12:00:00`);
     if (!Number.isFinite(examDate.getTime())) continue;
-    const month=new Intl.DateTimeFormat('en-US-u-ca-persian',{year:'numeric',month:'2-digit'}).format(examDate);
-    const [m,y]=month.split('/');const key=`${y}/${m}`;
+    const parts = monthFormatter.formatToParts(examDate);
+    const key = `${parts.find(p=>p.type==='year')?.value}/${parts.find(p=>p.type==='month')?.value}`;
     monthMap.set(key,[...(monthMap.get(key)||[]),exam.percent]);
   }
   const monthly=[...monthMap].sort(([a],[b])=>a.localeCompare(b)).map(([month,values])=>({month,average:values.reduce((s,v)=>s+v,0)/values.length,min:Math.min(...values),max:Math.max(...values),count:values.length}));
 
   return (
     <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div className="analysis-header flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
           <h1 className="text-base sm:text-xl font-black text-[var(--ink-primary)]">
             آزمون‌ها و نتایج
@@ -182,6 +185,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           ].map((t) => (
             <button
               key={t.id}
+              aria-pressed={activeTab === t.id}
               type="button"
               onClick={() => {if(t.id==='add' && editing){setEditing(undefined);setDate('');setNote('')} setActiveTab(t.id)}}
               className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer truncate ${
@@ -198,11 +202,42 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
 
       {/* TAB: Historical Exams */}
       {activeTab === 'list' && (
-        <div className="editorial-card p-3.5 sm:p-4 space-y-3">
-          <section aria-label="روند ماهانهٔ آزمون‌ها" className="space-y-3 pb-4 border-b border-[var(--border-hairline)]">
+        <div className="space-y-3">
+          <section aria-label="روند ماهانهٔ آزمون‌ها" className="editorial-card p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap justify-between gap-3 items-center"><h2 className="text-sm font-bold">روند درصد آزمون‌ها</h2><select aria-label="درس نمودار آزمون" value={chartSubject} onChange={e=>setChartSubject(e.target.value)} className="yar-surface p-2 rounded-lg text-xs"><option value="all">همهٔ دروس</option>{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-            {monthly.length ? <><div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><LineChart data={monthly} margin={{left:0,right:15,top:10,bottom:10}}><CartesianGrid stroke="var(--border-hairline)" strokeDasharray="3 3"/><XAxis dataKey="month" tick={{fontSize:11,fill:'var(--ink-muted)'}}/><YAxis domain={[-34,100]} tick={{fontSize:11,fill:'var(--ink-muted)'}}/><Tooltip formatter={(value:any,name:any)=>[fmtPercent(Number(value)),name==='average'?'میانگین':name==='min'?'کمترین':'بیشترین']}/><Line type="monotone" dataKey="average" stroke="var(--accent)" strokeWidth={3} name="average"/><Line dataKey="min" stroke="#d97706" strokeDasharray="4 4" name="min"/><Line dataKey="max" stroke="#059669" strokeDasharray="4 4" name="max"/></LineChart></ResponsiveContainer></div><p className="text-xs text-[var(--ink-muted)]">خط اصلی: میانگین سادهٔ درصد آزمون‌های هر ماه؛ خطوط نقطه‌چین: کمترین و بیشترین. ماهِ بدون آزمون عدد ساختگی ندارد.</p><div className="flex flex-wrap gap-2">{monthly.map(m=><span key={m.month} className="yar-surface p-2 rounded-lg text-xs">{faNum(m.month)}: {fmtPercent(m.average)} · {faNum(m.count)} آزمون</span>)}</div></> : <p className="text-xs text-[var(--ink-muted)]">برای این فیلتر هنوز آزمونی ثبت نشده است.</p>}
+            {monthly.length ? <>
+              <ChartViewport className="h-52">
+                {visible => visible && <div dir="ltr" className="h-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart key={chartSubject} data={monthly} margin={{ right: 20, top: 10 }} aria-label="درصد آزمون‌ها به تفکیک ماه">
+                      <CartesianGrid stroke="var(--border-hairline)" strokeDasharray="3 3" vertical={false}/>
+                      <XAxis dataKey="month" tickFormatter={faNum} minTickGap={16} tick={{fontSize:11,fill:'var(--ink-secondary)'}}/>
+                      <YAxis width={38} domain={[-34,100]} ticks={[-33,0,25,50,75,100]} tickFormatter={faNum} tick={{fontSize:11,fill:'var(--ink-secondary)'}}/>
+                      <Tooltip isAnimationActive={false} labelFormatter={v=>faNum(String(v))}
+                        contentStyle={{background:'var(--bg-surface)',border:'1px solid var(--border-strong)',borderRadius:12,fontSize:12}}
+                        formatter={value=>fmtPercent(Number(value))}/>
+                      <Line isAnimationActive={false} type="monotone" dataKey="average" stroke="var(--accent)" strokeWidth={3} name="میانگین"/>
+                      <Line isAnimationActive={false} dataKey="min" stroke="var(--warning)" strokeDasharray="4 4" name="کمترین"/>
+                      <Line isAnimationActive={false} dataKey="max" stroke="var(--success)" strokeDasharray="7 3" name="بیشترین"/>
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>}
+              </ChartViewport>
+              <div className="flex flex-wrap justify-center gap-4 text-xs font-bold">
+                <span className="text-[var(--accent-ink)]">━ میانگین</span>
+                <span className="text-[var(--warning)]">┄ کمترین</span>
+                <span className="text-[var(--success)]">╌ بیشترین</span>
+              </div>
+              <details className="border-t border-[var(--border-hairline)] text-xs">
+                <summary className="pt-3 min-h-11 cursor-pointer font-bold">جزئیات ماه‌ها ({faNum(monthly.length)})</summary>
+                <p className="text-[var(--ink-secondary)]">میانگین سادهٔ درصد آزمون‌های هر ماه، فقط برای ماه‌های دارای آزمون</p>
+                {monthly.map(m=><div key={m.month} className="flex justify-between py-2 tabular-nums">
+                  <bdi dir="ltr">{faNum(m.month)}</bdi><span>{fmtPercent(m.average)}</span><span>{faNum(m.count)} آزمون</span>
+                </div>)}
+              </details>
+            </> : <p className="text-sm text-[var(--ink-secondary)]">برای این فیلتر هنوز آزمونی ثبت نشده است.</p>}
           </section>
+          <h2 className="pt-2 font-extrabold">کارنامه‌ها</h2>
           {sortedExams.length === 0 ? (
             <div className="text-center py-8 text-xs text-[#767C86] editorial-card-subtle space-y-2.5">
               <p>هنوز آزمونی ثبت نشده است.</p>
@@ -217,12 +252,12 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              <p className="md:col-span-2 text-xs p-3">کارنامهٔ چنددرسی · {score===null?'نتایج را انتخاب و ضریب هر درس را وارد کن.':`امتیاز وزنی ${fmtPercent(score)}`}</p>
+              <p className="md:col-span-2 text-xs text-[var(--ink-secondary)] leading-6">کارنامهٔ چنددرسی · {score===null?'نتایج را انتخاب و ضریب هر درس را وارد کن.':`امتیاز وزنی ${fmtPercent(score)}`}</p>
               {sortedExams.map((exam) => {
                 const subj = getSubject(exam.subject);
                 const isPassing = exam.percent >= 50;
                 return (
-                  <div key={exam.id} className="p-3 rounded-xl editorial-card-subtle flex flex-col gap-2">
+                  <div key={exam.id} className="p-3 rounded-xl yar-surface flex flex-col gap-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs"><label className="py-2"><input type="checkbox" checked={selected.includes(exam.id)} onChange={e=>setSelected(e.target.checked?[...selected,exam.id]:selected.filter(id=>id!==exam.id))}/> مقایسه · {faNum(exam.correct+exam.wrong+exam.blank)} سؤال</label>
                     {selected.includes(exam.id)&&<input type="number" min="0" step="any" placeholder="ضریب" aria-label="ضریب درس" className="w-16 yar-surface p-2" value={weights[exam.subject]||''} onChange={e=>setWeights({...weights,[exam.subject]:e.target.value})}/>}
                     <button className="p-2" onClick={()=>{setEditing(exam);setSubject(exam.subject);setCorrect(String(exam.correct));setWrong(String(exam.wrong));setBlank(String(exam.blank));setDate(exam.day);setDuration(String(exam.duration||0));setNote(exam.note||'');setActiveTab('add')}}>ویرایش</button></div>

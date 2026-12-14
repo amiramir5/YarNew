@@ -249,11 +249,11 @@ export const StatsView: React.FC<StatsViewProps> = ({
   return (
     <StaggerGroup className="space-y-4 lg:space-y-5">
       {/* Header + Filters */}
-      <StaggerItem className="flex flex-wrap items-center justify-between gap-3">
+      <StaggerItem className="analysis-header flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-[var(--ink-primary)]">
+          <h1 className="font-extrabold text-[var(--ink-primary)]">
             آمار و تحلیل هفتگی
-          </h2>
+          </h1>
           <p className="text-xs text-[var(--ink-muted)] mt-0.5">
             پایش دقیق ساعات مطالعه، سهم دروس، تعداد تست و ثبات روزانه
           </p>
@@ -264,6 +264,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
             {(['7d', '14d'] as const).map((r) => (
               <button
                 key={r}
+                aria-pressed={range === r}
                 type="button"
                 onClick={() => setRange(r)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
@@ -279,6 +280,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
 
           <select
             value={subjectFilter}
+            aria-label="درس گزارش"
             onChange={(e) => setSubjectFilter(e.target.value)}
             className="h-9 rounded-xl yar-input appearance-none px-3 text-xs font-bold"
           >
@@ -388,7 +390,7 @@ export const StatsView: React.FC<StatsViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5">
         <StaggerItem className="lg:col-span-7">
           <Card padding="md" className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap gap-2 items-center justify-between pb-2.5 border-b border-[var(--border-hairline)]">
               <h3 className="text-sm font-bold text-[var(--ink-primary)]">
                 نمودار مطالعه روزانه (ساعت)
               </h3>
@@ -402,21 +404,21 @@ export const StatsView: React.FC<StatsViewProps> = ({
               heightClass="h-60"
               maxBarSize={34}
               tooltipLabel="مدت مطالعه"
-              animationKey={`stats-bar-${range}-${subjectFilter}-${totalMinutes}`}
+              animationKey={`stats-bar-${weekOffset}-${range}-${subjectFilter}`}
             />
           </Card>
         </StaggerItem>
 
         <StaggerItem className="lg:col-span-5">
           <Card padding="md" className="space-y-3 h-full flex flex-col justify-between">
-            <h3 className="text-sm font-bold text-[var(--ink-primary)]">
+            <h3 className="text-sm font-bold text-[var(--ink-primary)] pb-2.5 border-b border-[var(--border-hairline)]">
               سهم مطالعه هر درس
             </h3>
 
             {donutChartData.length > 0 ? (
               <AnimatedDonutChart
                 data={donutChartData}
-                animationKey={`stats-donut-${range}-${totalMinutes}`}
+                animationKey={`stats-donut-${weekOffset}-${range}-${subjectFilter}`}
               />
             ) : (
               <div className="h-44 flex items-center justify-center text-xs text-[var(--ink-muted)]">

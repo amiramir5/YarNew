@@ -1,5 +1,6 @@
 import React, { Component, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { RefreshCw } from 'lucide-react';
 import '@fontsource/vazirmatn/300.css';
 import '@fontsource/vazirmatn/400.css';
 import '@fontsource/vazirmatn/500.css';
@@ -95,13 +96,35 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
         void navigator.serviceWorker.ready.then(ready=>ready.active?.postMessage('cache-artwork'));
         const announce = () => {
           if(!navigator.serviceWorker.controller || !reg.active || !reg.waiting || document.querySelector('#yar-update')) return;
-          const notice=document.createElement('div');
-          notice.id='yar-update'; notice.className='fixed top-3 inset-x-4 z-[9999] p-3 rounded-xl yar-surface text-sm';
-          notice.textContent='نسخهٔ تازه آماده است. ';
-          const apply=document.createElement('button'); apply.textContent='به‌روزرسانی و بازکردن دوباره';
-          apply.onclick=()=>{accepting=true;reg.waiting?.postMessage('activate-update')};
-          const later=document.createElement('button'); later.textContent='بعداً';later.className='mx-3 p-2';later.onclick=()=>notice.remove();
-          notice.append(apply,later); document.body.append(notice);
+          const notice = document.createElement('aside');
+          notice.id = 'yar-update';
+          notice.dir = 'rtl';
+          notice.setAttribute('aria-labelledby', 'update-title');
+          document.body.append(notice);
+          const root = createRoot(notice);
+          const dismiss = () => {
+            root.unmount();
+            notice.remove();
+          };
+          const apply = () => {
+            if (!reg.waiting) return dismiss();
+            if (accepting) return;
+            accepting = true;
+            reg.waiting.postMessage('activate-update');
+          };
+          root.render(
+            <div className="update-panel yar-surface" onKeyDown={e => { if (e.key === 'Escape') dismiss(); }}>
+              <RefreshCw aria-hidden="true" className="size-9 p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]" />
+              <div role="status">
+                <strong id="update-title" className="block text-sm">نسخهٔ تازه آماده است</strong>
+                <p className="text-xs text-[var(--ink-secondary)]">با نصب، برنامه دوباره باز می‌شود.</p>
+              </div>
+              <div className="update-actions">
+                <button type="button" onClick={apply}>به‌روزرسانی</button>
+                <button type="button" onClick={dismiss}>بعداً</button>
+              </div>
+            </div>
+          );
         };
         const track=()=>reg.installing?.addEventListener('statechange',announce);
         track(); announce(); reg.addEventListener('updatefound',track);

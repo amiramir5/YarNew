@@ -265,14 +265,8 @@ export const ChartViewport: React.FC<ChartViewportProps> = ({ children, classNam
   }, [hasEntered]);
 
   return (
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, y: 16 }}
-      animate={hasEntered ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
-      transition={{ duration: 0.48, ease: EASE_SMOOTH }}
-      className={className}
-    >
+    <div ref={ref} className={`yar-chart ${className}`}>
       {children(hasEntered)}
-    </motion.div>
+    </div>
   );
 };

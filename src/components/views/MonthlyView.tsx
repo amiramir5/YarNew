@@ -111,7 +111,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
 
   return (
     <StaggerGroup className="space-y-4 sm:space-y-5">
-      <StaggerItem className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <StaggerItem className="analysis-header flex flex-wrap items-end justify-between gap-3">
         <div>
           <span className="inline-block text-[11px] font-bold text-[var(--accent-ink)] mb-0.5">
             نمای کلان
@@ -125,8 +125,9 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <label className="text-xs font-bold text-[var(--ink-muted)]">ماه:</label>
+          <label htmlFor="report-month" className="text-sm font-bold text-[var(--ink-secondary)]">ماه گزارش</label>
           <select
+            id="report-month"
             value={selectedMonthKey}
             onChange={(e) => setSelectedMonthKey(e.target.value)}
             className="h-9 rounded-xl yar-input px-3 text-xs font-bold"
@@ -210,7 +211,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
             strokeColor="var(--accent)"
             unitSuffix=" ساعت"
             tooltipSeriesLabel="مطالعه"
-            animationKey={`month-trend-${selectedMonthKey}-${monthMinutes}`}
+            animationKey={`month-trend-${selectedMonthKey}`}
           />
         </div>
 
@@ -228,7 +229,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
             data={dailyBarData}
             maxBarSize={14}
             tooltipLabel="مطالعه روزانه"
-            animationKey={`month-bars-${selectedMonthKey}-${monthMinutes}`}
+            animationKey={`month-bars-${selectedMonthKey}`}
           />
         </div>
       </StaggerItem>
