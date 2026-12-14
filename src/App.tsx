@@ -973,6 +973,15 @@ export default function App() {
     handleUpdateSettings({ ...settings, daysOff: next });
   };
 
+  const handleToggleSkippedChapter = (chapter: string) => {
+    const value = String(chapter || '').trim();
+    if (!value) return;
+    const current = Array.isArray(settings.skippedChapters) ? settings.skippedChapters : [];
+    const exists = current.includes(value);
+    const next = exists ? current.filter((item) => item !== value) : [...current, value];
+    handleUpdateSettings({ ...settings, skippedChapters: next });
+  };
+
   const handleAddProgress = (entry: ProgressEntry) => {
     const updated = [entry, ...progressList];
     setProgressList(updated);
@@ -1369,9 +1378,11 @@ export default function App() {
               notes={notes}
               sessions={sessions}
               daysOff={settings.daysOff || []}
+              skippedChapters={settings.skippedChapters || []}
               onSavePlan={handleSavePlan}
               onSavePlans={handleSavePlans}
               onToggleDayOff={handleToggleDayOff}
+              onToggleSkippedChapter={handleToggleSkippedChapter}
               onAddProgress={handleAddProgress}
               onDeleteProgress={handleDeleteProgress}
               onAddNote={handleAddNote}

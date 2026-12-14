@@ -30,15 +30,18 @@ export function sessionReview(session: Session, plans: DailyPlan[], now = Date.n
 
 export function latestSubjectProgress(entries: ProgressEntry[], sessions: Session[], throughDay: string) {
   const map = new Map<string, ProgressEntry>();
+  const through = normalizeStudyDay(throughDay);
   // Derived entries are regenerated from their source, so a deleted/edited
   // session cannot leave a stale "latest topic" behind.
   const candidates = [...entries.filter(entry => !entry.id.startsWith('session-progress-')), ...sessions.map(sessionProgress).filter((p): p is ProgressEntry => !!p)];
   for (const entry of candidates) {
-    if (entry.deleted_at || !normalizeStudyDay(entry.day) || normalizeStudyDay(entry.day) > throughDay) continue;
+    const day = normalizeStudyDay(entry.day);
+    if (entry.deleted_at || !day || (through && day > through)) continue;
     const old = map.get(entry.subject);
-    if (!old || entry.day > old.day || entry.day === old.day && entry.updated_at > old.updated_at) map.set(entry.subject, entry);
+    const oldDay = old ? normalizeStudyDay(old.day) : '';
+    if (!old || day > oldDay || day === oldDay && entry.updated_at > old.updated_at) map.set(entry.subject, entry);
   }
-  return [...map.values()].sort((a, b) => b.day.localeCompare(a.day) || b.updated_at - a.updated_at);
+  return [...map.values()].sort((a, b) => normalizeStudyDay(b.day).localeCompare(normalizeStudyDay(a.day)) || b.updated_at - a.updated_at);
 }
 
 export function studyHabitAdvice(sessions: Session[]) {

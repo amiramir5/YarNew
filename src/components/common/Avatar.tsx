@@ -79,12 +79,12 @@ export const Avatar: React.FC<AvatarProps> = ({
       className={`${SIZE_CLASSES[size]} rounded-full overflow-hidden flex items-center justify-center shrink-0 select-none ${className}`}
       aria-label={name}
     >
-      {resolvedId==='scholar-boy' || resolvedId==='scholar-girl' ? <svg viewBox="0 0 80 80" className="w-full h-full" aria-hidden="true"><circle cx="40" cy="40" r="40" fill="var(--accent-soft)"/><path d="M12 80Q13 55 40 55T68 80" fill="var(--accent)"/><path d="M30 51h20v14q-10 9-20 0" fill="#f1cbb8"/><path d={resolvedId==='scholar-girl'?'M17 53V28Q17 5 40 5T63 28v32H17Z':'M18 37V27Q17 6 40 7T63 29v13Z'} fill="#493e3d"/><ellipse cx="40" cy="35" rx="20" ry="24" fill="#ffe4d2"/><path d="M20 29Q15 10 36 10q23-5 26 20Q50 29 43 19q-10 12-23 10" fill="#493e3d"/><path d="M29 36h7m8 0h7" stroke="#58464b" strokeWidth="2" strokeLinecap="round"/><path d="M35 47q5 4 10 0" fill="none" stroke="#b87b7e" strokeWidth="2" strokeLinecap="round"/><ellipse cx="27" cy="43" rx="4" ry="2" fill="#f4b6ad"/><ellipse cx="53" cy="43" rx="4" ry="2" fill="#f4b6ad"/>{resolvedId==='scholar-girl' && <path d="M19 24q-5 22 0 37h9q-6-17-4-34M61 24q5 22 0 37h-9q6-17 4-34" fill="#493e3d"/>}</svg> : <img
+      <img
         src={meta.src}
         alt={name}
         className="w-full h-full object-contain pointer-events-none"
         loading="lazy"
-      />}
+      />
     </div>
   );
 };
@@ -111,7 +111,8 @@ export const AvatarPickerGrid: React.FC<AvatarPickerGridProps> = ({
             onClick={() => onChange(preset.id)}
             aria-pressed={selected}
             title={preset.label}
-            className={`relative flex flex-col items-center justify-center gap-1.5 rounded-2xl border transition-all active:scale-95 cursor-pointer ${
+            aria-label={preset.label}
+            className={`relative flex flex-col items-center justify-center rounded-2xl border transition-all active:scale-95 cursor-pointer ${
               compact ? 'p-1.5' : 'p-2.5'
             } ${
               selected
@@ -120,15 +121,6 @@ export const AvatarPickerGrid: React.FC<AvatarPickerGridProps> = ({
             }`}
           >
             <Avatar name={preset.label} avatarId={preset.id} size={compact ? 'md' : 'lg'} />
-            {!compact && (
-              <span
-                className={`text-[10px] font-semibold text-center leading-tight max-w-full ${
-                  selected ? 'text-[var(--accent-ink)]' : 'text-[var(--ink-secondary)]'
-                }`}
-              >
-                {preset.label}
-              </span>
-            )}
             {selected && (
               <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[var(--accent)] text-[var(--accent-on-solid)] flex items-center justify-center shadow-xs">
                 <Check className="w-2.5 h-2.5 stroke-[3]" />

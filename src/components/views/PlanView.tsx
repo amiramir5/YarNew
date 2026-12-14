@@ -20,7 +20,8 @@ import {
   normalizeStudyDay,
   studyDayKey,
 } from '../../lib/jalali';
-import { SUBJECT_CHAPTERS, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
+import { SUBJECT_BOOK_OPTIONS, getChaptersForSubjectAndBook, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
+import { extractGrade, findChapterIndex, looksLikeChapterPosition } from '../../lib/chapterPosition';
 import { uid } from '../../lib/storage';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { Subject3DIcon } from '../common/Subject3DIcon';
@@ -32,15 +33,22 @@ import { groupPlansByDay, mergePlansForDay, summarizePlansForDay } from '../../l
 import { WeeklyPlanSheet } from '../planner/WeeklyPlanSheet';
 import { ChapterCoverage } from '../planner/ChapterCoverage';
 
+function defaultBookFor(subject: string): string {
+  const options = (SUBJECT_BOOK_OPTIONS[subject] || []).filter((option) => option.id !== 'all');
+  return options.find((option) => option.id === 'دوازدهم')?.id || options[0]?.id || 'all';
+}
+
 interface PlanViewProps {
   plans: DailyPlan[];
   progressList: ProgressEntry[];
   notes: QuickNote[];
   sessions: Session[];
   daysOff?: string[];
+  skippedChapters?: string[];
   onSavePlan: (plan: DailyPlan) => void;
   onSavePlans?: (plans: DailyPlan[]) => void;
   onToggleDayOff?: (day: string) => void;
+  onToggleSkippedChapter?: (chapter: string) => void;
   onAddProgress: (entry: ProgressEntry) => void;
   onDeleteProgress: (id: string) => void;
   onAddNote: (note: QuickNote) => void;
@@ -55,9 +63,11 @@ export const PlanView: React.FC<PlanViewProps> = ({
   notes,
   sessions,
   daysOff = [],
+  skippedChapters = [],
   onSavePlan,
   onSavePlans,
   onToggleDayOff,
+  onToggleSkippedChapter,
   onAddProgress,
   onDeleteProgress,
   onAddNote,
@@ -99,8 +109,11 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const [mobileTab, setMobileTab] = useState<'tasks' | 'progress' | 'notes'>('tasks');
   const [newTaskText, setNewTaskText] = useState('');
   const [progSubject, setProgSubject] = useState('bio');
+  const [progBook, setProgBook] = useState(() => defaultBookFor('bio'));
   const [progChapter, setProgChapter] = useState('');
   const [progNote, setProgNote] = useState('');
+  const progBookOptions = SUBJECT_BOOK_OPTIONS[progSubject] || [{ id: 'all', title: 'همه مباحث' }];
+  const progChapterOptions = getChaptersForSubjectAndBook(progSubject, progBook);
   const [newNoteText, setNewNoteText] = useState('');
 
   const completedCount = todayPlan.items.filter((it) => it.done).length;
@@ -185,6 +198,15 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const handleAddProgressEntry = (e: React.FormEvent) => {
     e.preventDefault();
     const now = Date.now();
+    const typedNote = progNote.trim();
+    let chapter = progChapter || (looksLikeChapterPosition(typedNote) ? typedNote : '');
+    if (chapter && progBook !== 'all' && !extractGrade(chapter)) chapter = `${progBook}: ${chapter}`;
+    // Never guess a grade from a bare `ف4` when the user selected «همه مباحث»;
+    // that would attach the note to the first matching book and mix grades.
+    if (progBook !== 'all' || extractGrade(chapter)) {
+      const resolvedIndex = findChapterIndex(progChapterOptions, chapter);
+      if (resolvedIndex >= 0) chapter = progChapterOptions[resolvedIndex];
+    }
     onAddProgress({
       id: uid(),
       created_at: now,
@@ -193,9 +215,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
       device_id: 'client',
       day: selectedDay,
       subject: progSubject,
-      chapter: progChapter || 'مبحث عمومی',
-      note: progNote.trim(),
+      chapter: chapter || 'مبحث عمومی',
+      note: typedNote,
     });
+    setProgChapter('');
     setProgNote('');
   };
 
@@ -278,7 +301,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
       {/* AI Studio Jalali Desk Calendar */}
       {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} onSave={onSavePlan}/>}
-      <details className="editorial-card p-3"><summary className="font-bold text-sm cursor-pointer">نقشهٔ پیشرفت فصل‌ها · دهم، یازدهم، دوازدهم</summary><div className="mt-3"><ChapterCoverage entries={progressList} sessions={sessions} day={selectedDay}/></div></details>
+      <details className="editorial-card p-3"><summary className="font-bold text-sm cursor-pointer">نقشهٔ پیشرفت فصل‌ها · دهم، یازدهم، دوازدهم</summary><div className="mt-3"><ChapterCoverage entries={progressList} sessions={sessions} day={selectedDay} skippedChapters={skippedChapters} onToggleSkippedChapter={onToggleSkippedChapter}/></div></details>
       <PersianCalendar
         selectedDate={selectedDay}
         onSelectDate={setSelectedDay}
@@ -437,7 +460,9 @@ export const PlanView: React.FC<PlanViewProps> = ({
               <select
                 value={progSubject}
                 onChange={(e) => {
-                  setProgSubject(e.target.value);
+                  const nextSubject = e.target.value;
+                  setProgSubject(nextSubject);
+                  setProgBook(defaultBookFor(nextSubject));
                   setProgChapter('');
                 }}
                 className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold"
@@ -451,23 +476,38 @@ export const PlanView: React.FC<PlanViewProps> = ({
               </select>
 
               <select
-                value={progChapter}
-                onChange={(e) => setProgChapter(e.target.value)}
+                value={progBook}
+                onChange={(e) => {
+                  setProgBook(e.target.value);
+                  setProgChapter('');
+                }}
+                aria-label="کتاب و پایه"
                 className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
               >
-                <option value="">— انتخاب فصل —</option>
-                {(SUBJECT_CHAPTERS[progSubject] || []).map((ch, idx) => (
-                  <option key={idx} value={ch}>{ch}</option>
+                {progBookOptions.map((book) => (
+                  <option key={book.id} value={book.id}>{book.title}</option>
                 ))}
               </select>
             </div>
+
+            <select
+              value={progChapter}
+              onChange={(e) => setProgChapter(e.target.value)}
+              aria-label="فصل"
+              className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+            >
+              <option value="">— انتخاب فصل —</option>
+              {progChapterOptions.map((ch, idx) => (
+                <option key={idx} value={ch}>{ch}</option>
+              ))}
+            </select>
 
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={progNote}
                 onChange={(e) => setProgNote(e.target.value)}
-                placeholder="توضیح کوتاه پیشرفت…"
+                placeholder="توضیح یا موقعیت: گ۳ ف۴…"
                 className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
               />
               <button
@@ -478,6 +518,9 @@ export const PlanView: React.FC<PlanViewProps> = ({
                 <span>ثبت</span>
               </button>
             </div>
+            <p className="text-[10px] leading-5 text-[var(--ink-muted)]">
+              اگر فصل را از فهرست انتخاب نکنی، می‌توانی همان‌جا بنویسی «ف۴» یا «گ۳ ف۴»؛ فصل‌های قبلیِ همین پایه خودکار خوانده‌شده حساب می‌شوند.
+            </p>
           </form>
 
           <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)] max-h-48 overflow-y-auto">

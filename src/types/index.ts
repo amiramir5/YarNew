@@ -216,6 +216,8 @@ export interface AppSettings {
   deviceId: string;
   /** Study days the student explicitly marked as a day off (ISO YYYY-MM-DD). */
   daysOff?: string[];
+  /** Canonical chapter labels the student deliberately skipped for later. */
+  skippedChapters?: string[];
   coachMemory?: string;
   coachConversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
   ai: {

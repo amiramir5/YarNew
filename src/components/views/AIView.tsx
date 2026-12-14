@@ -995,7 +995,10 @@ export const AIView: React.FC<AIViewProps> = ({
             data-coach-chat
             className="h-88 overflow-y-auto space-y-3 p-3 bg-[var(--bg-subtle)] rounded-xl border border-[var(--border-hairline)] text-xs scroll-smooth"
           >
-            {chatMessages.map((msg, idx) => (
+            {chatMessages.map((msg, idx) => {
+              const hasAssistantContent = Boolean(msg.text?.trim() || msg.pendingAction);
+              if (msg.role === 'assistant' && !hasAssistantContent) return null;
+              return (
               <div
                 key={idx}
                 className={`flex gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -1057,11 +1060,15 @@ export const AIView: React.FC<AIViewProps> = ({
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
             {isCoachLoading && !chatMessages[chatMessages.length - 1]?.text?.trim() && (
-              <div className="flex items-center gap-2 text-[var(--accent-ink)] text-xs py-2 animate-pulse">
-                <div className="w-3.5 h-3.5 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin" />
-                <span role="status">دارم پاسخ را آماده می‌کنم…</span>
+              <div className="flex gap-2.5 justify-start" role="status" aria-live="polite">
+                <PoofyMascot mood="thinking" size="sm" />
+                <div className="max-w-[85%] px-3.5 py-3 rounded-2xl bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-hairline)] rounded-tl-xs shadow-xs flex items-center gap-2.5">
+                  <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin shrink-0" aria-hidden="true" />
+                  <span className="text-xs font-semibold text-[var(--ink-secondary)] animate-pulse">دارم پاسخ را آماده می‌کنم…</span>
+                </div>
               </div>
             )}
             <div ref={chatBottomRef} />
