@@ -6,11 +6,11 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
-import { calcKonkoorPercent, faNum, fmtClock, fmtPercent, studyDayKey, toInt } from '../../lib/jalali';
+import { calcKonkoorPercent, faNum, fmtClock, fmtPercent, studyDayKey, toInt, toEnNum } from '../../lib/jalali';
+import { simulatorInteger } from '../../lib/examDisplay';
 import { Exam, Session } from '../../types';
 import { uid, loadSimulatorState, saveSimulatorState } from '../../lib/storage';
 import {
-  clampInt,
   createSheet, scoreSheet, stepSheet, type Sheet,
   normalizeSimulatorCounts,
   simulatorElapsedSeconds,
@@ -34,6 +34,16 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
   const [subject, setSubject] = useState('bio');
   const [questionCount, setQuestionCount] = useState(30);
   const [allocatedMinutes, setAllocatedMinutes] = useState(35);
+  const [questions, setQuestions] = useState('۳۰');
+  const [minutes, setMinutes] = useState('۳۵');
+  const safeQuestions = simulatorInteger(questions, 5, 100);
+  const safeMinutes = simulatorInteger(minutes, 1, 240);
+  const editDigits = (input: HTMLInputElement, change: (s:string)=>void) => {
+    const caret = input.selectionStart;
+    input.value = faNum(toEnNum(input.value));
+    if (caret !== null) input.setSelectionRange(caret, caret);
+    change(input.value);
+  };
 
   const [isActive, setIsActive] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
@@ -139,6 +149,8 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
     setSubject(saved.subject);
     setQuestionCount(saved.questionCount);
     setAllocatedMinutes(saved.allocatedMinutes);
+    setQuestions(faNum(saved.questionCount));
+    setMinutes(faNum(saved.allocatedMinutes));
     setCorrect(counts.correct);
     setWrong(counts.wrong);
     setBlank(counts.blank);
@@ -176,14 +188,13 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
     return () => clearInterval(interval);
   }, [isActive, subject, questionCount, allocatedMinutes, correct, wrong, blank, sheet]);
 
+  const validKey = !keyText || (keyText.length === safeQuestions && /^[1-4]+$/.test(keyText));
   const handleStart = (e: React.FormEvent) => {
     e.preventDefault();
-    const safeQuestions = clampInt(questionCount, 5, 100, 30);
-    const safeMinutes = clampInt(allocatedMinutes, 1, 240, 35);
+    if (!safeQuestions || !safeMinutes || !validKey) return;
     const now = Date.now();
     const totalSecs = safeMinutes * 60;
     const deadlineAt = now + totalSecs * 1000;
-    if (keyText && keyText.length !== safeQuestions) return;
     const initial = keyText ? createSheet(keyText, now) : undefined;
     simulationIds.current = {exam:uid(),session:uid()};
     setSheet(initial);
@@ -255,28 +266,29 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
       {!isActive && !isFinished ? (
         <div className="editorial-card p-5 sm:p-6 max-w-xl mx-auto space-y-5">
           <div className="flex items-center gap-3 pb-3 border-b border-[var(--border-hairline)]">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center shrink-0">
               <Timer className="w-5 h-5" />
             </div>
             <div>
               <h2 className="font-extrabold text-sm text-[var(--ink-primary)]">
-                تنظیمات پارت شبیه‌ساز
+                تنظیمات آزمون
               </h2>
               <p className="text-xs text-[var(--ink-muted)]">
-                درس، تعداد سوالات و زمان مجاز را مشخص کنید.
+                درس و زمان تمرین را انتخاب کن.
               </p>
             </div>
           </div>
 
-          <form onSubmit={handleStart} className="space-y-4 text-xs">
+          <form onSubmit={handleStart} className="space-y-4 text-sm">
             <div>
-              <label className="block font-bold text-[var(--ink-secondary)] mb-1.5">
+              <label htmlFor="sim-subject" className="block font-bold text-[var(--ink-secondary)] mb-1.5">
                 درس آزمون
               </label>
               <select
+                id="sim-subject"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold focus:outline-none focus:border-[var(--accent)]"
+                className="w-full h-12 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold"
               >
                 <optgroup label="دروس اختصاصی کنکور">
                   {KONKOOR_SUBJECTS.map((s) => (
@@ -296,47 +308,31 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold text-[var(--ink-secondary)] mb-1.5">
-                  تعداد سوالات
-                </label>
-                <input
-                  type="number"
-                  min="5"
-                  max="100"
-                  value={questionCount}
-                  onChange={(e) => setQuestionCount(toInt(e.target.value, 30))}
-                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-mono text-center font-bold focus:outline-none focus:border-[var(--accent)]"
-                  dir="ltr"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-[var(--ink-secondary)] mb-1.5">
-                  زمان مجاز (دقیقه)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="240"
-                  value={allocatedMinutes}
-                  onChange={(e) => setAllocatedMinutes(toInt(e.target.value, 35))}
-                  className="w-full h-11 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-mono text-center font-bold focus:outline-none focus:border-[var(--accent)]"
-                  dir="ltr"
-                />
-              </div>
+              {[
+                {label:'تعداد سؤال', value:questions, set:setQuestions, valid:safeQuestions, hint:'۵ تا ۱۰۰ سؤال'},
+                {label:'زمان مجاز (دقیقه)', value:minutes, set:setMinutes, valid:safeMinutes, hint:'۱ تا ۲۴۰ دقیقه'},
+              ].map(field => <label key={field.label} className="min-w-0 text-[13px] font-bold">{field.label}
+                <input type="text" inputMode="numeric" required dir="ltr" value={field.value}
+                  onChange={e=>editDigits(e.currentTarget, field.set)} aria-invalid={!field.valid}
+                  className="w-full mt-2 h-12 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-center text-lg tabular-nums" />
+                {!field.valid && <span className="text-xs text-[var(--danger)]" role="alert">{field.hint}</span>}
+              </label>)}
             </div>
 
-            <label className="block text-xs">کلید پاسخ برای پاسخ‌برگ اختیاری
-              <input className="block w-full h-11 p-2 yar-surface" dir="ltr" value={keyText} placeholder="۱۲۳۴…" onChange={e=>setKeyText(e.target.value.replace(/[۱-۴]/g,c=>String('۰۱۲۳۴'.indexOf(c))).replace(/\s/g,''))} pattern={`[1-4]{${questionCount}}`} />
-              به ترتیب برای هر سؤال یک رقم از ۱ تا ۴ وارد کن. برای ثبت دستی تعدادها این کادر را خالی بگذار.
-            </label>
+            <details className="study-rule text-[var(--ink-secondary)] text-xs">
+              <summary className="cursor-pointer leading-10">کلید پاسخ (اختیاری) {keyText && `· ${faNum(keyText.length)} رقم`}</summary>
+              <label>برای ثبت دستی، خالی بگذار.
+                <input className="block w-full h-11 p-2 mt-2 rounded-lg bg-[var(--bg-subtle)] text-base" inputMode="numeric" dir="ltr" value={faNum(keyText)} placeholder="۱۲۳۴…" onChange={e=>editDigits(e.currentTarget,s=>setKeyText(toEnNum(s).replace(/\s/g,'')))} />
+              </label>
+            </details>
+            {!validKey && <p role="alert" className="text-xs">برای هر سؤال یک رقم از ۱ تا ۴ وارد کن یا کلید را پاک کن.</p>}
             <button
               type="submit"
-              className="w-full h-11 rounded-xl neu-btn-primary font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
+              disabled={!validKey || !safeMinutes || !safeQuestions}
+              className="w-full h-12 rounded-xl neu-btn-primary font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Play className="w-4 h-4 fill-current" />
-              <span>شروع شبیه‌ساز زمان‌دار</span>
+              <span>شروع آزمون</span>
             </button>
           </form>
         </div>

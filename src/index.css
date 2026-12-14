@@ -417,7 +417,12 @@ button:disabled { cursor: not-allowed; opacity: .62; }
     animation: yarBarRise 420ms var(--chart-ease) backwards;
   }
   .yar-chart :is(.recharts-area, .recharts-line) {
-    animation: yarChartDraw 540ms ease-out backwards;
+    animation: yarChartDraw 420ms var(--chart-ease) backwards;
+  }
+  .yar-chart .recharts-line-dot {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: yarChartReveal 200ms var(--chart-ease) 160ms backwards;
   }
   .yar-chart :is(.recharts-pie-sector, .recharts-label-list) {
     transform-origin: center;

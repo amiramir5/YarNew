@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { examTicks } from '../../lib/examDisplay';
 import {
   FileCheck2,
   Sparkles,
@@ -150,9 +151,10 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
     }
   };
 
-  const sortedExams = [...exams]
+  const sortedExams = React.useMemo(() => [...exams]
     .filter((e) => !e.deleted_at)
-    .sort((a, b) => b.created_at - a.created_at);
+    .sort((a, b) => b.created_at - a.created_at), [exams]);
+  const monthly = React.useMemo(() => {
   const monthMap=new Map<string, number[]>();
   for(const exam of sortedExams) {
     if(chartSubject!=='all' && exam.subject!==chartSubject || !Number.isFinite(exam.percent))continue;
@@ -160,9 +162,13 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
     if (!Number.isFinite(examDate.getTime())) continue;
     const parts = monthFormatter.formatToParts(examDate);
     const key = `${parts.find(p=>p.type==='year')?.value}/${parts.find(p=>p.type==='month')?.value}`;
-    monthMap.set(key,[...(monthMap.get(key)||[]),exam.percent]);
+    if (!monthMap.has(key)) monthMap.set(key, []);
+    monthMap.get(key)!.push(exam.percent);
   }
-  const monthly=[...monthMap].sort(([a],[b])=>a.localeCompare(b)).map(([month,values])=>({month,average:values.reduce((s,v)=>s+v,0)/values.length,min:Math.min(...values),max:Math.max(...values),count:values.length}));
+  return [...monthMap].sort(([a],[b])=>a.localeCompare(b)).map(([month,values])=>({month,average:values.reduce((s,v)=>s+v,0)/values.length,min:Math.min(...values),max:Math.max(...values),count:values.length}));
+  }, [sortedExams, chartSubject]);
+  const ticks = examTicks(monthly);
+  const range = monthly.some(m => m.min !== m.max);
 
   return (
     <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
@@ -206,31 +212,31 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           <section aria-label="روند ماهانهٔ آزمون‌ها" className="editorial-card p-3.5 sm:p-4 space-y-3">
             <div className="flex flex-wrap justify-between gap-3 items-center"><h2 className="text-sm font-bold">روند درصد آزمون‌ها</h2><select aria-label="درس نمودار آزمون" value={chartSubject} onChange={e=>setChartSubject(e.target.value)} className="yar-surface p-2 rounded-lg text-xs"><option value="all">همهٔ دروس</option>{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
             {monthly.length ? <>
-              <ChartViewport className="h-52">
+              <ChartViewport className={monthly.length === 1 ? 'h-44' : 'h-52'}>
                 {visible => visible && <div dir="ltr" className="h-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart key={chartSubject} data={monthly} margin={{ right: 20, top: 10 }} aria-label="درصد آزمون‌ها به تفکیک ماه">
+                    <LineChart key={chartSubject} data={monthly} margin={{ right: 12, top: 12 }} aria-label="درصد آزمون‌ها به تفکیک ماه">
                       <CartesianGrid stroke="var(--border-hairline)" strokeDasharray="3 3" vertical={false}/>
-                      <XAxis dataKey="month" tickFormatter={faNum} minTickGap={16} tick={{fontSize:11,fill:'var(--ink-secondary)'}}/>
-                      <YAxis width={38} domain={[-34,100]} ticks={[-33,0,25,50,75,100]} tickFormatter={faNum} tick={{fontSize:11,fill:'var(--ink-secondary)'}}/>
-                      <Tooltip isAnimationActive={false} labelFormatter={v=>faNum(String(v))}
+                      <XAxis dataKey="month" padding={monthly.length>1?{left:24,right:24}:undefined} tickLine={false} tickFormatter={faNum} minTickGap={12} tick={{fontSize:12,fill:'var(--ink-secondary)'}}/>
+                      <YAxis width={42} axisLine={false} tickLine={false} domain={[ticks[0],ticks[ticks.length-1]]} ticks={ticks} tickFormatter={v=>`${faNum(v)}٪`} tick={{fontSize:12,fill:'var(--ink-secondary)'}}/>
+                      <Tooltip position={{y:4}} cursor={{stroke:'var(--border-strong)'}} isAnimationActive={false} labelFormatter={v=>faNum(String(v))}
                         contentStyle={{background:'var(--bg-surface)',border:'1px solid var(--border-strong)',borderRadius:12,fontSize:12}}
                         formatter={value=>fmtPercent(Number(value))}/>
-                      <Line isAnimationActive={false} type="monotone" dataKey="average" stroke="var(--accent)" strokeWidth={3} name="میانگین"/>
-                      <Line isAnimationActive={false} dataKey="min" stroke="var(--warning)" strokeDasharray="4 4" name="کمترین"/>
-                      <Line isAnimationActive={false} dataKey="max" stroke="var(--success)" strokeDasharray="7 3" name="بیشترین"/>
+                      {range && <Line isAnimationActive={false} dot={{r:2}} activeDot={false} dataKey="min" stroke="var(--ink-muted)" strokeDasharray="3 4" name="کمترین"/>}
+                      {range && <Line isAnimationActive={false} dot={{r:2}} activeDot={false} dataKey="max" stroke="var(--success)" strokeDasharray="7 3" name="بیشترین"/>}
+                      <Line isAnimationActive={false} dataKey="average" dot={{r:monthly.length>12?2:4,fill:'var(--bg-surface)',strokeWidth:2}} activeDot={{r:5,stroke:'var(--bg-surface)',fill:'var(--accent)'}} stroke="var(--accent)" strokeWidth={2.5} name="میانگین"/>
                     </LineChart>
                   </ResponsiveContainer>
                 </div>}
               </ChartViewport>
               <div className="flex flex-wrap justify-center gap-4 text-xs font-bold">
-                <span className="text-[var(--accent-ink)]">━ میانگین</span>
-                <span className="text-[var(--warning)]">┄ کمترین</span>
-                <span className="text-[var(--success)]">╌ بیشترین</span>
+                <span className="text-[var(--accent-ink)]">━ میانگین ماهانه {monthly.length===1 && fmtPercent(monthly[0].average)}</span>
+                {range && <><span className="text-[var(--ink-muted)]">┄ کمترین</span>
+                <span className="text-[var(--success)]">╌ بیشترین</span></>}
               </div>
               <details className="border-t border-[var(--border-hairline)] text-xs">
                 <summary className="pt-3 min-h-11 cursor-pointer font-bold">جزئیات ماه‌ها ({faNum(monthly.length)})</summary>
-                <p className="text-[var(--ink-secondary)]">میانگین سادهٔ درصد آزمون‌های هر ماه، فقط برای ماه‌های دارای آزمون</p>
+                <p className="text-[var(--ink-secondary)]">فقط ماه‌های دارای آزمون</p>
                 {monthly.map(m=><div key={m.month} className="flex justify-between py-2 tabular-nums">
                   <bdi dir="ltr">{faNum(m.month)}</bdi><span>{fmtPercent(m.average)}</span><span>{faNum(m.count)} آزمون</span>
                 </div>)}
