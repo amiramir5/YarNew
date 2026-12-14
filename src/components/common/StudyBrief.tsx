@@ -47,11 +47,13 @@ export function StudyBrief({sessions,cards,task,remaining,checklist,toggle,go}:P
   },[today,notice,task,pending[0]?.title,owner]);
   return <section className="yar-surface rounded-2xl p-4 text-xs leading-7 space-y-1">
     <h2 className="font-bold text-sm">امروز چه کنم؟</h2>
-    {notice&&<button className="block py-2 text-[var(--accent-ink)]" onClick={()=>go('mistakes')}>{notice} شروع مرور</button>}
-    <p>{remaining>0?`${faNum(remaining)} دقیقه تا هدف مانده. `:'به هدف امروز رسیدی. '}{task?`کار بعدی برنامه‌ات «${task}» است.`:remaining>0&&!weak?'برای زمان باقی‌مانده برنامه بچین.':''}</p>
-    {weak&&<p>برای تقویت {getSubject(weak.subject).name}، «{weak.chapter}» را مرور کن.</p>}
+    <button className="study-action w-full text-start" onClick={()=>go(notice?'mistakes':task?'plan':weak?'mistakes':'plan')}>
+      <span className="flex-1 line-clamp-2 [overflow-wrap:anywhere]">{notice || task || (weak ? `مرور ${getSubject(weak.subject).name} · ${weak.chapter}` : remaining ? 'برنامهٔ امروز را بنویس' : 'به هدف امروز رسیدی')}</span>
+      <span>{notice || (!task && weak) ? 'مرور کارت‌ها' : 'برنامه'}</span>
+    </button>
+    {notice && task && <button className="line-clamp-1 text-start w-full" onClick={()=>go('plan')}>کار بعدی · {task}</button>}
     {reviews.length>0&&<><button onClick={()=>setAll(!all)} className="font-bold p-1">مرور فصل‌ها ({faNum(pending.length)}) · {all?'فقط مانده‌ها':'همه'}</button>
-      {(all?reviews:pending).map(r=><div key={r.key}>{r.title}<div>{['done','skip'].map((s,i)=>{const key=r.key+'|'+s;return <button key={key} disabled={!!checklist[r.key+(i?'|done':'|skip')]} className="p-2 disabled:opacity-40" onClick={()=>toggle(key)}>{checklist[key]?'لغو ':''}{i?'رد مرور':'تکمیل مرور'}</button>})}</div></div>)}</>}
+      {(all?reviews:pending.slice(0,1)).map(r=><div key={r.key}>{r.title}<div>{['done','skip'].map((s,i)=>{const key=r.key+'|'+s;return <button key={key} disabled={!!checklist[r.key+(i?'|done':'|skip')]} className="p-2 disabled:opacity-40" onClick={()=>toggle(key)}>{checklist[key]?'لغو ':''}{i?'رد مرور':'تکمیل مرور'}</button>})}</div></div>)}</>}
     {summary&&<div><h3 className="font-bold">گزارش جمعه</h3><p>{fmtClock(summary.seconds)} مطالعه · {faNum(summary.tests)} تست {summary.tests?`· ${faNum(Math.round(100*summary.correct/summary.tests))}٪ درست`:''}</p>
       <p>هفتهٔ قبل {fmtClock(summary.previous)} · {fmtClock(Math.abs(summary.seconds-summary.previous))} {summary.seconds>=summary.previous?'بیشتر':'کمتر'}</p>
       {summary.bySubject.map(([subject,seconds])=><span key={subject}>{getSubject(subject).name} {fmtClock(seconds)}‌ </span>)}

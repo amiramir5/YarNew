@@ -237,31 +237,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 aria-hidden="true"
                 className="pointer-events-none absolute -top-10 -left-8 w-36 h-36 rounded-full bg-white/45 dark:bg-[var(--accent)]/15 blur-2xl"
               />
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 220 120"
-                fill="none"
-                className="pointer-events-none absolute inset-0 w-full h-full opacity-40 dark:opacity-25"
-                preserveAspectRatio="none"
-              >
-                <circle
-                  cx="36"
-                  cy="96"
-                  r="72"
-                  stroke="#FFFFFF"
-                  strokeOpacity="0.65"
-                  strokeWidth="1"
-                />
-                <circle
-                  cx="36"
-                  cy="96"
-                  r="104"
-                  stroke="var(--accent)"
-                  strokeOpacity="0.28"
-                  strokeWidth="1"
-                  strokeDasharray="4 4"
-                />
-              </svg>
 
               <div className="space-y-1.5 relative z-10 min-w-0">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/75 dark:bg-[color-mix(in_srgb,var(--bg-surface)_82%,transparent)] border border-[var(--accent)]/18 text-[11px] font-bold text-[var(--ink-primary)] tabular-nums shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-w-full">
@@ -297,7 +272,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="relative z-10 w-[86px] h-[78px] sm:w-[92px] sm:h-[84px] shrink-0 flex items-center justify-center">
                 <img
                   src={konkurCapImg}
-                  alt="نماد سه‌بعدی کنکور"
+                  alt=""
                   className="w-full h-full object-contain drop-shadow-[0_10px_14px_rgba(15,20,42,0.22)] dark:drop-shadow-[0_10px_16px_rgba(0,0,0,0.5)] select-none"
                 />
               </div>
@@ -328,7 +303,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="space-y-2">
                 <ProgressBar value={goalPercent} height="md" />
                 <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] tabular-nums">
-                  <span>{toPersianDigits(todayTests)} تست ثبت‌شده</span>
+                  <span>{isTimerRunning ? `جلسهٔ فعال ${fmtClock(liveTimerSeconds)}` : liveTimerSeconds ? 'جلسه متوقف است' : 'جلسهٔ فعال نداری'}</span>
                   <span>پیوستگی: {toPersianDigits(streak)} روز</span>
                 </div>
               </div>
@@ -355,9 +330,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <CalendarCheck2 className="w-4 h-4" />
               </div>
               <div className="text-sm sm:text-base font-extrabold text-[var(--ink-primary)] tabular-nums leading-none">
-                <CountUpNumber value={planCompletionPct} />٪
+                {todayPlanItems.length ? <><CountUpNumber value={planCompletionPct} />٪</> : '—'}
               </div>
-              <div className="text-[11px] text-[var(--ink-muted)]">تکمیل برنامه</div>
+              <div className="text-xs text-[var(--ink-muted)]">{todayPlanItems.length ? 'تکمیل برنامه' : 'بدون برنامه'}</div>
             </Card>
 
             <Card padding="sm" className="text-center flex flex-col items-center justify-center gap-1.5 py-3">
@@ -381,7 +356,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               className="h-12 text-[15px] shadow-[0_6px_16px_var(--accent-shadow)]"
             >
               <Play className="w-4 h-4 fill-current" />
-              <span>شروع مطالعه در اتاق تمرکز</span>
+              <span>{isTimerRunning ? 'بازگشت به تایمر' : liveTimerSeconds ? 'ادامهٔ جلسه' : 'شروع مطالعه'}</span>
             </Button>
             <div className="flex justify-center">
               <button
@@ -412,7 +387,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     برنامه امروز
                   </span>
                   <span className="text-xs text-[var(--ink-muted)] tabular-nums">
-                    · {toPersianDigits(completedTasksCount)} از {toPersianDigits(todayPlanItems.length)} انجام‌شده
+                    {todayPlanItems.length > 0 && `· ${toPersianDigits(completedTasksCount)} از ${toPersianDigits(todayPlanItems.length)} انجام‌شده`}
                   </span>
                 </div>
                 {showUpcoming ? (
