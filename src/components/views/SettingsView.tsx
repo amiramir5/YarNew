@@ -647,7 +647,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     aria-pressed={isSelected}
                     type="button"
                     onClick={() => onUpdateSettings({ ...settings, accentTheme: preset.id, customAccent: undefined })}
-                    className={`p-2.5 rounded-2xl border flex items-center gap-2.5 text-right transition-all cursor-pointer ${
+                    className={`p-2 rounded-xl border flex items-center gap-2 text-right transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-[var(--accent-soft)] border-[var(--accent)] ring-2 ring-[var(--accent)]/20'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]'
@@ -660,11 +660,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       }}
                     >{isSelected && '✓'}</span>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-[var(--ink-primary)] truncate">
+                      <div className="text-xs font-bold text-[var(--ink-primary)]">
                         {preset.label}
-                      </div>
-                      <div className="text-[10px] text-[var(--ink-muted)] truncate">
-                        {preset.description}
                       </div>
                     </div>
                   </button>
@@ -672,7 +669,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               })}
             </div>
             <label className="flex gap-3 items-center text-sm font-bold cursor-pointer w-fit">
-              <span className="relative size-11 grid place-items-center rounded-full focus-within:outline-2 outline-[var(--accent-ink)]">
+              <span className={`relative size-11 grid place-items-center rounded-full focus-within:outline-2 outline-[var(--accent-ink)] ${settings.customAccent ? 'ring-2 ring-[var(--accent-ink)]' : ''}`}>
                 <span className="size-7 rounded-full grid place-items-center border border-[var(--border-strong)] text-[var(--accent-on-solid)]" style={{background:settings.customAccent || 'var(--accent-soft)'}}>
                   {settings.customAccent ? '✓' : <span className="text-[var(--accent-ink)]">+</span>}
                 </span>

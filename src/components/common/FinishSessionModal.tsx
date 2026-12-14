@@ -15,7 +15,7 @@ import {
   getChaptersForSubjectAndBook,
   getBookTitle,
 } from '../../lib/constants';
-import { calcKonkoorPercent, faNum, fmtHM, fmtPercent, studyDayKey, toInt, formatSessionTimeRange } from '../../lib/jalali';
+import { calcKonkoorPercent, faNum, fmtClock, fmtPercent, studyDayKey, toInt, formatSessionTimeRange, formatPersianDate } from '../../lib/jalali';
 import { uid } from '../../lib/storage';
 import { Subject3DIcon } from './Subject3DIcon';
 
@@ -175,7 +175,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
               </div>
             </div>
             <div className="flex items-center justify-between gap-2 flex-wrap text-[10.5px] font-bold text-[var(--ink-muted)]">
-              <span className="tabular-nums">{fmtHM(durationMins)} · {faNum(durationMins)} دقیقه</span>
+              <bdi dir="ltr" className="tabular-nums">{fmtClock(finalSeconds)}</bdi>
               {(() => {
                 const range = formatSessionTimeRange(Date.now(), finalSeconds);
                 return range ? <span className="tabular-nums">بازه: {range}</span> : null;
@@ -189,7 +189,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
           {/* Day attribution badge (fixes yesterday timer issue) */}
           <div className="p-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between text-[11px]">
             <span className="text-[var(--ink-secondary)] font-bold">
-              تاریخ ثبت پارت: <span className="text-[var(--accent-ink)] font-mono font-black">{targetDay === studyDayKey() ? 'امروز' : 'دیروز (پارت دیشب)'}</span> ({targetDay})
+                تاریخ جلسه <span className="text-[var(--accent-ink)] font-bold">{formatPersianDate(targetDay,'weekday')}</span>
             </span>
             {initialDay && initialDay !== studyDayKey() && (
               <button

@@ -295,12 +295,9 @@ main[data-view=home] {
   --ink-muted: #737C99;
 }
 #yar-update {
-  position: fixed;
-  z-index: 9999;
-  top: calc(env(safe-area-inset-top, 0px) + 10px);
-  inset-inline: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px;
   margin-inline: auto;
-  max-width: 30rem;
+  max-width: 34rem;
 }
 .update-panel {
   display: grid;
@@ -310,7 +307,12 @@ main[data-view=home] {
   padding: 10px;
   color: var(--ink-primary);
   border-radius: var(--card-radius);
-  box-shadow: 0 8px 24px rgba(9, 18, 42, .18);
+  border: 1px solid var(--border-hairline);
+}
+.update-actions button:disabled { opacity: .7; cursor: progress; }
+@keyframes updateEnter { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .update-panel { animation: updateEnter 200ms cubic-bezier(.23,1,.32,1); }
 }
 .update-actions { display: flex; gap: 8px; }
 .update-actions button {

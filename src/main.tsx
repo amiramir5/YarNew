@@ -41,7 +41,6 @@ class RootErrorBoundary extends Component<Props, State> {
   }
 
   handleReset = () => {
-    localStorage.removeItem('ky_timer_state_v2');
     window.location.reload();
   };
 
@@ -100,7 +99,7 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
           notice.id = 'yar-update';
           notice.dir = 'rtl';
           notice.setAttribute('aria-labelledby', 'update-title');
-          document.body.append(notice);
+          document.body.prepend(notice);
           const root = createRoot(notice);
           const dismiss = () => {
             root.unmount();
@@ -110,21 +109,23 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
             if (!reg.waiting) return dismiss();
             if (accepting) return;
             accepting = true;
+            renderNotice();
             reg.waiting.postMessage('activate-update');
           };
-          root.render(
-            <div className="update-panel yar-surface" onKeyDown={e => { if (e.key === 'Escape') dismiss(); }}>
+          const renderNotice = () => root.render(
+            <div className="update-panel yar-surface" aria-busy={accepting} onKeyDown={e => { if (e.key === 'Escape' && !accepting) dismiss(); }}>
               <RefreshCw aria-hidden="true" className="size-9 p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]" />
               <div role="status">
                 <strong id="update-title" className="block text-sm">نسخهٔ تازه آماده است</strong>
                 <p className="text-xs text-[var(--ink-secondary)]">با نصب، برنامه دوباره باز می‌شود.</p>
               </div>
               <div className="update-actions">
-                <button type="button" onClick={apply}>به‌روزرسانی</button>
-                <button type="button" onClick={dismiss}>بعداً</button>
+                <button type="button" disabled={accepting} onClick={apply}>{accepting ? 'در حال نصب…' : 'به‌روزرسانی'}</button>
+                <button type="button" disabled={accepting} onClick={dismiss}>بعداً</button>
               </div>
             </div>
           );
+          renderNotice();
         };
         const track=()=>reg.installing?.addEventListener('statechange',announce);
         track(); announce(); reg.addEventListener('updatefound',track);
