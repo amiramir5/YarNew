@@ -18,6 +18,7 @@ export const TABLE_COLUMNS: Record<string, string[]> = {
   couple_live_states: ['pair_code', 'role', 'display_name', 'email', 'user_id', 'is_studying', 'subject', 'subject_name', 'timer_started_at', 'accumulated_seconds', 'session_elapsed_seconds', 'today_seconds', 'today_tests', 'study_day', 'online'],
   couple_messages: ['id', 'pair_code', 'user_id', 'sender_role', 'sender_name', 'sender_email', 'message', 'sticker', 'created_at', 'read'],
   app_backups: ['user_id', 'device_id', 'created_at', 'data'],
+  app_backup_versions: ['id', 'user_id', 'device_id', 'created_at', 'updated_at', 'schema_version', 'checksum', 'record_counts', 'size_bytes', 'backup_type', 'data'],
 };
 
 export function sanitizePayload(table: string, payload: any): any {

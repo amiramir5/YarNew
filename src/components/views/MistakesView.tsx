@@ -6,6 +6,7 @@ import {
   Check,
   RotateCcw,
   Sparkles,
+  Eye,
   Image as ImageIcon,
   CheckCircle2,
   Trash2,
@@ -110,6 +111,18 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
   const [activeTab, setActiveTab] = useState<'review' | 'add' | 'checklist' | 'trash'>('review');
   const [editingCard, setEditingCard] = useState<MistakeCard | null>(null);
+  const [revealedCardIds, setRevealedCardIds] = useState<Set<string>>(() => new Set());
+  const handleRevealCard = (cardId: string) => {
+    setRevealedCardIds((prev) => new Set(prev).add(cardId));
+  };
+  const handleReviewResult = (cardId: string, remembered: boolean) => {
+    setRevealedCardIds((prev) => {
+      const next = new Set(prev);
+      next.delete(cardId);
+      return next;
+    });
+    onReviewResult(cardId, remembered);
+  };
   const [permanentDeleteCardId, setPermanentDeleteCardId] = useState<string | null>(null);
 
   const [subject, setSubject] = useState('bio');
@@ -291,6 +304,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             <div className="space-y-3">
               {dueTodayCards.map((card) => {
                 const subj = getSubject(card.subject);
+                const isRevealed = revealedCardIds.has(card.id);
                 return (
                   <div key={card.id} className="p-3.5 rounded-xl editorial-card-subtle space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
@@ -301,7 +315,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                             {subj.name} {card.chapter ? `— ${card.chapter}` : ''}
                           </span>
                           <span className="text-[10.5px] text-[#767C86] block">
-                            مرحله {faNum(card.box)} از ۵ · {card.cause}
+                            مرحله {faNum(card.box)} از ۵{isRevealed ? ` · ${card.cause}` : ''}
                           </span>
                         </div>
                       </div>
@@ -325,25 +339,61 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                       <MistakeImageThumbnail imageData={card.image_data} onOpenLightbox={onOpenLightbox} />
                     )}
 
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onReviewResult(card.id, true)}
-                          className="h-8 px-3 rounded-xl neu-btn-primary text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>بلد بودم</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onReviewResult(card.id, false)}
-                          className="h-8 px-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-bold border border-rose-500/20 flex items-center gap-1 cursor-pointer"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>فراموش کردم</span>
-                        </button>
+                    {isRevealed && (
+                      <div className="p-3 rounded-xl bg-[var(--accent-soft)]/40 dark:bg-[var(--bg-surface)] border border-[var(--accent)]/20 text-[11px] leading-relaxed space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 font-bold text-[var(--accent-ink)]">
+                          <span>پاسخ و تحلیل خطا</span>
+                          <span>مرور بعدی: {card.next_review}</span>
+                        </div>
+                        <p className="text-[var(--ink-primary)]">
+                          <span className="font-bold">علت اشتباه: </span>
+                          {card.cause}
+                        </p>
+                        {card.source && (
+                          <p className="text-[var(--ink-secondary)]">
+                            <span className="font-bold">منبع: </span>
+                            {card.source}
+                          </p>
+                        )}
+                        {card.history && card.history.length > 0 && (
+                          <p className="text-[var(--ink-muted)]">
+                            تعداد مرورهای قبلی: {faNum(card.history.length)} · آخرین نتیجه:{' '}
+                            {card.history[card.history.length - 1]?.right ? 'بلد بودم' : 'فراموش کردم'}
+                          </p>
+                        )}
                       </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      {isRevealed ? (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleReviewResult(card.id, true)}
+                            className="h-8 px-3 rounded-xl neu-btn-primary text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>بلد بودم</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleReviewResult(card.id, false)}
+                            className="h-8 px-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-bold border border-rose-500/20 flex items-center gap-1 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>فراموش کردم</span>
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleRevealCard(card.id)}
+                          className="h-8 px-3 rounded-xl neu-btn-secondary text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>نمایش پاسخ</span>
+                        </button>
+                      )}
 
                       <div className="flex items-center gap-1">
                         <button

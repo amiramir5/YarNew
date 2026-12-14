@@ -17,6 +17,8 @@ import {
   SlidersHorizontal,
   Gauge,
   ChevronUp,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -94,6 +96,8 @@ interface TimerViewProps {
   onReset: () => void;
   onFinish: () => void;
   onOpenManualModal: () => void;
+  onEditSession?: (session: Session) => void;
+  onDeleteSession?: (sessionId: string) => void;
   onSavePlan?: (plan: DailyPlan) => void;
 }
 
@@ -122,6 +126,8 @@ export const TimerView: React.FC<TimerViewProps> = ({
   onReset,
   onFinish,
   onOpenManualModal,
+  onEditSession,
+  onDeleteSession,
 }) => {
   const [isZenMode, setIsZenMode] = useState(false);
   const [timerMode, setTimerMode] = useState<TimerMode>(() => loadSavedTimerMode());
@@ -145,6 +151,8 @@ export const TimerView: React.FC<TimerViewProps> = ({
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<'konkoor' | 'final' | 'all'>('konkoor');
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [targetReached, setTargetReached] = useState(false);
+  const targetFiredRef = useRef(false);
 
   const currentSubj = getSubject(activeSubject);
   const bookOptions = SUBJECT_BOOK_OPTIONS[activeSubject] || [];
@@ -288,6 +296,39 @@ export const TimerView: React.FC<TimerViewProps> = ({
   const radius = 104;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference * (1 - progressFraction);
+
+  // Target-zero handling for Pomodoro/custom modes: announce completion, stop
+  // the clock at the target, and offer the two next actions instead of silently
+  // counting past the goal.
+  useEffect(() => {
+    if (timerMode === 'stopwatch' || targetSeconds <= 0) {
+      targetFiredRef.current = false;
+      setTargetReached(false);
+      return;
+    }
+    if (elapsedSeconds < targetSeconds) {
+      if (elapsedSeconds < Math.max(1, targetSeconds - 2)) {
+        targetFiredRef.current = false;
+        setTargetReached(false);
+      }
+      return;
+    }
+    if (targetFiredRef.current) return;
+    targetFiredRef.current = true;
+    setTargetReached(true);
+    playSound('finish', soundEnabled);
+    if (vibrationEnabled) triggerHaptic([120, 60, 120]);
+    if (isRunning) onPause();
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification('زمان مطالعه به پایان رسید', {
+          body: `هدف ${faNum(targetMinutes)} دقیقه‌ای کامل شد. جلسه را ثبت کن یا استراحت کن.`,
+        });
+      }
+    } catch {
+      // Notification is best-effort and may be blocked by the browser.
+    }
+  }, [elapsedSeconds, targetSeconds, timerMode, targetMinutes, isRunning, soundEnabled, vibrationEnabled, onPause]);
 
   const todayKey = studyDayKey();
   const todaySessions = useMemo(
@@ -462,48 +503,91 @@ export const TimerView: React.FC<TimerViewProps> = ({
         </div>
       </div>
 
+      {targetReached && (
+        <div className="relative z-10 mx-auto w-full max-w-sm rounded-2xl bg-emerald-500/20 border border-emerald-300/45 backdrop-blur-md px-3.5 py-3 flex flex-col gap-2.5 text-white text-center">
+          <div className="text-xs font-black flex items-center justify-center gap-1.5">
+            <Sparkles className="w-4 h-4" />
+            هدف {faNum(targetMinutes)} دقیقه‌ای کامل شد!
+          </div>
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click', soundEnabled);
+                onFinish();
+              }}
+              className="px-4 py-2 rounded-xl bg-white text-[#10152B] text-xs font-extrabold hover:bg-white/90 transition-colors cursor-pointer"
+            >
+              ثبت جلسه
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click', soundEnabled);
+                setTargetReached(false);
+                if (isPaused) onResume();
+              }}
+              className="px-4 py-2 rounded-xl bg-black/30 border border-white/25 text-xs font-bold hover:bg-black/45 transition-colors cursor-pointer"
+            >
+              ادامهٔ مطالعه
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Tactile Controls + Subject Strip */}
       <div className="relative z-10 space-y-4">
-        <div className="flex items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={() => {
-              if (elapsedSeconds > 0) setConfirmResetOpen(true);
-            }}
-            disabled={elapsedSeconds === 0 && !isRunning}
-            className="w-12 h-12 rounded-full bg-black/30 hover:bg-black/45 backdrop-blur-md border border-white/18 disabled:opacity-40 flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer"
-            aria-label="بازنشانی تایمر"
-            title="بازنشانی تایمر"
-          >
-            <RotateCcw className="w-5 h-5" />
-          </button>
+        <div className="flex items-end justify-center gap-4">
+          <div className="flex flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (elapsedSeconds > 0) setConfirmResetOpen(true);
+              }}
+              disabled={elapsedSeconds === 0 && !isRunning}
+              className="w-12 h-12 rounded-full bg-black/30 hover:bg-black/45 backdrop-blur-md border border-white/18 disabled:opacity-40 flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer"
+              aria-label="بازنشانی تایمر"
+              title="بازنشانی تایمر"
+            >
+              <RotateCcw className="w-5 h-5" />
+            </button>
+            <span className="text-[10px] font-bold text-white/75">بازنشانی</span>
+          </div>
 
-          <button
-            type="button"
-            onClick={handlePlayPause}
-            className={`w-16 h-16 rounded-full ${seasonTheme.playButtonClass} shadow-[0_10px_24px_rgba(0,0,0,0.35)] flex items-center justify-center transition-all active:scale-95 cursor-pointer`}
-            aria-label={isRunning ? 'توقف موقت' : 'شروع یا ادامه'}
-          >
-            {isRunning ? (
-              <Pause className="w-7 h-7 fill-current" />
-            ) : (
-              <Play className="w-7 h-7 fill-current mr-[-2px]" />
-            )}
-          </button>
+          <div className="flex flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={handlePlayPause}
+              className={`w-16 h-16 rounded-full ${seasonTheme.playButtonClass} shadow-[0_10px_24px_rgba(0,0,0,0.35)] flex items-center justify-center transition-all active:scale-95 cursor-pointer`}
+              aria-label={isRunning ? 'توقف موقت' : 'شروع یا ادامه'}
+            >
+              {isRunning ? (
+                <Pause className="w-7 h-7 fill-current" />
+              ) : (
+                <Play className="w-7 h-7 fill-current mr-[-2px]" />
+              )}
+            </button>
+            <span className="text-[10px] font-bold text-white/75">
+              {isRunning ? 'توقف موقت' : isPaused ? 'ادامه' : 'شروع'}
+            </span>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              playSound('click', soundEnabled);
-              onFinish();
-            }}
-            disabled={elapsedSeconds === 0}
-            className={`w-12 h-12 rounded-full bg-black/30 ${seasonTheme.finishHoverClass} backdrop-blur-md border border-white/18 disabled:opacity-40 flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer`}
-            aria-label="پایان و ثبت جلسه"
-            title="پایان و ثبت جلسه"
-          >
-            <CheckCircle2 className="w-5 h-5" />
-          </button>
+          <div className="flex flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                playSound('click', soundEnabled);
+                onFinish();
+              }}
+              disabled={elapsedSeconds === 0}
+              className={`w-12 h-12 rounded-full bg-black/30 ${seasonTheme.finishHoverClass} backdrop-blur-md border border-white/18 disabled:opacity-40 flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer`}
+              aria-label="پایان و ثبت جلسه"
+              title="پایان و ثبت جلسه"
+            >
+              <CheckCircle2 className="w-5 h-5" />
+            </button>
+            <span className="text-[10px] font-bold text-white/75">پایان و ثبت</span>
+          </div>
         </div>
 
         {/* Bottom Subject Status Bar */}
@@ -941,6 +1025,34 @@ export const TimerView: React.FC<TimerViewProps> = ({
                           <span className="px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--accent-ink)] tabular-nums shrink-0">
                             {fmtHM(Math.round(s.seconds / 60))}
                           </span>
+                          <div className="flex items-center gap-0.5 shrink-0">
+                            {onEditSession && (
+                              <button
+                                type="button"
+                                onClick={() => onEditSession(s)}
+                                className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] transition-colors"
+                                title="ویرایش جلسه"
+                                aria-label={`ویرایش جلسه ${sub.name}`}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {onDeleteSession && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (window.confirm('این جلسه حذف شود؟ امکان بازیابی از پشتیبان وجود دارد.')) {
+                                    onDeleteSession(s.id);
+                                  }
+                                }}
+                                className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                                title="حذف جلسه"
+                                aria-label={`حذف جلسه ${sub.name}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       );
                     })}

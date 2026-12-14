@@ -1,3 +1,5 @@
+import { formatAiHttpError } from './aiErrors';
+
 export function compatibleBaseUrl(base: string): string {
   const url = new URL(base.trim());
   if (url.username || url.password || url.search || url.hash || !['https:', 'http:'].includes(url.protocol)) throw new Error('آدرس پایهٔ سرویس معتبر نیست.');
@@ -17,7 +19,9 @@ export async function compatibleRequest(base: string, key: string, path: string,
     // Fetch's native message can contain a user-supplied endpoint path.
     throw new Error('اتصال به سرویس برقرار نشد؛ آدرس، شبکه و مجوز CORS را بررسی کن.');
   }
-  if (!response.ok) throw new Error(`سرویس پاسخ ناموفق داد (${response.status}). کلید، مدل، اعتبار و دسترسی مرورگر را بررسی کن.`);
+  if (!response.ok) {
+    throw new Error(formatAiHttpError(response.status, 'سرویس OpenAI-compatible'));
+  }
   return response.json();
 }
 

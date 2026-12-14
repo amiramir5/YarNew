@@ -12,6 +12,9 @@ export default defineConfig(() => {
         '@': path.resolve('.'),
       },
     },
+    define: {
+      __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    },
     server: {
       hmr: process.env.DISABLE_HMR !== 'true',
       watch: process.env.DISABLE_HMR === 'true' ? null : {},

@@ -34,6 +34,22 @@ import { pushAutoBackupToCloud, syncAllLocalDataToCloud } from './cloudSync';
 import { getCachedAuthUserId } from './supabase';
 import { idbPut, idbGetAll, idbGet, IDB_STORES } from './indexedDb';
 import { studyDayKey } from './jalali';
+import {
+  computeDataChecksum,
+  verifyBackupChecksum,
+  countBackupRecords,
+  isBackupEmpty,
+  BACKUP_SCHEMA_VERSION,
+  type BackupRecordCounts,
+} from './backupIntegrity';
+import {
+  listCloudBackupVersions,
+  fetchCloudBackupVersionData,
+  type CloudBackupVersionMeta,
+} from './cloudSync';
+
+export { computeDataChecksum, countBackupRecords, isBackupEmpty, BACKUP_SCHEMA_VERSION };
+export type { BackupRecordCounts, CloudBackupVersionMeta };
 
 /**
  * Account scope for local backups. Signed-in users are isolated by their real
@@ -72,16 +88,6 @@ export interface BackupMetadata {
 
 export interface StoredBackupRecord extends BackupMetadata {
   payload: any;
-}
-
-// Simple fast SHA-256 / DJB2 checksum for backup validation
-export function computeDataChecksum(jsonStr: string): string {
-  let hash = 5381;
-  for (let i = 0; i < jsonStr.length; i++) {
-    hash = ((hash << 5) + hash) + jsonStr.charCodeAt(i);
-    hash |= 0;
-  }
-  return 'chk-' + Math.abs(hash).toString(16);
 }
 
 /**
@@ -352,9 +358,11 @@ export async function executeSafeRestore(
     // Never trust the returned metadata alone — read the record back and verify
     // its payload checksum before allowing the destructive step.
     const persisted = await idbGet<StoredBackupRecord>(IDB_STORES.BACKUPS, safetySnap.id);
-    const persistedChecksum =
-      persisted && persisted.payload ? computeDataChecksum(JSON.stringify(persisted.payload)) : null;
-    if (!persisted || !persisted.payload || persistedChecksum !== safetySnap.checksum) {
+    if (
+      !persisted ||
+      !persisted.payload ||
+      !verifyBackupChecksum(persisted.payload, safetySnap.checksum)
+    ) {
       return {
         ok: false,
         message:
@@ -428,7 +436,56 @@ export async function restoreFromLocalSnapshot(snapshotId: string): Promise<{ ok
   if (ownerOf(record) !== getBackupOwnerId()) {
     return { ok: false, message: 'این نسخه پشتیبان متعلق به حساب دیگری است و قابل بازیابی نیست.' };
   }
+  // Verify the stored checksum before allowing a destructive restore. A
+  // corrupted snapshot must never silently replace good data.
+  if (record.checksum) {
+    if (!verifyBackupChecksum(record.payload, record.checksum)) {
+      return {
+        ok: false,
+        message:
+          'چک‌سام این نسخه پشتیبان با محتوای ذخیره‌شده مطابقت ندارد؛ بازیابی برای محافظت از داده‌ها متوقف شد.',
+      };
+    }
+  }
   return executeSafeRestore(record.payload, { createSafetySnapshot: true, pushToCloud: true });
+}
+
+/**
+ * Lists versioned cloud backups for the signed-in account. The heavy `data`
+ * column is never fetched here; it is loaded only when the user restores.
+ */
+export async function listCloudBackups(): Promise<CloudBackupVersionMeta[]> {
+  return listCloudBackupVersions();
+}
+
+/**
+ * Restores a versioned cloud backup. The payload is validated and checksum
+ * verified before `executeSafeRestore` takes a pre-restore safety snapshot.
+ */
+export async function restoreFromCloudBackup(
+  versionId: string
+): Promise<{ ok: boolean; message: string; safetySnapshotId?: string }> {
+  if (!versionId) return { ok: false, message: 'شناسه نسخه پشتیبان ابری مشخص نیست.' };
+  const record = await fetchCloudBackupVersionData(versionId);
+  if (!record || !record.data) {
+    return { ok: false, message: 'نسخه پشتیبان ابری پیدا نشد یا قابل دسترسی نیست.' };
+  }
+  if (record.checksum) {
+    if (!verifyBackupChecksum(record.data, record.checksum)) {
+      return {
+        ok: false,
+        message:
+          'چک‌سام نسخه پشتیبان ابری با محتوای دریافتی مطابقت ندارد؛ بازیابی متوقف شد.',
+      };
+    }
+  }
+  if (isBackupEmpty(record.data)) {
+    return {
+      ok: false,
+      message: 'این نسخه پشتیبان ابری خالی است و بازیابی آن مجاز نیست.',
+    };
+  }
+  return executeSafeRestore(record.data, { createSafetySnapshot: true, pushToCloud: true });
 }
 
 /**

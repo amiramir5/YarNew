@@ -15,7 +15,7 @@
 -- pair_members. The function only answers "does auth.uid() belong to this
 -- pair?", never leaks rows, and pins search_path to avoid hijacking.
 -- NULL/empty input is rejected explicitly instead of relying on SQL NULL logic.
-CREATE OR REPLACE FUNCTION public.is_pair_member(p_pair_code text)
+CREATE OR REPLACE FUNCTION public.is_pair_member(target_pair text)
 RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
@@ -23,12 +23,12 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
   SELECT CASE
-    WHEN p_pair_code IS NULL OR btrim(p_pair_code) = '' THEN false
+    WHEN target_pair IS NULL OR btrim(target_pair) = '' THEN false
     WHEN auth.uid() IS NULL THEN false
     ELSE EXISTS (
       SELECT 1
       FROM public.pair_members
-      WHERE pair_code = p_pair_code
+      WHERE pair_code = target_pair
         AND user_id = auth.uid()
     )
   END;

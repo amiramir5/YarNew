@@ -51,6 +51,9 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   const [wrong, setWrong] = useState<string>('0');
   const [blank, setBlank] = useState<string>('0');
   const [note, setNote] = useState('');
+  const [durationMinutes, setDurationMinutes] = useState<string>(() =>
+    String(Math.max(1, Math.round(elapsedSeconds / 60)))
+  );
 
   // Sync initial values when opened
   useEffect(() => {
@@ -64,8 +67,9 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       setWrong('0');
       setBlank('0');
       setNote('');
+      setDurationMinutes(String(Math.max(1, Math.round(elapsedSeconds / 60))));
     }
-  }, [isOpen, initialSubject, initialBook, initialChapter, initialGoftar, initialDay]);
+  }, [isOpen, initialSubject, initialBook, initialChapter, initialGoftar, initialDay, elapsedSeconds]);
 
   if (!isOpen) return null;
 
@@ -79,7 +83,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   const bNum = toInt(blank, 0);
   const totalTests = cNum + wNum + bNum;
   const percent = totalTests > 0 ? calcKonkoorPercent(cNum, wNum, bNum) : null;
-  const elapsedMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
+  const durationMins = Math.max(1, toInt(durationMinutes, Math.max(1, Math.round(elapsedSeconds / 60))));
+  const finalSeconds = durationMins * 60;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,7 +108,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       book: book && book !== 'all' ? book : undefined,
       chapter: finalChapter,
       goftar: goftar.trim() || undefined,
-      seconds: elapsedSeconds,
+      seconds: finalSeconds,
       correct: cNum,
       wrong: wNum,
       blank: bNum,
@@ -145,32 +150,40 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
 
         {/* Content Form */}
         <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
-          {/* Time summary card */}
-          <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)]/55 border border-[var(--border-strong)] flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <Clock className="w-4 h-4 text-[var(--accent-ink)]" />
-              <span className="font-bold text-[var(--ink-secondary)]">
-                مدت زمان ثبت‌شده این پارت:
-              </span>
-            </div>
-            <div className="text-left">
-              <div className="flex items-baseline gap-1 justify-end">
-                <span className="font-black text-lg text-[var(--accent-ink)]">
-                  {fmtHM(elapsedMinutes)}
-                </span>
-                <span className="text-[11px] text-[var(--ink-muted)]">
-                  ({faNum(elapsedMinutes)} دقیقه)
+          {/* Time summary card — duration is editable before saving */}
+          <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)]/55 border border-[var(--border-strong)] space-y-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2.5">
+                <Clock className="w-4 h-4 text-[var(--accent-ink)]" />
+                <span className="font-bold text-[var(--ink-secondary)]">
+                  مدت زمان این پارت:
                 </span>
               </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="number"
+                  min="1"
+                  max="2880"
+                  step="1"
+                  value={durationMinutes}
+                  onChange={(e) => setDurationMinutes(e.target.value)}
+                  aria-label="مدت زمان جلسه به دقیقه"
+                  className="w-24 px-2 py-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-center font-black text-lg text-[var(--accent-ink)] tabular-nums focus:outline-none focus:border-[var(--accent)]"
+                  dir="ltr"
+                />
+                <span className="text-[11px] text-[var(--ink-muted)] font-bold">دقیقه</span>
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 flex-wrap text-[10.5px] font-bold text-[var(--ink-muted)]">
+              <span className="tabular-nums">{fmtHM(durationMins)} · {faNum(durationMins)} دقیقه</span>
               {(() => {
-                const range = formatSessionTimeRange(Date.now(), elapsedSeconds);
-                return range ? (
-                  <span className="text-[10.5px] font-bold text-[var(--ink-muted)] block tabular-nums">
-                    بازه: {range}
-                  </span>
-                ) : null;
+                const range = formatSessionTimeRange(Date.now(), finalSeconds);
+                return range ? <span className="tabular-nums">بازه: {range}</span> : null;
               })()}
             </div>
+            <p className="text-[10px] leading-5 text-[var(--ink-muted)]">
+              اگر تایمر را فراموش کرده‌ای، مدت واقعی را همین‌جا اصلاح کن؛ زمان شروع و پایان بر همان اساس محاسبه می‌شود.
+            </p>
           </div>
 
           {/* Day attribution badge (fixes yesterday timer issue) */}

@@ -33,6 +33,7 @@ import {
   getAutoBackupInfo,
   restoreAutoBackupFromSlot,
   runNightlyAutoBackup,
+  buildBackupPayload,
   AutoBackupMeta,
 } from '../../lib/storage';
 import {
@@ -43,7 +44,10 @@ import {
   validateBackupPayload,
   executeSafeRestore,
   restoreFromLocalSnapshot,
+  listCloudBackups,
+  restoreFromCloudBackup,
   BackupMetadata,
+  CloudBackupVersionMeta,
 } from '../../lib/autoBackup';
 import { testAiConnection } from '../../lib/ai';
 import { callCompatibleAi } from '../../lib/compatibleAi';
@@ -56,8 +60,9 @@ import {
   testSupabaseConnection,
   getSupabaseClient,
 } from '../../lib/supabase';
-import { pushSettingsToCloud } from '../../lib/cloudSync';
 import { ConfirmModal } from '../common/ConfirmModal';
+import { APP_VERSION, getBuildTime } from '../../lib/appMeta';
+import { pushAutoBackupToCloud } from '../../lib/cloudSync';
 import {
   runAiFullDiagnostics,
   FullDiagnosticReport,
@@ -189,6 +194,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [backupInfo, setBackupInfo] = useState(() => getAutoBackupInfo());
   const [localSnapshots, setLocalSnapshots] = useState<BackupMetadata[]>([]);
   const [guestSnapshots, setGuestSnapshots] = useState<BackupMetadata[]>([]);
+  const [cloudBackups, setCloudBackups] = useState<CloudBackupVersionMeta[]>([]);
+  const [cloudBackupsLoading, setCloudBackupsLoading] = useState(false);
+  const [cloudBackupBusy, setCloudBackupBusy] = useState(false);
 
   const refreshSnapshots = async () => {
     try {
@@ -201,8 +209,99 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } catch {}
   };
 
+  const refreshCloudBackups = async () => {
+    setCloudBackupsLoading(true);
+    try {
+      const list = await listCloudBackups();
+      setCloudBackups(Array.isArray(list) ? list : []);
+    } catch {
+      setCloudBackups([]);
+    } finally {
+      setCloudBackupsLoading(false);
+    }
+  };
+
+  const handlePushCloudBackup = async () => {
+    setCloudBackupBusy(true);
+    try {
+      const payload = buildBackupPayload(true, false);
+      if (!payload) {
+        setDialogConfig({
+          isOpen: true,
+          title: 'پشتیبان‌گیری ابری',
+          message: 'داده‌ای برای ارسال به نسخه پشتیبان ابری پیدا نشد.',
+          isAlertOnly: true,
+          isDestructive: true,
+          onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
+        });
+        return;
+      }
+      const ok = await pushAutoBackupToCloud({
+        data: payload,
+        deviceId: payload?.data?.settings?.deviceId,
+        takenAt: Date.now(),
+        backupType: 'manual',
+      });
+      await refreshCloudBackups();
+      setDialogConfig({
+        isOpen: true,
+        title: ok ? 'پشتیبان ابری ثبت شد' : 'پشتیبان ابری در صف ماند',
+        message: ok
+          ? 'نسخه پشتیبان جدید با موفقیت در حساب شما ذخیره شد. توجه: نسخه پشتیبان ابری شامل تصاویر نیست.'
+          : 'ارتباط با سرور برقرار نشد؛ نسخه پشتیبان در صف همگام‌سازی قرار گرفت و به‌محض اتصال ارسال می‌شود.',
+        isAlertOnly: true,
+        isDestructive: !ok,
+        onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
+      });
+    } finally {
+      setCloudBackupBusy(false);
+    }
+  };
+
+  const handleRestoreCloudBackup = (version: CloudBackupVersionMeta) => {
+    setDialogConfig({
+      isOpen: true,
+      title: 'تأیید بازیابی از نسخه پشتیبان ابری',
+      message:
+        `این نسخه مربوط به ${new Date(version.createdAt).toLocaleString('fa-IR')} است. ` +
+        'اطلاعات فعلی دستگاه با این نسخه جایگزین می‌شود و پیش از بازیابی یک نسخه محافظتی محلی ساخته خواهد شد. ' +
+        'توجه: نسخه پشتیبان ابری شامل تصاویر نیست. آیا ادامه می‌دهید؟',
+      confirmLabel: 'بازیابی از ابر',
+      cancelLabel: 'انصراف',
+      isDestructive: true,
+      onConfirm: async () => {
+        setDialogConfig((prev) => ({ ...prev, isOpen: false }));
+        const res = await restoreFromCloudBackup(version.id);
+        if (res.ok) {
+          await refreshSnapshots();
+          await refreshCloudBackups();
+          setDialogConfig({
+            isOpen: true,
+            title: 'بازیابی موفق',
+            message: res.message,
+            isAlertOnly: true,
+            onConfirm: () => {
+              setDialogConfig((prev) => ({ ...prev, isOpen: false }));
+              onDataImported();
+            },
+          });
+        } else {
+          setDialogConfig({
+            isOpen: true,
+            title: 'خطا در بازیابی',
+            message: res.message,
+            isAlertOnly: true,
+            isDestructive: true,
+            onConfirm: () => setDialogConfig((prev) => ({ ...prev, isOpen: false })),
+          });
+        }
+      },
+    });
+  };
+
   React.useEffect(() => {
     refreshSnapshots();
+    refreshCloudBackups();
   }, []);
 
   const handleCreateLocalSnapshot = async () => {
@@ -305,7 +404,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         geminiModel,
         openrouterKey: openrouterKey.trim(),
         openrouterModel,
-        autoRotation: false,
+        autoRotation,
         globalAuto,
         proactiveEnabled,
         poofyMode,
@@ -313,7 +412,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       },
     };
     onUpdateSettings(updatedSettings);
-    pushSettingsToCloud(updatedSettings);
     saveSupabaseConfig({
       url: supabaseUrl.trim(),
       anonKey: supabaseAnonKey.trim(),
@@ -1312,6 +1410,86 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
         </div>
+        {/* Versioned Cloud Backups */}
+        <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <p className="text-xs font-bold text-[var(--ink-primary)]">نسخه‌های پشتیبان ابری</p>
+              <p className="text-[11px] text-[var(--ink-muted)] mt-0.5 leading-relaxed">
+                نسخه‌های امن و قابل بازگشت در حساب شما با چک‌سام، تعداد رکورد و نگهداری ۲۰ نسخه آخر.
+                نسخه پشتیبان ابری شامل تصاویر نیست.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={refreshCloudBackups}
+                disabled={cloudBackupsLoading}
+                className="px-3 py-2 rounded-xl border border-[var(--border-strong)] text-[var(--ink-secondary)] hover:bg-[var(--accent-soft)] text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {cloudBackupsLoading ? 'در حال دریافت…' : 'بازخوانی فهرست'}
+              </button>
+              <button
+                type="button"
+                onClick={handlePushCloudBackup}
+                disabled={cloudBackupBusy}
+                className="px-3 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {cloudBackupBusy ? 'در حال ارسال…' : 'ثبت نسخه پشتیبان ابری'}
+              </button>
+            </div>
+          </div>
+
+          {cloudBackups.length > 0 ? (
+            <div className="space-y-1.5 max-h-48 overflow-y-auto pl-1">
+              {cloudBackups.map((version) => (
+                <div
+                  key={version.id}
+                  className="flex items-center justify-between gap-2 bg-[var(--bg-canvas)] rounded-lg px-2.5 py-2 border border-[var(--border-hairline)] text-[11px]"
+                >
+                  <div className="truncate space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-[var(--ink-primary)]">
+                        {version.createdAt ? new Date(version.createdAt).toLocaleString('fa-IR') : version.id}
+                      </span>
+                      {version.source === 'legacy' && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 font-bold">
+                          نسخه قدیمی
+                        </span>
+                      )}
+                      {version.backupType === 'manual' && (
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent-ink)] font-bold">
+                          دستی
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[10px] text-[var(--ink-muted)]">
+                      {version.recordCounts
+                        ? `${version.recordCounts.sessions ?? 0} جلسه · ${version.recordCounts.mistakes ?? 0} لایتنر · ${version.recordCounts.exams ?? 0} آزمون · `
+                        : ''}
+                      {version.sizeBytes ? `${(version.sizeBytes / 1024).toFixed(0)} KB · ` : ''}
+                      {version.checksum ? `چک‌سام: ${version.checksum}` : 'بدون چک‌سام ذخیره‌شده'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRestoreCloudBackup(version)}
+                    className="px-2.5 py-1 shrink-0 rounded-lg border border-[var(--border-strong)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] text-[11px] font-bold transition-colors cursor-pointer"
+                  >
+                    بازیابی امن
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-slate-400">
+              {cloudBackupsLoading
+                ? 'در حال دریافت فهرست نسخه‌های ابری…'
+                : 'هنوز نسخه پشتیبان ابری برای این حساب ثبت نشده است (یا وارد حساب نشده‌اید).'}
+            </p>
+          )}
+        </div>
+
       </div>
 
       {/* Selective Data Wiping */}
@@ -1427,6 +1605,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </form>
         </div>
       )}
+
+      <p className="text-[10px] text-[var(--ink-muted)] text-center tabular-nums">
+        YarNew نسخه {APP_VERSION}
+        {getBuildTime() ? ` · زمان ساخت: ${new Date(getBuildTime()).toLocaleString('fa-IR')}` : ''}
+      </p>
 
       <ConfirmModal
         isOpen={dialogConfig.isOpen}

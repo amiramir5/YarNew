@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Timer,
   Play,
@@ -8,7 +8,13 @@ import {
 import { getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
 import { calcKonkoorPercent, faNum, fmtClock, fmtPercent, studyDayKey, toInt } from '../../lib/jalali';
 import { Exam, Session } from '../../types';
-import { uid } from '../../lib/storage';
+import { uid, loadSimulatorState, saveSimulatorState } from '../../lib/storage';
+import {
+  clampInt,
+  normalizeSimulatorCounts,
+  simulatorElapsedSeconds,
+  simulatorRemainingSeconds,
+} from '../../lib/simulator';
 import { playSound, triggerHaptic } from '../../lib/audio';
 import { Subject3DIcon } from '../common/Subject3DIcon';
 import achievementTrophyImg from '../../assets/illustrations/achievement-trophy.jpg';
@@ -36,45 +42,22 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
   const [isFinished, setIsFinished] = useState(false);
   const [, setFinishedExam] = useState<Exam | null>(null);
 
-  useEffect(() => {
-    let interval: any = null;
-    if (isActive && remainingSeconds > 0) {
-      interval = setInterval(() => {
-        setRemainingSeconds((prev) => {
-          if (prev <= 1) {
-            handleCompleteSimulation(true);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(interval);
-  }, [isActive, remainingSeconds]);
+  const deadlineRef = useRef(0);
+  const completedRef = useRef(false);
+  const restoredRef = useRef(false);
 
-  const handleStart = (e: React.FormEvent) => {
-    e.preventDefault();
-    const totalSecs = Math.max(1, allocatedMinutes * 60);
-    setRemainingSeconds(totalSecs);
-    setCorrect(0);
-    setWrong(0);
-    setBlank(questionCount);
-    setIsActive(true);
-    setIsFinished(false);
-    setFinishedExam(null);
-    playSound('start', soundEnabled);
-    triggerHaptic(30, vibrationEnabled);
-  };
-
-  const currentPercent = calcKonkoorPercent(correct, wrong, blank);
-
-  const handleCompleteSimulation = (autoDueToTime = false) => {
-    setIsActive(false);
-    setIsFinished(true);
+  const completeSimulation = (autoDueToTime = false) => {
+    if (completedRef.current) return;
+    completedRef.current = true;
 
     const now = Date.now();
+    const totalSeconds = Math.max(1, allocatedMinutes * 60);
+    const elapsedSeconds = autoDueToTime
+      ? totalSeconds
+      : simulatorElapsedSeconds(deadlineRef.current, totalSeconds, now);
+    const durationMins = Math.max(1, Math.round(elapsedSeconds / 60));
+    const counts = normalizeSimulatorCounts(questionCount, correct, wrong);
     const day = studyDayKey();
-    const durationMins = Math.max(1, Math.round((allocatedMinutes * 60 - remainingSeconds) / 60));
 
     const exam: Exam = {
       id: uid(),
@@ -84,11 +67,11 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
       device_id: 'client',
       subject,
       day,
-      correct,
-      wrong,
-      blank,
+      correct: counts.correct,
+      wrong: counts.wrong,
+      blank: counts.blank,
       duration: durationMins,
-      percent: currentPercent,
+      percent: calcKonkoorPercent(counts.correct, counts.wrong, counts.blank),
       note: `شبیه‌ساز زمان‌دار کنکور (${questionCount} سوال)`,
     };
 
@@ -100,14 +83,18 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
       device_id: 'client',
       subject,
       seconds: durationMins * 60,
-      correct,
-      wrong,
-      blank,
+      correct: counts.correct,
+      wrong: counts.wrong,
+      blank: counts.blank,
       note: `آزمون شبیه‌ساز ${questionCount} تستی`,
       day,
       type: 'تست سنجشی و زمان‌دار',
     };
 
+    setIsActive(false);
+    setIsFinished(true);
+    setRemainingSeconds(0);
+    saveSimulatorState(null);
     setFinishedExam(exam);
     onSaveExam(exam, session);
 
@@ -118,7 +105,101 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
     }
   };
 
+  // Restore an in-progress simulation after reload or app resume. Deadline is
+  // wall-clock based, so throttled/background tabs cannot freeze the countdown.
+  useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    const saved = loadSimulatorState();
+    if (!saved) return;
+    const counts = normalizeSimulatorCounts(saved.questionCount, saved.correct, saved.wrong);
+    deadlineRef.current = saved.deadlineAt;
+    completedRef.current = false;
+    setSubject(saved.subject);
+    setQuestionCount(saved.questionCount);
+    setAllocatedMinutes(saved.allocatedMinutes);
+    setCorrect(counts.correct);
+    setWrong(counts.wrong);
+    setBlank(counts.blank);
+    setRemainingSeconds(simulatorRemainingSeconds(saved.deadlineAt));
+    setIsFinished(false);
+    setFinishedExam(null);
+    setIsActive(true);
+  }, []);
+
+  // Persist live simulation so closing/reloading the app never loses the exam.
+  useEffect(() => {
+    if (!isActive || completedRef.current) return;
+    saveSimulatorState({
+      subject,
+      questionCount,
+      allocatedMinutes,
+      startedAt: deadlineRef.current - allocatedMinutes * 60 * 1000,
+      deadlineAt: deadlineRef.current,
+      correct,
+      wrong,
+    });
+  }, [isActive, subject, questionCount, allocatedMinutes, correct, wrong]);
+
+  useEffect(() => {
+    if (!isActive) return;
+    const tick = () => {
+      if (completedRef.current) return;
+      const rem = simulatorRemainingSeconds(deadlineRef.current);
+      setRemainingSeconds(rem);
+      if (rem <= 0) completeSimulation(true);
+    };
+    tick();
+    const interval = setInterval(tick, 500);
+    return () => clearInterval(interval);
+  }, [isActive, subject, questionCount, allocatedMinutes, correct, wrong, blank]);
+
+  const handleStart = (e: React.FormEvent) => {
+    e.preventDefault();
+    const safeQuestions = clampInt(questionCount, 5, 100, 30);
+    const safeMinutes = clampInt(allocatedMinutes, 1, 240, 35);
+    const now = Date.now();
+    const totalSecs = safeMinutes * 60;
+    const deadlineAt = now + totalSecs * 1000;
+
+    completedRef.current = false;
+    deadlineRef.current = deadlineAt;
+    setQuestionCount(safeQuestions);
+    setAllocatedMinutes(safeMinutes);
+    setRemainingSeconds(totalSecs);
+    setCorrect(0);
+    setWrong(0);
+    setBlank(safeQuestions);
+    setIsActive(true);
+    setIsFinished(false);
+    setFinishedExam(null);
+    saveSimulatorState({
+      subject,
+      questionCount: safeQuestions,
+      allocatedMinutes: safeMinutes,
+      startedAt: now,
+      deadlineAt,
+      correct: 0,
+      wrong: 0,
+    });
+    playSound('start', soundEnabled);
+    triggerHaptic(30, vibrationEnabled);
+  };
+
+  const currentPercent = calcKonkoorPercent(correct, wrong, blank);
+
+  const applyCounts = (nextCorrect: number, nextWrong: number) => {
+    const counts = normalizeSimulatorCounts(questionCount, nextCorrect, nextWrong);
+    setCorrect(counts.correct);
+    setWrong(counts.wrong);
+    setBlank(counts.blank);
+  };
+
   const handleReset = () => {
+    // Block any pending tick from auto-completing a cancelled simulation.
+    completedRef.current = true;
+    deadlineRef.current = 0;
+    saveSimulatorState(null);
     setIsActive(false);
     setIsFinished(false);
     setRemainingSeconds(0);
@@ -283,11 +364,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                   min="0"
                   max={questionCount}
                   value={correct}
-                  onChange={(e) => {
-                    const c = toInt(e.target.value, 0);
-                    setCorrect(c);
-                    setBlank(Math.max(0, questionCount - c - wrong));
-                  }}
+                  onChange={(e) => applyCounts(toInt(e.target.value, 0), wrong)}
                   className="w-full text-center font-mono font-black text-lg bg-transparent text-[var(--accent-ink)] focus:outline-none tabular-nums"
                   dir="ltr"
                 />
@@ -302,11 +379,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                   min="0"
                   max={questionCount}
                   value={wrong}
-                  onChange={(e) => {
-                    const w = toInt(e.target.value, 0);
-                    setWrong(w);
-                    setBlank(Math.max(0, questionCount - correct - w));
-                  }}
+                  onChange={(e) => applyCounts(correct, toInt(e.target.value, 0))}
                   className="w-full text-center font-mono font-black text-lg bg-transparent text-rose-600 dark:text-rose-400 focus:outline-none tabular-nums"
                   dir="ltr"
                 />
@@ -333,7 +406,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
           <div className="flex items-center gap-2.5 pt-1">
             <button
               type="button"
-              onClick={() => handleCompleteSimulation(false)}
+              onClick={() => completeSimulation(false)}
               className="flex-1 h-11 rounded-xl neu-btn-primary font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />

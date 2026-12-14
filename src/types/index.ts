@@ -201,6 +201,7 @@ export type StudyCompanionCollection = 'boy' | 'girl';
 
 export interface AppSettings {
   theme: 'light' | 'dark' | 'system';
+  updatedAt?: number;
   accentTheme?: AccentThemeId;
   customAccent?: string;
   avatarId?: AvatarId;

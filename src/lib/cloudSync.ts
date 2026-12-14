@@ -24,6 +24,13 @@ import {
 } from './storage';
 import { mapDatabaseToExam, mapDatabaseToMistake, mapExamToDatabase, mapMistakeToDatabase } from './schemaValidator';
 import { sanitizePayload, TABLE_COLUMNS } from './payload';
+import {
+  BACKUP_SCHEMA_VERSION,
+  computeDataChecksum,
+  countBackupRecords,
+  isBackupEmpty,
+  type BackupRecordCounts,
+} from './backupIntegrity';
 
 export { sanitizePayload, TABLE_COLUMNS };
 
@@ -548,27 +555,52 @@ export async function pushChecklistToCloud(
   }
 }
 
-/**
- * Push the nightly automatic backup snapshot to the cloud `app_backups` table.
- * One row per user (PK user_id) — always holds the newest snapshot. If this
- * fails (offline), the snapshot is queued so it syncs once connectivity returns.
- */
-export async function pushAutoBackupToCloud(
-  backup: { id?: string; data: any; deviceId?: string; takenAt?: number },
-  options?: { skipQueue?: boolean }
+export const CLOUD_BACKUP_RETENTION = 20;
+
+export interface CloudBackupVersionMeta {
+  id: string;
+  deviceId?: string | null;
+  createdAt: number;
+  schemaVersion?: number;
+  checksum: string;
+  recordCounts?: Partial<BackupRecordCounts>;
+  sizeBytes?: number;
+  backupType?: string;
+  source: 'version' | 'legacy';
+}
+
+export interface CloudBackupVersionData {
+  id: string;
+  createdAt: number;
+  checksum?: string;
+  recordCounts?: Partial<BackupRecordCounts>;
+  data: any;
+  source: 'version' | 'legacy';
+}
+
+function isMissingBackupVersionsTable(error: any): boolean {
+  const code = String(error?.code || '');
+  const message = String(error?.message || '');
+  return (
+    code === '42P01' ||
+    code === 'PGRST205' ||
+    /app_backup_versions/i.test(message) ||
+    /schema cache/i.test(message) ||
+    /does not exist/i.test(message)
+  );
+}
+
+function queueBackupForSync(backup: { id?: string; data: any; deviceId?: string; takenAt?: number; backupType?: string }) {
+  const day = new Date().toISOString().slice(0, 10);
+  queueForSync('backup', { ...backup, id: backup.id || `backup-${day}` });
+}
+
+async function pushLegacyAutoBackupToCloud(
+  userId: string,
+  backup: { data: any; deviceId?: string; takenAt?: number }
 ): Promise<boolean> {
   const supabase = getSupabaseClient();
-  const userId = await getAuthUserId();
-
-  if (!supabase || !userId || !backup?.data) {
-    // Give the queued payload a stable per-day id so repeated retries dedupe
-    if (!options?.skipQueue) {
-      const day = new Date().toISOString().slice(0, 10);
-      queueForSync('backup', { id: backup?.id || `backup-${day}`, ...backup });
-    }
-    return false;
-  }
-
+  if (!supabase) return false;
   try {
     const payload = sanitizePayload('app_backups', {
       user_id: userId,
@@ -578,22 +610,199 @@ export async function pushAutoBackupToCloud(
     });
     const { error } = await supabase.from('app_backups').upsert(payload);
     if (error) {
-      console.warn('Error pushing auto-backup:', error.message);
-      if (!options?.skipQueue) {
-        const day = new Date().toISOString().slice(0, 10);
-        queueForSync('backup', { id: backup.id || `backup-${day}`, ...backup });
-      }
+      console.warn('Error pushing legacy auto-backup:', error.message);
       return false;
     }
-    console.info('[Backup] Cloud backup synced.');
+    return true;
+  } catch (err) {
+    console.warn('Network error pushing legacy auto-backup:', err);
+    return false;
+  }
+}
+
+/**
+ * Push a versioned automatic backup snapshot to the cloud.
+ *
+ * Writes to the forward-only `app_backup_versions` table (one row per version,
+ * checksum + counts + schema metadata, retention pruned to the newest 20).
+ * Falls back to the legacy single-row `app_backups` table while the new
+ * migration has not been applied yet. Empty snapshots are never uploaded, so a
+ * fresh device can never overwrite good cloud history with nothing.
+ */
+export async function pushAutoBackupToCloud(
+  backup: { id?: string; data: any; deviceId?: string; takenAt?: number; backupType?: string },
+  options?: { skipQueue?: boolean }
+): Promise<boolean> {
+  if (!backup?.data) return false;
+
+  // Never let an empty dataset overwrite/append to cloud history.
+  if (isBackupEmpty(backup.data)) {
+    console.info('[Backup] Skipped cloud backup because the snapshot has no study records.');
+    return true;
+  }
+
+  const serialized = JSON.stringify(backup.data);
+  const checksum = computeDataChecksum(serialized);
+  const recordCounts = countBackupRecords(backup.data);
+  const sizeBytes = typeof Blob !== 'undefined' ? new Blob([serialized]).size : serialized.length;
+  const takenAt = backup.takenAt || Date.now();
+  const day = new Date(takenAt).toISOString().slice(0, 10);
+  const versionId = backup.id || `backup-${day}-${checksum}`;
+
+  const supabase = getSupabaseClient();
+  const userId = await getAuthUserId();
+  if (!supabase || !userId) {
+    if (!options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
+    return false;
+  }
+
+  try {
+    // Deduplicate identical snapshots (e.g. hourly re-checks on the same day).
+    const { data: latest } = await supabase
+      .from('app_backup_versions')
+      .select('id, checksum')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (latest && latest.checksum === checksum) {
+      return true;
+    }
+
+    const payload = sanitizePayload('app_backup_versions', {
+      id: versionId,
+      user_id: userId,
+      device_id: backup.deviceId || 'client',
+      created_at: takenAt,
+      schema_version: BACKUP_SCHEMA_VERSION,
+      checksum,
+      record_counts: recordCounts,
+      size_bytes: sizeBytes,
+      backup_type: backup.backupType || 'nightly',
+      data: backup.data,
+    });
+    const { error } = await supabase.from('app_backup_versions').upsert(payload);
+    if (error) {
+      if (isMissingBackupVersionsTable(error)) {
+        const legacyOk = await pushLegacyAutoBackupToCloud(userId, { ...backup, takenAt });
+        if (!legacyOk && !options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
+        return legacyOk;
+      }
+      console.warn('Error pushing auto-backup version:', error.message);
+      if (!options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
+      return false;
+    }
+
+    // Retention is best-effort: a missing RPC (e.g. partial migration) must not
+    // fail the backup that was already stored successfully.
+    try {
+      await supabase.rpc('prune_app_backup_versions', {
+        p_user_id: userId,
+        p_keep: CLOUD_BACKUP_RETENTION,
+      });
+    } catch {
+      // ignore
+    }
+    console.info('[Backup] Cloud backup version synced.');
     return true;
   } catch (err) {
     console.warn('Network error pushing auto-backup:', err);
-    if (!options?.skipQueue) {
-      const day = new Date().toISOString().slice(0, 10);
-      queueForSync('backup', { id: backup.id || `backup-${day}`, ...backup });
-    }
+    if (!options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
     return false;
+  }
+}
+
+/**
+ * List cloud backup versions (metadata only, no heavy `data` column).
+ * Falls back to the legacy single-row table when the new table is absent.
+ */
+export async function listCloudBackupVersions(): Promise<CloudBackupVersionMeta[]> {
+  const supabase = getSupabaseClient();
+  const userId = await getAuthUserId();
+  if (!supabase || !userId) return [];
+  try {
+    const { data, error } = await supabase
+      .from('app_backup_versions')
+      .select('id, device_id, created_at, schema_version, checksum, record_counts, size_bytes, backup_type')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (!error && Array.isArray(data)) {
+      return data.map((row: any) => ({
+        id: String(row.id),
+        deviceId: row.device_id || null,
+        createdAt: Number(row.created_at) || 0,
+        schemaVersion: Number(row.schema_version) || undefined,
+        checksum: String(row.checksum || ''),
+        recordCounts: row.record_counts && typeof row.record_counts === 'object' ? row.record_counts : undefined,
+        sizeBytes: Number(row.size_bytes) || undefined,
+        backupType: row.backup_type || undefined,
+        source: 'version' as const,
+      }));
+    }
+    if (error && !isMissingBackupVersionsTable(error)) {
+      console.warn('Error listing cloud backup versions:', error.message);
+      return [];
+    }
+    const legacy = await supabase
+      .from('app_backups')
+      .select('device_id, created_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (legacy.error || !legacy.data) return [];
+    return [
+      {
+        id: 'legacy-current',
+        deviceId: (legacy.data as any).device_id || null,
+        createdAt: Number((legacy.data as any).created_at) || 0,
+        checksum: '',
+        source: 'legacy',
+      },
+    ];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fetch the full payload of one cloud backup version for restore.
+ */
+export async function fetchCloudBackupVersionData(versionId: string): Promise<CloudBackupVersionData | null> {
+  const supabase = getSupabaseClient();
+  const userId = await getAuthUserId();
+  if (!supabase || !userId || !versionId) return null;
+  try {
+    if (versionId === 'legacy-current') {
+      const { data, error } = await supabase
+        .from('app_backups')
+        .select('device_id, created_at, data')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error || !data || !(data as any).data) return null;
+      return {
+        id: 'legacy-current',
+        createdAt: Number((data as any).created_at) || 0,
+        data: (data as any).data,
+        source: 'legacy',
+      };
+    }
+    const { data, error } = await supabase
+      .from('app_backup_versions')
+      .select('id, created_at, checksum, record_counts, data')
+      .eq('id', versionId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error || !data || !(data as any).data) return null;
+    return {
+      id: String((data as any).id),
+      createdAt: Number((data as any).created_at) || 0,
+      checksum: (data as any).checksum ? String((data as any).checksum) : undefined,
+      recordCounts: (data as any).record_counts || undefined,
+      data: (data as any).data,
+      source: 'version',
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -651,7 +860,10 @@ export async function pushSettingsToCloud(
 /**
  * Fetch settings from Supabase strictly for current user
  */
-export async function fetchCloudSettings(): Promise<AppSettings | null> {
+export async function fetchCloudSettingsWithMeta(): Promise<{
+  settings: AppSettings;
+  updatedAt: number;
+} | null> {
   try {
     const supabase = getSupabaseClient();
     if (!supabase) return null;
@@ -661,16 +873,25 @@ export async function fetchCloudSettings(): Promise<AppSettings | null> {
 
     const { data, error } = await supabase
       .from('user_settings')
-      .select('settings')
+      .select('settings, updated_at')
       .eq('user_id', userId)
       .limit(1)
       .maybeSingle();
 
     if (error || !data?.settings) return null;
-    return data.settings as AppSettings;
+    const rawTs = Number((data as any).updated_at);
+    return {
+      settings: data.settings as AppSettings,
+      updatedAt: Number.isFinite(rawTs) ? rawTs : 0,
+    };
   } catch {
     return null;
   }
+}
+
+export async function fetchCloudSettings(): Promise<AppSettings | null> {
+  const result = await fetchCloudSettingsWithMeta();
+  return result?.settings || null;
 }
 
 /**
@@ -893,6 +1114,7 @@ export async function fetchCloudData(customEmail?: string): Promise<{
   notes?: QuickNote[];
   progress?: ProgressEntry[];
   checklist?: Record<string, boolean>;
+  checklistUpdatedAt?: number;
 } | null> {
   try {
     const supabase = getSupabaseClient();
@@ -949,11 +1171,13 @@ export async function fetchCloudData(customEmail?: string): Promise<{
     const mappedMistakes = mistakesRes.rows.map(mapDatabaseToMistake);
 
     const remoteChecklist: Record<string, boolean> = {};
+    let checklistUpdatedAt = 0;
     // Merge oldest → newest so newer day rows have the final word.
     chkRes.rows
       .slice()
       .sort((a: any, b: any) => (Number(a?.updated_at) || 0) - (Number(b?.updated_at) || 0))
       .forEach((row: any) => {
+        checklistUpdatedAt = Math.max(checklistUpdatedAt, Number(row?.updated_at) || 0);
         if (row.items && typeof row.items === 'object') {
           Object.assign(remoteChecklist, row.items);
         }
@@ -967,6 +1191,7 @@ export async function fetchCloudData(customEmail?: string): Promise<{
       notes: notesRes.error ? undefined : notesRes.rows,
       progress: progressRes.error ? undefined : progressRes.rows,
       checklist: chkRes.error ? undefined : remoteChecklist,
+      checklistUpdatedAt: chkRes.error ? undefined : checklistUpdatedAt,
     };
   } catch (err) {
     console.warn('Failed to fetch cloud records:', err);

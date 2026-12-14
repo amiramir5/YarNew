@@ -29,8 +29,9 @@ jobs:
 
       - name: Test and Validate
         run: |
+          bun run lint
           bun run validate-schema
-          bun test
+          bun run test
 
       - name: Build
         env:

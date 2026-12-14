@@ -23,6 +23,16 @@ export const IDB_STORES = {
 
 export type StoreName = typeof IDB_STORES[keyof typeof IDB_STORES];
 
+export interface ScopedRestoreWrite {
+  storeName: StoreName;
+  /** Entity rows to replace for the active owner. */
+  records?: Array<{ id: string; user_email?: string | null; [key: string]: any }>;
+  /** Key-value row to replace when storeName is KEYVAL. */
+  key?: string;
+  value?: unknown;
+  ownerEmail?: string;
+}
+
 export class PersistenceError extends Error {
   public readonly isQuota: boolean;
   public readonly storeName?: string;
@@ -455,6 +465,89 @@ export async function idbClear(storeName: StoreName): Promise<PersistenceResult>
         storeName,
         cause: err,
       }),
+    };
+  }
+}
+
+/**
+ * Atomically mirror a restore without clearing a shared object store.
+ *
+ * Entity stores can contain rows for several accounts. Only rows belonging to
+ * the active owner are replaced; guest rows are the rows without user_email.
+ * All requested stores participate in one read/write transaction, so a failed
+ * restore cannot leave a half-applied IndexedDB mirror behind.
+ */
+export async function idbApplyScopedRestore(writes: ScopedRestoreWrite[]): Promise<PersistenceResult> {
+  if (!isIndexedDbSupported()) {
+    return {
+      ok: false,
+      error: new PersistenceError('IndexedDB is not supported in this environment'),
+    };
+  }
+  if (!writes.length) return { ok: true };
+
+  try {
+    const db = await openYarNewDb();
+    const storeNames = Array.from(new Set(writes.map((write) => write.storeName)));
+    return await new Promise<PersistenceResult>((resolve) => {
+      let settled = false;
+      const timeoutId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try { tx.abort(); } catch {}
+        resolve({
+          ok: false,
+          error: new PersistenceError('IndexedDB restore transaction timed out'),
+        });
+      }, READ_TIMEOUT_MS);
+      const finish = (result: PersistenceResult) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        resolve(result);
+      };
+      const tx = db.transaction(storeNames, 'readwrite');
+      const failure = (message: string, cause?: unknown) =>
+        finish({
+          ok: false,
+          error: new PersistenceError(message, { cause }),
+        });
+
+      tx.onerror = () => failure(tx.error?.message || 'IndexedDB restore transaction failed', tx.error);
+      tx.onabort = () => failure(tx.error?.message || 'IndexedDB restore transaction aborted', tx.error);
+      tx.oncomplete = () => finish({ ok: true });
+
+      for (const write of writes) {
+        const store = tx.objectStore(write.storeName);
+        if (write.storeName === IDB_STORES.KEYVAL) {
+          if (write.key) store.put({ key: write.key, value: write.value, updated_at: Date.now() });
+          continue;
+        }
+
+        const records = Array.isArray(write.records) ? write.records : [];
+        const ownerEmail = String(write.ownerEmail || '').trim().toLowerCase();
+        const getAll = store.getAll();
+        getAll.onerror = () => {
+          try { tx.abort(); } catch {}
+          failure(`IndexedDB restore could not read ${write.storeName}`, getAll.error);
+        };
+        getAll.onsuccess = () => {
+          const existing = Array.isArray(getAll.result) ? getAll.result : [];
+          for (const current of existing) {
+            const currentEmail = String(current?.user_email || '').trim().toLowerCase();
+            const belongsToOwner = ownerEmail ? currentEmail === ownerEmail : !currentEmail;
+            if (belongsToOwner && current?.id) store.delete(current.id);
+          }
+          for (const record of records) {
+            if (record?.id) store.put(record);
+          }
+        };
+      }
+    });
+  } catch (err: any) {
+    return {
+      ok: false,
+      error: new PersistenceError(err?.message || 'Error opening IndexedDB for restore', { cause: err }),
     };
   }
 }

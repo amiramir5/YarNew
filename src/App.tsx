@@ -30,6 +30,8 @@ import {
   getUserScopedKey,
   saveSettings,
   loadChecklist,
+  loadChecklistUpdatedAt,
+  loadSettingsUpdatedAt,
   saveChecklist,
   loadTimerState,
   saveTimerState,
@@ -38,14 +40,16 @@ import {
   uid,
   runNightlyAutoBackup,
   buildBackupPayload,
+  STORAGE_ERROR_EVENT,
 } from './lib/storage';
 import {
   computeStreak,
   studyDayKey,
   addDays,
   normalizeStudyDay,
+  fmtClock,
 } from './lib/jalali';
-import { LEITNER_DAYS, getSubject } from './lib/constants';
+import { LEITNER_DAYS, SESSION_TYPES, getSubject } from './lib/constants';
 import { playSound, triggerHaptic } from './lib/audio';
 import {
   pushSessionToCloud,
@@ -57,7 +61,7 @@ import {
   pushChecklistToCloud,
   pushSettingsToCloud,
   fetchCloudData,
-  fetchCloudSettings,
+  fetchCloudSettingsWithMeta,
   mergeWithLastWriteWins,
   flushOutboxQueue,
   syncAllLocalDataToCloud,
@@ -90,6 +94,7 @@ import { BottomNav } from './components/BottomNav';
 import { CommandPalette } from './components/CommandPalette';
 import { AuthModal } from './components/common/AuthModal';
 import { ProactiveFloatingWidget } from './components/common/ProactiveFloatingWidget';
+import { ToastContainer, ToastItem } from './components/common/ToastContainer';
 
 // Views
 import { HomeView } from './components/views/HomeView';
@@ -130,6 +135,8 @@ export default function App() {
   const [progressList, setProgressList] = useState<ProgressEntry[]>(() => loadProgress());
   const [checklist, setChecklist] = useState<Record<string, boolean>>(() => loadChecklist());
   const [recoverySettled, setRecoverySettled] = useState(false);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const lastStorageErrorRef = useRef<{ message: string; at: number }>({ message: '', at: 0 });
 
   // Startup IndexedDB reconciliation runs in the background. The UI renders
   // immediately from localStorage and is never blocked by a locked database,
@@ -167,6 +174,44 @@ export default function App() {
       window.clearTimeout(timeoutId);
     };
   }, []);
+
+  // Storage failures are reported from the storage layer as a global event so
+  // every save path (sessions, plans, settings, backups…) can surface the same
+  // honest message without each caller having to duplicate quota handling.
+  useEffect(() => {
+    const handleStorageError = (event: Event) => {
+      const detail = (event as CustomEvent<{ isQuota?: boolean; isBackup?: boolean }>).detail || {};
+      const message = detail.isQuota
+        ? 'حافظهٔ مرورگر پر شده است؛ این تغییر ذخیره نشد. یک نسخه پشتیبان بگیر و فضا را آزاد کن.'
+        : detail.isBackup
+          ? 'نسخهٔ پشتیبان محلی ذخیره نشد؛ اطلاعات اصلی تغییر نکرد.'
+          : 'ذخیره‌سازی این تغییر ناموفق بود. لطفاً دوباره تلاش کن یا از اطلاعات نسخه پشتیبان بگیر.';
+      const now = Date.now();
+      if (now - lastStorageErrorRef.current.at < 4000 && lastStorageErrorRef.current.message === message) {
+        return;
+      }
+      lastStorageErrorRef.current = { message, at: now };
+      const id = `storage-${now}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev.slice(-2), { id, message, type: detail.isBackup ? 'warning' : 'error' }]);
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((toast) => toast.id !== id));
+      }, 7000);
+    };
+    window.addEventListener(STORAGE_ERROR_EVENT, handleStorageError as EventListener);
+    return () => window.removeEventListener(STORAGE_ERROR_EVENT, handleStorageError as EventListener);
+  }, []);
+
+  const pushToast = (
+    message: string,
+    type: ToastItem['type'] = 'info',
+    ttlMs = 6000
+  ) => {
+    const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-2), { id, message, type }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((toast) => toast.id !== id));
+    }, ttlMs);
+  };
 
   const [activeView, setActiveView] = useState<ViewId>(() => {
     if (typeof window !== 'undefined') {
@@ -226,6 +271,22 @@ export default function App() {
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [timerDay, setTimerDay] = useState<string>(() => studyDayKey());
 
+  // A running timer that survived a reload/close is only restored automatically
+  // for a short gap. Anything longer is an abandoned timer: the user must decide
+  // what happens to that wall-clock time instead of silently losing it.
+  const STALE_TIMER_PROMPT_MS = 3 * 60 * 60 * 1000;
+  const STALE_TIMER_SEVERE_MS = 16 * 60 * 60 * 1000;
+  const timerPersistenceSkipRef = useRef(1);
+  const [staleTimer, setStaleTimer] = useState<{
+    startedAt: number;
+    accumulatedMs: number;
+    elapsedSecs: number;
+    savedElapsedSecs: number;
+    subject: string;
+    day: string;
+    severe: boolean;
+  } | null>(null);
+
   // Global Partner Live State & Realtime
   const [partnerLiveState, setPartnerLiveState] = useState<CoupleMemberState>(() => getStoredPartnerState());
 
@@ -241,6 +302,7 @@ export default function App() {
   const [datePickerTarget, setDatePickerTarget] = useState<'exam' | 'session'>('exam');
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [manualSessionOpen, setManualSessionOpen] = useState(false);
+  const [editingSession, setEditingSession] = useState<Session | null>(null);
   const [finishSessionOpen, setFinishSessionOpen] = useState(false);
   const [activeChapter, setActiveChapter] = useState('');
   const [activeGoftar, setActiveGoftar] = useState('');
@@ -325,27 +387,50 @@ export default function App() {
         setTimerDay(saved.day);
       }
 
+      const savedElapsedSecs = Math.floor((saved.accumulated_ms || 0) / 1000);
       if (saved.status === 'running' && saved.started_at) {
-        const timeSinceStarted = Date.now() - saved.started_at;
-        // T-01/T-02 sanity cap: if timer was abandoned for more than 16 hours, pause it at accumulated time
-        if (timeSinceStarted > 16 * 60 * 60 * 1000) {
-          setIsTimerRunning(false);
-          setIsTimerPaused(true);
+        const timeSinceStarted = Math.max(0, Date.now() - saved.started_at);
+        const fullElapsedSecs = Math.floor(
+          ((saved.accumulated_ms || 0) + timeSinceStarted) / 1000
+        );
+
+        if (timeSinceStarted > STALE_TIMER_PROMPT_MS) {
+          // Never truncate wall-clock time silently. Park the timer on the
+          // persisted amount and ask the user how much of it is real study time.
           setTimerStartedAt(null);
-          setElapsedSeconds(Math.floor((saved.accumulated_ms || 0) / 1000));
+          setIsTimerRunning(false);
+          setIsTimerPaused(savedElapsedSecs > 0);
+          setElapsedSeconds(savedElapsedSecs);
+          setStaleTimer({
+            startedAt: saved.started_at,
+            accumulatedMs: saved.accumulated_ms || 0,
+            elapsedSecs: fullElapsedSecs,
+            savedElapsedSecs,
+            subject: saved.subject || 'bio',
+            day: saved.day || studyDayKey(),
+            severe: timeSinceStarted > STALE_TIMER_SEVERE_MS,
+          });
+          saveTimerState(
+            savedElapsedSecs > 0
+              ? {
+                  subject: saved.subject || 'bio',
+                  status: 'paused',
+                  started_at: null,
+                  accumulated_ms: saved.accumulated_ms || 0,
+                  day: saved.day || studyDayKey(),
+                }
+              : null
+          );
         } else {
           setTimerStartedAt(saved.started_at);
           setIsTimerRunning(true);
           setIsTimerPaused(false);
-          const diffSecs = Math.floor(
-            ((saved.accumulated_ms || 0) + timeSinceStarted) / 1000
-          );
-          setElapsedSeconds(diffSecs);
+          setElapsedSeconds(fullElapsedSecs);
         }
       } else if (saved.status === 'paused') {
         setIsTimerRunning(false);
         setIsTimerPaused(true);
-        setElapsedSeconds(Math.floor((saved.accumulated_ms || 0) / 1000));
+        setElapsedSeconds(savedElapsedSecs);
       }
     }
   }, []);
@@ -482,14 +567,15 @@ export default function App() {
     const tick = setInterval(() => {
       setPartnerLiveState((prev) => {
         if (!prev.isStudying) return prev;
-        // Staleness guard: if we haven't received an authoritative heartbeat in over a
-        // minute, stop extrapolating locally (stale data ticks were unknowingly counting forward).
-        if (prev.lastHeartbeat && Date.now() - prev.lastHeartbeat > 60000) return prev;
+        // Staleness guard: local ticks must never create a fresh heartbeat.
+        // If the authoritative heartbeat is old (or missing), stop extrapolating
+        // so an offline partner is not shown as studying forever.
+        const lastBeat = prev.lastHeartbeat || 0;
+        if (Date.now() - lastBeat > 60000) return prev;
         return {
           ...prev,
           sessionElapsedSeconds: prev.sessionElapsedSeconds + 1,
           todaySeconds: prev.todaySeconds + 1,
-          lastHeartbeat: Date.now(),
         };
       });
     }, 1000);
@@ -610,6 +696,12 @@ export default function App() {
 
   // Persist timer state to storage whenever it changes
   useEffect(() => {
+    // The first run happens with the pre-restore idle values; writing them would
+    // erase the saved timer before the restore effect's state lands.
+    if (timerPersistenceSkipRef.current > 0) {
+      timerPersistenceSkipRef.current -= 1;
+      return;
+    }
     const currentStatus = isTimerRunning ? 'running' : isTimerPaused ? 'paused' : 'idle';
     if (currentStatus === 'idle') {
       saveTimerState(null);
@@ -748,15 +840,103 @@ export default function App() {
     }
   };
 
+  const handleStaleTimerChoice = (mode: 'record' | 'continue' | 'keep') => {
+    const info = staleTimer;
+    setStaleTimer(null);
+    if (!info) return;
+
+    if (mode === 'continue') {
+      setActiveSubject(info.subject);
+      setTimerDay(info.day);
+      setAccumulatedMs(info.accumulatedMs);
+      setTimerStartedAt(info.startedAt);
+      setIsTimerRunning(true);
+      setIsTimerPaused(false);
+      setElapsedSeconds(info.elapsedSecs);
+      saveTimerState({
+        subject: info.subject,
+        status: 'running',
+        started_at: info.startedAt,
+        accumulated_ms: info.accumulatedMs,
+        day: info.day,
+      });
+      pushToast('شمارش تایمر از همان زمان قبلی ادامه پیدا کرد.', 'info');
+      return;
+    }
+
+    if (mode === 'record') {
+      const now = Date.now();
+      const session: Session = {
+        id: uid(),
+        created_at: now,
+        updated_at: now,
+        deleted_at: null,
+        device_id: 'client',
+        subject: info.subject,
+        seconds: Math.max(1, info.elapsedSecs),
+        correct: 0,
+        wrong: 0,
+        blank: 0,
+        note: 'ثبت خودکار زمان تایمر رهاشده',
+        day: normalizeStudyDay(info.day) || studyDayKey(),
+        type: SESSION_TYPES[0],
+      };
+      handleAddSession(session);
+      handleResetTimer(true);
+      pushToast(
+        `کل زمان رهاشده (${fmtClock(info.elapsedSecs)}) به‌عنوان یک جلسه ثبت شد.`,
+        'success'
+      );
+      return;
+    }
+
+    // keep: retain only the time that was already persisted before the reload.
+    if (info.savedElapsedSecs <= 0) {
+      handleResetTimer(true);
+      pushToast('تایمر رهاشده پاک شد؛ زمانی برای ثبت وجود نداشت.', 'info');
+    } else {
+      setElapsedSeconds(info.savedElapsedSecs);
+      setAccumulatedMs(info.savedElapsedSecs * 1000);
+      setIsTimerPaused(true);
+      setIsTimerRunning(false);
+      setTimerStartedAt(null);
+      saveTimerState({
+        subject: info.subject,
+        status: 'paused',
+        started_at: null,
+        accumulated_ms: info.savedElapsedSecs * 1000,
+        day: info.day,
+      });
+      pushToast(
+        `فقط ${fmtClock(info.savedElapsedSecs)} که قبلاً ذخیره شده بود نگه داشته شد.`,
+        'info'
+      );
+    }
+  };
+
   const handleFinishTimer = () => {
     const curNow = Date.now();
     const liveElapsed = isTimerRunning && timerStartedAt
       ? Math.floor((accumulatedMs + (curNow - timerStartedAt)) / 1000)
       : elapsedSeconds;
 
-    if (liveElapsed < 5) {
-      handleResetTimer();
+    // A very short tap must not silently throw the elapsed time away: open the
+    // finish form (duration is editable there) so the student can correct it.
+    // Only a truly empty timer falls back to manual entry.
+    if (liveElapsed <= 0) {
+      pushToast(
+        'زمانی برای ثبت تایمر وجود ندارد. اگر مطالعه‌ات را ثبت نکرده‌ای، از «ثبت دستی جلسه» استفاده کن.',
+        'info'
+      );
+      setEditingSession(null);
+      setManualSessionOpen(true);
       return;
+    }
+    if (liveElapsed < 5) {
+      pushToast(
+        'زمان تایمر کمتر از ۵ ثانیه است؛ در فرم پایان جلسه مدت واقعی را اصلاح کن تا ثبت شود.',
+        'warning'
+      );
     }
     // Pause timer synchronously while modal is open so time doesn't jump or read stale React state
     if (isTimerRunning && timerStartedAt) {
@@ -821,19 +1001,48 @@ export default function App() {
 
   // Data Actions
   const handleAddSession = (session: Session) => {
-    const updated = [session, ...sessions];
+    const exists = sessions.some((s) => s.id === session.id);
+    const updated = exists
+      ? sessions.map((s) => (s.id === session.id ? session : s))
+      : [session, ...sessions];
     setSessions(updated);
     saveSessions(updated);
     pushSessionToCloud(session);
-    recordStudyFollowUp(session);
+    if (!exists) recordStudyFollowUp(session);
 
-    // Manual sessions also refresh the partner's "today" view
+    // Manual sessions and edits also refresh the partner's "today" view
     const todayKey = studyDayKey();
     const todayUpdated = updated.filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
     broadcastMyState(
       {
         isStudying: false,
         subject: session.subject,
+        todaySeconds: todayUpdated.reduce((acc, s) => acc + (s.seconds || 0), 0),
+        todayTests: todayUpdated.reduce(
+          (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
+          0
+        ),
+      },
+      { persistToDb: true }
+    );
+  };
+
+  const handleDeleteSession = (sessionId: string) => {
+    const now = Date.now();
+    const target = sessions.find((s) => s.id === sessionId);
+    if (!target || target.deleted_at) return;
+    const deleted: Session = { ...target, deleted_at: now, updated_at: now };
+    const updated = sessions.map((s) => (s.id === sessionId ? deleted : s));
+    setSessions(updated);
+    saveSessions(updated);
+    pushSessionToCloud(deleted);
+
+    const todayKey = studyDayKey();
+    const todayUpdated = updated.filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
+    broadcastMyState(
+      {
+        isStudying: false,
+        subject: deleted.subject,
         todaySeconds: todayUpdated.reduce((acc, s) => acc + (s.seconds || 0), 0),
         todayTests: todayUpdated.reduce(
           (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
@@ -941,17 +1150,50 @@ export default function App() {
   };
 
   const handleSavePlan = (plan: DailyPlan) => {
-    const idx = plans.findIndex((p) => p.id === plan.id);
+    const isoDay = normalizeStudyDay(plan.day) || plan.day;
+    const now = Date.now();
+    const incoming: DailyPlan = { ...plan, day: isoDay, updated_at: now };
+
+    // Consolidate legacy duplicate records for the same study day instead of
+    // letting another copy shadow the tasks that were just edited. Every unique
+    // item is folded into the saved plan; the duplicates are soft-deleted
+    // (tombstones are kept so the deletion can sync to other devices).
+    const sameDayDuplicates = plans.filter(
+      (p) =>
+        p &&
+        !p.deleted_at &&
+        p.id !== incoming.id &&
+        normalizeStudyDay(p.day) === isoDay
+    );
+    let toSave: DailyPlan = incoming;
+    const tombstones: DailyPlan[] = [];
+    if (sameDayDuplicates.length > 0) {
+      const merged = mergePlansForDay([incoming, ...sameDayDuplicates], isoDay);
+      if (merged) {
+        toSave = {
+          ...merged,
+          id: incoming.id,
+          created_at: incoming.created_at ?? merged.created_at,
+          updated_at: now,
+        };
+      }
+      sameDayDuplicates.forEach((dup) => {
+        tombstones.push({ ...dup, deleted_at: now, updated_at: now });
+      });
+    }
+
+    const tombstoneById = new Map(tombstones.map((t) => [t.id, t]));
+    const idx = plans.findIndex((p) => p.id === toSave.id);
     let updated: DailyPlan[];
     if (idx >= 0) {
-      updated = [...plans];
-      updated[idx] = plan;
+      updated = plans.map((p) => (p.id === toSave.id ? toSave : tombstoneById.get(p.id) || p));
     } else {
-      updated = [plan, ...plans];
+      updated = [toSave, ...plans.map((p) => tombstoneById.get(p.id) || p)];
     }
     setPlans(updated);
     savePlans(updated);
-    pushPlanToCloud(plan);
+    pushPlanToCloud(toSave);
+    tombstones.forEach((t) => pushPlanToCloud(t));
   };
 
   const handleSavePlans = (incoming: DailyPlan[]) => {
@@ -1140,40 +1382,86 @@ export default function App() {
             return merged;
           });
         }
-        if (remote.checklist !== undefined && Object.keys(remote.checklist).length > 0) {
+        if (remote.checklist !== undefined) {
+          const remoteChecklistAt = Number(remote.checklistUpdatedAt) || 0;
+          const localChecklistAt = loadChecklistUpdatedAt(email);
           setChecklist((prev) => {
-            const merged = { ...prev, ...remote.checklist };
-            saveChecklist(merged, email);
-            return merged;
+            if (Object.keys(remote.checklist || {}).length === 0) return prev;
+            // Last-write-wins: only overwrite local checklist if the cloud copy
+            // is at least as new; otherwise push local back so devices converge.
+            if (remoteChecklistAt >= localChecklistAt) {
+              const merged = { ...prev, ...remote.checklist };
+              saveChecklist(merged, email);
+              return merged;
+            }
+            if (Object.keys(prev).length > 0) {
+              pushChecklistToCloud(studyDayKey(), prev);
+            }
+            return prev;
           });
         }
       });
 
-      // Also pull and merge user settings from cloud
-      fetchCloudSettings().then((cloudSettings) => {
-        if (cloudSettings) {
-          setSettings((cur) => {
-            const merged: AppSettings = {
-              ...cur,
-              ...cloudSettings,
-              accentTheme: cloudSettings.accentTheme || cur.accentTheme,
-              avatarId: cloudSettings.avatarId || cur.avatarId,
-              ai: {
-                ...cur.ai,
-                ...cloudSettings.ai,
-                geminiKey: cur.ai.geminiKey,
-                openrouterKey: cur.ai.openrouterKey,
-                groqKey: cur.ai.groqKey,
-                customKey: cur.ai.customKey,
-              },
-            };
-            saveSettings(merged, email);
-            return merged;
-          });
-        }
+      // Also pull and merge user settings from cloud (last-write-wins by timestamp)
+      fetchCloudSettingsWithMeta().then((cloud) => {
+        if (!cloud) return;
+        if (reqId !== refreshCounterRef.current || getActiveUserEmail() !== email) return;
+        setSettings((cur) => {
+          const localAt = loadSettingsUpdatedAt(email);
+          if (cloud.updatedAt > 0 && cloud.updatedAt < localAt) {
+            // Local settings are newer than the cloud row — push local instead
+            // of silently overwriting recent local changes with stale cloud data.
+            pushSettingsToCloud(cur);
+            return cur;
+          }
+          const cloudSettings = cloud.settings;
+          const merged: AppSettings = {
+            ...cur,
+            ...cloudSettings,
+            accentTheme: cloudSettings.accentTheme || cur.accentTheme,
+            avatarId: cloudSettings.avatarId || cur.avatarId,
+            ai: {
+              ...cur.ai,
+              ...cloudSettings.ai,
+              geminiKey: cur.ai.geminiKey,
+              openrouterKey: cur.ai.openrouterKey,
+              groqKey: cur.ai.groqKey,
+              customKey: cur.ai.customKey,
+            },
+          };
+          saveSettings(merged, email);
+          return merged;
+        });
       });
     }
   };
+
+  // Throttled cloud pull when the app becomes visible or reconnects. Without
+  // this, changes pushed from another device only appeared after a full reload.
+  const lastCloudPullRef = useRef(0);
+  useEffect(() => {
+    const maybePull = (force = false) => {
+      const email = getActiveUserEmail();
+      if (!email) return;
+      const now = Date.now();
+      if (!force && now - lastCloudPullRef.current < 60_000) return;
+      lastCloudPullRef.current = now;
+      handleRefreshData(email);
+    };
+    const handleVisible = () => {
+      if (document.visibilityState === 'visible') maybePull(false);
+    };
+    const handleOnline = () => {
+      maybePull(true);
+      flushOutboxQueue();
+    };
+    document.addEventListener('visibilitychange', handleVisible);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisible);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, []);
 
   // Launch AI Quiz Runner
   const handleLaunchQuizModal = (questions: QuizQuestion[], subj: string, topic: string) => {
@@ -1219,6 +1507,10 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
     <div className="min-h-screen flex flex-col font-sans transition-colors duration-200 bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+      <ToastContainer
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((toast) => toast.id !== id))}
+      />
       {/* Top Header */}
       <Header
         settings={settings}
@@ -1322,7 +1614,9 @@ export default function App() {
               onResume={handleResumeTimer}
               onReset={handleResetTimer}
               onFinish={handleFinishTimer}
-              onOpenManualModal={() => setManualSessionOpen(true)}
+              onOpenManualModal={() => { setEditingSession(null); setManualSessionOpen(true); }}
+              onEditSession={(session) => { setEditingSession(session); setManualSessionOpen(true); }}
+              onDeleteSession={handleDeleteSession}
               onSavePlan={handleSavePlan}
             />
           )}
@@ -1576,11 +1870,75 @@ export default function App() {
         onSaveResult={handleSaveQuizResult}
       />
 
+      {staleTimer && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="stale-timer-title"
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+          dir="rtl"
+        >
+          <div className="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-3xl max-w-md w-full p-5 sm:p-6 text-right shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
+                <span aria-hidden="true" className="text-lg">⏱️</span>
+              </div>
+              <div className="min-w-0">
+                <h3 id="stale-timer-title" className="text-base font-black text-[var(--ink-primary)]">
+                  تایمر رهاشده پیدا شد
+                </h3>
+                <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
+                  تایمر از حدود <span className="font-black tabular-nums">{fmtClock(staleTimer.elapsedSecs)}</span> پیش روشن مانده بود.
+                  {staleTimer.severe
+                    ? ' این مدت بسیار طولانی است و احتمالاً یادت رفته تایمر را خاموش کنی؛ پس چیزی به‌طور خودکار ثبت نشد.'
+                    : ' قبل از ادامه مشخص کن چقدرش واقعی بوده تا زمانی از دست نرود.'}
+                </p>
+                <p className="text-[11px] text-[var(--ink-muted)] mt-1 leading-relaxed">
+                  زمان ذخیره‌شدهٔ قبل از بستن صفحه: <span className="font-bold tabular-nums">{fmtClock(staleTimer.savedElapsedSecs)}</span>
+                  {' · '}موضوع: {getSubject(staleTimer.subject).name}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={() => handleStaleTimerChoice('record')}
+                className="w-full py-2.5 px-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] font-extrabold text-xs transition-colors cursor-pointer"
+              >
+                ثبت کل زمان ({fmtClock(staleTimer.elapsedSecs)}) و پایان تایمر
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStaleTimerChoice('continue')}
+                className="w-full py-2.5 px-3 rounded-xl border border-[var(--border-strong)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] font-bold text-xs transition-colors cursor-pointer"
+              >
+                ادامهٔ شمارش از همان زمان
+              </button>
+              <button
+                type="button"
+                onClick={() => handleStaleTimerChoice('keep')}
+                className="w-full py-2.5 px-3 rounded-xl border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] font-bold text-xs transition-colors cursor-pointer"
+              >
+                نگه‌داشتن فقط زمان ذخیره‌شده ({fmtClock(staleTimer.savedElapsedSecs)})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <ManualSessionModal
         isOpen={manualSessionOpen}
-        onClose={() => setManualSessionOpen(false)}
-        onSave={handleAddSession}
+        onClose={() => {
+          setManualSessionOpen(false);
+          setEditingSession(null);
+        }}
+        onSave={(session) => {
+          handleAddSession(session);
+          setEditingSession(null);
+        }}
         defaultSubject={activeSubject}
+        editingSession={editingSession}
       />
 
       <FinishSessionModal

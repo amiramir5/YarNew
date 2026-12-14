@@ -1,4 +1,5 @@
 import { planImagePrompt } from './planImagePrompt';
+import { formatAiHttpError } from './aiErrors';
 import { modelCandidates, ModelProvider } from './modelRouting';
 import {
   MistakesAnalysis,
@@ -214,7 +215,7 @@ async function callGeminiDirect(params: {
         if (res.status === 429) {
           throw new Error('سهمیه کلید جمنای موقتاً تمام شده است. لطفاً یک دقیقه دیگر تلاش کنید.');
         }
-        throw new Error(errMsg);
+        throw new Error(formatAiHttpError(res.status, 'Google Gemini', errMsg));
       }
 
       // Non-streaming path
@@ -419,7 +420,7 @@ async function callOpenRouterDirect(params: {
     if (res.status === 402) {
       throw new Error('اعتبار حساب OpenRouter کافی نیست. لطفاً مدل یا کلید را بررسی کنید.');
     }
-    throw new Error(errMsg);
+    throw new Error(formatAiHttpError(res.status, 'OpenRouter/DeepSeek', errMsg));
   }
 
   const data = await res.json();
@@ -535,23 +536,34 @@ async function executeAiTask(params: {
         })
     : null;
 
-  const rotationOn = false;
-  let first = provider === 'openrouter' ? tryOpenRouter : tryGemini;
-  let second = rotationOn ? (provider === 'openrouter' ? tryGemini : tryOpenRouter) : null;
-
-  // Sticky preference: start with the provider that succeeded last time.
-  if (rotationOn && lastGoodProvider === 'gemini' && second === tryGemini) {
-    first = tryGemini;
-    second = tryOpenRouter;
-  } else if (rotationOn && lastGoodProvider === 'openrouter' && second === tryOpenRouter) {
-    first = tryOpenRouter;
-    second = tryGemini;
+  // Build an ordered provider chain from the keys that actually exist. The
+  // selected provider is preferred, but a missing key must never disable the
+  // other configured provider. When both exist, a provider that succeeded last
+  // time gets first chance (sticky), and the other remains as fallback.
+  const desiredProvider: 'gemini' | 'openrouter' =
+    provider === 'openrouter' ? 'openrouter' : 'gemini';
+  const availableProviders: Array<'gemini' | 'openrouter'> = [];
+  if (desiredProvider === 'gemini') {
+    if (tryGemini) availableProviders.push('gemini');
+    if (tryOpenRouter) availableProviders.push('openrouter');
+  } else {
+    if (tryOpenRouter) availableProviders.push('openrouter');
+    if (tryGemini) availableProviders.push('gemini');
   }
+  if (availableProviders.length > 1 && lastGoodProvider && availableProviders.includes(lastGoodProvider)) {
+    const lastIndex = availableProviders.indexOf(lastGoodProvider);
+    if (lastIndex > 0) {
+      availableProviders.splice(lastIndex, 1);
+      availableProviders.unshift(lastGoodProvider);
+    }
+  }
+  const attemptFns: Array<() => Promise<string>> = availableProviders.map((id) =>
+    id === 'gemini' ? tryGemini! : tryOpenRouter!
+  );
 
-  if (first || second) {
+  if (attemptFns.length) {
     let lastErr: unknown = null;
-    for (const attempt of [first, second]) {
-      if (!attempt) continue;
+    for (const attempt of attemptFns) {
       // Don't re-run the whole task on a different provider if streaming already
       // produced visible output — a restart would duplicate the message bubble.
       if (streamedAnything) throw lastErr || new Error('stream aborted');
@@ -873,8 +885,7 @@ export async function runAiAgentCoachTurn(params: {
   // 1. Planning intent detection: propose a real, structured plan and gate with confirmation
   const isPlanningIntent =
     /(?:برنامه.*(?:بساز|بچین|طراحی کن|تولید کن)|(?:بساز|بچین).*برنامه|generate.*plan)/i.test(message) &&
-    !/عکس|تصویر|نمی[‌ ]?خوا|پیشنهاد نده|تکرار نکن/i.test(message) &&
-    !String(context?.coachMemory || '').trim();
+    !/عکس|تصویر|نمی[‌ ]?خوا|پیشنهاد نده|تکرار نکن/i.test(message);
 
   if (isPlanningIntent) {
     const proposal = generateIntelligentDailyPlan({

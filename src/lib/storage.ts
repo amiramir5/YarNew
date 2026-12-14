@@ -10,11 +10,12 @@ import {
 } from '../types';
 import { DEFAULT_EXAM_DATE, DEFAULT_EXAM_TITLE } from './constants';
 import { studyDayKey } from './jalali';
+import { sanitizeSimulatorState, type SimulatorPersistedState } from './simulator';
 import {
   idbPutBulk,
   idbSetVal,
   idbGetAll,
-  idbClear,
+  idbApplyScopedRestore,
   isIndexedDbSupported,
   IDB_STORES,
   PersistenceResult,
@@ -22,6 +23,48 @@ import {
   StoreName,
   isQuotaError,
 } from './indexedDb';
+
+export const STORAGE_ERROR_EVENT = 'yarnew:persistence-error';
+
+/**
+ * Notify the UI about a persistence failure without making the write path
+ * throw. LocalStorage remains the primary copy; IndexedDB is a mirror and its
+ * failure must be visible, but must never erase or block the primary copy.
+ */
+export function reportStorageError(detail: {
+  key?: string;
+  message?: string;
+  isQuota?: boolean;
+  isBackup?: boolean;
+  isIndexedDb?: boolean;
+}): void {
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(STORAGE_ERROR_EVENT, { detail }));
+    }
+  } catch {
+    // Error reporting must never mask the original persistence failure.
+  }
+}
+
+function observeIdbWrite(
+  operation: Promise<PersistenceResult>,
+  key: string,
+  label: string
+): void {
+  operation
+    .then((result) => {
+      if (!result.ok) {
+        const message = result.error?.message || `ذخیره‌سازی IndexedDB برای ${label} ناموفق بود.`;
+        console.warn(`[Storage] ${label} IDB write failed:`, result.error);
+        reportStorageError({ key, message, isQuota: result.error?.isQuota, isIndexedDb: true });
+      }
+    })
+    .catch((err) => {
+      console.warn(`[Storage] ${label} IDB write failed:`, err);
+      reportStorageError({ key, message: err?.message || `ذخیره‌سازی IndexedDB برای ${label} ناموفق بود.`, isIndexedDb: true });
+    });
+}
 
 export const STORAGE_KEYS = {
   SESSIONS: 'ky_sessions_v2',
@@ -32,7 +75,10 @@ export const STORAGE_KEYS = {
   PROGRESS: 'ky_progress_v2',
   SETTINGS: 'ky_settings_v2',
   CHECKLIST: 'ky_checklist_v2',
+  CHECKLIST_META: 'ky_checklist_meta_v2',
+  SETTINGS_META: 'ky_settings_meta_v2',
   TIMER_STATE: 'ky_timer_state_v2',
+  SIMULATOR_STATE: 'ky_simulator_state_v2',
   RESOURCES: 'ky_resources_v2',
 } as const;
 
@@ -246,6 +292,10 @@ export function setStored<T>(key: string, value: T): PersistenceResult {
     } else {
       console.warn(`Error writing key ${key}:`, err);
     }
+    // Surface the failure to the UI. Callers may be far away from a component
+    // and silently ignoring a failed write is how a user comes to believe data
+    // was saved when it was not.
+    reportStorageError({ key, isQuota: quota, isBackup: isAutoBackupKey(key), message: pErr.message });
     return { ok: false, error: pErr };
   }
 }
@@ -259,22 +309,25 @@ export function loadSessions(customEmail?: string): Session[] {
   // Fallback to legacy unscoped key if available, and auto-migrate to scoped key
   const legacy = getStored<Session[]>(STORAGE_KEYS.SESSIONS, []);
   if (legacy.length > 0) {
-    setStored(scopedKey, legacy);
+    const migration = setStored(scopedKey, legacy);
     // T-08 fix: clear unscoped legacy key after adoption so subsequent users do not inherit it
     if (scopedKey !== STORAGE_KEYS.SESSIONS && typeof window !== 'undefined') {
-      try { localStorage.removeItem(STORAGE_KEYS.SESSIONS); } catch {}
+      if (migration.ok) {
+        try { localStorage.removeItem(STORAGE_KEYS.SESSIONS); } catch {}
+      }
     }
     return legacy;
   }
   return [];
 }
-export function saveSessions(sessions: Session[], customEmail?: string): void {
+export function saveSessions(sessions: Session[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   const scopedKey = getUserScopedKey(STORAGE_KEYS.SESSIONS, email);
-  setStored(scopedKey, sessions);
+  const result = setStored(scopedKey, sessions);
   const tagged = email ? sessions.map((s) => ({ ...s, user_email: email })) : sessions;
-  idbPutBulk(IDB_STORES.SESSIONS, tagged).catch(() => {});
-  idbSetVal(scopedKey, sessions).catch(() => {});
+  observeIdbWrite(idbPutBulk(IDB_STORES.SESSIONS, tagged), scopedKey, 'sessions');
+  observeIdbWrite(idbSetVal(scopedKey, sessions), scopedKey, 'sessions key');
+  return result;
 }
 
 export function loadExams(customEmail?: string): Exam[] {
@@ -284,21 +337,24 @@ export function loadExams(customEmail?: string): Exam[] {
 
   const legacy = getStored<Exam[]>(STORAGE_KEYS.EXAMS, []);
   if (legacy.length > 0) {
-    setStored(scopedKey, legacy);
+    const migration = setStored(scopedKey, legacy);
     if (scopedKey !== STORAGE_KEYS.EXAMS && typeof window !== 'undefined') {
-      try { localStorage.removeItem(STORAGE_KEYS.EXAMS); } catch {}
+      if (migration.ok) {
+        try { localStorage.removeItem(STORAGE_KEYS.EXAMS); } catch {}
+      }
     }
     return legacy;
   }
   return [];
 }
-export function saveExams(exams: Exam[], customEmail?: string): void {
+export function saveExams(exams: Exam[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   const scopedKey = getUserScopedKey(STORAGE_KEYS.EXAMS, email);
-  setStored(scopedKey, exams);
+  const result = setStored(scopedKey, exams);
   const tagged = email ? exams.map((e) => ({ ...e, user_email: email })) : exams;
-  idbPutBulk(IDB_STORES.EXAMS, tagged).catch(() => {});
-  idbSetVal(scopedKey, exams).catch(() => {});
+  observeIdbWrite(idbPutBulk(IDB_STORES.EXAMS, tagged), scopedKey, 'exams');
+  observeIdbWrite(idbSetVal(scopedKey, exams), scopedKey, 'exams key');
+  return result;
 }
 
 export function loadMistakes(customEmail?: string): MistakeCard[] {
@@ -308,21 +364,24 @@ export function loadMistakes(customEmail?: string): MistakeCard[] {
 
   const legacy = getStored<MistakeCard[]>(STORAGE_KEYS.MISTAKES, []);
   if (legacy.length > 0) {
-    setStored(scopedKey, legacy);
+    const migration = setStored(scopedKey, legacy);
     if (scopedKey !== STORAGE_KEYS.MISTAKES && typeof window !== 'undefined') {
-      try { localStorage.removeItem(STORAGE_KEYS.MISTAKES); } catch {}
+      if (migration.ok) {
+        try { localStorage.removeItem(STORAGE_KEYS.MISTAKES); } catch {}
+      }
     }
     return legacy;
   }
   return [];
 }
-export function saveMistakes(mistakes: MistakeCard[], customEmail?: string): void {
+export function saveMistakes(mistakes: MistakeCard[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   const scopedKey = getUserScopedKey(STORAGE_KEYS.MISTAKES, email);
-  setStored(scopedKey, mistakes);
+  const result = setStored(scopedKey, mistakes);
   const tagged = email ? mistakes.map((m) => ({ ...m, user_email: email })) : mistakes;
-  idbPutBulk(IDB_STORES.MISTAKES, tagged).catch(() => {});
-  idbSetVal(scopedKey, mistakes).catch(() => {});
+  observeIdbWrite(idbPutBulk(IDB_STORES.MISTAKES, tagged), scopedKey, 'mistakes');
+  observeIdbWrite(idbSetVal(scopedKey, mistakes), scopedKey, 'mistakes key');
+  return result;
 }
 
 export function loadPlans(customEmail?: string): DailyPlan[] {
@@ -332,21 +391,24 @@ export function loadPlans(customEmail?: string): DailyPlan[] {
 
   const legacy = getStored<DailyPlan[]>(STORAGE_KEYS.PLANS, []);
   if (legacy.length > 0) {
-    setStored(scopedKey, legacy);
+    const migration = setStored(scopedKey, legacy);
     if (scopedKey !== STORAGE_KEYS.PLANS && typeof window !== 'undefined') {
-      try { localStorage.removeItem(STORAGE_KEYS.PLANS); } catch {}
+      if (migration.ok) {
+        try { localStorage.removeItem(STORAGE_KEYS.PLANS); } catch {}
+      }
     }
     return legacy;
   }
   return [];
 }
-export function savePlans(plans: DailyPlan[], customEmail?: string): void {
+export function savePlans(plans: DailyPlan[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   const scopedKey = getUserScopedKey(STORAGE_KEYS.PLANS, email);
-  setStored(scopedKey, plans);
+  const result = setStored(scopedKey, plans);
   const tagged = email ? plans.map((p) => ({ ...p, user_email: email })) : plans;
-  idbPutBulk(IDB_STORES.PLANS, tagged).catch(() => {});
-  idbSetVal(scopedKey, plans).catch(() => {});
+  observeIdbWrite(idbPutBulk(IDB_STORES.PLANS, tagged), scopedKey, 'plans');
+  observeIdbWrite(idbSetVal(scopedKey, plans), scopedKey, 'plans key');
+  return result;
 }
 
 export function loadNotes(customEmail?: string): QuickNote[] {
@@ -356,21 +418,24 @@ export function loadNotes(customEmail?: string): QuickNote[] {
 
   const legacy = getStored<QuickNote[]>(STORAGE_KEYS.NOTES, []);
   if (legacy.length > 0) {
-    setStored(scopedKey, legacy);
+    const migration = setStored(scopedKey, legacy);
     if (scopedKey !== STORAGE_KEYS.NOTES && typeof window !== 'undefined') {
-      try { localStorage.removeItem(STORAGE_KEYS.NOTES); } catch {}
+      if (migration.ok) {
+        try { localStorage.removeItem(STORAGE_KEYS.NOTES); } catch {}
+      }
     }
     return legacy;
   }
   return [];
 }
-export function saveNotes(notes: QuickNote[], customEmail?: string): void {
+export function saveNotes(notes: QuickNote[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   const scopedKey = getUserScopedKey(STORAGE_KEYS.NOTES, email);
-  setStored(scopedKey, notes);
+  const result = setStored(scopedKey, notes);
   const tagged = email ? notes.map((n) => ({ ...n, user_email: email })) : notes;
-  idbPutBulk(IDB_STORES.NOTES, tagged).catch(() => {});
-  idbSetVal(scopedKey, notes).catch(() => {});
+  observeIdbWrite(idbPutBulk(IDB_STORES.NOTES, tagged), scopedKey, 'notes');
+  observeIdbWrite(idbSetVal(scopedKey, notes), scopedKey, 'notes key');
+  return result;
 }
 
 export function loadProgress(customEmail?: string): ProgressEntry[] {
@@ -380,21 +445,24 @@ export function loadProgress(customEmail?: string): ProgressEntry[] {
 
   const legacy = getStored<ProgressEntry[]>(STORAGE_KEYS.PROGRESS, []);
   if (legacy.length > 0) {
-    setStored(scopedKey, legacy);
+    const migration = setStored(scopedKey, legacy);
     if (scopedKey !== STORAGE_KEYS.PROGRESS && typeof window !== 'undefined') {
-      try { localStorage.removeItem(STORAGE_KEYS.PROGRESS); } catch {}
+      if (migration.ok) {
+        try { localStorage.removeItem(STORAGE_KEYS.PROGRESS); } catch {}
+      }
     }
     return legacy;
   }
   return [];
 }
-export function saveProgress(progress: ProgressEntry[], customEmail?: string): void {
+export function saveProgress(progress: ProgressEntry[], customEmail?: string): PersistenceResult {
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   const scopedKey = getUserScopedKey(STORAGE_KEYS.PROGRESS, email);
-  setStored(scopedKey, progress);
+  const result = setStored(scopedKey, progress);
   const tagged = email ? progress.map((p) => ({ ...p, user_email: email })) : progress;
-  idbPutBulk(IDB_STORES.PROGRESS, tagged).catch(() => {});
-  idbSetVal(scopedKey, progress).catch(() => {});
+  observeIdbWrite(idbPutBulk(IDB_STORES.PROGRESS, tagged), scopedKey, 'progress');
+  observeIdbWrite(idbSetVal(scopedKey, progress), scopedKey, 'progress key');
+  return result;
 }
 
 export function loadSettings(customEmail?: string): AppSettings {
@@ -444,15 +512,40 @@ export function loadSettings(customEmail?: string): AppSettings {
   };
   return merged;
 }
-export function saveSettings(settings: AppSettings, customEmail?: string): void {
+function stampMeta(metaKey: string, customEmail?: string): void {
+  const scopedKey = getUserScopedKey(metaKey, customEmail);
+  setStored(scopedKey, { updatedAt: Date.now() });
+}
+
+function readMeta(metaKey: string, customEmail?: string): number {
+  const scopedKey = getUserScopedKey(metaKey, customEmail);
+  const meta = getStored<{ updatedAt?: number } | null>(scopedKey, null);
+  const ts = Number(meta?.updatedAt);
+  return Number.isFinite(ts) ? ts : 0;
+}
+
+/** Local last-write timestamp used for LWW merges with the cloud copy. */
+export function loadSettingsUpdatedAt(customEmail?: string): number {
+  return readMeta(STORAGE_KEYS.SETTINGS_META, customEmail);
+}
+
+/** Local last-write timestamp used for LWW merges with the cloud copy. */
+export function loadChecklistUpdatedAt(customEmail?: string): number {
+  return readMeta(STORAGE_KEYS.CHECKLIST_META, customEmail);
+}
+
+export function saveSettings(settings: AppSettings, customEmail?: string): PersistenceResult {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.SETTINGS, customEmail);
-  setStored(scopedKey, settings);
-  idbSetVal(scopedKey, settings).catch(() => {});
+  let result = setStored(scopedKey, settings);
+  observeIdbWrite(idbSetVal(scopedKey, settings), scopedKey, 'settings');
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   if (!email) {
-    setStored(STORAGE_KEYS.SETTINGS, settings);
-    idbSetVal(STORAGE_KEYS.SETTINGS, settings).catch(() => {});
+    const legacyResult = setStored(STORAGE_KEYS.SETTINGS, settings);
+    if (result.ok && !legacyResult.ok) result = legacyResult;
+    observeIdbWrite(idbSetVal(STORAGE_KEYS.SETTINGS, settings), STORAGE_KEYS.SETTINGS, 'legacy settings');
   }
+  if (result.ok) stampMeta(STORAGE_KEYS.SETTINGS_META, customEmail);
+  return result;
 }
 
 export function loadStudyResources(customEmail?: string): StudyResource[] {
@@ -460,9 +553,9 @@ export function loadStudyResources(customEmail?: string): StudyResource[] {
   return getStored<StudyResource[]>(scopedKey, []);
 }
 
-export function saveStudyResources(resources: StudyResource[], customEmail?: string): void {
+export function saveStudyResources(resources: StudyResource[], customEmail?: string): PersistenceResult {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.RESOURCES, customEmail);
-  setStored(scopedKey, resources);
+  return setStored(scopedKey, resources);
 }
 
 export function loadChecklist(customEmail?: string): Record<string, boolean> {
@@ -473,15 +566,18 @@ export function loadChecklist(customEmail?: string): Record<string, boolean> {
   }
   return res || {};
 }
-export function saveChecklist(checklist: Record<string, boolean>, customEmail?: string): void {
+export function saveChecklist(checklist: Record<string, boolean>, customEmail?: string): PersistenceResult {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.CHECKLIST, customEmail);
-  setStored(scopedKey, checklist);
-  idbSetVal(scopedKey, checklist).catch(() => {});
+  let result = setStored(scopedKey, checklist);
+  observeIdbWrite(idbSetVal(scopedKey, checklist), scopedKey, 'checklist');
   const email = customEmail !== undefined ? customEmail.trim().toLowerCase() : getActiveUserEmail();
   if (!email) {
-    setStored(STORAGE_KEYS.CHECKLIST, checklist);
-    idbSetVal(STORAGE_KEYS.CHECKLIST, checklist).catch(() => {});
+    const legacyResult = setStored(STORAGE_KEYS.CHECKLIST, checklist);
+    if (result.ok && !legacyResult.ok) result = legacyResult;
+    observeIdbWrite(idbSetVal(STORAGE_KEYS.CHECKLIST, checklist), STORAGE_KEYS.CHECKLIST, 'legacy checklist');
   }
+  if (result.ok) stampMeta(STORAGE_KEYS.CHECKLIST_META, customEmail);
+  return result;
 }
 
 export interface StoredTimerState {
@@ -496,9 +592,39 @@ export function loadTimerState(customEmail?: string): StoredTimerState | null {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.TIMER_STATE, customEmail);
   return getStored<StoredTimerState | null>(scopedKey, null);
 }
-export function saveTimerState(state: StoredTimerState | null, customEmail?: string): void {
+export function saveTimerState(state: StoredTimerState | null, customEmail?: string): PersistenceResult {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.TIMER_STATE, customEmail);
-  setStored(scopedKey, state);
+  return setStored(scopedKey, state);
+}
+
+export function loadSimulatorState(customEmail?: string): SimulatorPersistedState | null {
+  const scopedKey = getUserScopedKey(STORAGE_KEYS.SIMULATOR_STATE, customEmail);
+  const raw = getStored<unknown>(scopedKey, null);
+  // Sanitizing here keeps corrupt/old localStorage values from crashing the view.
+  return sanitizeSimulatorState(raw);
+}
+
+export function saveSimulatorState(
+  state: SimulatorPersistedState | null,
+  customEmail?: string
+): PersistenceResult {
+  const scopedKey = getUserScopedKey(STORAGE_KEYS.SIMULATOR_STATE, customEmail);
+  if (state === null) {
+    if (typeof window === 'undefined') return { ok: true };
+    try {
+      localStorage.removeItem(scopedKey);
+      return { ok: true };
+    } catch (err: any) {
+      return {
+        ok: false,
+        error: new PersistenceError(err?.message || 'Error clearing simulator state', {
+          key: scopedKey,
+          cause: err,
+        }),
+      };
+    }
+  }
+  return setStored(scopedKey, state);
 }
 
 // Full Export / Import
@@ -869,23 +995,6 @@ export async function importAllDataJson(jsonText: string): Promise<ImportDataRes
     });
   };
 
-  // Capture the real IndexedDB mirror contents before touching either store so
-  // an aborted transaction can be undone without losing IDB-only rows.
-  const previousIdb = new Map<StoreName, any[]>();
-  for (const write of writes) {
-    if (write.storeName && write.storeName !== IDB_STORES.KEYVAL && !previousIdb.has(write.storeName)) {
-      try {
-        const existing = await idbGetAll<any>(write.storeName);
-        previousIdb.set(write.storeName, Array.isArray(existing) ? existing : []);
-      } catch {
-        // If the mirror cannot be read we still have the localStorage copy and
-        // the safety snapshot taken before the restore.
-        previousIdb.set(write.storeName, []);
-      }
-    }
-  }
-
-  const applied: ImportWrite[] = [];
   for (const write of writes) {
     const saveResult = setStored(write.storageKey, write.value);
     if (!saveResult.ok) {
@@ -895,7 +1004,6 @@ export async function importAllDataJson(jsonText: string): Promise<ImportDataRes
       );
       return result;
     }
-    applied.push(write);
   }
 
   // Mirror to IndexedDB only after localStorage succeeded, and roll both stores
@@ -903,30 +1011,21 @@ export async function importAllDataJson(jsonText: string): Promise<ImportDataRes
   // browser does not support it, the restore is still complete in localStorage.
   if (isIndexedDbSupported()) {
     try {
-      for (const write of writes) {
-        if (!write.storeName) continue;
-        if (write.storeName === IDB_STORES.KEYVAL) {
-          const idbResult = await idbSetVal(write.storageKey, write.value);
-          if (!idbResult.ok) throw idbResult.error || new Error('IndexedDB keyval write failed');
-          continue;
-        }
-        const bulk = await idbPutBulk(write.storeName, write.records || []);
-        if (!bulk.ok) throw bulk.error || new Error('IndexedDB bulk write failed');
-        const kv = await idbSetVal(write.storageKey, write.value);
-        if (!kv.ok) throw kv.error || new Error('IndexedDB keyval write failed');
-      }
+      const restoreWrites = writes
+        .filter((write): write is ImportWrite & { storeName: StoreName } => Boolean(write.storeName))
+        .map((write) =>
+          write.storeName === IDB_STORES.KEYVAL
+            ? { storeName: IDB_STORES.KEYVAL, key: write.storageKey, value: write.value }
+            : {
+                storeName: write.storeName,
+                records: write.records || [],
+                ownerEmail: email,
+              }
+        );
+      const mirrorResult = await idbApplyScopedRestore(restoreWrites);
+      if (!mirrorResult.ok) throw mirrorResult.error || new Error('IndexedDB restore failed');
     } catch (err: any) {
       rollbackLocal();
-      // Put the IndexedDB mirrors back to their pre-restore state. Clearing first
-      // removes any row the failed restore managed to mirror.
-      for (const [storeName, records] of previousIdb.entries()) {
-        try {
-          await idbClear(storeName);
-          await idbPutBulk(storeName, records);
-        } catch {
-          // The next startup recovery will reconcile whatever is left.
-        }
-      }
       result.errors.push(`ذخیره‌سازی دائمی ناموفق بود: ${err?.message || 'خطای IndexedDB'}`);
       return result;
     }

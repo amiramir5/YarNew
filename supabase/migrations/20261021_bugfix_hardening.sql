@@ -13,12 +13,12 @@
 -- ------------------------------------------------------------------
 -- صفر) تابع کمکی is_pair_member (در برخی دیتابیس‌های قدیمی وجود ندارد)
 -- ------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION public.is_pair_member(p_pair_code text)
+CREATE OR REPLACE FUNCTION public.is_pair_member(target_pair text)
 RETURNS BOOLEAN AS $$
 BEGIN
   RETURN EXISTS (
     SELECT 1 FROM public.pair_members
-    WHERE pair_code = p_pair_code AND user_id = auth.uid()
+    WHERE pair_code = target_pair AND user_id = auth.uid()
   );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;

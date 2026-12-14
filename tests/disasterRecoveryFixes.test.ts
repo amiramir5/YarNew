@@ -20,7 +20,7 @@ describe('Disaster-recovery hardening', () => {
     assert.ok(!/CREATE\s+POLICY[^;]*ON\s+(?:public\.)?pair_join_attempts/i.test(sql));
 
     // The helper must be hardened and not recurse into pair_members RLS.
-    assert.match(sql, /p_pair_code\s+IS\s+NULL/i);
+    assert.match(sql, /target_pair\s+IS\s+NULL/i);
     assert.match(sql, /SECURITY\s+DEFINER/i);
     assert.match(sql, /search_path\s*=\s*public,\s*pg_temp/i);
 
@@ -116,7 +116,11 @@ describe('Disaster-recovery hardening', () => {
       cwd: root,
       encoding: 'utf8',
     });
-    assert.match(output, /migrations:\s*5/);
+    const migrationCount = fs
+      .readdirSync(path.join(root, 'supabase', 'migrations'))
+      .filter((file) => file.endsWith('.sql')).length;
+    assert.ok(migrationCount >= 6);
+    assert.match(output, new RegExp(`migrations:\\s*${migrationCount}`));
     assert.match(output, /Scope note:/);
     assert.ok(!output.includes('100% Match'));
   });

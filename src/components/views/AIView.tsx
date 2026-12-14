@@ -156,21 +156,26 @@ export const AIView: React.FC<AIViewProps> = ({
   // Auto-scroll ref
   const chatBottomRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const isNearBottomRef = useRef(true);
 
-  const scrollToBottom = () => {
+  const scrollToBottom = (behavior: ScrollBehavior = 'smooth') => {
     if (chatContainerRef.current) {
       chatContainerRef.current.scrollTo({
         top: chatContainerRef.current.scrollHeight,
-        behavior: 'smooth',
+        behavior,
       });
     }
   };
 
+  const lastChatTextLength = chatMessages[chatMessages.length - 1]?.text?.length || 0;
+
   useEffect(() => {
-    if (chatMessages.length > 1 || isCoachLoading) {
-      scrollToBottom();
+    // Follow streaming output only while the user is already at the bottom;
+    // if they scroll up to read earlier messages, don't yank them back down.
+    if ((chatMessages.length > 1 || isCoachLoading) && isNearBottomRef.current) {
+      scrollToBottom(isCoachLoading ? 'auto' : 'smooth');
     }
-  }, [chatMessages.length, isCoachLoading]);
+  }, [chatMessages.length, lastChatTextLength, isCoachLoading]);
 
   // Topic Explainer State
   const [explainSubj, setExplainSubj] = useState('bio');
@@ -424,6 +429,7 @@ export const AIView: React.FC<AIViewProps> = ({
       ? `${coachMemory}\n${text}`.trim().slice(-6000) : coachMemory;
     setCoachMemory(memory);
     persistCoach(newHistory, memory);
+    isNearBottomRef.current = true;
     setChatMessages(newHistory);
     setChatInput('');
     setIsCoachLoading(true);
@@ -993,6 +999,11 @@ export const AIView: React.FC<AIViewProps> = ({
           <div
             ref={chatContainerRef}
             data-coach-chat
+            onScroll={() => {
+              const el = chatContainerRef.current;
+              if (!el) return;
+              isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+            }}
             className="h-88 overflow-y-auto space-y-3 p-3 bg-[var(--bg-subtle)] rounded-xl border border-[var(--border-hairline)] text-xs scroll-smooth"
           >
             {chatMessages.map((msg, idx) => {
