@@ -330,6 +330,22 @@ main[data-view=home] {
   .update-actions button:first-child { flex: 1; }
 }
 .analysis-header { padding-bottom: 14px; border-bottom: 1px solid var(--border-strong); }
+.study-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  border-radius: var(--radius-field);
+  color: var(--accent-ink);
+  font-size: .8125rem;
+  font-weight: 700;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.study-action:is(:focus-visible,:active,[aria-pressed=true]) { background: var(--accent-soft); }
+.study-rule { border-block-start: 1px solid var(--border-hairline); padding-block-start: 12px; }
 .analysis-header button[aria-pressed=true] { background: var(--accent); color: var(--accent-on-solid); }
 .report-summary { background: var(--border-hairline); gap: 1px; border: 1px solid var(--border-hairline); border-radius: var(--card-radius); overflow: hidden; }
 .report-summary > .yar-surface { box-shadow: none; border: 0; border-radius: 0; }
