@@ -11,7 +11,7 @@ const RUNTIME_CACHE = 'yarnew-runtime-v5-dev';
 self.addEventListener('message',event=>{
   if(event.data==='activate-update') event.waitUntil(self.skipWaiting());
 });
-const staticUrls = new Set(REQUIRED.map(path=>scopeUrl(path)));
+const staticUrls = new Set([...REQUIRED, ...ARTWORK].map(path=>scopeUrl(path)));
 const SCHEMA_CACHE_PREFIX = 'yarnew-';
 
 /** Resolve an app-relative path against the SW scope (works under /YarNew/). */
@@ -41,9 +41,9 @@ function collectAssetUrls(html, base) {
   return urls;
 }
 
-async function cacheUrl(cache, url) {
+async function cacheUrl(cache, url, signal) {
   try {
-    const response = await fetch(url, { cache: 'reload' });
+    const response = await fetch(url, { cache: 'reload', signal });
     if (response && response.ok) {
       await cache.put(url, response);
       return true;
@@ -102,6 +102,18 @@ self.addEventListener('install', (event) => {
       }));
       if (cachedCompanions.some((cached) => !cached)) throw new Error('Companion precache incomplete');
       await cache.put(manifestUrl, manifestResponse.clone());
+
+      // Prime seasonal scenes before first control. Slow or missing artwork
+      // must not prevent installation of the study tools.
+      if (ARTWORK.length) {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {
+          await Promise.all(ARTWORK.map(path => cacheUrl(cache, scopeUrl(path), controller.signal)));
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
 
       if (!self.registration.active) await self.skipWaiting();
     })()

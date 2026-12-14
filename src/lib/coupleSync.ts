@@ -302,6 +302,7 @@ export async function fetchMyPairStatus(): Promise<{
   partnerName?: string;
   partnerEmail?: string;
 } | null> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
   const supabase = getSupabaseClient();
   if (!supabase) return null;
 
