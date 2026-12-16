@@ -598,6 +598,7 @@ export function saveChecklist(checklist: Record<string, boolean>, customEmail?: 
 }
 
 export interface StoredTimerState {
+  session_id?: string;
   subject: string;
   status: 'idle' | 'running' | 'paused';
   started_at: number | null;
@@ -607,11 +608,16 @@ export interface StoredTimerState {
 
 export function loadTimerState(customEmail?: string): StoredTimerState | null {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.TIMER_STATE, customEmail);
-  return getStored<StoredTimerState | null>(scopedKey, null);
+  const state = getStored<StoredTimerState | null>(scopedKey, null);
+  if (!state || !['running', 'paused', 'idle'].includes(state.status) ||
+      !Number.isFinite(state.accumulated_ms) || state.accumulated_ms < 0 ||
+      (state.status === 'running' && (!Number.isFinite(state.started_at) || Number(state.started_at) <= 0))) return null;
+  return state;
 }
 export function saveTimerState(state: StoredTimerState | null, customEmail?: string): PersistenceResult {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.TIMER_STATE, customEmail);
-  return setStored(scopedKey, state);
+  const previous = state ? loadTimerState(customEmail) : null;
+  return setStored(scopedKey, state ? { ...state, session_id: state.session_id || previous?.session_id || uid() } : null);
 }
 
 export function loadSimulatorState(customEmail?: string): SimulatorPersistedState | null {

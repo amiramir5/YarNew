@@ -29,6 +29,7 @@ interface FinishSessionModalProps {
   initialChapter?: string;
   initialGoftar?: string;
   initialDay?: string;
+  initialSessionId?: string;
 }
 
 export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
@@ -41,8 +42,10 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   initialChapter = '',
   initialGoftar = '',
   initialDay,
+  initialSessionId,
 }) => {
   const [subject, setSubject] = useState(initialSubject);
+  const [sessionId, setSessionId] = useState(uid);
   const [book, setBook] = useState(initialBook);
   const [chapter, setChapter] = useState(initialChapter);
   const [goftar, setGoftar] = useState(initialGoftar);
@@ -59,6 +62,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   // Sync initial values when opened
   useEffect(() => {
     if (isOpen) {
+      setSessionId(initialSessionId || uid());
       setSubject(initialSubject);
       setBook(initialBook || 'all');
       setChapter(initialChapter || '');
@@ -100,7 +104,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
     }
 
     const session: Session = {
-      id: uid(),
+      id: sessionId,
       created_at: now,
       updated_at: now,
       deleted_at: null,

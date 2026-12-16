@@ -3,7 +3,7 @@ import { addDays } from './jalali';
 
 export type Grade = boolean | 'hard';
 export function gradeCard(box: number, grade: Grade, today: string) {
-  const current = Math.min(5, Math.max(1, box || 1));
+  const current = Math.min(5, Math.max(1, Number.isFinite(box) ? Math.floor(box) : 1));
   const next = grade === 'hard' ? current : grade ? Math.min(5, current + 1) : 1;
   const interval = grade === 'hard' ? 1 : LEITNER_DAYS[next - 1];
   return {box: next, interval, day: addDays(today, interval)};

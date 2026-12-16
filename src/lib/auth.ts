@@ -6,7 +6,6 @@ import {
   fetchMyPairStatus,
   DEFAULT_HUSBAND_NAME,
 } from './coupleSync';
-import { clearAccountOutbox } from './cloudSync';
 
 export interface AuthState {
   user: User | null;
@@ -88,7 +87,7 @@ export function checkAuthUrl(): AuthUrlCheckResult {
 
     let friendlyError: string | null = null;
     if (rawError) {
-      const decoded = decodeURIComponent(rawError.replace(/\+/g, ' '));
+      const decoded = rawError;
       friendlyError = translateSupabaseAuthError(decoded);
       if (rawErrorCode && rawErrorCode.toLowerCase().includes('otp_expired')) {
         friendlyError = 'لینک بازیابی یا تأیید ایمیل منقضی شده است. لطفاً مجدداً درخواست ارسال کنید.';
@@ -148,6 +147,8 @@ let lastSyncedUserId: string | null = null;
  * Initialize Supabase Auth listener and restore persisted user session
  */
 export function initAuthListener(): () => void {
+  let disposed = false;
+  let receivedAuthEvent = false;
   const client = getSupabaseClient();
   const couple = getCoupleSettings();
 
@@ -176,6 +177,7 @@ export function initAuthListener(): () => void {
 
   // Check initial active session from Supabase
   client.auth.getSession().then(({ data: { session }, error }: any) => {
+    if (disposed || receivedAuthEvent) return;
     if (error) {
       console.warn('Supabase getSession notice:', error.message);
     }
@@ -189,11 +191,17 @@ export function initAuthListener(): () => void {
     }
     globalAuthState.loading = false;
     notifyListeners();
+  }).catch(() => {
+    if (disposed || receivedAuthEvent) return;
+    globalAuthState.loading = false;
+    notifyListeners();
   });
 
   // Listen to live auth changes
   const { data: authSubscription } = client.auth.onAuthStateChange(
     (event: string, session: Session | null) => {
+      if (disposed) return;
+      receivedAuthEvent = true;
       const currentUserId = session?.user?.id || null;
       const userChanged = currentUserId !== lastSyncedUserId;
 
@@ -226,6 +234,7 @@ export function initAuthListener(): () => void {
   );
 
   return () => {
+    disposed = true;
     authSubscription?.subscription?.unsubscribe?.();
   };
 }
@@ -255,6 +264,7 @@ export async function syncUserToCoupleSettings(user: User): Promise<void> {
   // Query server RPC get_my_pair_status as source of truth for pair and role
   try {
     const pairStatus = await fetchMyPairStatus();
+    if (globalAuthState.user?.id !== user.id) return;
     if (pairStatus && pairStatus.inPair) {
       globalAuthState.role = pairStatus.role || 'husband';
     } else if (pairStatus && pairStatus.inPair === false) {
@@ -267,6 +277,7 @@ export async function syncUserToCoupleSettings(user: User): Promise<void> {
     // Network error: preserve existing membership
   }
 
+  if (globalAuthState.user?.id !== user.id) return;
   try {
     localStorage.setItem(
       AUTH_PERSIST_KEY,
@@ -500,13 +511,16 @@ export async function signOutUser(): Promise<void> {
   const client = getSupabaseClient();
   try {
     if (client) {
-      await client.auth.signOut();
+      const { error } = await client.auth.signOut({ scope: 'local' });
+      if (error) throw error;
     }
   } catch (err) {
     console.warn('Sign out error:', err);
+    throw new Error('خروج از حساب انجام نشد؛ دوباره تلاش کنید.');
   }
 
-  const previousEmail = globalAuthState.email;
+  lastSyncedUserId = null;
+  setCachedAuthUserId(null);
   globalAuthState.user = null;
   globalAuthState.session = null;
   globalAuthState.email = null;
@@ -514,10 +528,8 @@ export async function signOutUser(): Promise<void> {
   // Also drop the cached authenticated-user marker used by getActiveUserEmail()
   localStorage.removeItem('ky_authenticated_user_v2');
 
-  // Clear pending outbox queue for the signed-out account to prevent cross-account leak
-  try {
-    clearAccountOutbox(previousEmail || undefined);
-  } catch {}
+  // Pending writes stay in the departing account's isolated namespace so an
+  // offline sign-out does not discard unsynced study records.
 
   // Clear couple-identity residue so the next visitor on this device isn't
   // silently namespaced to the departed account (getActiveUserEmail fallback).
@@ -526,14 +538,6 @@ export async function signOutUser(): Promise<void> {
     localStorage.removeItem('ky_couple_my_role_v4');
     localStorage.removeItem('ky_couple_partner_state_v4');
     localStorage.removeItem('ky_couple_my_state_v4');
-    const deadLetterKeyLegacy = previousEmail
-      ? `ky_sync_dead_letter_v2__${String(previousEmail).replace(/[^a-zA-Z0-9_@.-]/g, '_')}`
-      : 'ky_sync_dead_letter_v2';
-    localStorage.removeItem(deadLetterKeyLegacy);
-    if (previousEmail) {
-      localStorage.removeItem(`ky_sync_dead_letter_v2__${encodeURIComponent(previousEmail).replace(/%/g, '_')}`);
-    }
-    localStorage.removeItem('ky_sync_dead_letter_v2');
   } catch {}
 
   // Notify the app so it can reload anonymous/local data

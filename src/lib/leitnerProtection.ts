@@ -10,8 +10,7 @@
 
 import { MistakeCard } from '../types';
 import { uid } from './storage';
-import { pushMistakeToCloud } from './cloudSync';
-import { idbPut, IDB_STORES } from './indexedDb';
+import { studyDayKey } from './jalali';
 
 export interface LeitnerExportEnvelope {
   app: 'YarNew';
@@ -97,9 +96,11 @@ export function importLeitnerCardsJson(
             mergedList[idx] = {
               ...existing,
               ...raw,
-              history: [...(existing.history || []), ...(raw.history || [])].sort((a, b) => a.ts - b.ts),
+              history: [...new Map([...(existing.history || []), ...(Array.isArray(raw.history) ? raw.history : [])]
+                .map(event => [JSON.stringify(event), event])).values()].sort((a, b) => a.ts - b.ts),
               updated_at: Math.max(existing.updated_at, raw.updated_at || Date.now()),
             };
+            existingMap.set(cardId, mergedList[idx]);
             updatedCount++;
           }
         }
@@ -108,7 +109,7 @@ export function importLeitnerCardsJson(
           id: cardId,
           created_at: raw.created_at || Date.now(),
           updated_at: raw.updated_at || Date.now(),
-          deleted_at: null,
+          deleted_at: raw.deleted_at || null,
           device_id: raw.device_id || 'client',
           subject: raw.subject,
           chapter: raw.chapter || '',
@@ -118,7 +119,7 @@ export function importLeitnerCardsJson(
           importance: Math.min(5, Math.max(1, Number(raw.importance) || 3)),
           image_data: raw.image_data || null,
           box: Math.min(5, Math.max(1, Number(raw.box) || 1)),
-          next_review: raw.next_review || new Date().toISOString().slice(0, 10),
+          next_review: raw.next_review || studyDayKey(),
           history: Array.isArray(raw.history) ? raw.history : [],
         };
         mergedList.push(newCard);
@@ -161,11 +162,6 @@ export function softDeleteMistakeCard(
     return c;
   });
 
-  if (deletedCard) {
-    pushMistakeToCloud(deletedCard);
-    idbPut(IDB_STORES.MISTAKES, deletedCard);
-  }
-
   return { updatedCards, deletedCard };
 }
 
@@ -185,11 +181,6 @@ export function restoreDeletedMistakeCard(
     }
     return c;
   });
-
-  if (restoredCard) {
-    pushMistakeToCloud(restoredCard);
-    idbPut(IDB_STORES.MISTAKES, restoredCard);
-  }
 
   return { updatedCards, restoredCard };
 }
@@ -220,11 +211,6 @@ export function editMistakeCard(
     }
     return c;
   });
-
-  if (editedCard) {
-    pushMistakeToCloud(editedCard);
-    idbPut(IDB_STORES.MISTAKES, editedCard);
-  }
 
   return { updatedCards, editedCard };
 }

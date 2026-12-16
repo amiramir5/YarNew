@@ -187,12 +187,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleSignOut = async () => {
     setIsLoading(true);
-    await signOut();
-    setIsLoading(false);
-    setSuccessMessage('با موفقیت از حساب کاربری خارج شدید.');
-    setTimeout(() => {
-      setSuccessMessage('');
-    }, 1500);
+    try {
+      await signOut();
+      setSuccessMessage('با موفقیت از حساب کاربری خارج شدید.');
+      setTimeout(() => setSuccessMessage(''), 1500);
+    } catch (error: any) {
+      setErrorMessage(error?.message || 'خروج انجام نشد؛ دوباره تلاش کنید.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const isLoggedIn = Boolean(user || activeEmail);

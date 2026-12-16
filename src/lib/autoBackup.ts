@@ -107,7 +107,9 @@ export async function createLocalSnapshot(
       const existingToday = existing.find(
         (s) => s.type === 'nightly' && s.day === day && ownerOf(s) === ownerId
       );
-      if (existingToday) {
+      if (getBackupOwnerId() !== ownerId) return null;
+      if (existingToday && existingToday.status === 'valid' &&
+          computeDataChecksum(JSON.stringify(existingToday.payload)) === existingToday.checksum) {
         const { payload, ...meta } = existingToday;
         return meta;
       }
@@ -120,7 +122,7 @@ export async function createLocalSnapshot(
     const sizeBytes = new Blob([jsonStr]).size;
     const checksum = computeDataChecksum(jsonStr);
     const now = Date.now();
-    const id = `snap-${type}-${day}-${now.toString(36)}`;
+    const id = `snap-${type}-${day}-${crypto.randomUUID()}`;
 
     const metadata: BackupMetadata = {
       id,
@@ -152,7 +154,8 @@ export async function createLocalSnapshot(
       console.error('[Backup] Failed to write local snapshot to IndexedDB:', writeRes.error);
       return null;
     }
-
+    const stored = await idbGet<StoredBackupRecord>(IDB_STORES.BACKUPS, id);
+    if (!stored || stored.checksum !== checksum || computeDataChecksum(JSON.stringify(stored.payload)) !== checksum) return null;
     return metadata;
   } catch (err) {
     console.error('[Backup] Failed to create local snapshot:', err);
@@ -216,6 +219,9 @@ export async function adoptGuestBackup(
   }
 
   const record = await idbGet<StoredBackupRecord>(IDB_STORES.BACKUPS, snapshotId);
+  if (getBackupOwnerId() !== ownerId) {
+    return { ok: false, message: 'حساب تغییر کرده است؛ دوباره تلاش کنید.' };
+  }
   if (!record || !record.payload) {
     return { ok: false, message: 'نسخه پشتیبان مهمان با این شناسه یافت نشد.' };
   }
@@ -341,6 +347,7 @@ export async function executeSafeRestore(
   rawJsonOrPayload: string | object,
   options: { createSafetySnapshot?: boolean; pushToCloud?: boolean } = {}
 ): Promise<{ ok: boolean; message: string; safetySnapshotId?: string }> {
+  const restoreOwner = getBackupOwnerId();
   // 1. Pre-restore safety snapshot. This is a hard precondition: without a
   // verifiably persisted safety copy the restore must not touch any data.
   let safetySnapshotId: string | undefined;
@@ -383,6 +390,9 @@ export async function executeSafeRestore(
     };
   }
 
+  if (getBackupOwnerId() !== restoreOwner) {
+    return { ok: false, message: 'حساب تغییر کرده است؛ بازیابی متوقف شد.', safetySnapshotId };
+  }
   // 3. Apply restore
   const jsonStr = typeof rawJsonOrPayload === 'string' ? rawJsonOrPayload : JSON.stringify(rawJsonOrPayload);
   const importResult = await importAllDataJson(jsonStr);

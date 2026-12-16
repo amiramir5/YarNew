@@ -37,7 +37,7 @@ export function toInt(v: any, fallback = 0): number {
 }
 
 export function toFloat(v: any, fallback = 0): number {
-  const cleaned = toEnNum(v).replace(/[^\d\-+.]/g, '');
+  const cleaned = toEnNum(v).replace(/٫/g, '.').replace(/[^\d\-+.]/g, '');
   const n = parseFloat(cleaned);
   return Number.isFinite(n) ? n : fallback;
 }
@@ -141,7 +141,10 @@ export function daysInJMonth(jy: number, jm: number): number {
 export function parseIso(iso: string): [number, number, number] | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
   if (!m) return null;
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
+  const parts: [number, number, number] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  if (date.getUTCFullYear() !== parts[0] || date.getUTCMonth() !== parts[1] - 1 || date.getUTCDate() !== parts[2]) return null;
+  return parts;
 }
 
 export function formatIso(y: number, m: number, d: number): string {

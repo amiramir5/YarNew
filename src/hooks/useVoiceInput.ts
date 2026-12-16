@@ -52,6 +52,11 @@ export function useVoiceInput(options: UseVoiceInputOptions = {}) {
   useEffect(() => {
     setIsSupported(!!getRecognitionCtor());
     return () => {
+      const recognition = recognitionRef.current;
+      if (recognition) {
+        recognition.onstart = recognition.onend = null;
+        recognition.onresult = recognition.onerror = null;
+      }
       try {
         recognitionRef.current?.abort();
       } catch {
@@ -90,11 +95,13 @@ export function useVoiceInput(options: UseVoiceInputOptions = {}) {
     recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
+      if (recognitionRef.current !== recognition) return;
       setIsListening(true);
       setInterimText('');
     };
 
     recognition.onresult = (event: any) => {
+      if (recognitionRef.current !== recognition) return;
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
@@ -110,6 +117,7 @@ export function useVoiceInput(options: UseVoiceInputOptions = {}) {
     };
 
     recognition.onerror = (event: any) => {
+      if (recognitionRef.current !== recognition) return;
       const code = String(event?.error || '');
       const message = ERROR_MESSAGES[code] ?? 'خطا در تبدیل گفتار به متن. دوباره تلاش کن.';
       if (message) onErrorRef.current?.(message);
@@ -118,6 +126,7 @@ export function useVoiceInput(options: UseVoiceInputOptions = {}) {
     };
 
     recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
       setIsListening(false);
       setInterimText('');
     };

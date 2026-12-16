@@ -10,6 +10,7 @@
 import { getSupabaseClient } from './supabase';
 import { getCoupleSettings } from './coupleSync';
 import { studyDayKey } from './jalali';
+import { queueItemKey, sameQueueRevision, restoreParkedItems } from './syncQueue';
 import {
   loadSessions,
   loadExams,
@@ -79,22 +80,21 @@ export function loadDeadLetter(customEmail?: string): OutboxItem[] {
 }
 
 export function saveDeadLetter(items: OutboxItem[], customEmail?: string) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') return false;
   try {
     const key = getUserScopedKey(DEAD_LETTER_KEY, customEmail);
     localStorage.setItem(key, JSON.stringify(items));
-  } catch {}
+    return true;
+  } catch { return false; }
 }
 
 export function loadOutbox(customEmail?: string): OutboxItem[] {
   if (typeof window === 'undefined') return [];
   try {
     const key = getUserScopedKey(OUTBOX_KEY, customEmail);
-    let raw = localStorage.getItem(key);
-    if (!raw && key !== OUTBOX_KEY) {
-      // Fallback check legacy unscoped key once
-      raw = localStorage.getItem(OUTBOX_KEY);
-    }
+    // Unscoped entries belong to the guest. Keep them available there; an
+    // arbitrary signed-in account must never upload them under its own UID.
+    const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -102,11 +102,12 @@ export function loadOutbox(customEmail?: string): OutboxItem[] {
 }
 
 export function saveOutbox(items: OutboxItem[], customEmail?: string) {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined') return false;
   try {
     const key = getUserScopedKey(OUTBOX_KEY, customEmail);
     localStorage.setItem(key, JSON.stringify(items));
-  } catch {}
+    return true;
+  } catch { return false; }
 }
 
 export function clearAccountOutbox(customEmail?: string) {
@@ -117,8 +118,8 @@ export function clearAccountOutbox(customEmail?: string) {
   } catch {}
 }
 
-export function queueForSync(type: OutboxItem['type'], payload: any) {
-  const outbox = loadOutbox();
+export function queueForSync(type: OutboxItem['type'], payload: any, customEmail?: string) {
+  const outbox = loadOutbox(customEmail);
   const itemId = payload.id || `sync-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const existingIndex = outbox.findIndex((item) => item.id === itemId && item.type === type);
 
@@ -139,16 +140,17 @@ export function queueForSync(type: OutboxItem['type'], payload: any) {
       addedAt: Date.now(),
     });
   }
-  saveOutbox(outbox);
+  saveOutbox(outbox, customEmail);
   setSyncStatus('pending');
 }
 
 export async function getAuthUserId(): Promise<string | null> {
+  const email = getActiveUserEmail();
   try {
     const supabase = getSupabaseClient();
     if (!supabase) return null;
     const { data, error } = await supabase.auth.getSession();
-    if (error || !data?.session?.user) return null;
+    if (error || !data?.session?.user || getActiveUserEmail() !== email) return null;
     return data.session.user.id || null;
   } catch {
     return null;
@@ -243,13 +245,18 @@ export async function pushSessionToCloud(
   session: Session,
   options?: { skipQueue?: boolean }
 ): Promise<boolean> {
+  const owner = getActiveUserEmail();
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
+  if (getActiveUserEmail() !== owner) {
+    if (!options?.skipQueue) queueForSync('session', session, owner);
+    return false;
+  }
   const { pairCode, myEmail } = getCoupleSettings();
 
   // If user is not logged in, NEVER send null user_id; preserve locally in outbox
   if (!supabase || !userId) {
-    if (!options?.skipQueue) queueForSync('session', session);
+    if (!options?.skipQueue) queueForSync('session', session, owner);
     return false;
   }
 
@@ -281,7 +288,7 @@ export async function pushSessionToCloud(
 
     if (error) {
       console.warn('Error pushing session:', error.message);
-      if (!options?.skipQueue) queueForSync('session', session);
+      if (!options?.skipQueue) queueForSync('session', session, owner);
       setSyncStatus('error');
       return false;
     }
@@ -289,7 +296,7 @@ export async function pushSessionToCloud(
     return true;
   } catch (err) {
     console.warn('Network error pushing session:', err);
-    if (!options?.skipQueue) queueForSync('session', session);
+    if (!options?.skipQueue) queueForSync('session', session, owner);
     setSyncStatus('error');
     return false;
   }
@@ -302,12 +309,17 @@ export async function pushExamToCloud(
   exam: Exam,
   options?: { skipQueue?: boolean }
 ): Promise<boolean> {
+  const owner = getActiveUserEmail();
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
+  if (getActiveUserEmail() !== owner) {
+    if (!options?.skipQueue) queueForSync('exam', exam, owner);
+    return false;
+  }
   const { pairCode, myEmail } = getCoupleSettings();
 
   if (!supabase || !userId) {
-    if (!options?.skipQueue) queueForSync('exam', exam);
+    if (!options?.skipQueue) queueForSync('exam', exam, owner);
     return false;
   }
 
@@ -319,7 +331,7 @@ export async function pushExamToCloud(
 
     if (error) {
       console.warn('Error pushing exam:', error.message);
-      if (!options?.skipQueue) queueForSync('exam', exam);
+      if (!options?.skipQueue) queueForSync('exam', exam, owner);
       setSyncStatus('error');
       return false;
     }
@@ -327,7 +339,7 @@ export async function pushExamToCloud(
     return true;
   } catch (err) {
     console.warn('Network error pushing exam:', err);
-    if (!options?.skipQueue) queueForSync('exam', exam);
+    if (!options?.skipQueue) queueForSync('exam', exam, owner);
     setSyncStatus('error');
     return false;
   }
@@ -340,12 +352,17 @@ export async function pushMistakeToCloud(
   card: MistakeCard,
   options?: { skipQueue?: boolean }
 ): Promise<boolean> {
+  const owner = getActiveUserEmail();
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
+  if (getActiveUserEmail() !== owner) {
+    if (!options?.skipQueue) queueForSync('mistake', card, owner);
+    return false;
+  }
   const { pairCode, myEmail } = getCoupleSettings();
 
   if (!supabase || !userId) {
-    if (!options?.skipQueue) queueForSync('mistake', card);
+    if (!options?.skipQueue) queueForSync('mistake', card, owner);
     return false;
   }
 
@@ -353,6 +370,7 @@ export async function pushMistakeToCloud(
   try {
     let finalImageData = card.image_data || null;
     if (finalImageData?.startsWith('yar-image:')) {
+      if (!options?.skipQueue) queueForSync('mistake', card, owner);
       setSyncStatus('error');
       return false;
     }
@@ -364,12 +382,16 @@ export async function pushMistakeToCloud(
     }
 
     const payload = mapMistakeToDatabase(card, userId, pairCode, myEmail, finalImageData);
+    if (getActiveUserEmail() !== owner) {
+      if (!options?.skipQueue) queueForSync('mistake', card, owner);
+      return false;
+    }
 
     const { error } = await supabase.from('mistakes').upsert(sanitizePayload('mistakes', payload));
 
     if (error) {
       console.warn('Error pushing mistake:', error.message);
-      if (!options?.skipQueue) queueForSync('mistake', card);
+      if (!options?.skipQueue) queueForSync('mistake', card, owner);
       setSyncStatus('error');
       return false;
     }
@@ -377,7 +399,7 @@ export async function pushMistakeToCloud(
     return true;
   } catch (err) {
     console.warn('Network error pushing mistake:', err);
-    if (!options?.skipQueue) queueForSync('mistake', card);
+    if (!options?.skipQueue) queueForSync('mistake', card, owner);
     setSyncStatus('error');
     return false;
   }
@@ -390,12 +412,17 @@ export async function pushPlanToCloud(
   plan: DailyPlan,
   options?: { skipQueue?: boolean }
 ): Promise<boolean> {
+  const owner = getActiveUserEmail();
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
+  if (getActiveUserEmail() !== owner) {
+    if (!options?.skipQueue) queueForSync('plan', plan, owner);
+    return false;
+  }
   const { pairCode, myEmail } = getCoupleSettings();
 
   if (!supabase || !userId) {
-    if (!options?.skipQueue) queueForSync('plan', plan);
+    if (!options?.skipQueue) queueForSync('plan', plan, owner);
     return false;
   }
 
@@ -417,7 +444,7 @@ export async function pushPlanToCloud(
 
     if (error) {
       console.warn('Error pushing plan:', error.message);
-      if (!options?.skipQueue) queueForSync('plan', plan);
+      if (!options?.skipQueue) queueForSync('plan', plan, owner);
       setSyncStatus('error');
       return false;
     }
@@ -425,7 +452,7 @@ export async function pushPlanToCloud(
     return true;
   } catch (err) {
     console.warn('Network error pushing plan:', err);
-    if (!options?.skipQueue) queueForSync('plan', plan);
+    if (!options?.skipQueue) queueForSync('plan', plan, owner);
     setSyncStatus('error');
     return false;
   }
@@ -438,12 +465,17 @@ export async function pushNoteToCloud(
   note: QuickNote,
   options?: { skipQueue?: boolean }
 ): Promise<boolean> {
+  const owner = getActiveUserEmail();
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
+  if (getActiveUserEmail() !== owner) {
+    if (!options?.skipQueue) queueForSync('note', note, owner);
+    return false;
+  }
   const { pairCode, myEmail } = getCoupleSettings();
 
   if (!supabase || !userId) {
-    if (!options?.skipQueue) queueForSync('note', note);
+    if (!options?.skipQueue) queueForSync('note', note, owner);
     return false;
   }
 
@@ -464,12 +496,12 @@ export async function pushNoteToCloud(
 
     if (error) {
       console.warn('Error pushing note:', error.message);
-      if (!options?.skipQueue) queueForSync('note', note);
+      if (!options?.skipQueue) queueForSync('note', note, owner);
       return false;
     }
     return true;
   } catch (err) {
-    if (!options?.skipQueue) queueForSync('note', note);
+    if (!options?.skipQueue) queueForSync('note', note, owner);
     return false;
   }
 }
@@ -481,12 +513,17 @@ export async function pushProgressToCloud(
   entry: ProgressEntry,
   options?: { skipQueue?: boolean }
 ): Promise<boolean> {
+  const owner = getActiveUserEmail();
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
+  if (getActiveUserEmail() !== owner) {
+    if (!options?.skipQueue) queueForSync('progress', entry, owner);
+    return false;
+  }
   const { pairCode, myEmail } = getCoupleSettings();
 
   if (!supabase || !userId) {
-    if (!options?.skipQueue) queueForSync('progress', entry);
+    if (!options?.skipQueue) queueForSync('progress', entry, owner);
     return false;
   }
 
@@ -508,12 +545,12 @@ export async function pushProgressToCloud(
 
     if (error) {
       console.warn('Error pushing progress:', error.message);
-      if (!options?.skipQueue) queueForSync('progress', entry);
+      if (!options?.skipQueue) queueForSync('progress', entry, owner);
       return false;
     }
     return true;
   } catch (err) {
-    if (!options?.skipQueue) queueForSync('progress', entry);
+    if (!options?.skipQueue) queueForSync('progress', entry, owner);
     return false;
   }
 }
@@ -526,12 +563,13 @@ export async function pushChecklistToCloud(
   checklist: Record<string, boolean>,
   options?: { skipQueue?: boolean }
 ): Promise<boolean> {
+  const owner = getActiveUserEmail();
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
   const { pairCode, myEmail } = getCoupleSettings();
 
-  if (!supabase || !userId) {
-    if (!options?.skipQueue) queueForSync('checklist', { id: `chk-${day}-local`, day, items: checklist });
+  if (!supabase || !userId || getActiveUserEmail() !== owner) {
+    if (!options?.skipQueue) queueForSync('checklist', { id: `chk-${day}-local`, day, items: checklist }, owner);
     return false;
   }
 
@@ -550,12 +588,12 @@ export async function pushChecklistToCloud(
 
     if (error) {
       console.warn('Error pushing checklist:', error.message);
-      if (!options?.skipQueue) queueForSync('checklist', { id: stableId, day, items: checklist });
+      if (!options?.skipQueue) queueForSync('checklist', { id: stableId, day, items: checklist }, owner);
       return false;
     }
     return true;
   } catch {
-    if (!options?.skipQueue) queueForSync('checklist', { id: `chk-${day}-${userId ?? 'local'}`, day, items: checklist });
+    if (!options?.skipQueue) queueForSync('checklist', { id: `chk-${day}-${userId ?? 'local'}`, day, items: checklist }, owner);
     return false;
   }
 }
@@ -595,9 +633,9 @@ function isMissingBackupVersionsTable(error: any): boolean {
   );
 }
 
-function queueBackupForSync(backup: { id?: string; data: any; deviceId?: string; takenAt?: number; backupType?: string }) {
+function queueBackupForSync(backup: { id?: string; data: any; deviceId?: string; takenAt?: number; backupType?: string }, owner?: string) {
   const day = new Date().toISOString().slice(0, 10);
-  queueForSync('backup', { ...backup, id: backup.id || `backup-${day}` });
+  queueForSync('backup', { ...backup, id: backup.id || `backup-${day}` }, owner);
 }
 
 async function pushLegacyAutoBackupToCloud(
@@ -657,11 +695,14 @@ export async function pushAutoBackupToCloud(
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
   if (!supabase || !userId) {
-    if (!options?.skipQueue && owner===getActiveUserEmail()) queueBackupForSync({ ...backup, takenAt, id: queueId });
+    if (!options?.skipQueue) queueBackupForSync({ ...backup, takenAt, id: queueId }, owner);
     return false;
   }
 
-  if(owner!==getActiveUserEmail())return false;
+  if(owner!==getActiveUserEmail()) {
+    if (!options?.skipQueue) queueBackupForSync({ ...backup, takenAt, id: queueId }, owner);
+    return false;
+  }
   const versionId = `${userId}-${queueId}`;
   const confirmed=()=>{
     if(owner!==getActiveUserEmail())return false;
@@ -681,6 +722,7 @@ export async function pushAutoBackupToCloud(
       return confirmed();
     }
 
+    if (owner !== getActiveUserEmail()) return false;
     const payload = sanitizePayload('app_backup_versions', {
       id: versionId,
       user_id: userId,
@@ -698,11 +740,11 @@ export async function pushAutoBackupToCloud(
     if (error) {
       if (isMissingBackupVersionsTable(error)) {
         const legacyOk = await pushLegacyAutoBackupToCloud(userId, { ...backup, takenAt });
-        if (!legacyOk && !options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
+        if (!legacyOk && !options?.skipQueue) queueBackupForSync({ ...backup, id: versionId }, owner);
         return legacyOk && confirmed();
       }
       console.warn('Error pushing auto-backup version:', error.message);
-      if (!options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
+      if (!options?.skipQueue) queueBackupForSync({ ...backup, id: versionId }, owner);
       return false;
     }
 
@@ -720,7 +762,7 @@ export async function pushAutoBackupToCloud(
     return confirmed();
   } catch (err) {
     console.warn('Network error pushing auto-backup:', err);
-    if (!options?.skipQueue) queueBackupForSync({ ...backup, id: versionId });
+    if (!options?.skipQueue) queueBackupForSync({ ...backup, id: versionId }, owner);
     return false;
   }
 }
@@ -828,6 +870,7 @@ export async function pushSettingsToCloud(
   settings: AppSettings,
   options?: { skipQueue?: boolean }
 ): Promise<boolean> {
+  const owner = getActiveUserEmail();
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
   const { pairCode, myEmail } = getCoupleSettings();
@@ -845,8 +888,8 @@ export async function pushSettingsToCloud(
     },
   };
 
-  if (!supabase || !userId) {
-    if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings });
+  if (!supabase || !userId || getActiveUserEmail() !== owner) {
+    if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings }, owner);
     return false;
   }
 
@@ -862,12 +905,12 @@ export async function pushSettingsToCloud(
 
     if (error) {
       console.warn('Error pushing settings:', error.message);
-      if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings });
+      if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings }, owner);
       return false;
     }
     return true;
   } catch (err) {
-    if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings });
+    if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings }, owner);
     return false;
   }
 }
@@ -1256,9 +1299,22 @@ export async function fetchPartnerSessions(
 /**
  * Flush offline outbox queue with atomic success tracking (never overwrites newly queued items)
  */
-export async function flushOutboxQueue(): Promise<void> {
+const activeFlushes = new Map<string, Promise<void>>();
+
+export function flushOutboxQueue(): Promise<void> {
+  const email = getActiveUserEmail();
+  const active = activeFlushes.get(email);
+  if (active) return active;
+  const task = flushAccountOutbox(email).finally(() => {
+    if (activeFlushes.get(email) === task) activeFlushes.delete(email);
+  });
+  activeFlushes.set(email, task);
+  return task;
+}
+
+async function flushAccountOutbox(email: string): Promise<void> {
   let currentOutbox = loadOutbox();
-  if (currentOutbox.length === 0) {
+  if (currentOutbox.length === 0 && loadDeadLetter(email).length === 0) {
     setSyncStatus('synced');
     return;
   }
@@ -1270,7 +1326,7 @@ export async function flushOutboxQueue(): Promise<void> {
   }
 
   const userId = await getAuthUserId();
-  if (!userId) {
+  if (!userId || getActiveUserEmail() !== email) {
     setSyncStatus('pending');
     return;
   }
@@ -1283,12 +1339,11 @@ export async function flushOutboxQueue(): Promise<void> {
     setSyncStatus('synced');
     return;
   }
-  const flushedAtMs = Date.now();
-  const succeededIds = new Set<string>();
-  const pushedPayloadTimes = new Map<string, number>();
+  const succeeded = new Map<string, OutboxItem>();
   const failedIncrements = new Map<string, number>();
 
   for (const item of currentOutbox) {
+    if (getActiveUserEmail() !== email) return;
     try {
       let success = false;
       if (item.type === 'session') {
@@ -1313,33 +1368,30 @@ export async function flushOutboxQueue(): Promise<void> {
       }
 
       if (success) {
-        succeededIds.add(item.id);
-        pushedPayloadTimes.set(item.id, Number(item.payload?.updated_at) || item.addedAt);
+        succeeded.set(queueItemKey(item), item);
       } else {
-        failedIncrements.set(item.id, (item.retryCount || 0) + 1);
+        failedIncrements.set(queueItemKey(item), (item.retryCount || 0) + 1);
       }
     } catch {
-      failedIncrements.set(item.id, (item.retryCount || 0) + 1);
+      failedIncrements.set(queueItemKey(item), (item.retryCount || 0) + 1);
     }
   }
 
   // Atomically update outbox queue from fresh storage
-  const freshOutbox = loadOutbox();
-  const deadLetters = loadDeadLetter();
+  if (getActiveUserEmail() !== email) return;
+  const freshOutbox = loadOutbox(email);
+  const deadLetters = loadDeadLetter(email);
   const newlyDead: OutboxItem[] = [];
 
   const updatedOutbox = freshOutbox
     .filter((item) => {
-      if (!succeededIds.has(item.id)) return true;
-      // Race guard: if a *newer* payload for the same record was queued while we
-      // were flushing the stale snapshot, keep it â€” never drop fresh data.
-      const pushedTime = pushedPayloadTimes.get(item.id) ?? 0;
-      const freshTime = Number(item.payload?.updated_at) || item.addedAt;
-      return freshTime > pushedTime;
+      const sent = succeeded.get(queueItemKey(item));
+      return !sent || !sameQueueRevision(sent, item);
     })
     .map((item) => {
-      const increment = failedIncrements.get(item.id);
-      if (increment !== undefined) {
+      const increment = failedIncrements.get(queueItemKey(item));
+      const attempted = currentOutbox.find(old => sameQueueRevision(old, item));
+      if (increment !== undefined && attempted) {
         return { ...item, retryCount: increment };
       }
       return item;
@@ -1353,12 +1405,12 @@ export async function flushOutboxQueue(): Promise<void> {
     });
 
   if (newlyDead.length > 0) {
-    saveDeadLetter([...deadLetters, ...newlyDead]);
+    if (!saveDeadLetter([...deadLetters, ...newlyDead], email)) return;
     console.warn(`[Sync] Moved ${newlyDead.length} failed item(s) to dead-letter queue for recovery.`);
   }
 
-  saveOutbox(updatedOutbox);
-  setSyncStatus(updatedOutbox.length > 0 ? 'pending' : 'synced');
+  const saved = saveOutbox(updatedOutbox, email);
+  setSyncStatus(!saved || updatedOutbox.length > 0 || loadDeadLetter(email).length > 0 ? 'pending' : 'synced');
 }
 
 /**
@@ -1368,14 +1420,8 @@ export function retryDeadLetterQueue(): void {
   const dead = loadDeadLetter();
   if (dead.length === 0) return;
   const outbox = loadOutbox();
-  const restored = dead.map((item) => ({ ...item, retryCount: 0 }));
-  const merged = [...outbox];
-  for (const item of restored) {
-    const idx = merged.findIndex((m) => m.id === item.id && m.type === item.type);
-    if (idx >= 0) merged[idx] = item;
-    else merged.push(item);
-  }
-  saveOutbox(merged);
+  const merged = restoreParkedItems(outbox, dead);
+  if (!saveOutbox(merged)) return;
   saveDeadLetter([]);
   setSyncStatus('pending');
 }
@@ -1385,6 +1431,7 @@ export function retryDeadLetterQueue(): void {
  */
 export async function syncAllLocalDataToCloud(userId: string): Promise<void> {
   if (!userId) return;
+  const owner = getActiveUserEmail();
 
   const migrationKey = `ky_local_data_migrated_${userId}`;
   if (typeof window !== 'undefined' && localStorage.getItem(migrationKey) === 'true') {
@@ -1395,6 +1442,7 @@ export async function syncAllLocalDataToCloud(userId: string): Promise<void> {
     let pushFailures = 0;
     const push = async (result: Promise<boolean>) => {
       if (!(await result)) pushFailures++;
+      if (getActiveUserEmail() !== owner) throw new Error('Profile changed during initial sync');
     };
 
     const sessions = loadSessions();

@@ -29,6 +29,7 @@ import {
   saveProgress,
   loadSettings,
   getUserScopedKey,
+  STORAGE_KEYS,
   saveSettings,
   loadChecklist,
   loadChecklistUpdatedAt,
@@ -126,6 +127,7 @@ import { ImageLightbox } from './components/common/ImageLightbox';
 const AIQuizModal = lazy(() => import('./components/common/AIQuizModal').then(m => ({default:m.AIQuizModal})));
 import { ManualSessionModal } from './components/common/ManualSessionModal';
 import { FinishSessionModal } from './components/common/FinishSessionModal';
+import { timerElapsedMs } from './lib/timerElapsed';
 
 export default function App() {
   // App Core State
@@ -280,6 +282,7 @@ export default function App() {
   const STALE_TIMER_PROMPT_MS = 3 * 60 * 60 * 1000;
   const STALE_TIMER_SEVERE_MS = 16 * 60 * 60 * 1000;
   const timerPersistenceSkipRef = useRef(1);
+  const timerOwnerRef = useRef(getActiveUserEmail());
   const [staleTimer, setStaleTimer] = useState<{
     startedAt: number;
     accumulatedMs: number;
@@ -384,6 +387,10 @@ export default function App() {
   useEffect(() => {
     const saved = loadTimerState();
     if (saved) {
+      if (saved.session_id && loadSessions().some(session => session.id === saved.session_id)) {
+        saveTimerState(null);
+        return;
+      }
       setActiveSubject(saved.subject || 'bio');
       setAccumulatedMs(saved.accumulated_ms || 0);
       if (saved.day) {
@@ -393,9 +400,8 @@ export default function App() {
       const savedElapsedSecs = Math.floor((saved.accumulated_ms || 0) / 1000);
       if (saved.status === 'running' && saved.started_at) {
         const timeSinceStarted = Math.max(0, Date.now() - saved.started_at);
-        const fullElapsedSecs = Math.floor(
-          ((saved.accumulated_ms || 0) + timeSinceStarted) / 1000
-        );
+        const limit = loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000;
+        const fullElapsedSecs = Math.floor(timerElapsedMs(saved.accumulated_ms, saved.started_at, Date.now(), limit) / 1000);
 
         if (timeSinceStarted > STALE_TIMER_PROMPT_MS) {
           // Never truncate wall-clock time silently. Park the timer on the
@@ -582,7 +588,8 @@ export default function App() {
         // Immediate sync on returning from lock screen / background
         if (isTimerRunningRef.current && timerStartedAtRef.current) {
           const now = Date.now();
-          const totalMs = accumulatedMsRef.current + (now - timerStartedAtRef.current);
+          const limit = loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000;
+          const totalMs = Math.max(elapsedSecondsRef.current * 1000, timerElapsedMs(accumulatedMsRef.current, timerStartedAtRef.current, now, limit));
           setElapsedSeconds(Math.floor(totalMs / 1000));
           requestWakeLock();
         }
@@ -611,16 +618,9 @@ export default function App() {
   // Listen to profile switch (Amir <-> Armita) to reload user data seamlessly
   useEffect(() => {
     const handleProfileSwitch = () => {
-      setSessions(loadSessions());
-      setExams(loadExams());
-      setMistakes(loadMistakes());
-      setPlans(loadPlans());
-      setNotes(loadNotes());
-      setProgressList(loadProgress());
-      setChecklist(loadChecklist());
-      fetchRemotePartnerState().then((remote) => {
-        if (remote) setPartnerLiveState(remote);
-      });
+      // A fresh mount restores the new account's timer and settings together;
+      // carrying React timer state across namespaces can overwrite its timer.
+      window.location.reload();
     };
 
     window.addEventListener('konkoor_profile_switched', handleProfileSwitch);
@@ -632,7 +632,7 @@ export default function App() {
     const todayKey = studyDayKey();
     const todaySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
     const completedSecs = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
-    const totalSecs = completedSecs + (isTimerRunning ? elapsedSeconds : 0);
+    const totalSecs = completedSecs + (isTimerRunning && timerDay === todayKey ? elapsedSeconds : 0);
     const totalTests = todaySessions.reduce(
       (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
       0
@@ -646,7 +646,8 @@ export default function App() {
     if (isTimerRunning && timerStartedAt) {
       requestWakeLock();
       interval = setInterval(() => {
-        const totalMs = accumulatedMs + (Date.now() - timerStartedAt);
+        const limit = loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000;
+        const totalMs = Math.max(elapsedSecondsRef.current * 1000, timerElapsedMs(accumulatedMs, timerStartedAt, Date.now(), limit));
         setElapsedSeconds(Math.floor(totalMs / 1000));
       }, 1000);
     } else {
@@ -666,7 +667,7 @@ export default function App() {
       const todayKey = studyDayKey();
       const todaySessions = (sessionsRef.current || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
       const completedSecs = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
-      const totalSecs = completedSecs + elapsedSecondsRef.current;
+      const totalSecs = completedSecs + (timerDay === todayKey ? elapsedSecondsRef.current : 0);
       const totalTests = todaySessions.reduce(
         (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
         0
@@ -685,10 +686,11 @@ export default function App() {
     }, 3500);
 
     return () => clearInterval(heartbeatTimer);
-  }, [isTimerRunning]);
+  }, [isTimerRunning, timerDay]);
 
   // Persist timer state to storage whenever it changes
   useEffect(() => {
+    if (getActiveUserEmail() !== timerOwnerRef.current) return;
     // The first run happens with the pre-restore idle values; writing them would
     // erase the saved timer before the restore effect's state lands.
     if (timerPersistenceSkipRef.current > 0) {
@@ -709,6 +711,35 @@ export default function App() {
       });
     }
   }, [isTimerRunning, isTimerPaused, timerStartedAt, accumulatedMs, activeSubject, timerDay]);
+
+  useEffect(() => {
+    const receive = (event: StorageEvent) => {
+      if (getActiveUserEmail() !== timerOwnerRef.current) {
+        window.location.reload();
+        return;
+      }
+      if (event.key !== getUserScopedKey(STORAGE_KEYS.TIMER_STATE)) return;
+      const saved = loadTimerState();
+      timerPersistenceSkipRef.current = 1;
+      setStaleTimer(null);
+      setFinishSessionOpen(false);
+      setIsTimerRunning(saved?.status === 'running');
+      setIsTimerPaused(saved?.status === 'paused');
+      setTimerStartedAt(saved?.started_at || null);
+      setAccumulatedMs(saved?.accumulated_ms || 0);
+      if (saved) {
+        setActiveSubject(saved.subject);
+        setTimerDay(saved.day);
+      }
+      setElapsedSeconds(saved ? Math.floor(timerElapsedMs(saved.accumulated_ms, saved.started_at || Date.now(), Date.now(),
+        loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000) / 1000) : 0);
+      const refreshed = loadSessions();
+      sessionsRef.current = refreshed;
+      setSessions(refreshed);
+    };
+    window.addEventListener('storage', receive);
+    return () => window.removeEventListener('storage', receive);
+  }, []);
 
   // Timer control handlers with immediate Supabase broadcast & DB milestone persistence
   const handleStartTimer = () => {
@@ -745,9 +776,8 @@ export default function App() {
 
   const handlePauseTimer = () => {
     if (!timerStartedAt) return;
-    const additional = Date.now() - timerStartedAt;
     const limit = loadSavedTimerMode()==='stopwatch' ? Infinity : loadSavedTargetMinutes()*60000;
-    const newAccum = Math.min(Math.max(limit,accumulatedMs), accumulatedMs + Math.max(0,additional));
+    const newAccum = Math.max(elapsedSecondsRef.current * 1000, timerElapsedMs(accumulatedMs, timerStartedAt, Date.now(), limit));
     const newElapsed = Math.floor(newAccum / 1000);
     setAccumulatedMs(newAccum);
     setTimerStartedAt(null);
@@ -878,7 +908,7 @@ export default function App() {
     if (mode === 'record') {
       const now = Date.now();
       const session: Session = {
-        id: uid(),
+        id: loadTimerState()?.session_id || uid(),
         created_at: now,
         updated_at: now,
         deleted_at: null,
@@ -928,8 +958,9 @@ export default function App() {
 
   const handleFinishTimer = () => {
     const curNow = Date.now();
+    const limit = loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000;
     const liveElapsed = isTimerRunning && timerStartedAt
-      ? Math.floor((accumulatedMs + (curNow - timerStartedAt)) / 1000)
+      ? Math.max(elapsedSeconds, Math.floor(timerElapsedMs(accumulatedMs, timerStartedAt, curNow, limit) / 1000))
       : elapsedSeconds;
 
     // A very short tap must not silently throw the elapsed time away: open the
@@ -952,9 +983,8 @@ export default function App() {
     }
     // Pause timer synchronously while modal is open so time doesn't jump or read stale React state
     if (isTimerRunning && timerStartedAt) {
-      const additional = curNow - timerStartedAt;
       const limit = loadSavedTimerMode()==='stopwatch' ? Infinity : loadSavedTargetMinutes()*60000;
-    const newAccum = Math.min(Math.max(limit,accumulatedMs), accumulatedMs + Math.max(0,additional));
+      const newAccum = Math.max(liveElapsed * 1000, timerElapsedMs(accumulatedMs, timerStartedAt, curNow, limit));
       setAccumulatedMs(newAccum);
       setTimerStartedAt(null);
       setIsTimerRunning(false);
@@ -974,8 +1004,9 @@ export default function App() {
   };
 
   const handleSaveFinishedSession = async (newSession: Session) => {
-    const updated = [newSession, ...sessions];
+    const updated = [newSession, ...loadSessions().filter(session => session.id !== newSession.id)];
     if (!saveSessions(updated).ok) return;
+    sessionsRef.current = updated;
     setSessions(updated);
     pushSessionToCloud(newSession);
     recordStudyFollowUp(newSession);
@@ -1338,6 +1369,10 @@ export default function App() {
 
   const handleRefreshData = (targetEmail?: string) => {
     const email = targetEmail || getActiveUserEmail();
+    if (email !== timerOwnerRef.current) {
+      window.location.reload();
+      return;
+    }
     const reqId = ++refreshCounterRef.current;
     setSessions(loadSessions(email));
     setExams(loadExams(email));
@@ -1976,6 +2011,7 @@ export default function App() {
         initialChapter={activeChapter}
         initialGoftar={activeGoftar}
         initialDay={timerDay}
+        initialSessionId={loadTimerState()?.session_id}
       />
 
       <AuthModal

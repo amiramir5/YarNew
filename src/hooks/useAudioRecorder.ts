@@ -35,6 +35,8 @@ export function useAudioRecorder(options: UseAudioRecorderOptions) {
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
+  const mountedRef = useRef(false);
+  const busyRef = useRef(false);
 
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -54,7 +56,14 @@ export function useAudioRecorder(options: UseAudioRecorderOptions) {
   }, []);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      if (recorderRef.current) {
+        recorderRef.current.onstop = null;
+        recorderRef.current.ondataavailable = null;
+        recorderRef.current.onerror = null;
+      }
       try {
         recorderRef.current?.stop();
       } catch {
@@ -80,7 +89,7 @@ export function useAudioRecorder(options: UseAudioRecorderOptions) {
   }, []);
 
   const start = useCallback(async () => {
-    if (isRecording || isTranscribing) return;
+    if (busyRef.current || isRecording || isTranscribing) return;
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       onErrorRef.current?.('ضبط صدا در این مرورگر پشتیبانی نمی‌شود.');
       return;
@@ -90,8 +99,15 @@ export function useAudioRecorder(options: UseAudioRecorderOptions) {
       return;
     }
 
+    busyRef.current = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        busyRef.current = false;
+        return;
+      }
+      streamRef.current = stream;
       const mimeType = pickMimeType();
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       streamRef.current = stream;
@@ -103,6 +119,7 @@ export function useAudioRecorder(options: UseAudioRecorderOptions) {
       };
 
       recorder.onerror = () => {
+        busyRef.current = false;
         onErrorRef.current?.('ضبط صدا قطع شد. دوباره تلاش کن.');
         setIsRecording(false);
         cleanupStream();
@@ -114,20 +131,24 @@ export function useAudioRecorder(options: UseAudioRecorderOptions) {
         chunksRef.current = [];
         cleanupStream();
         if (!blob.size) {
+          busyRef.current = false;
           onErrorRef.current?.('صدایی ضبط نشد. دوباره تلاش کن.');
           return;
         }
         setIsTranscribing(true);
         try {
           const dataUrl = await blobToDataUrl(blob);
+          if (!mountedRef.current) return;
           const text = await transcribeAudio(dataUrl, blob.type || 'audio/webm');
+          if (!mountedRef.current) return;
           const clean = (text || '').trim();
           if (clean) onTranscriptRef.current(clean);
           else onErrorRef.current?.('متن قابل تشخیصی شنیده نشد.');
         } catch {
-          onErrorRef.current?.('تبدیل صدا به متن ناموفق بود. دوباره تلاش کن.');
+          if (mountedRef.current) onErrorRef.current?.('تبدیل صدا به متن ناموفق بود. دوباره تلاش کن.');
         } finally {
-          setIsTranscribing(false);
+          busyRef.current = false;
+          if (mountedRef.current) setIsTranscribing(false);
         }
       };
 
@@ -135,8 +156,9 @@ export function useAudioRecorder(options: UseAudioRecorderOptions) {
       setIsRecording(true);
       timerRef.current = window.setTimeout(() => stop(), maxSeconds * 1000);
     } catch {
+      busyRef.current = false;
       cleanupStream();
-      onErrorRef.current?.('دسترسی به میکروفون ممکن نشد. از تنظیمات مرورگر اجازه بده.');
+      if (mountedRef.current) onErrorRef.current?.('دسترسی به میکروفون ممکن نشد. از تنظیمات مرورگر اجازه بده.');
     }
   }, [cleanupStream, isRecording, isTranscribing, maxSeconds, stop]);
 
