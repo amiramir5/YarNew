@@ -69,6 +69,7 @@ import {
   mergeWithLastWriteWins,
   selectLocalRecordsToPush,
   flushOutboxQueue,
+  loadOutbox,
   syncAllLocalDataToCloud,
   pushAutoBackupToCloud,
 } from './lib/cloudSync';
@@ -1505,6 +1506,11 @@ export default function App() {
       const now = Date.now();
       if (!force && now - lastCloudPullRef.current < CLOUD_PULL_INTERVAL_MS) return;
       lastCloudPullRef.current = now;
+      // Retry queued work even when the browser never fired an `online` event
+      // (for example a brief server/network failure while navigator stayed online).
+      if (loadOutbox(email).length > 0 && (typeof navigator === 'undefined' || navigator.onLine)) {
+        void flushOutboxQueue();
+      }
       handleRefreshData(email);
     };
     const handleVisible = () => {

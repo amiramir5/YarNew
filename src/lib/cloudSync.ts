@@ -81,13 +81,23 @@ export function hasPendingCloudWork(customEmail?: string): boolean {
   return loadOutbox(email).length > 0 || loadDeadLetter(email).length > 0;
 }
 
-function markPushSucceeded(owner: string): void {
-  if (getActiveUserEmail() !== owner) return;
+/**
+ * Reconcile the visible sync status after a successful push or pull. A
+ * transient read error must not leave the permanent "error" pill up once the
+ * next pull succeeds; parked/queued work keeps its pending/error state.
+ */
+export function reconcileSyncStatus(owner?: string): void {
+  if (currentSyncStatus === 'syncing') return;
   if (hasPendingCloudWork(owner)) {
     if (currentSyncStatus !== 'error') setSyncStatus('pending');
   } else {
     setSyncStatus('synced');
   }
+}
+
+function markPushSucceeded(owner: string): void {
+  if (getActiveUserEmail() !== owner) return;
+  reconcileSyncStatus(owner);
 }
 
 /**
@@ -1043,6 +1053,7 @@ export async function fetchCloudSettingsWithMeta(): Promise<{
       setSyncStatus('error');
       return null;
     }
+    reconcileSyncStatus();
     if (!data?.settings) return null;
     const rawTs = Number((data as any).updated_at);
     return {
@@ -1373,7 +1384,11 @@ export async function fetchCloudData(customEmail?: string): Promise<{
       !!notesRes.error ||
       !!progressRes.error ||
       !!chkRes.error;
-    if (hadFetchError) setSyncStatus('error');
+    if (hadFetchError) {
+      setSyncStatus('error');
+    } else {
+      reconcileSyncStatus(targetEmail);
+    }
 
     const mappedExams = examsRes.rows.map(mapDatabaseToExam);
     const mappedMistakes = mistakesRes.rows.map(mapDatabaseToMistake);

@@ -11,6 +11,9 @@ import {
   loadOutbox,
   hasPendingCloudWork,
   getSyncStatus,
+  reconcileSyncStatus,
+  queueForSync,
+  saveOutbox,
 } from '../src/lib/cloudSync';
 import { TABLE_COLUMNS, sanitizePayload } from '../src/lib/payload';
 import { installLocalStorage } from './idbMockHarness';
@@ -146,6 +149,26 @@ describe('Root-cause sync regressions', () => {
     assert.match(cloud, /\.from\('app_backups'\)\.upsert\(payload, \{ onConflict: 'user_id' \}\)/);
     assert.match(cloud, /upsertRowWithSchemaFallback\(supabase, 'exams', 'id', payload, \['sheet'\]\)/);
     assert.match(cloud, /upsertRowWithSchemaFallback\(supabase, 'sessions', 'id', payload, \['book'\]\)/);
+  });
+
+  it('clears a transient sync error after a successful pull and retries queued work while online', () => {
+    installLocalStorage();
+    localStorage.setItem('ky_couple_my_email_v4', 'reconcile@example.com');
+    queueForSync('note', { id: 'n1', updated_at: 1 }, 'reconcile@example.com');
+    reconcileSyncStatus('reconcile@example.com');
+    assert.equal(getSyncStatus(), 'pending');
+    saveOutbox([], 'reconcile@example.com');
+    reconcileSyncStatus('reconcile@example.com');
+    assert.equal(getSyncStatus(), 'synced');
+
+    const cloud = fs.readFileSync('src/lib/cloudSync.ts', 'utf8');
+    const app = fs.readFileSync('src/App.tsx', 'utf8');
+    const fetchData = cloud.slice(cloud.indexOf('export async function fetchCloudData'));
+    assert.match(fetchData, /if \(hadFetchError\) \{\s*setSyncStatus\('error'\);\s*\} else \{\s*reconcileSyncStatus\(targetEmail\);/);
+    const fetchSettings = cloud.slice(cloud.indexOf('export async function fetchCloudSettingsWithMeta'));
+    assert.match(fetchSettings, /if \(!data\?\.settings\) return null;/);
+    assert.ok(fetchSettings.indexOf('reconcileSyncStatus();') < fetchSettings.indexOf('if (!data?.settings) return null;'));
+    assert.match(app, /loadOutbox\(email\)\.length > 0[\s\S]{0,120}flushOutboxQueue\(\)/);
   });
 
   it('adds a forward-only migration repairing production schema drift', () => {
