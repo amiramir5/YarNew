@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Flame,
   Moon,
@@ -9,7 +9,12 @@ import {
   Search,
   Users,
   Sparkles,
+  Cloud,
+  CloudOff,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
+import { getSyncStatus, subscribeToSyncStatus, type SyncStatus } from '../lib/cloudSync';
 import { formatPersianDate, studyDayKey, faNum } from '../lib/jalali';
 import { playSound } from '../lib/audio';
 import { AppSettings, ViewId } from '../types';
@@ -53,6 +58,21 @@ export const Header: React.FC<HeaderProps> = ({
   const { name: authName, email: authEmail } = useAuth();
   const displayName = authName || couple.myName;
   const displayEmail = authEmail || couple.myEmail;
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() => getSyncStatus());
+  useEffect(() => subscribeToSyncStatus(setSyncStatus), []);
+
+  const syncLabel: Record<SyncStatus, string> = {
+    synced: 'همگام',
+    syncing: 'در حال همگام‌سازی',
+    pending: 'در انتظار همگام‌سازی',
+    error: 'خطای همگام‌سازی',
+  };
+  const syncTitle: Record<SyncStatus, string> = {
+    synced: 'همه تغییرات با فضای ابری همگام است',
+    syncing: 'در حال ارسال و دریافت تغییرات از فضای ابری',
+    pending: 'تغییرات محلی در صف همگام‌سازی هستند و پس از اتصال ارسال می‌شوند',
+    error: 'همگام‌سازی با خطا مواجه شد؛ تغییرات در صف تلاش مجدد باقی مانده‌اند',
+  };
 
   return (
     <header className="sticky top-0 z-40 w-full bg-[var(--bg-surface)] pt-safe transition-colors">
@@ -104,6 +124,32 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {displayEmail && (
+            <div
+              role="status"
+              aria-live="polite"
+              title={syncTitle[syncStatus]}
+              className={`flex items-center gap-1 px-2 py-1.5 rounded-xl border text-[10px] sm:text-[11px] font-bold shrink-0 ${
+                syncStatus === 'error'
+                  ? 'bg-[var(--danger-soft,var(--bg-subtle))] border-[var(--danger,#ef4444)]/30 text-[var(--danger,#ef4444)]'
+                  : syncStatus === 'synced'
+                    ? 'bg-[var(--success-soft,var(--bg-subtle))] border-[var(--success)]/25 text-[var(--success)]'
+                    : 'bg-[var(--warning-soft,var(--bg-subtle))] border-[var(--warning)]/25 text-[var(--warning)]'
+              }`}
+            >
+              {syncStatus === 'synced' ? (
+                <Cloud className="w-3.5 h-3.5 shrink-0" />
+              ) : syncStatus === 'syncing' ? (
+                <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />
+              ) : syncStatus === 'error' ? (
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <CloudOff className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="hidden sm:inline">{syncLabel[syncStatus]}</span>
+            </div>
+          )}
+
           {/* Streak indicator */}
           <div
             title={`تداوم مطالعه: ${streak} روز پیوسته`}

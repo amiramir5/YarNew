@@ -224,9 +224,7 @@ export function initAuthListener(): () => void {
           syncUserToCoupleSettings(session.user);
         }
       } else if (event === 'SIGNED_OUT') {
-        lastSyncedUserId = null;
-        setCachedAuthUserId(null);
-        localStorage.removeItem(AUTH_PERSIST_KEY);
+        clearSignedOutIdentity();
       }
 
       notifyListeners();
@@ -243,9 +241,42 @@ export function initAuthListener(): () => void {
  * Sync user profile and email to couple sync config & local storage.
  * Authoritative role and pair status are retrieved from server RPC get_my_pair_status!
  */
+function clearSignedOutIdentity(): void {
+  lastSyncedUserId = null;
+  setCachedAuthUserId(null);
+  globalAuthState.email = '';
+  globalAuthState.name = '';
+  globalAuthState.role = 'husband';
+  try {
+    localStorage.removeItem(AUTH_PERSIST_KEY);
+    localStorage.removeItem('ky_couple_my_email_v4');
+    localStorage.removeItem('ky_couple_my_role_v4');
+    localStorage.removeItem('ky_couple_my_name_v4');
+    localStorage.removeItem('ky_couple_partner_email_v4');
+    localStorage.removeItem('ky_couple_partner_name_v4');
+    localStorage.removeItem('ky_couple_pair_code_v4');
+    localStorage.removeItem('ky_couple_partner_state_v4');
+    localStorage.removeItem('ky_couple_my_state_v4');
+  } catch {
+    // ignore
+  }
+}
+
 export async function syncUserToCoupleSettings(user: User): Promise<void> {
+  const previousUserId = lastSyncedUserId;
   lastSyncedUserId = user.id;
   const email = (user.email || '').trim().toLowerCase();
+  if (previousUserId && previousUserId !== user.id) {
+    // Never carry a partner/pair identity from the previous account into the
+    // new account while the server RPC is still in flight (or if it fails).
+    saveCoupleSettings({ pairCode: '', partnerEmail: '', partnerName: '' });
+    try {
+      localStorage.removeItem('ky_couple_partner_state_v4');
+      localStorage.removeItem('ky_couple_my_state_v4');
+    } catch {
+      // ignore
+    }
+  }
 
   const name =
     user.user_metadata?.full_name ||
@@ -346,9 +377,9 @@ export async function signInWithEmail(
     }
 
     if (data.user && data.session) {
-      await syncUserToCoupleSettings(data.user);
       globalAuthState.user = data.user;
       globalAuthState.session = data.session;
+      await syncUserToCoupleSettings(data.user);
       notifyListeners();
       return { ok: true, user: data.user };
     }

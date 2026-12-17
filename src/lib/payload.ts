@@ -7,7 +7,7 @@
  * data in the outbox. Import from './payload' (no module cycles).
  */
 export const TABLE_COLUMNS: Record<string, string[]> = {
-  sessions: ['id', 'user_id', 'created_at', 'updated_at', 'deleted_at', 'device_id', 'pair_code', 'user_email', 'subject', 'chapter', 'goftar', 'seconds', 'correct', 'wrong', 'blank', 'note', 'day', 'type'],
+  sessions: ['id', 'user_id', 'created_at', 'updated_at', 'deleted_at', 'device_id', 'pair_code', 'user_email', 'subject', 'book', 'chapter', 'goftar', 'seconds', 'correct', 'wrong', 'blank', 'note', 'day', 'type'],
   exams: ['id', 'user_id', 'created_at', 'updated_at', 'deleted_at', 'device_id', 'pair_code', 'user_email', 'subject', 'day', 'correct', 'wrong', 'blank', 'duration', 'percent', 'note', 'sheet'],
   mistakes: ['id', 'user_id', 'created_at', 'updated_at', 'deleted_at', 'device_id', 'pair_code', 'user_email', 'subject', 'chapter', 'cause', 'question', 'source', 'importance', 'image_data', 'box', 'next_review', 'history'],
   daily_plans: ['id', 'user_id', 'pair_code', 'user_email', 'day', 'wake_time', 'items', 'created_at', 'updated_at', 'device_id', 'deleted_at'],

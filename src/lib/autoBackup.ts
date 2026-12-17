@@ -416,7 +416,7 @@ export async function executeSafeRestore(
       cloudNote = ' همگام‌سازی ابری انجام نشد چون کاربر وارد حساب نشده است.';
     } else {
       try {
-        await syncAllLocalDataToCloud(userId);
+        await syncAllLocalDataToCloud(userId, { force: true });
       } catch (e) {
         console.warn('[Restore] Cloud sync notice after restore:', e);
         cloudNote = ' همگام‌سازی ابری با خطا مواجه شد و در صف تلاش مجدد قرار گرفت.';

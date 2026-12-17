@@ -67,6 +67,7 @@ import {
   fetchCloudData,
   fetchCloudSettingsWithMeta,
   mergeWithLastWriteWins,
+  selectLocalRecordsToPush,
   flushOutboxQueue,
   syncAllLocalDataToCloud,
   pushAutoBackupToCloud,
@@ -1316,15 +1317,17 @@ export default function App() {
       for(const k of Object.keys(updated)) if(k.startsWith('review|')&&k.endsWith(suffix)) updated[k]=false;
       if(updated[key]) updated[`review|${studyDayKey()}${suffix}`]=true;
     }
-    if (!saveChecklist(updated).ok) return;
+    const now = Date.now();
+    if (!saveChecklist(updated, undefined, now).ok) return;
     setChecklist(updated);
-    pushChecklistToCloud(studyDayKey(), updated);
+    pushChecklistToCloud(studyDayKey(), updated, { updatedAt: now });
   };
 
   const handleUpdateSettings = (newSettings: AppSettings) => {
-    if (!saveSettings(newSettings).ok) return;
+    const now = Date.now();
+    if (!saveSettings(newSettings, undefined, now).ok) return;
     setSettings(newSettings);
-    pushSettingsToCloud(newSettings);
+    pushSettingsToCloud(newSettings, { updatedAt: now });
   };
 
   useEffect(() => {
@@ -1398,117 +1401,130 @@ export default function App() {
           console.info('[Sync] Discarding stale cloud sync response for switched profile:', email);
           return;
         }
+        const mergeAndPushBack = <T extends { id: string; created_at: number; updated_at?: number; deleted_at?: number | null }>(
+          local: T[],
+          remote: T[],
+          save: (rows: T[], email?: string) => { ok: boolean },
+          apply: (rows: T[]) => void,
+          push: (item: T) => Promise<boolean>
+        ) => {
+          const merged = mergeWithLastWriteWins(local, remote);
+          if (save(merged, email).ok) apply(merged);
+          // Local-only, locally newer, or locally richer records must still
+          // reach the cloud after a pull (guest adoption, restore, failed push).
+          selectLocalRecordsToPush(local, remote).forEach((item) => { void push(item); });
+        };
+
         if (remote.sessions !== undefined) {
-          setSessions((prev) => {
-            const merged = mergeWithLastWriteWins(prev, remote.sessions || []);
-            return saveSessions(merged, email).ok ? merged : prev;
-          });
+          mergeAndPushBack(loadSessions(email), remote.sessions || [], saveSessions, setSessions, pushSessionToCloud);
         }
         if (remote.exams !== undefined) {
-          setExams((prev) => {
-            const merged = mergeWithLastWriteWins(prev, remote.exams || []);
-            return saveExams(merged, email).ok ? merged : prev;
-          });
+          mergeAndPushBack(loadExams(email), remote.exams || [], saveExams, setExams, pushExamToCloud);
         }
         if (remote.mistakes !== undefined) {
-          setMistakes((prev) => {
-            const merged = mergeWithLastWriteWins(prev, remote.mistakes || []);
-            return saveMistakes(merged, email).ok ? merged : prev;
-          });
+          mergeAndPushBack(loadMistakes(email), remote.mistakes || [], saveMistakes, setMistakes, pushMistakeToCloud);
         }
         if (remote.plans !== undefined) {
-          setPlans((prev) => {
-            const merged = mergeWithLastWriteWins(prev, remote.plans || []);
-            return savePlans(merged, email).ok ? merged : prev;
-          });
+          mergeAndPushBack(loadPlans(email), remote.plans || [], savePlans, setPlans, pushPlanToCloud);
         }
         if (remote.notes !== undefined) {
-          setNotes((prev) => {
-            const merged = mergeWithLastWriteWins(prev, remote.notes || []);
-            return saveNotes(merged, email).ok ? merged : prev;
-          });
+          mergeAndPushBack(loadNotes(email), remote.notes || [], saveNotes, setNotes, pushNoteToCloud);
         }
         if (remote.progress !== undefined) {
-          setProgressList((prev) => {
-            const merged = mergeWithLastWriteWins(prev, remote.progress || []);
-            return saveProgress(merged, email).ok ? merged : prev;
-          });
+          mergeAndPushBack(loadProgress(email), remote.progress || [], saveProgress, setProgressList, pushProgressToCloud);
         }
         if (remote.checklist !== undefined) {
           const remoteChecklistAt = Number(remote.checklistUpdatedAt) || 0;
           const localChecklistAt = loadChecklistUpdatedAt(email);
-          setChecklist((prev) => {
-            if (Object.keys(remote.checklist || {}).length === 0) return prev;
-            // Last-write-wins: only overwrite local checklist if the cloud copy
-            // is at least as new; otherwise push local back so devices converge.
-            if (remoteChecklistAt >= localChecklistAt) {
-              const merged = { ...prev, ...remote.checklist };
-              return saveChecklist(merged, email, remoteChecklistAt).ok ? merged : prev;
+          const localChecklist = loadChecklist(email);
+          const remoteChecklist = remote.checklist || {};
+          if (Object.keys(remoteChecklist).length === 0) {
+            // Cloud has no checklist row yet: upload a non-empty local copy.
+            if (Object.keys(localChecklist).length > 0) {
+              void pushChecklistToCloud(studyDayKey(), localChecklist, {
+                updatedAt: localChecklistAt || Date.now(),
+              });
             }
-            if (Object.keys(prev).length > 0) {
-              pushChecklistToCloud(studyDayKey(), prev);
-            }
-            return prev;
-          });
+          } else if (remoteChecklistAt >= localChecklistAt) {
+            const merged = { ...localChecklist, ...remoteChecklist };
+            if (saveChecklist(merged, email, remoteChecklistAt).ok) setChecklist(merged);
+          } else if (Object.keys(localChecklist).length > 0) {
+            void pushChecklistToCloud(studyDayKey(), localChecklist, {
+              updatedAt: localChecklistAt || Date.now(),
+            });
+          }
         }
       });
 
       // Also pull and merge user settings from cloud (last-write-wins by timestamp)
       fetchCloudSettingsWithMeta().then((cloud) => {
-        if (!cloud) return;
         if (reqId !== refreshCounterRef.current || getActiveUserEmail() !== email) return;
-        setSettings((cur) => {
-          const localAt = loadSettingsUpdatedAt(email);
-          if (cloud.updatedAt < localAt) {
-            // Local settings are newer than the cloud row — push local instead
-            // of silently overwriting recent local changes with stale cloud data.
-            pushSettingsToCloud(cur);
-            return cur;
-          }
-          const cloudSettings = cloud.settings;
-          const merged: AppSettings = {
-            ...cur,
-            ...cloudSettings,
-            accentTheme: cloudSettings.accentTheme || cur.accentTheme,
-            avatarId: cloudSettings.avatarId || cur.avatarId,
-            ai: {
-              ...cur.ai,
-              ...cloudSettings.ai,
-              geminiKey: cur.ai.geminiKey,
-              openrouterKey: cur.ai.openrouterKey,
-              groqKey: cur.ai.groqKey,
-              customKey: cur.ai.customKey,
-            },
-          };
-          return saveSettings(merged, email, cloud.updatedAt).ok ? merged : cur;
-        });
+        const cur = loadSettings(email);
+        const localAt = loadSettingsUpdatedAt(email);
+        if (!cloud) {
+          // No cloud row yet: migrate locally saved settings with their real timestamp.
+          if (localAt > 0) void pushSettingsToCloud(cur, { updatedAt: localAt });
+          return;
+        }
+        if (cloud.updatedAt < localAt) {
+          // Local settings are newer than the cloud row — push local instead
+          // of silently overwriting recent local changes with stale cloud data.
+          void pushSettingsToCloud(cur, { updatedAt: localAt });
+          return;
+        }
+        const cloudSettings = cloud.settings;
+        const merged: AppSettings = {
+          ...cur,
+          ...cloudSettings,
+          accentTheme: cloudSettings.accentTheme || cur.accentTheme,
+          avatarId: cloudSettings.avatarId || cur.avatarId,
+          ai: {
+            ...cur.ai,
+            ...cloudSettings.ai,
+            geminiKey: cur.ai.geminiKey,
+            openrouterKey: cur.ai.openrouterKey,
+            groqKey: cur.ai.groqKey,
+            customKey: cur.ai.customKey,
+          },
+        };
+        if (saveSettings(merged, email, cloud.updatedAt).ok) setSettings(merged);
       });
     }
   };
 
-  // Throttled cloud pull when the app becomes visible or reconnects. Without
-  // this, changes pushed from another device only appeared after a full reload.
+  // Keep the device that is currently visible in sync: immediate pull on
+  // visibility/focus/online plus a lightweight periodic pull so changes made
+  // on another device appear automatically without reloading or re-login.
   const lastCloudPullRef = useRef(0);
+  const CLOUD_PULL_INTERVAL_MS = 8_000;
   useEffect(() => {
     const maybePull = (force = false) => {
       const email = getActiveUserEmail();
       if (!email) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible' && !force) return;
       const now = Date.now();
-      if (!force && now - lastCloudPullRef.current < 60_000) return;
+      if (!force && now - lastCloudPullRef.current < CLOUD_PULL_INTERVAL_MS) return;
       lastCloudPullRef.current = now;
       handleRefreshData(email);
     };
     const handleVisible = () => {
-      if (document.visibilityState === 'visible') maybePull(false);
+      if (document.visibilityState === 'visible') maybePull(true);
     };
+    const handleFocus = () => maybePull(true);
     const handleOnline = () => {
       maybePull(true);
       flushOutboxQueue();
     };
     document.addEventListener('visibilitychange', handleVisible);
+    window.addEventListener('focus', handleFocus);
     window.addEventListener('online', handleOnline);
+    const pollId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') maybePull(false);
+    }, CLOUD_PULL_INTERVAL_MS);
     return () => {
+      window.clearInterval(pollId);
       document.removeEventListener('visibilitychange', handleVisible);
+      window.removeEventListener('focus', handleFocus);
       window.removeEventListener('online', handleOnline);
     };
   }, []);
@@ -2023,18 +2039,27 @@ export default function App() {
           setAuthInitialError('');
         }}
         onLoginSuccess={async () => {
-          handleRefreshData();
           try {
             const client = getSupabaseClient();
             if (client) {
               const { data } = await client.auth.getSession();
               const uid = data?.session?.user?.id;
               if (uid) {
+                // Finish migrating/queueing local data before a possible reload;
+                // reloading first used to interrupt the initial upload.
                 await syncAllLocalDataToCloud(uid);
-                flushOutboxQueue();
+                await flushOutboxQueue();
               }
             }
-          } catch {}
+          } catch (err) {
+            console.warn('[Auth] Post-login sync notice:', err);
+          }
+          const activeEmail = getActiveUserEmail();
+          if (activeEmail !== timerOwnerRef.current) {
+            window.location.reload();
+            return;
+          }
+          handleRefreshData(activeEmail);
         }}
       />
     </div>

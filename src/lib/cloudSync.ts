@@ -19,7 +19,9 @@ import {
   loadNotes,
   loadProgress,
   loadChecklist,
+  loadChecklistUpdatedAt,
   loadSettings,
+  loadSettingsUpdatedAt,
   getUserScopedKey,
   getActiveUserEmail,
   setStored,
@@ -64,6 +66,83 @@ export function subscribeToSyncStatus(callback: (status: SyncStatus) => void): (
   syncListeners.add(callback);
   callback(currentSyncStatus);
   return () => syncListeners.delete(callback);
+}
+
+const unsupportedOptionalColumns = new Set<string>();
+
+/** Test helper: forget detected server-side missing optional columns. */
+export function resetOptionalColumnCache(): void {
+  unsupportedOptionalColumns.clear();
+}
+
+/** True when the account has queued or parked work that has not reached the cloud yet. */
+export function hasPendingCloudWork(customEmail?: string): boolean {
+  const email = customEmail || getActiveUserEmail();
+  return loadOutbox(email).length > 0 || loadDeadLetter(email).length > 0;
+}
+
+function markPushSucceeded(owner: string): void {
+  if (getActiveUserEmail() !== owner) return;
+  if (hasPendingCloudWork(owner)) {
+    if (currentSyncStatus !== 'error') setSyncStatus('pending');
+  } else {
+    setSyncStatus('synced');
+  }
+}
+
+/**
+ * Upsert one row and transparently retry without optional columns the live
+ * server does not have yet (for example sessions.book / exams.sheet while a
+ * forward migration is pending). The local copy keeps the dropped field.
+ * Asking for the key back also lets us notice a silent LWW no-op on the server.
+ */
+export async function upsertRowWithSchemaFallback(
+  supabase: any,
+  table: string,
+  keyColumn: string,
+  payload: Record<string, any>,
+  optionalColumns: string[] = []
+): Promise<{ error: any; omitted: string[] }> {
+  const candidate = sanitizePayload(table, payload);
+  const omitted: string[] = [];
+  for (const col of optionalColumns) {
+    if (unsupportedOptionalColumns.has(`${table}.${col}`) && col in candidate) {
+      delete candidate[col];
+      omitted.push(col);
+    }
+  }
+
+  for (let attempt = 0; attempt <= optionalColumns.length; attempt++) {
+    let query: any = supabase.from(table).upsert(candidate, { onConflict: keyColumn });
+    if (query && typeof query.select === 'function') {
+      query = query.select(keyColumn);
+    }
+    const { data, error } = await query;
+    if (!error) {
+      if (Array.isArray(data) && data.length === 0) {
+        // Server-side LWW trigger dropped a stale revision; the newer cloud row
+        // already wins, so this item does not need another retry.
+        console.info(`[Sync] Server kept a newer ${table} row; local stale revision was superseded.`);
+      }
+      return { error: null, omitted };
+    }
+
+    const code = String(error.code || '');
+    const message = String(error.message || '');
+    const schemaError = code === '42703' || code === 'PGRST204' || /column .* does not exist/i.test(message);
+    const missing = schemaError
+      ? optionalColumns.find((col) => candidate[col] !== undefined && new RegExp(`\\b${col}\\b`, 'i').test(message))
+      : undefined;
+    if (missing) {
+      unsupportedOptionalColumns.add(`${table}.${missing}`);
+      delete candidate[missing];
+      omitted.push(missing);
+      console.warn(`[Sync] Column ${table}.${missing} is not present on the server yet; syncing the row without it.`);
+      continue;
+    }
+    return { error, omitted };
+  }
+  return { error: { message: 'Schema fallback exhausted' }, omitted };
 }
 
 const DEAD_LETTER_KEY = 'ky_sync_dead_letter_v2';
@@ -284,7 +363,7 @@ export async function pushSessionToCloud(
       type: session.type,
     };
 
-    const { error } = await supabase.from('sessions').upsert(sanitizePayload('sessions', payload));
+    const { error } = await upsertRowWithSchemaFallback(supabase, 'sessions', 'id', payload, ['book']);
 
     if (error) {
       console.warn('Error pushing session:', error.message);
@@ -292,7 +371,7 @@ export async function pushSessionToCloud(
       setSyncStatus('error');
       return false;
     }
-    setSyncStatus('synced');
+    markPushSucceeded(owner);
     return true;
   } catch (err) {
     console.warn('Network error pushing session:', err);
@@ -327,7 +406,7 @@ export async function pushExamToCloud(
   try {
     const payload = mapExamToDatabase(exam, userId, pairCode, myEmail);
 
-    const { error } = await supabase.from('exams').upsert(sanitizePayload('exams', payload));
+    const { error } = await upsertRowWithSchemaFallback(supabase, 'exams', 'id', payload, ['sheet']);
 
     if (error) {
       console.warn('Error pushing exam:', error.message);
@@ -335,7 +414,7 @@ export async function pushExamToCloud(
       setSyncStatus('error');
       return false;
     }
-    setSyncStatus('synced');
+    markPushSucceeded(owner);
     return true;
   } catch (err) {
     console.warn('Network error pushing exam:', err);
@@ -387,7 +466,7 @@ export async function pushMistakeToCloud(
       return false;
     }
 
-    const { error } = await supabase.from('mistakes').upsert(sanitizePayload('mistakes', payload));
+    const { error } = await upsertRowWithSchemaFallback(supabase, 'mistakes', 'id', payload);
 
     if (error) {
       console.warn('Error pushing mistake:', error.message);
@@ -395,7 +474,7 @@ export async function pushMistakeToCloud(
       setSyncStatus('error');
       return false;
     }
-    setSyncStatus('synced');
+    markPushSucceeded(owner);
     return true;
   } catch (err) {
     console.warn('Network error pushing mistake:', err);
@@ -428,7 +507,7 @@ export async function pushPlanToCloud(
 
   setSyncStatus('syncing');
   try {
-    const { error } = await supabase.from('daily_plans').upsert(sanitizePayload('daily_plans', {
+    const { error } = await upsertRowWithSchemaFallback(supabase, 'daily_plans', 'id', {
       id: plan.id,
       user_id: userId,
       created_at: plan.created_at || Date.now(),
@@ -440,7 +519,7 @@ export async function pushPlanToCloud(
       day: plan.day,
       wake_time: plan.wake_time || '06:00',
       items: plan.items || [],
-    }));
+    });
 
     if (error) {
       console.warn('Error pushing plan:', error.message);
@@ -448,7 +527,7 @@ export async function pushPlanToCloud(
       setSyncStatus('error');
       return false;
     }
-    setSyncStatus('synced');
+    markPushSucceeded(owner);
     return true;
   } catch (err) {
     console.warn('Network error pushing plan:', err);
@@ -479,8 +558,9 @@ export async function pushNoteToCloud(
     return false;
   }
 
+  setSyncStatus('syncing');
   try {
-    const { error } = await supabase.from('quick_notes').upsert(sanitizePayload('quick_notes', {
+    const { error } = await upsertRowWithSchemaFallback(supabase, 'quick_notes', 'id', {
       id: note.id,
       user_id: userId,
       created_at: note.created_at || Date.now(),
@@ -492,16 +572,20 @@ export async function pushNoteToCloud(
       day: note.day || '',
       text: note.text,
       ts: note.ts || Date.now(),
-    }));
+    });
 
     if (error) {
       console.warn('Error pushing note:', error.message);
       if (!options?.skipQueue) queueForSync('note', note, owner);
+      setSyncStatus('error');
       return false;
     }
+    markPushSucceeded(owner);
     return true;
   } catch (err) {
+    console.warn('Network error pushing note:', err);
     if (!options?.skipQueue) queueForSync('note', note, owner);
+    setSyncStatus('error');
     return false;
   }
 }
@@ -527,8 +611,9 @@ export async function pushProgressToCloud(
     return false;
   }
 
+  setSyncStatus('syncing');
   try {
-    const { error } = await supabase.from('progress_entries').upsert(sanitizePayload('progress_entries', {
+    const { error } = await upsertRowWithSchemaFallback(supabase, 'progress_entries', 'id', {
       id: entry.id,
       user_id: userId,
       created_at: entry.created_at || Date.now(),
@@ -541,16 +626,20 @@ export async function pushProgressToCloud(
       subject: entry.subject,
       chapter: entry.chapter,
       note: entry.note || '',
-    }));
+    });
 
     if (error) {
       console.warn('Error pushing progress:', error.message);
       if (!options?.skipQueue) queueForSync('progress', entry, owner);
+      setSyncStatus('error');
       return false;
     }
+    markPushSucceeded(owner);
     return true;
   } catch (err) {
+    console.warn('Network error pushing progress:', err);
     if (!options?.skipQueue) queueForSync('progress', entry, owner);
+    setSyncStatus('error');
     return false;
   }
 }
@@ -561,39 +650,45 @@ export async function pushProgressToCloud(
 export async function pushChecklistToCloud(
   day: string,
   checklist: Record<string, boolean>,
-  options?: { skipQueue?: boolean }
+  options?: { skipQueue?: boolean; updatedAt?: number }
 ): Promise<boolean> {
   const owner = getActiveUserEmail();
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
   const { pairCode, myEmail } = getCoupleSettings();
+  const updatedAt = options?.updatedAt || Date.now();
+  const queuedPayload = { id: `chk-${day}-local`, day, items: checklist, updatedAt };
 
   if (!supabase || !userId || getActiveUserEmail() !== owner) {
-    if (!options?.skipQueue) queueForSync('checklist', { id: `chk-${day}-local`, day, items: checklist }, owner);
+    if (!options?.skipQueue) queueForSync('checklist', queuedPayload, owner);
     return false;
   }
 
+  setSyncStatus('syncing');
   try {
     const stableId = `chk-${day}-${userId ?? 'local'}`;
-    const { error } = await supabase.from('user_checklists').upsert(sanitizePayload('user_checklists', {
+    const { error } = await upsertRowWithSchemaFallback(supabase, 'user_checklists', 'id', {
       id: stableId,
       user_id: userId,
-      created_at: Date.now(),
-      updated_at: Date.now(),
+      created_at: updatedAt,
+      updated_at: updatedAt,
       user_email: myEmail || null,
       pair_code: pairCode || null,
       day,
       items: checklist,
-    }));
+    });
 
     if (error) {
       console.warn('Error pushing checklist:', error.message);
-      if (!options?.skipQueue) queueForSync('checklist', { id: stableId, day, items: checklist }, owner);
+      if (!options?.skipQueue) queueForSync('checklist', { ...queuedPayload, id: stableId }, owner);
+      setSyncStatus('error');
       return false;
     }
+    markPushSucceeded(owner);
     return true;
   } catch {
-    if (!options?.skipQueue) queueForSync('checklist', { id: `chk-${day}-${userId ?? 'local'}`, day, items: checklist }, owner);
+    if (!options?.skipQueue) queueForSync('checklist', { ...queuedPayload, id: `chk-${day}-${userId ?? 'local'}` }, owner);
+    setSyncStatus('error');
     return false;
   }
 }
@@ -651,7 +746,7 @@ async function pushLegacyAutoBackupToCloud(
       created_at: backup.takenAt || Date.now(),
       data: backup.data,
     });
-    const { error } = await supabase.from('app_backups').insert(payload);
+    const { error } = await supabase.from('app_backups').upsert(payload, { onConflict: 'user_id' });
     if (error) {
       console.warn('Error pushing legacy auto-backup:', error.message);
       return false;
@@ -868,12 +963,13 @@ export async function fetchCloudBackupVersionData(versionId: string): Promise<Cl
  */
 export async function pushSettingsToCloud(
   settings: AppSettings,
-  options?: { skipQueue?: boolean }
+  options?: { skipQueue?: boolean; updatedAt?: number }
 ): Promise<boolean> {
   const owner = getActiveUserEmail();
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
   const { pairCode, myEmail } = getCoupleSettings();
+  const updatedAt = options?.updatedAt || Date.now();
 
   // A queued offline row is still sync staging data; keep the same secret
   // boundary as the immediate cloud payload so API keys never enter the outbox.
@@ -887,30 +983,36 @@ export async function pushSettingsToCloud(
       customKey: '',
     },
   };
+  const queuedPayload = { id: 'user-settings', updatedAt, settings: sanitizedSettings };
 
   if (!supabase || !userId || getActiveUserEmail() !== owner) {
-    if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings }, owner);
+    if (!options?.skipQueue) queueForSync('settings', queuedPayload, owner);
     return false;
   }
 
+  setSyncStatus('syncing');
   try {
-    const { error } = await supabase.from('user_settings').upsert(sanitizePayload('user_settings', {
+    const { error } = await upsertRowWithSchemaFallback(supabase, 'user_settings', 'user_id', {
       user_id: userId,
       device_id: settings.deviceId || 'client',
       pair_code: pairCode || null,
       user_email: myEmail || null,
       settings: sanitizedSettings,
-      updated_at: Date.now(),
-    }));
+      updated_at: updatedAt,
+    });
 
     if (error) {
       console.warn('Error pushing settings:', error.message);
-      if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings }, owner);
+      if (!options?.skipQueue) queueForSync('settings', queuedPayload, owner);
+      setSyncStatus('error');
       return false;
     }
+    markPushSucceeded(owner);
     return true;
   } catch (err) {
-    if (!options?.skipQueue) queueForSync('settings', { id: 'user-settings', ...sanitizedSettings }, owner);
+    console.warn('Network error pushing settings:', err);
+    if (!options?.skipQueue) queueForSync('settings', queuedPayload, owner);
+    setSyncStatus('error');
     return false;
   }
 }
@@ -936,13 +1038,20 @@ export async function fetchCloudSettingsWithMeta(): Promise<{
       .limit(1)
       .maybeSingle();
 
-    if (error || !data?.settings) return null;
+    if (error) {
+      console.warn('Error fetching settings:', error.message);
+      setSyncStatus('error');
+      return null;
+    }
+    if (!data?.settings) return null;
     const rawTs = Number((data as any).updated_at);
     return {
       settings: data.settings as AppSettings,
       updatedAt: Number.isFinite(rawTs) ? rawTs : 0,
     };
-  } catch {
+  } catch (err) {
+    console.warn('Network error fetching settings:', err);
+    setSyncStatus('error');
     return null;
   }
 }
@@ -975,8 +1084,19 @@ export function mergeWithLastWriteWins<T extends { id: string; created_at: numbe
       const localTime = Math.max(localItem.updated_at || localItem.created_at || 0, localItem.deleted_at || 0);
       const remoteTime = Math.max(remoteItem.updated_at || remoteItem.created_at || 0, remoteItem.deleted_at || 0);
       if (remoteTime > localTime || (remoteTime === localTime && (!localItem.deleted_at || remoteItem.deleted_at))) {
-        const retainImage = 'image_data' in localItem && localItem.image_data && 'image_data' in remoteItem && !remoteItem.image_data;
-        map.set(remoteItem.id, retainImage ? {...remoteItem, image_data: localItem.image_data} : remoteItem);
+        let mergedRemote: any = remoteItem;
+        if ('image_data' in localItem && (localItem as any).image_data && 'image_data' in remoteItem && !(remoteItem as any).image_data) {
+          mergedRemote = { ...mergedRemote, image_data: (localItem as any).image_data };
+        }
+        // Schema-drift fields may have been dropped from an older cloud row.
+        // Keep the locally known value rather than wiping it on a timestamp tie.
+        if (remoteTime === localTime && 'sheet' in localItem && (localItem as any).sheet && !('sheet' in remoteItem && (remoteItem as any).sheet)) {
+          mergedRemote = { ...mergedRemote, sheet: (localItem as any).sheet };
+        }
+        if (remoteTime === localTime && 'book' in localItem && (localItem as any).book && !('book' in remoteItem && (remoteItem as any).book)) {
+          mergedRemote = { ...mergedRemote, book: (localItem as any).book };
+        }
+        map.set(remoteItem.id, mergedRemote);
       }
     }
   });
@@ -984,6 +1104,35 @@ export function mergeWithLastWriteWins<T extends { id: string; created_at: numbe
   return Array.from(map.values()).sort(
     (a, b) => (b.updated_at || b.created_at) - (a.updated_at || a.created_at)
   );
+}
+
+/**
+ * Records the local device owns and should push back after a pull merge:
+ * rows absent from the cloud, locally newer rows (including tombstones), and
+ * rows whose optional rich fields are missing from an equal-timestamp cloud row.
+ */
+export function selectLocalRecordsToPush<
+  T extends { id: string; created_at: number; updated_at?: number; deleted_at?: number | null }
+>(localList: T[], remoteList: T[]): T[] {
+  const remoteById = new Map<string, T>();
+  remoteList.forEach((row) => remoteById.set(row.id, row));
+  const activityTime = (item: T) =>
+    Math.max(item.updated_at || item.created_at || 0, item.deleted_at || 0);
+
+  return localList.filter((localItem) => {
+    const remoteItem = remoteById.get(localItem.id);
+    if (!remoteItem) return true;
+    const localTime = activityTime(localItem);
+    const remoteTime = activityTime(remoteItem);
+    if (localTime > remoteTime) return true;
+    if (localTime !== remoteTime) return false;
+    const localAny = localItem as any;
+    const remoteAny = remoteItem as any;
+    if (localAny.sheet && !remoteAny.sheet) return true;
+    if (localAny.book && !remoteAny.book) return true;
+    if (localAny.image_data && !remoteAny.image_data) return true;
+    return false;
+  });
 }
 
 const CLOUD_PAGE_SIZE = 1000;
@@ -1359,9 +1508,16 @@ async function flushAccountOutbox(email: string): Promise<void> {
       } else if (item.type === 'progress') {
         success = await pushProgressToCloud(item.payload, { skipQueue: true });
       } else if (item.type === 'checklist') {
-        success = await pushChecklistToCloud(item.payload.day, item.payload.items, { skipQueue: true });
+        success = await pushChecklistToCloud(item.payload.day, item.payload.items, {
+          skipQueue: true,
+          updatedAt: item.payload.updatedAt,
+        });
       } else if (item.type === 'settings') {
-        success = await pushSettingsToCloud(item.payload, { skipQueue: true });
+        const queuedSettings = item.payload?.settings || item.payload;
+        success = await pushSettingsToCloud(queuedSettings, {
+          skipQueue: true,
+          updatedAt: item.payload?.updatedAt,
+        });
       } else if (item.type === 'backup') {
         // Backup payloads carry their own 'data' envelope; retries are cheap
         success = await pushAutoBackupToCloud(item.payload, { skipQueue: true });
@@ -1410,7 +1566,15 @@ async function flushAccountOutbox(email: string): Promise<void> {
   }
 
   const saved = saveOutbox(updatedOutbox, email);
-  setSyncStatus(!saved || updatedOutbox.length > 0 || loadDeadLetter(email).length > 0 ? 'pending' : 'synced');
+  if (!saved) {
+    setSyncStatus('error');
+  } else if (loadDeadLetter(email).length > 0) {
+    setSyncStatus('error');
+  } else if (updatedOutbox.length > 0) {
+    setSyncStatus('pending');
+  } else {
+    setSyncStatus('synced');
+  }
 }
 
 /**
@@ -1429,12 +1593,16 @@ export function retryDeadLetterQueue(): void {
 /**
  * Migrate and synchronize all local data to cloud on first login (with proper user_id)
  */
-export async function syncAllLocalDataToCloud(userId: string): Promise<void> {
+export async function syncAllLocalDataToCloud(
+  userId: string,
+  options?: { force?: boolean }
+): Promise<void> {
   if (!userId) return;
   const owner = getActiveUserEmail();
+  if (!owner) return;
 
   const migrationKey = `ky_local_data_migrated_${userId}`;
-  if (typeof window !== 'undefined' && localStorage.getItem(migrationKey) === 'true') {
+  if (!options?.force && typeof window !== 'undefined' && localStorage.getItem(migrationKey) === 'true') {
     return;
   }
 
@@ -1445,37 +1613,41 @@ export async function syncAllLocalDataToCloud(userId: string): Promise<void> {
       if (getActiveUserEmail() !== owner) throw new Error('Profile changed during initial sync');
     };
 
-    const sessions = loadSessions();
+    const sessions = loadSessions(owner);
     for (const s of sessions) {
       await push(pushSessionToCloud(s));
     }
-    const exams = loadExams();
+    const exams = loadExams(owner);
     for (const e of exams) {
       await push(pushExamToCloud(e));
     }
-    const mistakes = loadMistakes();
+    const mistakes = loadMistakes(owner);
     for (const m of mistakes) {
       await push(pushMistakeToCloud(m));
     }
-    const plans = loadPlans();
+    const plans = loadPlans(owner);
     for (const p of plans) {
       await push(pushPlanToCloud(p));
     }
-    const notes = loadNotes();
+    const notes = loadNotes(owner);
     for (const n of notes) {
       await push(pushNoteToCloud(n));
     }
-    const progress = loadProgress();
+    const progress = loadProgress(owner);
     for (const pr of progress) {
       await push(pushProgressToCloud(pr));
     }
-    const checklist = loadChecklist();
+    const checklist = loadChecklist(owner);
+    const checklistAt = loadChecklistUpdatedAt(owner);
     if (checklist && Object.keys(checklist).length > 0) {
-      await push(pushChecklistToCloud(studyDayKey(), checklist));
+      await push(pushChecklistToCloud(studyDayKey(), checklist, { updatedAt: checklistAt || Date.now() }));
     }
-    const settings = loadSettings();
-    if (settings) {
-      await push(pushSettingsToCloud(settings));
+    const settings = loadSettings(owner);
+    const settingsAt = loadSettingsUpdatedAt(owner);
+    // A fresh device with untouched default settings must never stamp "now"
+    // and overwrite the real settings already stored in the cloud.
+    if (settings && settingsAt > 0) {
+      await push(pushSettingsToCloud(settings, { updatedAt: settingsAt }));
     }
 
     // Only mark migration complete when every push succeeded â€” a partial success
