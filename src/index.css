@@ -645,3 +645,276 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   body.printing-study-report .study-report-print article {break-inside:avoid;}
   body.printing-study-report .study-report-print * {color:#111!important;print-color-adjust:exact;}
 }
+
+/* ── Planner notebook: spiral calendar, mint banners, segmented tabs ── */
+.plan-view {
+  --plan-ink: #075e51;
+  --plan-teal: #0f8f78;
+  --plan-mint: #d9f4e9;
+  --plan-mint-strong: #bfeada;
+  --plan-line: #0b7a67;
+  --plan-on-teal: #ffffff;
+}
+.dark .plan-view {
+  --plan-ink: #d9fff6;
+  --plan-teal: #35d6b8;
+  --plan-mint: rgba(29, 131, 111, 0.2);
+  --plan-mint-strong: rgba(29, 131, 111, 0.36);
+  --plan-line: rgba(73, 226, 196, 0.5);
+  --plan-on-teal: #06231f;
+}
+
+.plan-banner {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 17px, rgba(255, 255, 255, 0.2) 17px 18px),
+    linear-gradient(135deg, #d8f7eb 0%, #c9f1e2 48%, #bcebda 100%);
+  border-color: var(--plan-line);
+  box-shadow:
+    0 3px 0 color-mix(in srgb, var(--plan-line) 22%, transparent),
+    0 16px 28px -22px rgba(8, 88, 74, 0.55);
+}
+.plan-banner-secondary {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 17px, rgba(255, 255, 255, 0.16) 17px 18px),
+    linear-gradient(135deg, #e0f9f0 0%, #cef2e3 55%, #c1edda 100%);
+}
+.dark .plan-banner {
+  background:
+    repeating-linear-gradient(135deg, transparent 0 17px, rgba(255, 255, 255, 0.035) 17px 18px),
+    linear-gradient(135deg, #123f36 0%, #0e352f 55%, #0b2d28 100%);
+  box-shadow:
+    0 3px 0 color-mix(in srgb, var(--plan-line) 20%, transparent),
+    0 16px 28px -22px rgba(0, 0, 0, 0.7);
+}
+
+.plan-banner-action {
+  display: inline-flex;
+  height: 2.55rem;
+  width: 2.55rem;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  border-radius: 0.8rem;
+  border: 1.5px solid color-mix(in srgb, var(--plan-line) 40%, transparent);
+  background: color-mix(in srgb, var(--bg-surface) 62%, transparent);
+  color: var(--plan-ink);
+  box-shadow:
+    0 2px 0 color-mix(in srgb, var(--plan-line) 15%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+.plan-banner-action:hover {
+  background: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+  transform: translateY(-1px);
+}
+.plan-banner-action:active {
+  transform: scale(0.96);
+}
+.plan-banner-action[aria-pressed="true"] {
+  background: var(--plan-teal);
+  border-color: var(--plan-teal);
+  color: var(--plan-on-teal);
+}
+.dark .plan-banner-action {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+@media (min-width: 640px) {
+  .plan-banner-action {
+    height: 3rem;
+    width: 3rem;
+  }
+}
+
+.plan-notebook {
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--plan-line) 16%, var(--border-hairline));
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--plan-mint) 28%, transparent), transparent 70%),
+    var(--bg-surface);
+  box-shadow:
+    0 24px 40px -32px rgba(15, 50, 43, 0.42),
+    0 2px 6px rgba(15, 50, 43, 0.05);
+}
+.dark .plan-notebook {
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(53, 214, 184, 0.07), transparent 70%),
+    var(--bg-surface);
+  box-shadow:
+    0 24px 40px -32px rgba(0, 0, 0, 0.75),
+    0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.plan-notebook-rings {
+  position: absolute;
+  top: -13px;
+  left: 10px;
+  right: 10px;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.plan-notebook-ring {
+  width: 8px;
+  height: 27px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8e969e 0%, #f4f6f7 35%, #c7cdd2 58%, #7d858d 100%);
+  border: 1px solid rgba(50, 60, 65, 0.35);
+  box-shadow:
+    0 3px 4px -2px rgba(20, 30, 35, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  transform: rotate(2deg);
+}
+.plan-notebook-ring:nth-child(even) {
+  height: 25px;
+  margin-top: 1px;
+  transform: rotate(-2deg);
+}
+.dark .plan-notebook-ring {
+  background: linear-gradient(90deg, #5d666c 0%, #c7ced2 40%, #727b82 100%);
+  border-color: rgba(220, 240, 235, 0.18);
+  box-shadow: 0 3px 4px -2px rgba(0, 0, 0, 0.6);
+}
+
+.plan-calendar-nav {
+  display: inline-flex;
+  height: 2rem;
+  min-width: 2rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.7rem;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+.plan-calendar-nav:hover {
+  background: var(--bg-hover);
+  color: var(--plan-ink);
+}
+.plan-calendar-nav:active {
+  transform: scale(0.93);
+}
+.plan-calendar-month-pill {
+  display: inline-flex;
+  height: 2rem;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--plan-line) 20%, var(--border-hairline));
+  background: var(--bg-surface);
+  padding: 0 0.65rem;
+  color: var(--plan-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.plan-calendar-divider {
+  width: 1px;
+  height: 0.85rem;
+  background: color-mix(in srgb, var(--plan-line) 25%, var(--border-hairline));
+}
+.plan-calendar-today {
+  height: 2rem;
+  border-radius: 0.7rem;
+  background: var(--plan-mint);
+  padding: 0 0.55rem;
+  color: var(--plan-ink);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+.plan-calendar-today:hover {
+  background: var(--plan-mint-strong);
+}
+
+.plan-calendar-day {
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+.plan-calendar-day.is-current:hover {
+  background: var(--bg-hover);
+}
+.plan-calendar-day.is-friday {
+  color: #d95c6b;
+}
+.dark .plan-calendar-day.is-friday {
+  color: #f07a88;
+}
+.plan-calendar-day.is-outside {
+  color: var(--ink-muted);
+  font-weight: 500;
+  opacity: 0.55;
+}
+.plan-calendar-day.is-today {
+  background: var(--plan-mint);
+  color: var(--plan-ink);
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--plan-line) 30%, transparent);
+}
+.plan-calendar-day.is-selected,
+.plan-calendar-weekday.is-selected {
+  background: var(--plan-teal);
+  color: var(--plan-on-teal);
+  font-weight: 900;
+  box-shadow: 0 9px 16px -9px color-mix(in srgb, var(--plan-teal) 90%, transparent);
+}
+.plan-calendar-weekday {
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-weight: 700;
+}
+.plan-calendar-weekday.is-today {
+  background: var(--plan-mint);
+  color: var(--plan-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--plan-line) 30%, transparent);
+}
+.plan-calendar-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--plan-ink);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.plan-calendar-link:hover {
+  text-decoration: underline;
+}
+.plan-calendar-link.is-muted {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.plan-tabs {
+  border: 1px solid color-mix(in srgb, var(--plan-line) 18%, var(--border-hairline));
+  background: color-mix(in srgb, var(--plan-mint) 55%, var(--bg-surface));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.dark .plan-tabs {
+  background: color-mix(in srgb, var(--plan-mint) 70%, var(--bg-surface));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.plan-tab {
+  color: var(--ink-muted);
+}
+.plan-tab[aria-pressed="true"] {
+  background: var(--plan-mint-strong);
+  color: var(--plan-ink);
+  box-shadow:
+    0 2px 8px -5px rgba(15, 80, 66, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.dark .plan-tab[aria-pressed="true"] {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.plan-banner button:focus-visible,
+.plan-calendar-nav:focus-visible,
+.plan-calendar-month-pill:focus-visible,
+.plan-calendar-today:focus-visible,
+.plan-calendar-day:focus-visible,
+.plan-calendar-weekday:focus-visible,
+.plan-calendar-link:focus-visible,
+.plan-tab:focus-visible {
+  outline: 2px solid var(--plan-teal);
+  outline-offset: 2px;
+}

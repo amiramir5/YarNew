@@ -27,29 +27,56 @@ interface PersianCalendarProps {
 }
 
 const WEEKDAY_HEADERS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
+const RING_COUNT = 18;
 
 /**
- * Minimal, tactile Persian Jalali calendar shaped like a modern desk/wall calendar.
- * Supports full monthly calendar view (default) and compact weekly view toggle.
+ * Planner calendar shaped like a spiral-bound study notebook.
+ * Keeps the existing month/week modes and day-off interactions.
  */
 export const PersianCalendar: React.FC<PersianCalendarProps> = ({
   selectedDate,
   onSelectDate,
   dayStatusMap,
-  daysOff = [], onToggleDayOff,
+  daysOff = [],
+  onToggleDayOff,
 }) => {
-  const [menuDay,setMenuDay]=useState<string | null>(null);
-  const hold=useRef<ReturnType<typeof setTimeout> | null>(null);
-  const held=useRef(false);
-  const holdStart=useRef({x:0,y:0});
-  const clearHold=()=>{if(hold.current)clearTimeout(hold.current);hold.current=null;};
-  useEffect(()=>()=>clearHold(),[]);
-  const dayActions=(day:string)=>({
-    onPointerDown:(e:React.PointerEvent)=>{if(e.button!==0)return;clearHold();held.current=false;holdStart.current={x:e.clientX,y:e.clientY};hold.current=setTimeout(()=>{held.current=true;setMenuDay(day);},550);},
-    onPointerMove:(e:React.PointerEvent)=>{if(Math.hypot(e.clientX-holdStart.current.x,e.clientY-holdStart.current.y)>8)clearHold();},
-    onPointerUp:clearHold,onPointerCancel:clearHold,onPointerLeave:clearHold,
-    onContextMenu:(e:React.MouseEvent)=>{e.preventDefault();clearHold();setMenuDay(day);},
-    onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==='ContextMenu' || (e.shiftKey && e.key==='F10')){e.preventDefault();setMenuDay(day);}},
+  const [menuDay, setMenuDay] = useState<string | null>(null);
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  const holdStart = useRef({ x: 0, y: 0 });
+  const clearHold = () => {
+    if (hold.current) clearTimeout(hold.current);
+    hold.current = null;
+  };
+  useEffect(() => () => clearHold(), []);
+  const dayActions = (day: string) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.button !== 0) return;
+      clearHold();
+      held.current = false;
+      holdStart.current = { x: e.clientX, y: e.clientY };
+      hold.current = setTimeout(() => {
+        held.current = true;
+        setMenuDay(day);
+      }, 550);
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (Math.hypot(e.clientX - holdStart.current.x, e.clientY - holdStart.current.y) > 8) clearHold();
+    },
+    onPointerUp: clearHold,
+    onPointerCancel: clearHold,
+    onPointerLeave: clearHold,
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      clearHold();
+      setMenuDay(day);
+    },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+        e.preventDefault();
+        setMenuDay(day);
+      }
+    },
   });
   const prefersReduced = useReducedMotion();
   const todayISO = studyDayKey();
@@ -60,8 +87,10 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
   const [mode, setMode] = useState<'month' | 'week'>('month');
 
   const monthCells = useMemo(() => getJalaliMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
-  const weekDates = useMemo(() => getWeekDays(selectedDate).map(d => d.iso), [selectedDate]);
-  useEffect(() => { setMenuDay(null); }, [selectedDate, viewYear, viewMonth, mode]);
+  const weekDates = useMemo(() => getWeekDays(selectedDate).map((d) => d.iso), [selectedDate]);
+  useEffect(() => {
+    setMenuDay(null);
+  }, [selectedDate, viewYear, viewMonth, mode]);
 
   const handlePrevMonth = () => {
     if (viewMonth === 1) {
@@ -92,83 +121,64 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
   const isViewingTodayMonth = viewYear === todayJ.jy && viewMonth === todayJ.jm;
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-[#DDE2F0] dark:border-[var(--border-hairline)] bg-white dark:bg-[var(--bg-surface)] shadow-[0_2px_10px_-3px_rgba(23,33,74,0.06)] dark:shadow-[0_6px_18px_-6px_rgba(0,0,0,0.4)]">
-      {/* Printed Desk-Calendar Top Header Bar */}
-      <div className="bg-[var(--bg-subtle)] p-2 flex flex-wrap items-center justify-between gap-1 [&_button]:min-h-10 [&_button]:min-w-10">
+    <div className="plan-notebook relative" role="group" aria-label="تقویم مطالعه">
+      <div className="plan-notebook-rings" aria-hidden="true">
+        {Array.from({ length: RING_COUNT }).map((_, index) => (
+          <span key={index} className="plan-notebook-ring" />
+        ))}
+      </div>
 
-        {/* Month + Year Printed Title & Navigation */}
-        <div className="relative z-10 flex items-center gap-1.5">
-          {mode === 'month' && (
-            <button
-              type="button"
-              onClick={handlePrevMonth}
-              className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/75 dark:bg-[var(--bg-subtle)] border border-[#DCE2F3]/80 dark:border-[var(--border-strong)] text-[#4C5578] dark:text-[#B4BDD9] hover:bg-white dark:hover:bg-[var(--bg-hover)] hover:text-[var(--accent-ink)] active:scale-90 transition-all cursor-pointer shadow-[0_1px_2px_rgba(23,33,74,0.04)]"
-              aria-label="ماه قبل"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          )}
+      <div className="relative z-10 px-2.5 pb-1 pt-4 sm:px-3">
+        {/* Calendar toolbar */}
+        <div className="flex items-center justify-between gap-1.5 pb-2">
+          <div className="flex items-center gap-1">
+            {mode === 'month' && (
+              <button type="button" onClick={handlePrevMonth} className="plan-calendar-nav" aria-label="ماه قبل">
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            )}
 
-          <div className="flex items-center gap-2 px-1.5">
-            <span className="text-[14.5px] font-black tracking-tight text-[#171B36] dark:text-[#F3F4FC]">
-              {JALALI_MONTHS[viewMonth - 1]}
-            </span>
-            <span
-              aria-hidden="true"
-              className="w-px h-3.5 bg-[var(--accent)]/30 dark:bg-[var(--border-strong)]"
-            />
-            <span className="text-[11.5px] font-bold tabular-nums px-1.5 py-0.5 rounded-md bg-white/80 dark:bg-[var(--bg-subtle)] border border-[#DCE2F3]/80 dark:border-[var(--border-strong)] text-[var(--accent-ink)]">
-              {toPersianDigits(viewYear)}
-            </span>
-          </div>
-
-          {mode === 'month' && (
-            <button
-              type="button"
-              onClick={handleNextMonth}
-              className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/75 dark:bg-[var(--bg-subtle)] border border-[#DCE2F3]/80 dark:border-[var(--border-strong)] text-[#4C5578] dark:text-[#B4BDD9] hover:bg-white dark:hover:bg-[var(--bg-hover)] hover:text-[var(--accent-ink)] active:scale-90 transition-all cursor-pointer shadow-[0_1px_2px_rgba(23,33,74,0.04)]"
-              aria-label="ماه بعد"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-
-        {/* Right Actions: Today jump + Compact Week/Month Toggle */}
-        <div className="relative z-10 flex items-center gap-1.5">
-          {(!isViewingTodayMonth || selectedDate !== todayISO) && (
             <button
               type="button"
               onClick={handleJumpToday}
-              className="h-7 px-2.5 rounded-lg bg-white/90 dark:bg-[var(--bg-subtle)] border border-[var(--accent)]/25 dark:border-[var(--border-strong)] text-[11px] font-bold text-[var(--accent-ink)] hover:bg-white dark:hover:bg-[var(--bg-hover)] active:scale-95 transition-all cursor-pointer shadow-[0_1px_2px_rgba(23,33,74,0.04)]"
+              className="plan-calendar-month-pill"
+              title="رفتن به امروز"
+              aria-label="رفتن به امروز"
             >
-              امروز
+              <span>{JALALI_MONTHS[viewMonth - 1]}</span>
+              <span aria-hidden="true" className="plan-calendar-divider" />
+              <span className="tabular-nums">{toPersianDigits(viewYear)}</span>
             </button>
-          )}
+
+            {mode === 'month' && (
+              <button type="button" onClick={handleNextMonth} className="plan-calendar-nav" aria-label="ماه بعد">
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            )}
+
+            {(!isViewingTodayMonth || selectedDate !== todayISO) && (
+              <button type="button" onClick={handleJumpToday} className="plan-calendar-today">
+                امروز
+              </button>
+            )}
+          </div>
 
           <button
             type="button"
-            onClick={() => { setViewYear(initialJ.jy); setViewMonth(initialJ.jm); setMode(m => m === 'month' ? 'week' : 'month'); }}
-            className="h-7 px-2.5 rounded-lg bg-white/85 dark:bg-[var(--bg-subtle)] border border-[#DCE2F5] dark:border-[var(--border-strong)] text-[11px] font-semibold text-[#4E5678] dark:text-[#B5BED8] hover:text-[var(--accent-ink)] active:scale-95 transition-all inline-flex items-center gap-1 cursor-pointer shadow-[0_1px_2px_rgba(23,33,74,0.04)]"
+            onClick={() => {
+              setViewYear(initialJ.jy);
+              setViewMonth(initialJ.jm);
+              setMode((m) => (m === 'month' ? 'week' : 'month'));
+            }}
+            className="plan-calendar-nav"
             title={mode === 'month' ? 'نمای فشرده هفتگی' : 'نمای تقویم ماهانه'}
+            aria-label={mode === 'month' ? 'نمایش هفتگی' : 'نمایش ماهانه'}
           >
-            {mode === 'month' ? (
-              <>
-                <Rows3 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">هفتگی</span>
-              </>
-            ) : (
-              <>
-                <CalendarDays className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">ماهانه</span>
-              </>
-            )}
+            {mode === 'month' ? <Rows3 className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}
           </button>
         </div>
-      </div>
 
-      {/* Calendar Body */}
-      <div className="p-2.5 sm:p-3">
+        {/* Calendar body */}
         <AnimatePresence mode="wait" initial={false}>
           {mode === 'month' ? (
             <motion.div
@@ -177,17 +187,14 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
               transition={{ duration: 0.18, ease: EASE_SMOOTH }}
-              className="space-y-1.5"
+              className="space-y-2"
             >
-              {/* Weekday Header Strip */}
-              <div className="grid grid-cols-7 gap-1 text-center pb-1 border-b border-[#F0F2FA] dark:border-[var(--border-hairline)]">
+              <div className="grid grid-cols-7 gap-1 border-b border-[var(--border-hairline)] pb-1 text-center">
                 {WEEKDAY_HEADERS.map((wd, idx) => (
                   <span
                     key={wd}
-                    className={`text-[11px] font-bold py-0.5 ${
-                      idx === 6
-                        ? 'text-[#D95C6B] dark:text-[#F07A88]'
-                        : 'text-[#7C84A1] dark:text-[#8E97B5]'
+                    className={`py-0.5 text-[10.5px] font-bold ${
+                      idx === 6 ? 'text-[#D95C6B] dark:text-[#F07A88]' : 'text-[var(--ink-muted)]'
                     }`}
                   >
                     {wd}
@@ -195,7 +202,6 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                 ))}
               </div>
 
-              {/* Monthly Date Grid */}
               <div className="grid grid-cols-7 gap-1">
                 {monthCells.map((cell) => {
                   const isSelected = cell.iso === selectedDate;
@@ -211,37 +217,42 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                       {...dayActions(cell.iso)}
                       aria-pressed={isSelected}
                       aria-current={isToday ? 'date' : undefined}
-                      aria-label={`${formatPersianDate(cell.iso,'short')}${hasTasks || status?.activity ? '، دارای فعالیت' : ''}${daysOff.includes(cell.iso) ? '، تعطیل' : ''}`}
+                      aria-label={`${formatPersianDate(cell.iso, 'short')}${hasTasks || status?.activity ? '، دارای فعالیت' : ''}${daysOff.includes(cell.iso) ? '، تعطیل' : ''}`}
                       onClick={() => {
-                        if(held.current){held.current=false;return;}
+                        if (held.current) {
+                          held.current = false;
+                          return;
+                        }
                         onSelectDate(cell.iso);
                         if (!cell.inCurrentMonth) {
                           setViewYear(cell.jy);
                           setViewMonth(cell.jm);
                         }
                       }}
-                      className={`relative flex flex-col items-center justify-center h-9 sm:h-10 rounded-xl text-[13px] transition-all active:scale-[0.93] cursor-pointer ${
+                      className={`plan-calendar-day relative flex h-10 flex-col items-center justify-center rounded-[13px] text-[13px] transition-all active:scale-[0.93] cursor-pointer sm:h-11 ${
                         isSelected
-                          ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] font-extrabold shadow-[0_6px_14px_-4px_var(--accent-shadow)]'
+                          ? 'is-selected'
                           : isToday
-                            ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] font-extrabold ring-1 ring-[var(--accent)]/40'
+                            ? 'is-today'
                             : cell.inCurrentMonth
                               ? cell.isFriday
-                                ? 'text-[#D95C6B] dark:text-[#F07A88] font-semibold hover:bg-[#FDF2F4] dark:hover:bg-[#2E1E2B]'
-                                : 'text-[#1E2440] dark:text-[#E8ECF8] font-semibold hover:bg-[#F3F5FC] dark:hover:bg-[var(--bg-hover)]'
-                              : 'text-[#B5BCD3] dark:text-[#4B5474] font-medium hover:bg-[#F7F8FD] dark:hover:bg-[var(--bg-subtle)]'
+                                ? 'is-friday'
+                                : 'is-current'
+                              : 'is-outside'
                       }`}
                     >
                       <span className="leading-none">{toPersianDigits(cell.jd)}</span>
-                      {daysOff.includes(cell.iso) && <Plane size={10} className="absolute top-1 left-1" aria-label="روز تعطیل"/>}
+                      {daysOff.includes(cell.iso) && (
+                        <Plane size={10} className="absolute left-1 top-1" aria-label="روز تعطیل" />
+                      )}
                       <span
-                        className={`w-1 h-1 rounded-full mt-1 ${
+                        className={`mt-1 h-1 w-1 rounded-full ${
                           hasTasks || status?.activity
                             ? isSelected
-                              ? 'bg-[var(--accent-on-solid)]'
+                              ? 'bg-[var(--plan-on-teal)]'
                               : allDone
                                 ? 'bg-[#19B889]'
-                                : 'bg-[var(--accent)]'
+                                : 'bg-[var(--plan-teal)]'
                             : 'bg-transparent'
                         }`}
                       />
@@ -273,30 +284,33 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                     {...dayActions(iso)}
                     aria-pressed={active}
                     aria-current={isToday ? 'date' : undefined}
-                    onClick={() => {if(held.current){held.current=false;return;}const d=isoToJalali(iso);setViewYear(d.jy);setViewMonth(d.jm);onSelectDate(iso);}}
-                    className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl transition-all active:scale-[0.95] cursor-pointer min-h-[56px] ${
-                      active
-                        ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] shadow-[0_6px_14px_-4px_var(--accent-shadow)]'
-                        : isToday
-                          ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent)]/40'
-                          : 'bg-[#F5F7FD] dark:bg-[var(--bg-subtle)] text-[#4C5370] dark:text-[#A4ABC4] hover:bg-[#EBEEF9] dark:hover:bg-[var(--bg-hover)]'
+                    onClick={() => {
+                      if (held.current) {
+                        held.current = false;
+                        return;
+                      }
+                      const d = isoToJalali(iso);
+                      setViewYear(d.jy);
+                      setViewMonth(d.jm);
+                      onSelectDate(iso);
+                    }}
+                    className={`plan-calendar-weekday flex min-h-[58px] flex-col items-center justify-center rounded-[13px] px-1 py-2 transition-all active:scale-[0.95] cursor-pointer ${
+                      active ? 'is-selected' : isToday ? 'is-today' : 'is-current'
                     }`}
                   >
                     <span className="text-[10.5px] font-semibold">
-                      {daysOff.includes(iso) && <Plane size={10} className="inline" aria-label="روز تعطیل"/>}
+                      {daysOff.includes(iso) && <Plane size={10} className="inline" aria-label="روز تعطیل" />}
                       {getShortPersianWeekday(iso)}
                     </span>
-                    <span className="text-sm font-extrabold mt-0.5 leading-none">
-                      {getJalaliDayNumber(iso)}
-                    </span>
+                    <span className="mt-0.5 text-sm font-extrabold leading-none">{getJalaliDayNumber(iso)}</span>
                     <span
-                      className={`w-1.5 h-1.5 rounded-full mt-1 ${
+                      className={`mt-1 h-1.5 w-1.5 rounded-full ${
                         hasTasks || status?.activity
                           ? active
-                            ? 'bg-[var(--accent-on-solid)]'
+                            ? 'bg-[var(--plan-on-teal)]'
                             : allDone
                               ? 'bg-[#19B889]'
-                              : 'bg-[var(--accent)]'
+                              : 'bg-[var(--plan-teal)]'
                           : 'bg-transparent'
                       }`}
                     />
@@ -306,14 +320,44 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
             </motion.div>
           )}
         </AnimatePresence>
+
+        <div
+          className="mt-2 flex min-h-9 items-center justify-between gap-2 border-t border-dashed border-[var(--border-hairline)] px-0.5 pb-1 pt-2 text-[11px]"
+          role="group"
+          aria-label="تعطیلی روز انتخاب‌شده"
+        >
+          <span className="font-semibold tabular-nums text-[var(--plan-ink)]" aria-live="polite">
+            {formatPersianDate(menuDay || selectedDate, 'short')}
+            {daysOff.includes(menuDay || selectedDate) && (
+              <span className="font-normal text-[var(--ink-muted)]"> · تعطیل</span>
+            )}
+          </span>
+
+          {onToggleDayOff &&
+            (menuDay ? (
+              <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="plan-calendar-link"
+                  onClick={() => {
+                    onToggleDayOff(menuDay);
+                    setMenuDay(null);
+                  }}
+                >
+                  {daysOff.includes(menuDay) ? 'حذف تعطیلی' : 'ثبت روز تعطیل'}
+                </button>
+                <button type="button" className="plan-calendar-link is-muted" onClick={() => setMenuDay(null)}>
+                  بستن
+                </button>
+              </span>
+            ) : (
+              <button type="button" className="plan-calendar-link" onClick={() => setMenuDay(selectedDate)}>
+                <Plane size={14} />
+                تنظیم تعطیلی
+              </button>
+            ))}
+        </div>
       </div>
-      {onToggleDayOff && <div className="study-rule mx-3 pb-2 text-xs flex flex-wrap items-center justify-between gap-2" role="group" aria-label="تعطیلی روز انتخاب‌شده">
-        <span aria-live="polite">{formatPersianDate(menuDay || selectedDate,'short')} {daysOff.includes(menuDay || selectedDate) && '· تعطیل'}</span>
-        {menuDay ? <>
-          <button type="button" className="study-action" onClick={()=>{onToggleDayOff(menuDay);setMenuDay(null);}}>{daysOff.includes(menuDay)?'حذف تعطیلی':'ثبت روز تعطیل'}</button>
-          <button type="button" className="study-action" onClick={()=>setMenuDay(null)}>بستن</button>
-        </> : <button type="button" className="study-action" onClick={()=>setMenuDay(selectedDate)}><Plane size={15}/>تنظیم تعطیلی</button>}
-      </div>}
     </div>
   );
 };

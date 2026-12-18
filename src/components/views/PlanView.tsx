@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   CalendarCheck,
+  CalendarDays,
   CheckCircle2,
   Circle,
   Plus,
@@ -9,6 +10,7 @@ import {
   BookOpen,
   StickyNote,
   Camera,
+  MoreHorizontal,
 } from 'lucide-react';
 import { DailyPlan, ImportedPlanDay, PlanItem, ProgressEntry, QuickNote, Session } from '../../types';
 import {
@@ -79,6 +81,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const [selectedDay, setSelectedDay] = useState<string>(today);
   const [importOpen, setImportOpen] = useState(false);
   const [weekOpen, setWeekOpen] = useState(false);
+  const [chapterOpen, setChapterOpen] = useState(false);
   const subjectPreviews = React.useMemo(() => latestSubjectProgress(progressList, sessions, selectedDay), [progressList, sessions, selectedDay]);
   const isSelectedDayOff = daysOff.map((d) => normalizeStudyDay(d)).includes(selectedDay);
 
@@ -264,41 +267,91 @@ export const PlanView: React.FC<PlanViewProps> = ({
   );
 
   return (
-    <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
-      {/* Compact Header */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-base sm:text-xl font-black text-[var(--ink-primary)]">
-            برنامه روزانه
-          </h1>
-          <p className="text-[11px] text-[var(--ink-muted)]">
-            {formatPersianDate(selectedDay, 'weekday')}
-          </p>
+    <div className="plan-view space-y-3 sm:space-y-4 animate-in fade-in duration-150">
+      {/* Planner hero */}
+      <section className="plan-banner relative overflow-hidden rounded-[22px] border-2 px-3.5 py-3 sm:px-4 sm:py-3.5">
+        <div className="relative z-10 flex items-center justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <CalendarCheck className="h-5 w-5 shrink-0 text-[var(--plan-ink)]" aria-hidden="true" />
+            <div className="min-w-0">
+              <h1 className="truncate text-[15px] font-black leading-6 text-[var(--plan-ink)] sm:text-lg">
+                برنامه روزانه
+              </h1>
+              <p className="mt-0.5 text-[10.5px] font-semibold text-[var(--plan-ink)]/75 sm:text-[11px]">
+                {formatPersianDate(selectedDay, 'weekday')}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="plan-banner-action"
+              title="ثبت برنامه از عکس"
+              aria-label="ثبت برنامه از عکس"
+            >
+              <Camera className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenTimeWheelModal(todayPlan.wake_time || '06:00', selectedDay)}
+              className="plan-banner-action"
+              title={todayPlan.wake_time ? `بیدارباش: ${faNum(todayPlan.wake_time)}` : 'ثبت ساعت بیدارباش'}
+              aria-label={todayPlan.wake_time ? `تنظیم ساعت بیدارباش، ${faNum(todayPlan.wake_time)}` : 'ثبت ساعت بیدارباش'}
+            >
+              <Clock className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setWeekOpen((v) => !v)}
+              aria-pressed={weekOpen}
+              className="plan-banner-action"
+              title="برنامهٔ هفتگی"
+              aria-label="باز کردن برنامهٔ هفتگی"
+            >
+              <CalendarDays className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+            </button>
+          </div>
         </div>
+      </section>
 
-        <div className="flex flex-wrap items-center justify-end gap-1.5">
-          <button type="button" onClick={() => setWeekOpen(v => !v)} className="h-9 px-3 rounded-xl yar-surface text-xs font-bold cursor-pointer">برنامهٔ هفتگی</button>
-
-          <button
-            type="button"
-            onClick={() => setImportOpen(true)}
-            className="h-9 px-2.5 rounded-xl yar-surface text-[11px] font-bold text-[var(--ink-primary)] flex items-center gap-1.5 cursor-pointer shrink-0"
-            title="ثبت برنامه از عکس"
-          >
-            <Camera className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            <span>از عکس</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenTimeWheelModal(todayPlan.wake_time || '06:00', selectedDay)}
-            className="h-9 px-3 rounded-xl yar-surface text-[11px] font-bold text-[var(--ink-primary)] flex items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <Clock className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            <span>بیدارباش: {todayPlan.wake_time ? faNum(todayPlan.wake_time) : 'ثبت نشده'}</span>
-          </button>
+      <button
+        type="button"
+        onClick={() => setChapterOpen((v) => !v)}
+        aria-expanded={chapterOpen}
+        aria-controls="plan-chapter-coverage"
+        className="plan-banner plan-banner-secondary relative w-full overflow-hidden rounded-[22px] border-2 px-3.5 py-3 text-right sm:px-4 sm:py-3.5"
+      >
+        <div className="relative z-10 flex items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <h2 className="truncate text-[15px] font-black leading-6 text-[var(--plan-ink)] sm:text-base">
+              نقشه پیشرفت فصل‌ها
+            </h2>
+            <p className="mt-0.5 text-[10.5px] font-semibold text-[var(--plan-ink)]/75 sm:text-[11px]">
+              دهم، یازدهم، دوازدهم
+            </p>
+          </div>
+          <BookOpen className="h-8 w-8 shrink-0 text-[var(--plan-ink)]/80" aria-hidden="true" />
+          <span className="plan-banner-action" aria-hidden="true">
+            <MoreHorizontal className="h-5 w-5" />
+          </span>
         </div>
-      </div>
+      </button>
+
+      {chapterOpen && (
+        <div id="plan-chapter-coverage">
+          <ChapterCoverage
+            entries={progressList}
+            sessions={sessions}
+            day={selectedDay}
+            skippedChapters={skippedChapters}
+            onToggleSkippedChapter={onToggleSkippedChapter}
+          />
+        </div>
+      )}
+
+      {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} onSave={onSavePlan}/>}
 
       {isSelectedDayOff && (
         <div className="rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
@@ -306,9 +359,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
       )}
 
-      {/* AI Studio Jalali Desk Calendar */}
-      {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} onSave={onSavePlan}/>}
-      <details><summary className="font-bold text-sm py-3 cursor-pointer">نقشهٔ پیشرفت فصل‌ها <span className="font-normal text-xs text-[var(--ink-secondary)]">دهم، یازدهم، دوازدهم</span></summary><ChapterCoverage entries={progressList} sessions={sessions} day={selectedDay} skippedChapters={skippedChapters} onToggleSkippedChapter={onToggleSkippedChapter}/></details>
       <PersianCalendar
         selectedDate={selectedDay}
         onSelectDate={setSelectedDay}
@@ -318,7 +368,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       />
 
       {/* Mobile Compact Segmented Tabs */}
-      <div className="lg:hidden p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] grid grid-cols-3 gap-1 text-[11px] font-bold">
+      <div className="plan-tabs lg:hidden grid grid-cols-3 gap-1 rounded-2xl p-1.5 text-[11px] font-bold">
         {[
           { id: 'tasks' as const, label: `اهداف (${faNum(totalCount)})` },
           { id: 'progress' as const, label: `فصول (${faNum(todayProgressList.length)})` },
@@ -329,11 +379,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
             type="button"
             onClick={() => setMobileTab(t.id)}
             aria-pressed={mobileTab === t.id}
-            className={`min-h-11 rounded-lg transition-colors cursor-pointer text-xs ${
-              mobileTab === t.id
-                ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                : 'text-[var(--ink-muted)]'
-            }`}
+            className="plan-tab min-h-11 rounded-xl transition-all cursor-pointer text-xs"
           >
             {t.label}
           </button>
