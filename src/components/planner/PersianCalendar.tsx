@@ -123,8 +123,48 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
   return (
     <div className="plan-notebook relative" role="group" aria-label="تقویم مطالعه">
       <div className="plan-notebook-rings" aria-hidden="true">
+        <svg className="plan-notebook-ring-defs" width="0" height="0" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="plan-ring-metal" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" style={{ stopColor: 'var(--plan-ring-1)' }} />
+              <stop offset="30%" style={{ stopColor: 'var(--plan-ring-2)' }} />
+              <stop offset="58%" style={{ stopColor: 'var(--plan-ring-3)' }} />
+              <stop offset="100%" style={{ stopColor: 'var(--plan-ring-4)' }} />
+            </linearGradient>
+          </defs>
+        </svg>
         {Array.from({ length: RING_COUNT }).map((_, index) => (
-          <span key={index} className="plan-notebook-ring" />
+          <svg
+            key={index}
+            className="plan-notebook-ring"
+            viewBox="0 0 18 42"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M4.6 40.5 C2.7 35.5 2.2 27.5 3.6 19.5 C4.6 12.5 6.5 5.8 9 5.8 C11.5 5.8 13.4 12.5 14.4 19.5 C15.8 27.5 15.3 35.5 13.4 40.5"
+              fill="none"
+              stroke="url(#plan-ring-metal)"
+              strokeWidth="2.7"
+              strokeLinecap="round"
+            />
+            <path
+              d="M7 39.5 C5.7 34.5 5.3 27.5 6.3 20.5 C6.9 15.5 8 10 9 10 C10 10 11.1 15.5 11.7 20.5 C12.7 27.5 12.3 34.5 11 39.5"
+              fill="none"
+              stroke="#ffffff"
+              strokeOpacity="0.48"
+              strokeWidth="0.9"
+              strokeLinecap="round"
+            />
+            <path
+              d="M12.1 38.8 C13.2 33.5 13.6 26.5 12.7 19.8"
+              fill="none"
+              stroke="#1f2930"
+              strokeOpacity="0.3"
+              strokeWidth="0.7"
+              strokeLinecap="round"
+            />
+          </svg>
         ))}
       </div>
 
@@ -208,7 +248,6 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                   const isToday = cell.iso === todayISO;
                   const status = dayStatusMap[cell.iso];
                   const hasTasks = !!status && status.total > 0;
-                  const allDone = hasTasks && status.completed === status.total;
 
                   return (
                     <button
@@ -249,10 +288,8 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                         className={`mt-1 h-1 w-1 rounded-full ${
                           hasTasks || status?.activity
                             ? isSelected
-                              ? 'bg-[var(--plan-on-teal)]'
-                              : allDone
-                                ? 'bg-[#19B889]'
-                                : 'bg-[var(--plan-teal)]'
+                              ? 'bg-[var(--plan-on-accent)]'
+                              : 'bg-[var(--plan-accent)]'
                             : 'bg-transparent'
                         }`}
                       />
@@ -275,7 +312,6 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                 const isToday = iso === todayISO;
                 const status = dayStatusMap[iso];
                 const hasTasks = !!status && status.total > 0;
-                const allDone = hasTasks && status.completed === status.total;
 
                 return (
                   <button
@@ -307,10 +343,8 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                       className={`mt-1 h-1.5 w-1.5 rounded-full ${
                         hasTasks || status?.activity
                           ? active
-                            ? 'bg-[var(--plan-on-teal)]'
-                            : allDone
-                              ? 'bg-[#19B889]'
-                              : 'bg-[var(--plan-teal)]'
+                            ? 'bg-[var(--plan-on-accent)]'
+                            : 'bg-[var(--plan-accent)]'
                           : 'bg-transparent'
                       }`}
                     />

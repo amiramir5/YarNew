@@ -12,7 +12,7 @@ describe('Planner notebook redesign contracts', () => {
     assert.match(plan, /aria-expanded=\{chapterOpen\}/);
     assert.match(plan, /aria-controls="plan-chapter-coverage"/);
     assert.match(plan, /className="plan-tabs lg:hidden grid grid-cols-3/);
-    assert.match(plan, /اهداف \(\{doneCount\}\)|اهداف \(/);
+    assert.match(plan, /اهداف \(/);
     assert.match(plan, /فصول \(/);
     assert.match(plan, /یادداشت و خلاصه/);
   });
@@ -28,19 +28,37 @@ describe('Planner notebook redesign contracts', () => {
     assert.match(plan, /<CalendarDays/);
   });
 
-  it('renders a spiral notebook calendar with scoped teal styling and preserved interactions', () => {
+  it('drives every planner surface from the active app accent theme instead of fixed teal colors', () => {
+    const css = fs.readFileSync('src/index.css', 'utf8');
+    const planCss = css.slice(css.indexOf('/* ── Planner notebook'));
+    assert.match(planCss, /--plan-ink:\s*var\(--accent-ink\)/);
+    assert.match(planCss, /--plan-accent:\s*var\(--accent\)/);
+    assert.match(planCss, /--plan-on-accent:\s*var\(--accent-on-solid\)/);
+    assert.match(planCss, /color-mix\(in srgb,\s*var\(--accent\)/);
+    assert.doesNotMatch(planCss, /--plan-teal|--plan-on-teal|#d8f7eb|#c9f1e2|#bcebda|#e0f9f0|#cef2e3|#c1edda/);
+    assert.doesNotMatch(planCss, /rgba\(15,\s*80,\s*66/);
     const calendar = fs.readFileSync('src/components/planner/PersianCalendar.tsx', 'utf8');
+    assert.doesNotMatch(calendar, /var\(--plan-teal\)|var\(--plan-on-teal\)|#19B889/);
+    assert.match(calendar, /var\(--plan-accent\)/);
+  });
+
+  it('renders realistic SVG wire rings separated from the banner cards', () => {
+    const calendar = fs.readFileSync('src/components/planner/PersianCalendar.tsx', 'utf8');
+    const plan = fs.readFileSync('src/components/views/PlanView.tsx', 'utf8');
     const css = fs.readFileSync('src/index.css', 'utf8');
     assert.match(calendar, /const RING_COUNT = 18;/);
     assert.match(calendar, /className="plan-notebook relative"/);
     assert.match(calendar, /plan-notebook-rings/);
+    assert.match(calendar, /<linearGradient id="plan-ring-metal"/);
+    assert.match(calendar, /className="plan-notebook-ring"[\s\S]*?<path/);
+    assert.match(plan, /className="plan-calendar-wrap"[\s\S]*?<PersianCalendar/);
+    assert.match(css, /\.plan-calendar-wrap\s*\{\s*padding-top:\s*1\.5rem;/);
+    assert.match(css, /\.plan-notebook-rings\s*\{[\s\S]*?top:\s*-27px;/);
     assert.match(calendar, /plan-calendar-day/);
     assert.match(calendar, /plan-calendar-weekday/);
     assert.match(calendar, /plan-calendar-link/);
     assert.match(calendar, /onToggleDayOff/);
-    assert.match(css, /\.plan-view\s*\{[\s\S]*--plan-teal:/);
-    assert.match(css, /\.dark \.plan-view\s*\{/);
-    assert.match(css, /\.plan-banner\s*\{/);
+    assert.match(css, /\.plan-banner\s*\{[\s\S]*?border-width:\s*2\.5px;/);
     assert.match(css, /\.plan-tab\[aria-pressed="true"\]/);
   });
 });

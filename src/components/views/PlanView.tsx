@@ -272,7 +272,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       <section className="plan-banner relative overflow-hidden rounded-[22px] border-2 px-3.5 py-3 sm:px-4 sm:py-3.5">
         <div className="relative z-10 flex items-center justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2">
-            <CalendarCheck className="h-5 w-5 shrink-0 text-[var(--plan-ink)]" aria-hidden="true" />
+            <CalendarCheck className="h-5 w-5 shrink-0 text-[var(--plan-ink)]" strokeWidth={2.3} aria-hidden="true" />
             <div className="min-w-0">
               <h1 className="truncate text-[15px] font-black leading-6 text-[var(--plan-ink)] sm:text-lg">
                 برنامه روزانه
@@ -291,7 +291,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               title="ثبت برنامه از عکس"
               aria-label="ثبت برنامه از عکس"
             >
-              <Camera className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+              <Camera className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={2.3} />
             </button>
             <button
               type="button"
@@ -300,7 +300,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               title={todayPlan.wake_time ? `بیدارباش: ${faNum(todayPlan.wake_time)}` : 'ثبت ساعت بیدارباش'}
               aria-label={todayPlan.wake_time ? `تنظیم ساعت بیدارباش، ${faNum(todayPlan.wake_time)}` : 'ثبت ساعت بیدارباش'}
             >
-              <Clock className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+              <Clock className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={2.3} />
             </button>
             <button
               type="button"
@@ -310,7 +310,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               title="برنامهٔ هفتگی"
               aria-label="باز کردن برنامهٔ هفتگی"
             >
-              <CalendarDays className="h-[18px] w-[18px] sm:h-5 sm:w-5" />
+              <CalendarDays className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={2.3} />
             </button>
           </div>
         </div>
@@ -332,9 +332,9 @@ export const PlanView: React.FC<PlanViewProps> = ({
               دهم، یازدهم، دوازدهم
             </p>
           </div>
-          <BookOpen className="h-8 w-8 shrink-0 text-[var(--plan-ink)]/80" aria-hidden="true" />
+          <BookOpen className="h-8 w-8 shrink-0 text-[var(--plan-ink)]/80" strokeWidth={2.2} aria-hidden="true" />
           <span className="plan-banner-action" aria-hidden="true">
-            <MoreHorizontal className="h-5 w-5" />
+            <MoreHorizontal className="h-5 w-5" strokeWidth={2.6} />
           </span>
         </div>
       </button>
@@ -359,13 +359,15 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
       )}
 
-      <PersianCalendar
-        selectedDate={selectedDay}
-        onSelectDate={setSelectedDay}
-        dayStatusMap={dayStatusMap}
-        daysOff={daysOff.map(normalizeStudyDay)}
-        onToggleDayOff={onToggleDayOff}
-      />
+      <div className="plan-calendar-wrap">
+        <PersianCalendar
+          selectedDate={selectedDay}
+          onSelectDate={setSelectedDay}
+          dayStatusMap={dayStatusMap}
+          daysOff={daysOff.map(normalizeStudyDay)}
+          onToggleDayOff={onToggleDayOff}
+        />
+      </div>
 
       {/* Mobile Compact Segmented Tabs */}
       <div className="plan-tabs lg:hidden grid grid-cols-3 gap-1 rounded-2xl p-1.5 text-[11px] font-bold">
