@@ -42,6 +42,7 @@ import {
   getDefaultJalaliSeason,
 } from '../timer/SeasonalScene';
 import { LiquidModeTabs } from '../timer/LiquidModeTabs';
+import { StudyTimeline } from '../timer/StudyTimeline';
 import { Card } from '../ui/Card';
 import {
   AnimatedCollapse,
@@ -974,6 +975,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
               <button type="button" className="text-xs py-3 font-bold text-[var(--accent-ink)]" onClick={()=>setHistoryLimit(historyLimit?0:30)}>{historyLimit?'فقط امروز':'همهٔ جلسات و ویرایش'}</button>
               {visibleSessions.length > 0 ? (
+                historyLimit > 0 ? (
                 <div className="space-y-2 lg:max-h-96 lg:overflow-y-auto">
                   {[...visibleSessions]
                     .sort((a, b) => normalizeStudyDay(b.day).localeCompare(normalizeStudyDay(a.day)) || (b.created_at || 0) - (a.created_at || 0))
@@ -1029,6 +1031,15 @@ export const TimerView: React.FC<TimerViewProps> = ({
                     })}
                   {historyLimit>0 && historyLimit<visibleSessions.length && <button type="button" className="p-3 text-xs" onClick={()=>setHistoryLimit(n=>n+30)}>جلسات قدیمی‌تر</button>}
                 </div>
+                ) : (
+                  <StudyTimeline
+                    sessions={todaySessions}
+                    now={Date.now()}
+                    ongoing={!isRunning}
+                    onEditSession={onEditSession}
+                    onDeleteSession={onDeleteSession}
+                  />
+                )
               ) : (
                 <div className="py-5 text-center text-xs text-[var(--ink-muted)]">
                   {historyLimit?'هنوز جلسه‌ای ثبت نشده است.':'هنوز جلسه‌ای برای امروز ثبت نشده است.'}

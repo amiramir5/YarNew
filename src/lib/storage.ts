@@ -79,6 +79,7 @@ export const STORAGE_KEYS = {
   CHECKLIST_META: 'ky_checklist_meta_v2',
   SETTINGS_META: 'ky_settings_meta_v2',
   TIMER_STATE: 'ky_timer_state_v2',
+  REST_STATE: 'ky_rest_state_v2',
   SIMULATOR_STATE: 'ky_simulator_state_v2',
   RESOURCES: 'ky_resources_v2',
 } as const;
@@ -110,6 +111,33 @@ export const ALLOWED_OPENROUTER_MODELS = [
 
 export const ALLOWED_OPENROUTER_FREE_DEFAULT = 'minimax/minimax-m3.1-flash:free';
 
+export const DEFAULT_REST_REASONS = [
+  'استراحت',
+  'غذا و خوراکی',
+  'دستشویی و حمام',
+  'متفرقه',
+  'تنبلی',
+] as const;
+
+/**
+ * Normalize the configurable rest reasons without ever leaving the prompt
+ * empty. This runs both on local load and on cloud merges so a malformed
+ * remote value cannot break the resume flow.
+ */
+export function sanitizeRestReasons(value: unknown): string[] {
+  const source = Array.isArray(value) ? value : [];
+  const cleaned: string[] = [];
+  for (const raw of source) {
+    if (typeof raw !== 'string') continue;
+    const label = raw.replace(/\s+/g, ' ').trim().slice(0, 30).trim();
+    if (!label) continue;
+    if (cleaned.some((item) => item.toLocaleLowerCase() === label.toLocaleLowerCase())) continue;
+    cleaned.push(label);
+    if (cleaned.length >= 12) break;
+  }
+  return cleaned.length > 0 ? cleaned : [...DEFAULT_REST_REASONS];
+}
+
 export function getDefaultSettings(): AppSettings {
   return {
     theme: 'light',
@@ -119,6 +147,7 @@ export function getDefaultSettings(): AppSettings {
     dailyGoalTests: 100,
     soundEnabled: true,
     vibrationEnabled: true,
+    restReasons: [...DEFAULT_REST_REASONS],
     deviceId: uid(),
     ai: {
       provider: 'gemini',
@@ -509,6 +538,7 @@ export function loadSettings(customEmail?: string): AppSettings {
   const merged: AppSettings = {
     ...defaults,
     ...current,
+    restReasons: sanitizeRestReasons(current?.restReasons),
     ai: {
       provider: ['openrouter', 'groq', 'custom'].includes(current?.ai?.provider) ? current.ai.provider : 'gemini',
       groqKey: typeof current?.ai?.groqKey === 'string' ? current.ai.groqKey : '',
@@ -604,6 +634,7 @@ export interface StoredTimerState {
   started_at: number | null;
   accumulated_ms: number;
   day: string;
+  paused_at?: number | null;
 }
 
 export function loadTimerState(customEmail?: string): StoredTimerState | null {
@@ -618,6 +649,46 @@ export function saveTimerState(state: StoredTimerState | null, customEmail?: str
   const scopedKey = getUserScopedKey(STORAGE_KEYS.TIMER_STATE, customEmail);
   const previous = state ? loadTimerState(customEmail) : null;
   return setStored(scopedKey, state ? { ...state, session_id: state.session_id || previous?.session_id || uid() } : null);
+}
+
+export interface StoredRestState {
+  startedAt: number;
+  day: string;
+  subject?: string;
+}
+
+/** Account-scoped rest start, persisted so a reload keeps the live rest clock honest. */
+export function loadRestState(customEmail?: string): StoredRestState | null {
+  const scopedKey = getUserScopedKey(STORAGE_KEYS.REST_STATE, customEmail);
+  const state = getStored<StoredRestState | null>(scopedKey, null);
+  if (!state || typeof state.day !== 'string' || !state.day) return null;
+  const startedAt = Number(state.startedAt);
+  if (!Number.isFinite(startedAt) || startedAt <= 0) return null;
+  return {
+    startedAt,
+    day: state.day,
+    subject: typeof state.subject === 'string' && state.subject ? state.subject : undefined,
+  };
+}
+
+export function saveRestState(state: StoredRestState | null, customEmail?: string): PersistenceResult {
+  const scopedKey = getUserScopedKey(STORAGE_KEYS.REST_STATE, customEmail);
+  if (state === null) {
+    if (typeof window === 'undefined') return { ok: true };
+    try {
+      localStorage.removeItem(scopedKey);
+      return { ok: true };
+    } catch (err: any) {
+      return {
+        ok: false,
+        error: new PersistenceError(err?.message || 'Error clearing rest state', {
+          key: scopedKey,
+          cause: err,
+        }),
+      };
+    }
+  }
+  return setStored(scopedKey, state);
 }
 
 export function loadSimulatorState(customEmail?: string): SimulatorPersistedState | null {

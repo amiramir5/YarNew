@@ -25,6 +25,7 @@ import {
   getUserScopedKey,
   getActiveUserEmail,
   setStored,
+  sanitizeRestReasons,
 } from './storage';
 import { mapDatabaseToExam, mapDatabaseToMistake, mapExamToDatabase, mapMistakeToDatabase } from './schemaValidator';
 import { sanitizePayload, TABLE_COLUMNS } from './payload';
@@ -985,6 +986,7 @@ export async function pushSettingsToCloud(
   // boundary as the immediate cloud payload so API keys never enter the outbox.
   const sanitizedSettings: AppSettings = {
     ...settings,
+    restReasons: sanitizeRestReasons(settings.restReasons),
     ai: {
       ...settings.ai,
       geminiKey: '',

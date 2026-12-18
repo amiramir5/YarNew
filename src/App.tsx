@@ -37,6 +37,9 @@ import {
   saveChecklist,
   loadTimerState,
   saveTimerState,
+  loadRestState,
+  saveRestState,
+  sanitizeRestReasons,
   exportAllDataJson,
   getActiveUserEmail,
   uid,
@@ -129,6 +132,7 @@ import { ImageLightbox } from './components/common/ImageLightbox';
 const AIQuizModal = lazy(() => import('./components/common/AIQuizModal').then(m => ({default:m.AIQuizModal})));
 import { ManualSessionModal } from './components/common/ManualSessionModal';
 import { FinishSessionModal } from './components/common/FinishSessionModal';
+import { RestReasonModal } from './components/common/RestReasonModal';
 import { timerElapsedMs } from './lib/timerElapsed';
 
 export default function App() {
@@ -277,6 +281,24 @@ export default function App() {
   const [accumulatedMs, setAccumulatedMs] = useState<number>(0);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [timerDay, setTimerDay] = useState<string>(() => studyDayKey());
+  // Rest tracking starts only after real study (a saved/edited session or a
+  // paused timer), so a brand-new account never sees a fake rest countdown.
+  const [restStartedAt, setRestStartedAt] = useState<number | null>(() => {
+    const saved = loadRestState();
+    return saved && saved.day === studyDayKey() ? saved.startedAt : null;
+  });
+  const [restPrompt, setRestPrompt] = useState<{ action: 'start' | 'resume'; startedAt: number } | null>(null);
+
+  const persistRestStart = (startedAt: number, subject = activeSubject) => {
+    if (!Number.isFinite(startedAt) || startedAt <= 0) return;
+    setRestStartedAt(startedAt);
+    saveRestState({ startedAt, day: studyDayKey(), subject });
+  };
+
+  const clearRest = () => {
+    setRestStartedAt(null);
+    saveRestState(null);
+  };
 
   // A running timer that survived a reload/close is only restored automatically
   // for a short gap. Anything longer is an abandoned timer: the user must decide
@@ -387,10 +409,35 @@ export default function App() {
 
   // Restore saved timer state on mount
   useEffect(() => {
+    const today = studyDayKey();
     const saved = loadTimerState();
+    const storedRest = loadRestState();
+    const localSessions = loadSessions();
+    const latestTodayEnd = localSessions.reduce((latest, session) => {
+      if (!session || session.deleted_at) return latest;
+      if (normalizeStudyDay(session.day) !== today) return latest;
+      const endedAt = Number(session.created_at);
+      return Number.isFinite(endedAt) && endedAt > latest ? endedAt : latest;
+    }, 0);
+
+    const settleIdleRest = () => {
+      const storedToday = storedRest && storedRest.day === today ? storedRest.startedAt : 0;
+      const restStart = Math.max(storedToday, latestTodayEnd);
+      if (restStart > 0) {
+        setRestStartedAt(restStart);
+        if (storedToday !== restStart) {
+          saveRestState({ startedAt: restStart, day: today });
+        }
+      } else {
+        setRestStartedAt(null);
+        if (storedRest) saveRestState(null);
+      }
+    };
+
     if (saved) {
-      if (saved.session_id && loadSessions().some(session => session.id === saved.session_id)) {
+      if (saved.session_id && localSessions.some(session => session.id === saved.session_id)) {
         saveTimerState(null);
+        settleIdleRest();
         return;
       }
       setActiveSubject(saved.subject || 'bio');
@@ -412,6 +459,8 @@ export default function App() {
           setIsTimerRunning(false);
           setIsTimerPaused(savedElapsedSecs > 0);
           setElapsedSeconds(savedElapsedSecs);
+          setRestStartedAt(null);
+          saveRestState(null);
           setStaleTimer({
             startedAt: saved.started_at,
             accumulatedMs: saved.accumulated_ms || 0,
@@ -427,12 +476,23 @@ export default function App() {
           setIsTimerRunning(true);
           setIsTimerPaused(false);
           setElapsedSeconds(fullElapsedSecs);
+          setRestStartedAt(null);
+          saveRestState(null);
         }
       } else if (saved.status === 'paused') {
         setIsTimerRunning(false);
         setIsTimerPaused(true);
         setElapsedSeconds(savedElapsedSecs);
+        const storedToday = storedRest && storedRest.day === today ? storedRest.startedAt : 0;
+        const savedPausedAt = Number(saved.paused_at) > 0 ? Number(saved.paused_at) : 0;
+        const restStart = savedPausedAt || storedToday || latestTodayEnd || Date.now();
+        setRestStartedAt(restStart);
+        saveRestState({ startedAt: restStart, day: today, subject: saved.subject || 'bio' });
+      } else {
+        settleIdleRest();
       }
+    } else {
+      settleIdleRest();
     }
   }, []);
 
@@ -710,9 +770,10 @@ export default function App() {
         started_at: timerStartedAt,
         accumulated_ms: accumulatedMs,
         day: timerDay || studyDayKey(),
+        paused_at: currentStatus === 'paused' ? (restStartedAt ?? Date.now()) : null,
       });
     }
-  }, [isTimerRunning, isTimerPaused, timerStartedAt, accumulatedMs, activeSubject, timerDay]);
+  }, [isTimerRunning, isTimerPaused, timerStartedAt, accumulatedMs, activeSubject, timerDay, restStartedAt]);
 
   useEffect(() => {
     const receive = (event: StorageEvent) => {
@@ -738,14 +799,36 @@ export default function App() {
       const refreshed = loadSessions();
       sessionsRef.current = refreshed;
       setSessions(refreshed);
+      const today = studyDayKey();
+      if (saved?.status === 'running') {
+        setRestStartedAt(null);
+        saveRestState(null);
+      } else if (saved?.status === 'paused') {
+        const restAt = Number(saved.paused_at) > 0 ? Number(saved.paused_at) : Date.now();
+        setRestStartedAt(restAt);
+        saveRestState({ startedAt: restAt, day: today, subject: saved.subject || 'bio' });
+      } else {
+        const stored = loadRestState();
+        const storedToday = stored && stored.day === today ? stored.startedAt : 0;
+        const latestEnd = refreshed.reduce((latest, session) => {
+          if (!session || session.deleted_at || normalizeStudyDay(session.day) !== today) return latest;
+          const endedAt = Number(session.created_at);
+          return Number.isFinite(endedAt) && endedAt > latest ? endedAt : latest;
+        }, 0);
+        const restAt = Math.max(storedToday, latestEnd);
+        setRestStartedAt(restAt > 0 ? restAt : null);
+        if (restAt > 0) saveRestState({ startedAt: restAt, day: today });
+        else if (stored) saveRestState(null);
+      }
     };
     window.addEventListener('storage', receive);
     return () => window.removeEventListener('storage', receive);
   }, []);
 
   // Timer control handlers with immediate Supabase broadcast & DB milestone persistence
-  const handleStartTimer = () => {
+  const startTimerNow = () => {
     if (isTimerRunning) return; // already running — don't restart clock
+    clearRest();
     const now = Date.now();
     const day = studyDayKey();
     setTimerDay(day);
@@ -776,10 +859,20 @@ export default function App() {
     );
   };
 
+  const handleStartTimer = () => {
+    if (isTimerRunning) return;
+    if (restStartedAt && Date.now() - restStartedAt > 500) {
+      setRestPrompt({ action: 'start', startedAt: restStartedAt });
+      return;
+    }
+    startTimerNow();
+  };
+
   const handlePauseTimer = () => {
     if (!timerStartedAt) return;
+    const now = Date.now();
     const limit = loadSavedTimerMode()==='stopwatch' ? Infinity : loadSavedTargetMinutes()*60000;
-    const newAccum = Math.max(elapsedSecondsRef.current * 1000, timerElapsedMs(accumulatedMs, timerStartedAt, Date.now(), limit));
+    const newAccum = Math.max(elapsedSecondsRef.current * 1000, timerElapsedMs(accumulatedMs, timerStartedAt, now, limit));
     const newElapsed = Math.floor(newAccum / 1000);
     setAccumulatedMs(newAccum);
     setTimerStartedAt(null);
@@ -792,7 +885,9 @@ export default function App() {
       started_at: null,
       accumulated_ms: newAccum,
       day: timerDay || studyDayKey(),
+      paused_at: now,
     });
+    persistRestStart(now, activeSubject);
 
     const stats = getTodayOwnStats();
     broadcastMyState(
@@ -810,8 +905,9 @@ export default function App() {
     );
   };
 
-  const handleResumeTimer = () => {
+  const resumeTimerNow = () => {
     if (isTimerRunning) return; // guard against double-tap resuming twice
+    clearRest();
     const now = Date.now();
     setTimerStartedAt(now);
     setIsTimerRunning(true);
@@ -840,6 +936,36 @@ export default function App() {
     );
   };
 
+  const handleResumeTimer = () => {
+    if (isTimerRunning) return;
+    if (restStartedAt && Date.now() - restStartedAt > 500) {
+      setRestPrompt({ action: 'resume', startedAt: restStartedAt });
+      return;
+    }
+    resumeTimerNow();
+  };
+
+  const handleRestPromptClose = () => setRestPrompt(null);
+
+  const handleRestReasonSelected = (reason: string) => {
+    void reason;
+    const prompt = restPrompt;
+    if (!prompt) return;
+    clearRest();
+    setRestPrompt(null);
+    if (prompt.action === 'resume') resumeTimerNow();
+    else startTimerNow();
+  };
+
+  const handleRestSkip = () => {
+    const prompt = restPrompt;
+    if (!prompt) return;
+    clearRest();
+    setRestPrompt(null);
+    if (prompt.action === 'resume') resumeTimerNow();
+    else startTimerNow();
+  };
+
   useEffect(() => {
     if (!isTimerRunning || !timerStartedAt || loadSavedTimerMode()==='stopwatch' || elapsedSeconds < loadSavedTargetMinutes()*60) return;
     handlePauseTimer();
@@ -852,6 +978,7 @@ export default function App() {
   }, [isTimerRunning,timerStartedAt,elapsedSeconds]);
 
   const handleResetTimer = (skipStaleBroadcast = false) => {
+    const hadStudyTime = isTimerRunning || isTimerPaused || elapsedSeconds > 0;
     setIsTimerRunning(false);
     setIsTimerPaused(false);
     setTimerStartedAt(null);
@@ -859,6 +986,9 @@ export default function App() {
     setElapsedSeconds(0);
     setTimerDay(studyDayKey());
     saveTimerState(null);
+    if (!skipStaleBroadcast && hadStudyTime) {
+      persistRestStart(Date.now(), activeSubject);
+    }
     // Save/finish flows broadcast the *correct* totals themselves; here only the plain reset broadcasts
     if (!skipStaleBroadcast) {
       const stats = getTodayOwnStats();
@@ -889,6 +1019,7 @@ export default function App() {
     if(mode!=='record') setStaleTimer(null);
 
     if (mode === 'continue') {
+      clearRest();
       setActiveSubject(info.subject);
       setTimerDay(info.day);
       setAccumulatedMs(info.accumulatedMs);
@@ -939,6 +1070,7 @@ export default function App() {
       handleResetTimer(true);
       pushToast('تایمر رهاشده پاک شد؛ زمانی برای ثبت وجود نداشت.', 'info');
     } else {
+      const pausedAt = Date.now();
       setElapsedSeconds(info.savedElapsedSecs);
       setAccumulatedMs(info.savedElapsedSecs * 1000);
       setIsTimerPaused(true);
@@ -950,7 +1082,9 @@ export default function App() {
         started_at: null,
         accumulated_ms: info.savedElapsedSecs * 1000,
         day: info.day,
+        paused_at: pausedAt,
       });
+      persistRestStart(pausedAt, info.subject);
       pushToast(
         `فقط ${fmtClock(info.savedElapsedSecs)} که قبلاً ذخیره شده بود نگه داشته شد.`,
         'info'
@@ -998,7 +1132,9 @@ export default function App() {
         started_at: null,
         accumulated_ms: newAccum,
         day: timerDay || studyDayKey(),
+        paused_at: curNow,
       });
+      persistRestStart(curNow, activeSubject);
     } else if (isTimerRunning) {
       handlePauseTimer();
     }
@@ -1015,6 +1151,8 @@ export default function App() {
 
     setActiveChapter('');
     setActiveGoftar('');
+    const restAt = Number(newSession.created_at) > 0 ? Number(newSession.created_at) : Date.now();
+    persistRestStart(restAt, newSession.subject || activeSubject);
     // Skip reset's stale broadcast (its totals don't include the just-saved session);
     // a single ordered authoritative broadcast below closes the race that regressed partner totals.
     handleResetTimer(true);
@@ -1055,6 +1193,12 @@ export default function App() {
     setSessions(updated);
     pushSessionToCloud(session);
     if (!exists) recordStudyFollowUp(session);
+    if (!exists && !isTimerRunning && normalizeStudyDay(session.day) === studyDayKey()) {
+      const restAt = Number(session.created_at) > 0 ? Number(session.created_at) : Date.now();
+      if (!restStartedAt || restAt >= restStartedAt) {
+        persistRestStart(restAt, session.subject || activeSubject);
+      }
+    }
 
     // Manual sessions and edits also refresh the partner's "today" view
     const todayKey = studyDayKey();
@@ -1326,9 +1470,13 @@ export default function App() {
 
   const handleUpdateSettings = (newSettings: AppSettings) => {
     const now = Date.now();
-    if (!saveSettings(newSettings, undefined, now).ok) return;
-    setSettings(newSettings);
-    pushSettingsToCloud(newSettings, { updatedAt: now });
+    const normalizedSettings: AppSettings = {
+      ...newSettings,
+      restReasons: sanitizeRestReasons(newSettings.restReasons),
+    };
+    if (!saveSettings(normalizedSettings, undefined, now).ok) return;
+    setSettings(normalizedSettings);
+    pushSettingsToCloud(normalizedSettings, { updatedAt: now });
   };
 
   useEffect(() => {
@@ -1479,6 +1627,7 @@ export default function App() {
           ...cloudSettings,
           accentTheme: cloudSettings.accentTheme || cur.accentTheme,
           avatarId: cloudSettings.avatarId || cur.avatarId,
+          restReasons: sanitizeRestReasons(cloudSettings.restReasons ?? cur.restReasons),
           ai: {
             ...cur.ai,
             ...cloudSettings.ai,
@@ -1647,6 +1796,7 @@ export default function App() {
               streak={streak}
               liveTimerSeconds={elapsedSeconds}
               isTimerRunning={isTimerRunning}
+              restStartedAt={restStartedAt}
               activeTimerSubject={activeSubject}
               partnerState={partnerLiveState}
               onNavigate={setActiveView}
@@ -2034,6 +2184,15 @@ export default function App() {
         initialGoftar={activeGoftar}
         initialDay={timerDay}
         initialSessionId={loadTimerState()?.session_id}
+      />
+
+      <RestReasonModal
+        isOpen={Boolean(restPrompt)}
+        options={sanitizeRestReasons(settings.restReasons)}
+        restStartedAt={restPrompt?.startedAt ?? restStartedAt}
+        onSelect={handleRestReasonSelected}
+        onSkip={handleRestSkip}
+        onClose={handleRestPromptClose}
       />
 
       <AuthModal

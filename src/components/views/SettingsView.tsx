@@ -20,6 +20,10 @@ import {
   Moon,
   Monitor,
   Activity,
+  Coffee,
+  Plus,
+  X,
+  RotateCcw,
 } from 'lucide-react';
 import { AppSettings, Exam, MistakeCard, Session } from '../../types';
 import { ACCENT_THEME_LIST } from '../../tokens/accentThemes';
@@ -34,6 +38,8 @@ import {
   restoreAutoBackupFromSlot,
   buildBackupPayload,
   AutoBackupMeta,
+  DEFAULT_REST_REASONS,
+  sanitizeRestReasons,
 } from '../../lib/storage';
 import {
   createLocalSnapshot,
@@ -92,6 +98,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [examTitle, setExamTitle] = useState(settings.examTitle);
   const [goalMinutes, setGoalMinutes] = useState(settings.dailyGoalMinutes);
   const [goalTests, setGoalTests] = useState(settings.dailyGoalTests);
+  const restReasons = sanitizeRestReasons(settings.restReasons);
+  const [newRestReason, setNewRestReason] = useState('');
+
+  const updateRestReasons = (next: string[]) => {
+    onUpdateSettings({ ...settings, restReasons: sanitizeRestReasons(next) });
+  };
+  const addRestReason = () => {
+    const label = newRestReason.replace(/\s+/g, ' ').trim();
+    if (!label) return;
+    const next = sanitizeRestReasons([...restReasons, label]);
+    if (next.length === restReasons.length && restReasons.some((r) => r.toLocaleLowerCase() === label.toLocaleLowerCase())) {
+      setNewRestReason('');
+      return;
+    }
+    updateRestReasons(next);
+    setNewRestReason('');
+  };
+  const removeRestReason = (reason: string) => {
+    if (restReasons.length <= 1) return;
+    updateRestReasons(restReasons.filter((item) => item !== reason));
+  };
 
   // AI settings
   const [aiProvider, setAiProvider] = useState<NonNullable<AppSettings['ai']['provider']>>(settings.ai.provider || 'gemini');
@@ -412,6 +439,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       examTitle,
       dailyGoalMinutes: goalMinutes,
       dailyGoalTests: goalTests,
+      restReasons: sanitizeRestReasons(settings.restReasons),
       ai: {
         ...settings.ai,
         provider: aiProvider,
@@ -759,6 +787,76 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
         </details>
+
+        {/* Rest stop reasons */}
+        <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
+            <div className="flex items-center gap-2">
+              <Coffee className="w-4 h-4 text-[var(--accent-ink)]" />
+              <h3 className="text-base font-extrabold">دلیل‌های توقف مطالعه</h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => updateRestReasons([...DEFAULT_REST_REASONS])}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+            >
+              <RotateCcw className="size-3" />
+              بازگشت به پیش‌فرض
+            </button>
+          </div>
+          <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
+            وقتی بعد از استراحت مطالعه را ادامه می‌دهی، این گزینه‌ها به عنوان دلیل توقف نمایش داده می‌شوند.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {restReasons.map((reason) => (
+              <span
+                key={reason}
+                className="inline-flex items-center overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-bold text-[var(--ink-primary)]"
+              >
+                <span className="px-3 py-1.5">{reason}</span>
+                <button
+                  type="button"
+                  onClick={() => removeRestReason(reason)}
+                  disabled={restReasons.length <= 1}
+                  aria-label={`حذف دلیل ${reason}`}
+                  title={restReasons.length <= 1 ? 'حداقل یک دلیل باید بماند' : 'حذف این دلیل'}
+                  className="grid size-8 place-items-center border-r border-[var(--border-hairline)] text-[var(--ink-muted)] transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-35 dark:hover:bg-rose-950/30"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={newRestReason}
+              onChange={(e) => setNewRestReason(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addRestReason();
+                }
+              }}
+              maxLength={30}
+              placeholder="افزودن دلیل جدید…"
+              aria-label="افزودن دلیل توقف"
+              className="min-w-0 flex-1 px-3 py-2.5 rounded-xl neu-inset font-bold text-[var(--ink-primary)]"
+            />
+            <button
+              type="button"
+              onClick={addRestReason}
+              disabled={!newRestReason.trim()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-2.5 text-xs font-extrabold text-[var(--accent-on-solid)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Plus className="size-3.5" />
+              افزودن
+            </button>
+          </div>
+          <p className="text-[11px] text-[var(--ink-muted)]">
+            حداقل یک گزینه باید باقی بماند. تغییرات همین‌جا ذخیره و همگام‌سازی می‌شوند.
+          </p>
+        </div>
 
         {/* AI Engine Configuration */}
         <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">

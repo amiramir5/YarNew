@@ -62,6 +62,7 @@ interface HomeViewProps {
   streak?: number;
   liveTimerSeconds: number;
   isTimerRunning: boolean;
+  restStartedAt?: number | null;
   activeTimerSubject?: string;
   partnerState?: CoupleMemberState;
   onNavigate: (view: ViewId) => void;
@@ -80,6 +81,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   streak = 0,
   liveTimerSeconds,
   isTimerRunning,
+  restStartedAt = null,
   partnerState: propPartnerState,
   onNavigate,
   onEditExamDate,
@@ -297,13 +299,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </div>
                 <CompanionHomeCard sessions={sessions} settings={settings}
                   liveTimerSeconds={liveTimerSeconds} isTimerRunning={isTimerRunning}
+                  restStartedAt={restStartedAt}
                   onOpen={() => onNavigate('companions')} />
               </div>
 
               <div className="space-y-2">
                 <ProgressBar value={goalPercent} height="md" />
                 <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] tabular-nums">
-                  <span>{isTimerRunning ? `جلسهٔ فعال ${fmtClock(liveTimerSeconds)}` : liveTimerSeconds ? 'جلسه متوقف است' : 'جلسهٔ فعال نداری'}</span>
+                  <span>{isTimerRunning ? `جلسهٔ فعال ${fmtClock(liveTimerSeconds)}` : restStartedAt ? 'در حال استراحت' : liveTimerSeconds ? 'جلسه متوقف است' : 'هنوز شروع نکردی'}</span>
                   <span>پیوستگی: {toPersianDigits(streak)} روز</span>
                 </div>
               </div>

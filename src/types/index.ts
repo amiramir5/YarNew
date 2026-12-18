@@ -221,6 +221,8 @@ export interface AppSettings {
   daysOff?: string[];
   /** Canonical chapter labels the student deliberately skipped for later. */
   skippedChapters?: string[];
+  /** Configurable reasons shown when resuming study after a rest. */
+  restReasons?: string[];
   coachMemory?: string;
   coachConversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
   ai: {
