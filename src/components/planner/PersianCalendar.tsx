@@ -174,8 +174,6 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
         ))}
       </div>
 
-      <span className="plan-notebook-fold" aria-hidden="true" />
-
       <div className="plan-notebook-body relative z-10 px-2.5 pb-1 pt-4 sm:px-3">
         {/* Calendar toolbar */}
         <div className="plan-calendar-toolbar flex items-center justify-between gap-1.5 pb-2">

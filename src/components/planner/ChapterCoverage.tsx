@@ -51,8 +51,8 @@ export function ChapterCoverage({
                 <p className="text-xs text-[var(--ink-muted)] line-clamp-2">{row.note}</p>
               )}
 
-              <div className="h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden" aria-hidden="true">
-                <div className="h-full bg-[var(--accent)] transition-[width] duration-300" style={{ width: `${row.percent}%` }} />
+              <div className="plan-progress h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden" aria-hidden="true">
+                <div className="plan-progress-fill h-full bg-[var(--accent)] transition-[width] duration-300" style={{ width: `${row.percent}%` }} />
               </div>
               <p className="text-[11px] text-[var(--ink-muted)] leading-5">
                 {faNum(row.completed)} از {faNum(row.total)} فصل کامل · {faNum(row.remaining)} فصل باقی‌مانده

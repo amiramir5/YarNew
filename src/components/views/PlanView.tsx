@@ -350,7 +350,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} onSave={onSavePlan}/>}
 
       {isSelectedDayOff && (
-        <div className="rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+        <div className="plan-dayoff-note rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
           این روز به‌عنوان تعطیل ثبت شده؛ هدف روزانه و استریک برای این روز نمی‌شکند.
         </div>
       )}
@@ -400,9 +400,9 @@ export const PlanView: React.FC<PlanViewProps> = ({
             </span>
           </div>
 
-          <div className="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+          <div className="plan-progress w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
             <div
-              className="h-full bg-[var(--accent)] rounded-full transition-all duration-300"
+              className="plan-progress-fill h-full bg-[var(--accent)] rounded-full transition-all duration-300"
               style={{ width: `${progressFraction}%` }}
             />
           </div>
@@ -426,9 +426,9 @@ export const PlanView: React.FC<PlanViewProps> = ({
               todayPlan.items.map((item, idx) => (
                 <div
                   key={item.id || idx}
-                  className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
+                  className={`plan-task p-2.5 rounded-xl border flex items-center justify-between gap-2 ${
                     item.done
-                      ? 'bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]/60 border-[var(--border-hairline)] opacity-60'
+                      ? 'is-done bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]/60 border-[var(--border-hairline)] opacity-60'
                       : 'bg-white dark:bg-[var(--bg-subtle)] border-[var(--border-hairline)]'
                   }`}
                 >
@@ -501,7 +501,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label="آخرین مبحث خوانده‌شده در هر درس">
-            {subjectPreviews.map(entry => <article key={entry.subject} className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 min-w-0">
+            {subjectPreviews.map(entry => <article key={entry.subject} className="plan-snippet rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 min-w-0">
               <div className="flex items-center gap-2 mb-2"><Subject3DIcon subject={getSubject(entry.subject)} size="xs" /><strong className="text-xs">{getSubject(entry.subject).name}</strong><span className="text-[10px] text-[var(--ink-muted)] mr-auto">{formatPersianDate(entry.day, 'short')}</span></div>
               <p className="text-xs font-bold leading-6 break-words">{entry.chapter}</p>{entry.note && <p className="text-xs leading-6 text-[var(--ink-muted)] break-words">{entry.note}</p>}
             </article>)}
