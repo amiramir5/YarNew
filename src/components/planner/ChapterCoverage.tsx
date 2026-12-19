@@ -3,6 +3,7 @@ import type {ProgressEntry,Session} from '../../types';
 import {chapterCoverage, chapterShortTitle} from '../../lib/chapterCoverage';
 import {getSubject} from '../../lib/constants';
 import {faNum} from '../../lib/jalali';
+import {playSound} from '../../lib/audio';
 
 interface ChapterCoverageProps {
   entries: ProgressEntry[];
@@ -10,6 +11,7 @@ interface ChapterCoverageProps {
   day: string;
   skippedChapters?: string[];
   onToggleSkippedChapter?: (chapter: string) => void;
+  soundEnabled?: boolean;
 }
 
 export function ChapterCoverage({
@@ -18,6 +20,7 @@ export function ChapterCoverage({
   day,
   skippedChapters = [],
   onToggleSkippedChapter,
+  soundEnabled = true,
 }: ChapterCoverageProps) {
   const rows = chapterCoverage(entries, sessions, day, skippedChapters);
 
@@ -82,7 +85,10 @@ export function ChapterCoverage({
                         <button
                           key={chapter}
                           type="button"
-                          onClick={() => onToggleSkippedChapter(chapter)}
+                          onClick={() => {
+                            playSound('tap', soundEnabled);
+                            onToggleSkippedChapter(chapter);
+                          }}
                           aria-pressed={isSkipped}
                           title={isSkipped ? `${chapter} — برگرداندن به برنامه` : `${chapter} — اسکیپ برای بعد`}
                           className={`w-full flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-right text-[10px] leading-5 transition-colors cursor-pointer ${

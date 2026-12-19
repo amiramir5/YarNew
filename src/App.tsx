@@ -1980,6 +1980,7 @@ export default function App() {
                 setTimeWheelOpen(true);
               }}
               onAiSuggestPlan={() => setActiveView('ai')}
+              soundEnabled={settings.soundEnabled}
             />
           )}
 

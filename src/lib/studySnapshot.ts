@@ -7,7 +7,7 @@ import {
   Session,
 } from '../types';
 import { getSubject, KONKOOR_SUBJECTS } from './constants';
-import { mergePlansForDay } from './planMerge';
+import { mergePlansForDay, planItemStatus } from './planMerge';
 import {
   addDays,
   calcDaysLeft,
@@ -107,7 +107,7 @@ export interface StudySnapshot {
     wakeTime: string;
     done: number;
     total: number;
-    items: Array<{ text: string; done: boolean }>;
+    items: Array<{ text: string; done: boolean; status: 'full' | 'partial' | 'unread' }>;
   } | null;
   recentProgress: Array<{ day: string; subject: string; chapter: string }>;
 }
@@ -264,9 +264,9 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
     ? {
         day: today,
         wakeTime: plan.wake_time || '—',
-        done: plan.items.filter((i) => i.done).length,
+        done: plan.items.filter((i) => planItemStatus(i) === 'full').length,
         total: plan.items.length,
-        items: plan.items.slice(0, 12).map((i) => ({ text: i.text, done: i.done })),
+        items: plan.items.slice(0, 12).map((i) => ({ text: i.text, done: i.done, status: planItemStatus(i) })),
       }
     : null;
 
@@ -469,7 +469,7 @@ export function formatSnapshotForPrompt(snapshot: StudySnapshot): string {
       `برنامه امروز: ${faNum(p.done)} از ${faNum(p.total)} آیتم انجام شده` +
         (p.items.length
           ? ` | آیتم‌ها: ${p.items
-              .map((i) => `${i.done ? '✓' : '•'} ${i.text}`)
+              .map((i) => `${i.status === 'full' ? '✓' : i.status === 'partial' ? '◐' : '○'} ${i.text}${i.status === 'partial' ? ' (ناقص)' : i.status === 'unread' ? ' (نخونده)' : ''}`)
               .join('؛ ')}`
           : '')
     );

@@ -6,10 +6,10 @@
  * Zero fabricated numbers or generic motivational fluff.
  */
 
-import { Session, Exam, MistakeCard, DailyPlan, ProgressEntry, AppSettings } from '../types';
+import { Session, Exam, MistakeCard, DailyPlan, ProgressEntry, AppSettings, PlanItem } from '../types';
 import { getSubject } from './constants';
 import { studyDayKey, addDays, normalizeStudyDay } from './jalali';
-import { mergePlansForDay } from './planMerge';
+import { countPlanStatuses, mergePlansForDay } from './planMerge';
 import { analyzeExams } from './examAnalysis';
 import { analyzeMistakesAndLeitner } from './mistakeIntelligence';
 import { computeTopicIntelligence } from './topicIntelligence';
@@ -80,6 +80,14 @@ export interface WeeklyStudyReport {
     newMistakesLogged: number;
     dominantCause: string | null;
     leitnerDuePending: number;
+  };
+  planExecution: {
+    totalItems: number;
+    full: number;
+    partial: number;
+    unread: number;
+    completionPercent: number;
+    daysWithPlan: number;
   };
   keyWeaknesses: string[];
   recommendedStrategyForNextWeek: string[];
@@ -275,7 +283,24 @@ export function generateWeeklyReport(params: {
     keyWeaknesses.push(`الگوی خطای غالب: ${mistakeIntel.dominantCause}`);
   }
 
+  // Plan execution across the week, including full/partial/unread statuses.
+  const planItems: PlanItem[] = [];
+  let daysWithPlan = 0;
+  for (let offset = 0; offset < 7; offset += 1) {
+    const plan = mergePlansForDay(params.plans, addDays(startDay, offset));
+    const items = (plan?.items || []).filter((item) => item && (item.text || '').trim());
+    if (items.length) {
+      daysWithPlan += 1;
+      planItems.push(...items);
+    }
+  }
+  const planStatusCounts = countPlanStatuses(planItems);
+  const planTotal = planItems.length;
+
   const recommendations: string[] = [];
+  if (planTotal > 0 && planStatusCounts.unread + planStatusCounts.partial > planStatusCounts.full) {
+    recommendations.push('بیشترِ برنامهٔ هفتگی ناقص یا خوانده‌نشده مانده؛ تعداد پارت‌های هر روز را واقع‌بینانه‌تر تنظیم کن.');
+  }
   if (dailyAverageMinutes < 240) {
     recommendations.push('میانگین روزانه زیر ۴ ساعت است؛ افزایش زمان مطالعه پایه اولویت دارد.');
   }
@@ -315,6 +340,14 @@ export function generateWeeklyReport(params: {
       }).length,
       dominantCause: mistakeIntel.dominantCause,
       leitnerDuePending: mistakeIntel.dueCardsCount,
+    },
+    planExecution: {
+      totalItems: planTotal,
+      full: planStatusCounts.full,
+      partial: planStatusCounts.partial,
+      unread: planStatusCounts.unread,
+      completionPercent: planTotal > 0 ? Math.round((planStatusCounts.full / planTotal) * 100) : 0,
+      daysWithPlan,
     },
     keyWeaknesses,
     recommendedStrategyForNextWeek: recommendations,

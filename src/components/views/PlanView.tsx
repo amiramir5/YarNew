@@ -11,7 +11,7 @@ import {
   StickyNote,
   Camera,
 } from 'lucide-react';
-import { DailyPlan, ImportedPlanDay, PlanItem, ProgressEntry, QuickNote, Session } from '../../types';
+import { DailyPlan, ImportedPlanDay, PlanItem, PlanTaskStatus, ProgressEntry, QuickNote, Session } from '../../types';
 import {
   calcKonkoorPercent,
   faNum,
@@ -24,6 +24,7 @@ import {
 import { SUBJECT_BOOK_OPTIONS, getChaptersForSubjectAndBook, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
 import { extractGrade, findChapterIndex, looksLikeChapterPosition } from '../../lib/chapterPosition';
 import { uid } from '../../lib/storage';
+import { playSound } from '../../lib/audio';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { Subject3DIcon } from '../common/Subject3DIcon';
 import { PersianCalendar } from '../planner/PersianCalendar';
@@ -56,6 +57,7 @@ interface PlanViewProps {
   onDeleteNote: (id: string) => void;
   onOpenTimeWheelModal: (currentTime: string, day: string) => void;
   onAiSuggestPlan: () => void;
+  soundEnabled?: boolean;
 }
 
 export const PlanView: React.FC<PlanViewProps> = ({
@@ -75,7 +77,9 @@ export const PlanView: React.FC<PlanViewProps> = ({
   onDeleteNote,
   onOpenTimeWheelModal,
   onAiSuggestPlan,
+  soundEnabled = true,
 }) => {
+  const playTap = () => playSound('tap', soundEnabled);
   const today = studyDayKey();
   const [selectedDay, setSelectedDay] = useState<string>(today);
   const [importOpen, setImportOpen] = useState(false);
@@ -130,24 +134,29 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const progressFraction = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
 
   const handleToggleItem = (index: number) => {
-    const updatedItems = todayPlan.items.map((item, itemIndex) =>
-      itemIndex === index ? { ...item, done: !item.done } : item
-    );
+    playTap();
+    const updatedItems = todayPlan.items.map((item, itemIndex) => {
+      if (itemIndex !== index) return item;
+      const nextStatus: PlanTaskStatus = item.done ? 'unread' : 'full';
+      return { ...item, done: nextStatus === 'full', status: nextStatus };
+    });
     onSavePlan({ ...todayPlan, items: updatedItems, updated_at: Date.now() });
   };
 
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskText.trim()) return;
+    playTap();
     const updatedItems: PlanItem[] = [
       ...todayPlan.items,
-      { id: uid(), text: newTaskText.trim(), done: false },
+      { id: uid(), text: newTaskText.trim(), done: false, status: 'unread' },
     ];
     onSavePlan({ ...todayPlan, items: updatedItems, updated_at: Date.now() });
     setNewTaskText('');
   };
 
   const handleDeleteItem = (index: number) => {
+    playTap();
     const updatedItems = todayPlan.items.filter((_, i) => i !== index);
     onSavePlan({ ...todayPlan, items: updatedItems, updated_at: Date.now() });
   };
@@ -206,6 +215,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
   const handleAddProgressEntry = (e: React.FormEvent) => {
     e.preventDefault();
+    playTap();
     const now = Date.now();
     const typedNote = progNote.trim();
     let chapter = progChapter || (looksLikeChapterPosition(typedNote) ? typedNote : '');
@@ -234,6 +244,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const handleAddQuickNote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNoteText.trim()) return;
+    playTap();
     const now = Date.now();
     onAddNote({
       id: uid(),
@@ -285,7 +296,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
-              onClick={() => setImportOpen(true)}
+              onClick={() => {
+                playTap();
+                setImportOpen(true);
+              }}
               className="plan-banner-action"
               title="ثبت برنامه از عکس"
               aria-label="ثبت برنامه از عکس"
@@ -294,7 +308,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onOpenTimeWheelModal(todayPlan.wake_time || '06:00', selectedDay)}
+              onClick={() => {
+                playTap();
+                onOpenTimeWheelModal(todayPlan.wake_time || '06:00', selectedDay);
+              }}
               className="plan-banner-action"
               title={todayPlan.wake_time ? `بیدارباش: ${faNum(todayPlan.wake_time)}` : 'ثبت ساعت بیدارباش'}
               aria-label={todayPlan.wake_time ? `تنظیم ساعت بیدارباش، ${faNum(todayPlan.wake_time)}` : 'ثبت ساعت بیدارباش'}
@@ -303,7 +320,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setWeekOpen((v) => !v)}
+              onClick={() => {
+                playTap();
+                setWeekOpen((v) => !v);
+              }}
               aria-pressed={weekOpen}
               className="plan-banner-action"
               title="برنامهٔ هفتگی"
@@ -317,7 +337,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
       <button
         type="button"
-        onClick={() => setChapterOpen((v) => !v)}
+        onClick={() => {
+          playTap();
+          setChapterOpen((v) => !v);
+        }}
         aria-expanded={chapterOpen}
         aria-controls="plan-chapter-coverage"
         className="plan-banner plan-banner-secondary relative w-full overflow-hidden rounded-[22px] border-2 px-3.5 py-3 text-right sm:px-4 sm:py-3.5"
@@ -343,11 +366,12 @@ export const PlanView: React.FC<PlanViewProps> = ({
             day={selectedDay}
             skippedChapters={skippedChapters}
             onToggleSkippedChapter={onToggleSkippedChapter}
+            soundEnabled={soundEnabled}
           />
         </div>
       )}
 
-      {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} onSave={onSavePlan}/>}
+      {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} onSave={onSavePlan} soundEnabled={soundEnabled}/>}
 
       {isSelectedDayOff && (
         <div className="plan-dayoff-note rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
@@ -362,6 +386,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
           dayStatusMap={dayStatusMap}
           daysOff={daysOff.map(normalizeStudyDay)}
           onToggleDayOff={onToggleDayOff}
+          soundEnabled={soundEnabled}
         />
       </div>
 
@@ -375,7 +400,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
           <button
             key={t.id}
             type="button"
-            onClick={() => setMobileTab(t.id)}
+            onClick={() => {
+              playTap();
+              setMobileTab(t.id);
+            }}
             aria-pressed={mobileTab === t.id}
             className="plan-tab min-h-11 rounded-xl transition-all cursor-pointer text-xs"
           >
@@ -481,7 +509,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
           <button
             type="button"
-            onClick={onAiSuggestPlan}
+            onClick={() => {
+              playTap();
+              onAiSuggestPlan();
+            }}
             className="w-full h-9 rounded-xl neu-btn-secondary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer text-[var(--accent-ink)]"
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -639,8 +670,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
 
         <div className="editorial-card p-3.5 sm:p-4 space-y-2.5">
-          <h3 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)] pb-2 border-b border-[var(--border-hairline)]">
-              خلاصه عملکرد {formatPersianDate(selectedDay,'short')}
+          <h3 className="plan-summary-heading text-xs sm:text-sm font-extrabold text-[var(--ink-primary)] pb-2 border-b border-[var(--border-hairline)]">
+            <span className="plan-heading-mark">خلاصه عملکرد {formatPersianDate(selectedDay,'short')}</span>
           </h3>
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">

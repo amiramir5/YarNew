@@ -3,6 +3,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Rows3 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { EASE_SMOOTH } from '../motion/MotionPrimitives';
 import { formatPersianDate, getWeekDays, studyDayKey } from '../../lib/jalali';
+import { playSound } from '../../lib/audio';
 import {
   JALALI_MONTHS,
   getJalaliDayNumber,
@@ -24,6 +25,7 @@ interface PersianCalendarProps {
   dayStatusMap: Record<string, DayStatusInfo>;
   daysOff?: string[];
   onToggleDayOff?: (day: string) => void;
+  soundEnabled?: boolean;
 }
 
 const WEEKDAY_HEADERS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
@@ -39,7 +41,9 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
   dayStatusMap,
   daysOff = [],
   onToggleDayOff,
+  soundEnabled = true,
 }) => {
+  const playTap = () => playSound('tap', soundEnabled);
   const [menuDay, setMenuDay] = useState<string | null>(null);
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
@@ -93,6 +97,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
   }, [selectedDate, viewYear, viewMonth, mode]);
 
   const handlePrevMonth = () => {
+    playTap();
     if (viewMonth === 1) {
       setViewMonth(12);
       setViewYear((y) => y - 1);
@@ -102,6 +107,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
   };
 
   const handleNextMonth = () => {
+    playTap();
     if (viewMonth === 12) {
       setViewMonth(1);
       setViewYear((y) => y + 1);
@@ -111,6 +117,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
   };
 
   const handleJumpToday = () => {
+    playTap();
     const tj = isoToJalali(todayISO);
     setViewYear(tj.jy);
     setViewMonth(tj.jm);
@@ -212,6 +219,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
           <button
             type="button"
             onClick={() => {
+              playTap();
               setViewYear(initialJ.jy);
               setViewMonth(initialJ.jm);
               setMode((m) => (m === 'month' ? 'week' : 'month'));
@@ -268,6 +276,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                           held.current = false;
                           return;
                         }
+                        playTap();
                         onSelectDate(cell.iso);
                         if (!cell.inCurrentMonth) {
                           setViewYear(cell.jy);
@@ -331,6 +340,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                         held.current = false;
                         return;
                       }
+                      playTap();
                       const d = isoToJalali(iso);
                       setViewYear(d.jy);
                       setViewMonth(d.jm);
@@ -382,18 +392,25 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                   type="button"
                   className="plan-calendar-link"
                   onClick={() => {
+                    playTap();
                     onToggleDayOff(menuDay);
                     setMenuDay(null);
                   }}
                 >
                   {daysOff.includes(menuDay) ? 'حذف تعطیلی' : 'ثبت روز تعطیل'}
                 </button>
-                <button type="button" className="plan-calendar-link is-muted" onClick={() => setMenuDay(null)}>
+                <button type="button" className="plan-calendar-link is-muted" onClick={() => {
+                  playTap();
+                  setMenuDay(null);
+                }}>
                   بستن
                 </button>
               </span>
             ) : (
-              <button type="button" className="plan-calendar-link" onClick={() => setMenuDay(selectedDate)}>
+              <button type="button" className="plan-calendar-link" onClick={() => {
+                playTap();
+                setMenuDay(selectedDate);
+              }}>
                 {daysOff.includes(selectedDate) ? 'حذف تعطیلی' : 'ثبت تعطیلی'}
               </button>
             ))}

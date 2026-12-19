@@ -88,10 +88,15 @@ export interface MistakeCard {
   }>;
 }
 
+/** Status of one planned study task inside a day's plan. */
+export type PlanTaskStatus = 'full' | 'partial' | 'unread';
+
 export interface PlanItem {
   id?: string;
   text: string;
   done: boolean;
+  /** Rich status set from the weekly sheet; older rows only have `done`. */
+  status?: PlanTaskStatus;
 }
 
 export interface DailyPlan {

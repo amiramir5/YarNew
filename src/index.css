@@ -1304,7 +1304,7 @@ button.plan-banner:active {
   border-top: 1.5px dashed color-mix(in srgb, var(--ink-primary) 28%, transparent);
 }
 
-/* Card titles get a highlighter swipe underneath. */
+/* Card titles get a highlighter swipe behind their own text only. */
 .plan-view .editorial-card h2,
 .plan-view .editorial-card h3 {
   border-radius: 3px;
@@ -1316,11 +1316,42 @@ button.plan-banner:active {
     transparent 99% 100%
   );
   background-repeat: no-repeat;
-  background-size: 100% 44%;
-  background-position: 0 90%;
+  background-size: 100% 52%;
+  background-position: 0 84%;
 }
 .dark .plan-view .editorial-card h2,
 .dark .plan-view .editorial-card h3 {
+  background-image: linear-gradient(
+    100deg,
+    transparent 0 1%,
+    color-mix(in srgb, var(--plan-yellow) 34%, transparent) 3% 97%,
+    transparent 99% 100%
+  );
+}
+/* Full-width block headings (e.g. the day summary title) keep the rule line
+   but the highlighter wraps only the words inside .plan-heading-mark. */
+.plan-view .editorial-card > h3,
+.dark .plan-view .editorial-card > h3 {
+  background-image: none;
+  padding-inline: 0;
+  border-radius: 0;
+}
+.plan-view .editorial-card > h3 > .plan-heading-mark {
+  display: inline-block;
+  padding-inline: 3px;
+  margin-inline-start: -3px;
+  border-radius: 3px;
+  background-image: linear-gradient(
+    100deg,
+    transparent 0 1%,
+    color-mix(in srgb, var(--plan-yellow-soft) 88%, transparent) 3% 97%,
+    transparent 99% 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 52%;
+  background-position: 0 84%;
+}
+.dark .plan-view .editorial-card > h3 > .plan-heading-mark {
   background-image: linear-gradient(
     100deg,
     transparent 0 1%,
@@ -1507,4 +1538,69 @@ button.plan-banner:active {
 /* ── Readability fixes for fixed gray text on dark paper ── */
 .dark .plan-view .text-\[\#767C86\] {
   color: var(--ink-muted);
+}
+
+/* ── Weekly sheet: editable paper cells with full/partial/unread status ── */
+.plan-view .weekly-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 2px;
+  min-height: 100%;
+}
+.plan-view .weekly-cell textarea {
+  min-height: 3.6rem;
+  color: var(--ink-primary);
+  border-radius: 8px;
+}
+.plan-view .weekly-cell textarea:focus {
+  background-color: color-mix(in srgb, var(--plan-cell) 80%, transparent);
+}
+.plan-view .weekly-status-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1.5px solid var(--plan-border);
+  border-radius: 9999px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.5;
+  cursor: pointer;
+  background-color: var(--plan-cell);
+  color: var(--ink-primary);
+  box-shadow: 1.5px 1.5px 0 var(--plan-shadow);
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+.plan-view .weekly-status-btn:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 var(--plan-shadow);
+}
+.plan-view .weekly-status-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0 0 0 var(--plan-shadow);
+}
+.plan-view .weekly-status-btn.is-full {
+  background-color: #86e0a3;
+  color: #07301b;
+}
+.plan-view .weekly-status-btn.is-partial {
+  background-color: var(--plan-yellow-soft);
+  color: #3d2f0a;
+}
+.dark .plan-view .weekly-status-btn.is-partial {
+  background-color: #d9b25a;
+  color: #2a1f05;
+}
+.plan-view .weekly-status-btn.is-unread {
+  background-color: var(--plan-cell);
+  color: var(--ink-muted);
+  border-style: dashed;
+  box-shadow: none;
+}
+.plan-view .weekly-status-mark {
+  font-size: 11px;
+  line-height: 1;
 }

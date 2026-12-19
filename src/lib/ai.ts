@@ -957,6 +957,7 @@ export async function runAiAgentCoachTurn(params: {
         `مجموع ساعت مطالعه: ${weeklyRep.studyTime.totalHours} ساعت (${weeklyRep.studyTime.activeDaysCount} روز فعال)\n` +
         `تعداد تست حل‌شده: ${weeklyRep.testing.totalTests} (دقت: ${weeklyRep.testing.accuracyPercent ?? 'نامشخص'}٪)\n` +
         `توزیع دروس: ${weeklyRep.subjectDistribution.map((s) => `${s.subjectName}: ${s.minutes} دقیقه (${s.sharePercentage}٪)`).join('، ')}\n` +
+        `وضعیت برنامه‌های هفته: ${weeklyRep.planExecution.totalItems} مورد — ${weeklyRep.planExecution.full} کامل، ${weeklyRep.planExecution.partial} ناقص، ${weeklyRep.planExecution.unread} نخونده (${weeklyRep.planExecution.daysWithPlan} روز برنامه‌دار)\n` +
         `ضعف‌های کلیدی هفته: ${weeklyRep.keyWeaknesses.join(' - ')}\n`
     );
   } else if (/گزارش امروز|گزارش روزانه|امروز چقدر|daily report/i.test(message)) {

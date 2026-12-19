@@ -16,7 +16,7 @@ function getAudioContext(): AudioContext | null {
 }
 
 export function playSound(
-  type: 'start' | 'pause' | 'finish' | 'tick' | 'success' | 'wrong' | 'click',
+  type: 'start' | 'pause' | 'finish' | 'tick' | 'success' | 'wrong' | 'click' | 'tap',
   enabled = true
 ) {
   if (!enabled) return;
@@ -80,6 +80,15 @@ export function playSound(
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
       osc.start(now);
       osc.stop(now + 0.03);
+    } else if (type === 'tap') {
+      // Soft paper tap: short, warm drop with a low gain so it never gets annoying.
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(320, now + 0.045);
+      gain.gain.setValueAtTime(0.032, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.start(now);
+      osc.stop(now + 0.06);
     }
   } catch (err) {
     // Ignore audio autoplay restrictions

@@ -1,5 +1,36 @@
-import { DailyPlan, PlanItem } from '../types';
+import { DailyPlan, PlanItem, PlanTaskStatus } from '../types';
 import { normalizeStudyDay } from './jalali';
+
+export const PLAN_TASK_STATUS_LABELS: Record<PlanTaskStatus, string> = {
+  full: 'کامل',
+  partial: 'ناقص',
+  unread: 'نخونده',
+};
+
+/** Resolve an item's status, deriving it from legacy `done` flags when missing. */
+export function planItemStatus(item: Pick<PlanItem, 'done' | 'status'> | null | undefined): PlanTaskStatus {
+  if (!item) return 'unread';
+  if (item.status === 'full' || item.status === 'partial' || item.status === 'unread') return item.status;
+  return item.done ? 'full' : 'unread';
+}
+
+/** Cycle order used by the status button in the weekly sheet. */
+export function nextPlanItemStatus(status: PlanTaskStatus): PlanTaskStatus {
+  if (status === 'unread') return 'full';
+  if (status === 'full') return 'partial';
+  return 'unread';
+}
+
+/** Count plan items by status for reports. */
+export function countPlanStatuses(items: Array<PlanItem | Pick<PlanItem, 'done' | 'status'>>): {
+  full: number;
+  partial: number;
+  unread: number;
+} {
+  const counts = { full: 0, partial: 0, unread: 0 };
+  for (const item of items || []) counts[planItemStatus(item)] += 1;
+  return counts;
+}
 
 export interface FlattenedPlanItem {
   plan: DailyPlan;
