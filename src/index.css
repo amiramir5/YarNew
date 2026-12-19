@@ -646,78 +646,95 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   body.printing-study-report .study-report-print * {color:#111!important;print-color-adjust:exact;}
 }
 
-/* ── Planner notebook: cartoon banners, calendar, tabs ──
-   Flat bright fills + thick ink borders + hard offset shadows (no blur). */
-   Flat bright fills + thick ink borders + hard offset shadows (no blur). */
+/* ── Planner notebook: cartoon banners, spiral paper calendar, tabs ──
+   Flat bright fills + thick ink borders + hard offset shadows (no blur),
+   sitting on a warm ruled-paper notebook with punched holes and metal rings. */
 .plan-view {
   --plan-ink: var(--accent-ink);
   --plan-accent: var(--accent);
-  --plan-mint: color-mix(in srgb, var(--accent) 11%, var(--bg-surface));
-  --plan-mint-strong: color-mix(in srgb, var(--accent) 22%, var(--bg-surface));
-  --plan-line: color-mix(in srgb, var(--accent) 44%, var(--ink-primary));
   --plan-on-accent: var(--accent-on-solid);
+  --plan-line: color-mix(in srgb, var(--accent) 44%, var(--ink-primary));
   --plan-border: #17191f;
   --plan-shadow: #17191f;
   --plan-yellow: #ffd84d;
-  --plan-yellow-soft: #ffe992;
+  --plan-yellow-soft: #ffe98f;
   --plan-sky: #8fd3ff;
-  --plan-paper: #fffdf5;
-  --plan-cell: #ffffff;
-  --plan-ring-1: #4a515c;
-  --plan-ring-2: #7b838f;
-  --plan-ring-3: #5d6570;
-  --plan-ring-4: #343a43;
+  --plan-paper: #fdf7e4;
+  --plan-paper-edge: #eddfbe;
+  --plan-cell: #fffcf1;
+  --plan-rule: color-mix(in srgb, var(--accent) 26%, transparent);
+  --plan-hole: #10161f;
+  --plan-hole-core: #05080d;
+  --plan-ring-1: #39404a;
+  --plan-ring-2: #a7b0bc;
+  --plan-ring-3: #626b78;
+  --plan-ring-4: #262c35;
 }
 .dark .plan-view {
   --plan-ink: var(--accent-ink);
   --plan-accent: var(--accent);
-  --plan-mint: color-mix(in srgb, var(--accent) 18%, var(--bg-surface));
-  --plan-mint-strong: color-mix(in srgb, var(--accent) 30%, var(--bg-surface));
-  --plan-line: color-mix(in srgb, var(--accent) 54%, var(--border-strong));
   --plan-on-accent: var(--accent-on-solid);
+  --plan-line: color-mix(in srgb, var(--accent) 54%, var(--border-strong));
   --plan-border: #05080d;
   --plan-shadow: #05080d;
-  --plan-paper: #18222f;
-  --plan-cell: #1f2b3a;
-  --plan-ring-1: #6b7380;
-  --plan-ring-2: #a3abb8;
-  --plan-ring-3: #7d8592;
-  --plan-ring-4: #4d5560;
+  --plan-paper: #1b2532;
+  --plan-paper-edge: #131b25;
+  --plan-cell: #24313f;
+  --plan-rule: color-mix(in srgb, var(--accent) 30%, transparent);
+  --plan-hole: #0a0f16;
+  --plan-hole-core: #05080d;
+  --plan-ring-1: #5f6874;
+  --plan-ring-2: #c2cad6;
+  --plan-ring-3: #818b98;
+  --plan-ring-4: #444c57;
 }
 
-/* Hero + secondary banners: flat bright yellow / sky blue with hard black
-   offset shadow and zero blur â€” classic cartoon card look. */
+/* ── Cartoon banners: flat bright card, halftone print dots, ink border,
+      sticker inner outline and a hard offset shadow with zero blur. ── */
 .plan-banner {
-  --plan-ink: #141923;
+  --plan-ink: color-mix(in srgb, var(--accent-ink) 18%, #0d1220);
   border-width: 2.5px;
   border-style: solid;
   border-color: var(--plan-border);
-  background: var(--plan-yellow);
+  background-color: var(--plan-yellow);
+  background-image:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0) 52%),
+    repeating-linear-gradient(135deg, rgba(23, 25, 31, 0.07) 0 1px, transparent 1px 7px);
   color: #141923;
-  box-shadow: 5px 5px 0 var(--plan-shadow);
+  box-shadow:
+    5px 5px 0 var(--plan-shadow),
+    inset 0 0 0 2.5px rgba(255, 255, 255, 0.45);
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
 button.plan-banner:hover {
   transform: translate(-1px, -1px);
-  box-shadow: 6px 6px 0 var(--plan-shadow);
+  box-shadow:
+    6px 6px 0 var(--plan-shadow),
+    inset 0 0 0 2.5px rgba(255, 255, 255, 0.45);
 }
 button.plan-banner:active {
   transform: translate(3px, 3px);
-  box-shadow: 2px 2px 0 var(--plan-shadow);
+  box-shadow:
+    2px 2px 0 var(--plan-shadow),
+    inset 0 0 0 2.5px rgba(255, 255, 255, 0.45);
 }
 .plan-banner-secondary {
-  --plan-ink: #141923;
-  background: var(--plan-sky);
+  --plan-ink: color-mix(in srgb, var(--accent-ink) 18%, #0d1220);
+  background-color: var(--plan-sky);
 }
 .dark .plan-banner {
   --plan-ink: #141923;
-  background: #f5c83d;
-  border-color: var(--plan-border);
-  box-shadow: 5px 5px 0 var(--plan-shadow);
+  background-color: #f0c53a;
+  background-image:
+    linear-gradient(158deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 52%),
+    repeating-linear-gradient(135deg, rgba(23, 25, 31, 0.1) 0 1px, transparent 1px 7px);
+  box-shadow:
+    5px 5px 0 var(--plan-shadow),
+    inset 0 0 0 2.5px rgba(255, 255, 255, 0.3);
 }
 .dark .plan-banner-secondary {
   --plan-ink: #141923;
-  background: #6fb9ea;
+  background-color: #6bb8ea;
 }
 
 .plan-banner-action {
@@ -773,20 +790,59 @@ button.plan-banner:active {
   padding-top: 1.5rem;
 }
 
-/* Calendar notebook: flat paper card, ink border, hard offset shadow. */
+/* ── Paper notebook: cream stock with fibre speckle, binding band,
+      printed dashed frame, punched holes and polished metal rings. ── */
 .plan-notebook {
-  --plan-ink: #141923;
-  --plan-border: #17191f;
+  --plan-ink: var(--ink-primary);
+  position: relative;
+  isolation: isolate;
   border-radius: 22px;
   border: 2.5px solid var(--plan-border);
-  background: var(--plan-paper);
-  box-shadow: 5px 5px 0 var(--plan-shadow);
+  background-color: var(--plan-paper);
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(96, 74, 32, 0.07) 0 0.5px, transparent 0.9px),
+    radial-gradient(circle at 70% 45%, rgba(96, 74, 32, 0.055) 0 0.6px, transparent 1px),
+    radial-gradient(circle at 40% 80%, rgba(96, 74, 32, 0.05) 0 0.5px, transparent 0.9px),
+    radial-gradient(circle at 85% 88%, rgba(96, 74, 32, 0.055) 0 0.7px, transparent 1.1px);
+  background-size: 11px 11px, 17px 17px, 15px 15px, 21px 21px;
+  box-shadow:
+    5px 5px 0 var(--plan-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 .dark .plan-notebook {
-  --plan-ink: var(--ink-primary);
-  border-color: var(--plan-border);
-  background: var(--plan-paper);
-  box-shadow: 5px 5px 0 var(--plan-shadow);
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.05) 0 0.5px, transparent 0.9px),
+    radial-gradient(circle at 70% 45%, rgba(255, 255, 255, 0.04) 0 0.6px, transparent 1px),
+    radial-gradient(circle at 40% 80%, rgba(255, 255, 255, 0.035) 0 0.5px, transparent 0.9px),
+    radial-gradient(circle at 85% 88%, rgba(255, 255, 255, 0.04) 0 0.7px, transparent 1.1px);
+  box-shadow:
+    5px 5px 0 var(--plan-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.plan-notebook::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 15px;
+  border-radius: 20px 20px 0 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--plan-paper-edge) 86%, #000 14%),
+    color-mix(in srgb, var(--plan-paper-edge) 55%, transparent) 55%,
+    transparent
+  );
+  pointer-events: none;
+  z-index: 1;
+}
+.plan-notebook::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 17px;
+  border: 1.5px dashed color-mix(in srgb, var(--plan-ink) 26%, transparent);
+  pointer-events: none;
+  z-index: 2;
 }
 .plan-notebook-ring-defs {
   position: absolute;
@@ -807,18 +863,107 @@ button.plan-banner:active {
   pointer-events: none;
 }
 .plan-notebook-ring {
-  width: 15px;
+  width: 12px;
   height: 40px;
   flex: 0 0 auto;
   overflow: visible;
-  filter: none;
-  transform: translateY(1px) rotate(0.8deg);
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.32));
+  translate: 0 1px;
 }
-.plan-notebook-ring:nth-child(even) {
-  transform: translateY(0) rotate(-0.8deg);
+@media (min-width: 640px) {
+  .plan-notebook-ring {
+    width: 15px;
+  }
 }
-.dark .plan-notebook-ring {
-  filter: none;
+
+/* Punched holes sitting under the metal rings. */
+.plan-notebook-holes {
+  position: absolute;
+  top: 4px;
+  left: 12px;
+  right: 12px;
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.plan-notebook-hole {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 9999px;
+  background: var(--plan-hole-core);
+  box-shadow:
+    inset 0 1px 1.5px rgba(0, 0, 0, 0.85),
+    0 0.5px 0 rgba(255, 255, 255, 0.5);
+}
+@media (min-width: 640px) {
+  .plan-notebook-hole {
+    width: 7px;
+    height: 7px;
+  }
+}
+.dark .plan-notebook-hole {
+  box-shadow:
+    inset 0 1px 1.5px rgba(0, 0, 0, 0.95),
+    0 0.5px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Ruled paper body: faint notebook lines plus a red margin rule. */
+.plan-notebook-body {
+  border-radius: 0 0 19px 19px;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 29px,
+      color-mix(in srgb, var(--plan-rule) 16%, transparent) 29px 30px
+    );
+  background-position: 0 6px;
+}
+.plan-notebook-body::before {
+  content: '';
+  position: absolute;
+  top: 0.5rem;
+  bottom: 0.75rem;
+  inset-inline-end: 17px;
+  width: 1.5px;
+  background: color-mix(in srgb, #e2646f 52%, transparent);
+  pointer-events: none;
+}
+.dark .plan-notebook-body::before {
+  background: color-mix(in srgb, #ff8a99 38%, transparent);
+}
+
+/* Dog-eared page corner. */
+.plan-notebook-fold {
+  position: absolute;
+  z-index: 22;
+  bottom: 0;
+  inset-inline-start: 0;
+  width: 26px;
+  height: 26px;
+  border-top-right-radius: 6px;
+  background: linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--plan-paper-edge) 82%, #000 18%) 0 49%,
+    color-mix(in srgb, var(--plan-paper-edge) 92%, #fff 8%) 50% 100%
+  );
+  box-shadow: 2px -2px 3px -2px rgba(23, 25, 31, 0.35);
+  clip-path: polygon(0 100%, 0 0, 100% 100%);
+  pointer-events: none;
+}
+
+.plan-calendar-toolbar {
+  border-bottom: 1.5px dashed color-mix(in srgb, var(--plan-ink) 26%, transparent);
+  margin-bottom: 0.35rem;
+}
+.plan-calendar-weekdays {
+  border-bottom: 1.5px dashed color-mix(in srgb, var(--plan-ink) 22%, transparent);
+  letter-spacing: 0.06em;
+}
+.plan-calendar-foot {
+  border-top: 1.5px dashed color-mix(in srgb, var(--plan-ink) 24%, transparent);
 }
 
 .plan-calendar-nav {
@@ -848,7 +993,7 @@ button.plan-banner:active {
   color: var(--ink-primary);
 }
 .dark .plan-calendar-nav:hover {
-  background: #2b3a4d;
+  background: #2f3f52;
 }
 .plan-calendar-month-pill {
   display: inline-flex;
@@ -862,7 +1007,12 @@ button.plan-banner:active {
   color: #141923;
   font-size: 0.8rem;
   font-weight: 800;
-  box-shadow: 2px 2px 0 var(--plan-shadow);
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
+  rotate: -0.8deg;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+.plan-calendar-month-pill:hover {
+  box-shadow: 3.5px 3.5px 0 var(--plan-shadow);
 }
 .dark .plan-calendar-month-pill {
   background: var(--plan-yellow);
@@ -883,95 +1033,111 @@ button.plan-banner:active {
   font-size: 0.68rem;
   font-weight: 800;
   box-shadow: 2px 2px 0 var(--plan-shadow);
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
 }
 .plan-calendar-today:hover {
   filter: brightness(1.08);
+  transform: translate(-1px, -1px);
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
+}
+.plan-calendar-today:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0.5px 0.5px 0 var(--plan-shadow);
 }
 
+/* ── Month grid: a printed planner page — hairline rules, ink numbers,
+      a highlighter swipe for today and a hand-drawn stamp for the pick. ── */
+.plan-calendar-grid {
+  gap: 0;
+  border-top: 1.5px solid color-mix(in srgb, var(--plan-ink) 30%, transparent);
+  border-inline-end: 1.5px solid color-mix(in srgb, var(--plan-ink) 30%, transparent);
+  border-radius: 4px;
+}
 .plan-calendar-day {
-  border: 1.5px solid var(--plan-border);
-  background: var(--plan-cell);
+  border: 0;
+  border-inline-start: 1.5px solid color-mix(in srgb, var(--plan-ink) 30%, transparent);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--plan-ink) 30%, transparent);
+  border-radius: 0;
+  background: transparent;
   color: #141923;
-  font-weight: 800;
-  box-shadow: 1.5px 1.5px 0 var(--plan-shadow);
-  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  font-weight: 700;
+  box-shadow: none;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 .dark .plan-calendar-day {
   color: var(--ink-primary);
 }
 .plan-calendar-day.is-current:hover {
-  background: var(--plan-yellow-soft);
-  transform: translate(-1px, -1px);
-  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
+  background: color-mix(in srgb, var(--plan-yellow) 26%, transparent);
+  color: #141923;
 }
 .plan-calendar-day.is-friday {
-  color: #d13f55;
+  color: #cf3c52;
 }
 .dark .plan-calendar-day.is-friday {
   color: #ff8a99;
 }
+.plan-calendar-day.is-off {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, #f0616d 14%, transparent) 0 3px,
+    transparent 3px 8px
+  );
+}
 .plan-calendar-day.is-outside {
   color: var(--ink-muted);
-  font-weight: 500;
-  opacity: 0.45;
+  font-weight: 400;
+  opacity: 0.42;
   background: transparent;
-  border-color: transparent;
-  box-shadow: none;
 }
+.plan-calendar-day > span {
+  position: relative;
+  z-index: 1;
+}
+/* Today = a highlighter swipe behind the number. */
 .plan-calendar-day.is-today {
-  background: var(--plan-yellow-soft);
+  background-color: transparent;
+  background-image: linear-gradient(
+    100deg,
+    rgba(255, 214, 64, 0) 0 4%,
+    rgba(255, 214, 64, 0.85) 9% 92%,
+    rgba(255, 214, 64, 0) 97% 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 88% 58%;
+  background-position: center;
   color: #141923;
   font-weight: 900;
-  border-color: var(--plan-border);
-  box-shadow: 2px 2px 0 var(--plan-shadow);
 }
 .dark .plan-calendar-day.is-today {
   color: #141923;
 }
-.plan-calendar-day.is-selected,
-.plan-calendar-weekday.is-selected {
-  background: var(--plan-accent);
+/* Selected = an ink stamp ring drawn around the number. */
+.plan-calendar-day.is-selected {
   color: var(--plan-on-accent);
   font-weight: 900;
-  border-color: var(--plan-border);
-  box-shadow: 2px 2px 0 var(--plan-shadow);
+}
+.plan-calendar-day.is-selected::before {
+  content: '';
+  position: absolute;
+  inset: 5px 14%;
+  z-index: 0;
+  border-radius: 47% 53% 46% 54% / 54% 46% 52% 48%;
+  background: var(--plan-accent);
+  border: 1.5px solid var(--plan-border);
+  outline: 1.5px dashed color-mix(in srgb, var(--plan-on-accent) 68%, transparent);
+  outline-offset: -4px;
+  rotate: -2.5deg;
+  pointer-events: none;
 }
 .plan-calendar-day.is-selected:hover {
-  transform: none;
-  box-shadow: 2px 2px 0 var(--plan-shadow);
-  background: var(--plan-accent);
-}
-.plan-calendar-weekday {
-  border: 2px solid var(--plan-border);
-  background: var(--plan-cell);
-  color: #141923;
-  font-weight: 700;
-  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
-  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
-}
-.dark .plan-calendar-weekday {
-  color: var(--ink-primary);
-}
-.plan-calendar-weekday.is-current:hover {
-  background: var(--plan-yellow-soft);
-  transform: translate(-1px, -1px);
-  box-shadow: 3.5px 3.5px 0 var(--plan-shadow);
-}
-.plan-calendar-weekday.is-today {
-  background: var(--plan-yellow-soft);
-  color: #141923;
-  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
-}
-.dark .plan-calendar-weekday.is-today {
-  color: #141923;
-}
-.plan-calendar-weekday.is-selected .plan-calendar-off-badge {
-  border-color: var(--plan-on-accent);
+  background: transparent;
 }
 .plan-calendar-day .plan-calendar-off-badge {
   position: absolute;
-  left: 5px;
-  top: 5px;
+  left: 4px;
+  top: 4px;
+  z-index: 2;
 }
 .plan-calendar-off-badge {
   display: inline-block;
@@ -983,6 +1149,71 @@ button.plan-banner:active {
   background: #f0616d;
   pointer-events: none;
 }
+
+/* ── Week strip: a row of paper tickets on tiny ring holes. ── */
+
+/* ── Week strip: paper tickets with an amber top band and a punched hole. ── */
+.plan-calendar-weekday {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid var(--plan-border);
+  background: var(--plan-cell);
+  color: #141923;
+  font-weight: 700;
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+.plan-calendar-weekday::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 23px;
+  background: var(--plan-yellow-soft);
+  border-bottom: 1.5px dashed color-mix(in srgb, #141923 32%, transparent);
+  pointer-events: none;
+}
+.dark .plan-calendar-weekday {
+  color: var(--ink-primary);
+}
+.plan-calendar-weekday.is-current:hover {
+  transform: translate(-1px, -2px);
+  box-shadow: 3px 4px 0 var(--plan-shadow);
+}
+.plan-calendar-weekday.is-today {
+  background: var(--plan-cell);
+  color: #141923;
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
+}
+.plan-calendar-weekday.is-today::before {
+  background: var(--plan-yellow);
+}
+.dark .plan-calendar-weekday.is-today {
+  color: #141923;
+}
+.plan-calendar-weekday.is-selected {
+  background: var(--plan-accent);
+  color: var(--plan-on-accent);
+  border-color: var(--plan-border);
+  font-weight: 900;
+  transform: translate(0, -2px);
+  box-shadow: 3px 4px 0 var(--plan-shadow);
+}
+.plan-calendar-weekday.is-selected::before {
+  background: var(--plan-yellow);
+  border-bottom-color: var(--plan-border);
+}
+.plan-calendar-weekday > span {
+  position: relative;
+  z-index: 1;
+}
+.plan-calendar-weekday.is-selected .plan-calendar-off-badge {
+  border-color: var(--plan-on-accent);
+}
+.plan-calendar-weekday > span:first-of-type {
+  color: #141923;
+}
+
 .plan-calendar-link {
   display: inline-flex;
   align-items: center;
@@ -1018,33 +1249,53 @@ button.plan-banner:active {
   text-decoration: underline;
 }
 
-/* Mobile segmented tabs: cartoon pills with hard shadow. */
+/* ── Mobile segmented tabs: cartoon pills on textured paper. ── */
 .plan-tabs {
   border: 2.5px solid var(--plan-border);
-  background: var(--plan-paper);
+  background-color: var(--plan-paper);
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in srgb, var(--plan-ink) 12%, transparent) 1px,
+    transparent 1.35px
+  );
+  background-size: 7px 7px;
   box-shadow: 3px 3px 0 var(--plan-shadow);
 }
 .dark .plan-tabs {
-  background: var(--plan-paper);
+  background-color: var(--plan-paper);
   box-shadow: 3px 3px 0 var(--plan-shadow);
 }
 .plan-tab {
   color: var(--ink-secondary);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease, color 140ms ease;
 }
 .dark .plan-tab {
   color: var(--ink-secondary);
+}
+.plan-tab:hover {
+  background: color-mix(in srgb, var(--plan-yellow) 55%, transparent);
+  color: #141923;
 }
 .plan-tab[aria-pressed="true"] {
   background: var(--plan-accent);
   color: var(--plan-on-accent);
   border: 1.5px solid var(--plan-border);
   box-shadow: 2px 2px 0 var(--plan-shadow);
+  rotate: -0.6deg;
+}
+.plan-tab[aria-pressed="true"]:hover {
+  background: var(--plan-accent);
+  color: var(--plan-on-accent);
 }
 .dark .plan-tab[aria-pressed="true"] {
   background: var(--plan-accent);
   color: var(--plan-on-accent);
   border-color: var(--plan-border);
   box-shadow: 2px 2px 0 var(--plan-shadow);
+}
+.dark .plan-tab:hover {
+  background: color-mix(in srgb, var(--plan-yellow) 22%, transparent);
+  color: #141923;
 }
 
 .plan-banner button:focus-visible,

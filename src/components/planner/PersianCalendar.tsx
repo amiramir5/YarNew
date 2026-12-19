@@ -168,9 +168,17 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
         ))}
       </div>
 
-      <div className="relative z-10 px-2.5 pb-1 pt-4 sm:px-3">
+      <div className="plan-notebook-holes" aria-hidden="true">
+        {Array.from({ length: RING_COUNT }).map((_, index) => (
+          <span key={index} className="plan-notebook-hole" />
+        ))}
+      </div>
+
+      <span className="plan-notebook-fold" aria-hidden="true" />
+
+      <div className="plan-notebook-body relative z-10 px-2.5 pb-1 pt-4 sm:px-3">
         {/* Calendar toolbar */}
-        <div className="flex items-center justify-between gap-1.5 pb-2">
+        <div className="plan-calendar-toolbar flex items-center justify-between gap-1.5 pb-2">
           <div className="flex items-center gap-1">
             {mode === 'month' && (
               <button type="button" onClick={handlePrevMonth} className="plan-calendar-nav" aria-label="ماه قبل">
@@ -229,7 +237,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
               transition={{ duration: 0.18, ease: EASE_SMOOTH }}
               className="space-y-2"
             >
-              <div className="grid grid-cols-7 gap-1 border-b border-[var(--border-hairline)] pb-1 text-center">
+              <div className="plan-calendar-weekdays grid grid-cols-7 gap-1 pb-1 text-center">
                 {WEEKDAY_HEADERS.map((wd, idx) => (
                   <span
                     key={wd}
@@ -242,7 +250,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                 ))}
               </div>
 
-              <div className="grid grid-cols-7 gap-1">
+              <div className="plan-calendar-grid grid grid-cols-7 gap-1">
                 {monthCells.map((cell) => {
                   const isSelected = cell.iso === selectedDate;
                   const isToday = cell.iso === todayISO;
@@ -278,7 +286,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                                 ? 'is-friday'
                                 : 'is-current'
                               : 'is-outside'
-                      }`}
+                      }${daysOff.includes(cell.iso) && cell.inCurrentMonth ? ' is-off' : ''}`}
                     >
                       <span className="leading-none">{toPersianDigits(cell.jd)}</span>
                       {daysOff.includes(cell.iso) && (
@@ -358,7 +366,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
         </AnimatePresence>
 
         <div
-          className="mt-2 flex min-h-9 items-center justify-between gap-2 border-t border-dashed border-[var(--border-hairline)] px-0.5 pb-1 pt-2 text-[11px]"
+          className="plan-calendar-foot mt-2 flex min-h-9 items-center justify-between gap-2 px-0.5 pb-1 pt-2 text-[11px]"
           role="group"
           aria-label="تعطیلی روز انتخاب‌شده"
         >
