@@ -646,7 +646,9 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   body.printing-study-report .study-report-print * {color:#111!important;print-color-adjust:exact;}
 }
 
-/* ── Planner notebook: accent-driven banners, spiral calendar, tabs ── */
+/* ── Planner notebook: cartoon banners, calendar, tabs ──
+   Flat bright fills + thick ink borders + hard offset shadows (no blur). */
+   Flat bright fills + thick ink borders + hard offset shadows (no blur). */
 .plan-view {
   --plan-ink: var(--accent-ink);
   --plan-accent: var(--accent);
@@ -654,10 +656,17 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   --plan-mint-strong: color-mix(in srgb, var(--accent) 22%, var(--bg-surface));
   --plan-line: color-mix(in srgb, var(--accent) 44%, var(--ink-primary));
   --plan-on-accent: var(--accent-on-solid);
-  --plan-ring-1: #737d85;
-  --plan-ring-2: #f7f9fa;
-  --plan-ring-3: #b9c1c8;
-  --plan-ring-4: #5d676f;
+  --plan-border: #17191f;
+  --plan-shadow: #17191f;
+  --plan-yellow: #ffd84d;
+  --plan-yellow-soft: #ffe992;
+  --plan-sky: #8fd3ff;
+  --plan-paper: #fffdf5;
+  --plan-cell: #ffffff;
+  --plan-ring-1: #4a515c;
+  --plan-ring-2: #7b838f;
+  --plan-ring-3: #5d6570;
+  --plan-ring-4: #343a43;
 }
 .dark .plan-view {
   --plan-ink: var(--accent-ink);
@@ -666,59 +675,49 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   --plan-mint-strong: color-mix(in srgb, var(--accent) 30%, var(--bg-surface));
   --plan-line: color-mix(in srgb, var(--accent) 54%, var(--border-strong));
   --plan-on-accent: var(--accent-on-solid);
-  --plan-ring-1: #4f5961;
-  --plan-ring-2: #c8d0d6;
-  --plan-ring-3: #808a92;
-  --plan-ring-4: #3f484f;
+  --plan-border: #05080d;
+  --plan-shadow: #05080d;
+  --plan-paper: #18222f;
+  --plan-cell: #1f2b3a;
+  --plan-ring-1: #6b7380;
+  --plan-ring-2: #a3abb8;
+  --plan-ring-3: #7d8592;
+  --plan-ring-4: #4d5560;
 }
 
+/* Hero + secondary banners: flat bright yellow / sky blue with hard black
+   offset shadow and zero blur â€” classic cartoon card look. */
 .plan-banner {
+  --plan-ink: #141923;
   border-width: 2.5px;
-  background:
-    repeating-linear-gradient(135deg, transparent 0 17px, rgba(255, 255, 255, 0.22) 17px 18px),
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--accent) 12%, var(--bg-surface)) 0%,
-      color-mix(in srgb, var(--accent) 18%, var(--bg-surface)) 48%,
-      color-mix(in srgb, var(--accent) 24%, var(--bg-surface)) 100%
-    );
-  border-color: var(--plan-line);
-  box-shadow:
-    0 3px 0 color-mix(in srgb, var(--plan-line) 22%, transparent),
-    0 16px 28px -22px color-mix(in srgb, var(--plan-line) 55%, transparent);
+  border-style: solid;
+  border-color: var(--plan-border);
+  background: var(--plan-yellow);
+  color: #141923;
+  box-shadow: 5px 5px 0 var(--plan-shadow);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+button.plan-banner:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 6px 6px 0 var(--plan-shadow);
+}
+button.plan-banner:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 var(--plan-shadow);
 }
 .plan-banner-secondary {
-  background:
-    repeating-linear-gradient(135deg, transparent 0 17px, rgba(255, 255, 255, 0.17) 17px 18px),
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--accent) 17%, var(--bg-surface)) 0%,
-      color-mix(in srgb, var(--accent) 24%, var(--bg-surface)) 55%,
-      color-mix(in srgb, var(--accent) 30%, var(--bg-surface)) 100%
-    );
+  --plan-ink: #141923;
+  background: var(--plan-sky);
 }
 .dark .plan-banner {
-  background:
-    repeating-linear-gradient(135deg, transparent 0 17px, rgba(255, 255, 255, 0.035) 17px 18px),
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--accent) 25%, var(--bg-surface)) 0%,
-      color-mix(in srgb, var(--accent) 19%, var(--bg-surface)) 55%,
-      color-mix(in srgb, var(--accent) 14%, var(--bg-surface)) 100%
-    );
-  box-shadow:
-    0 3px 0 color-mix(in srgb, var(--plan-line) 24%, transparent),
-    0 16px 28px -22px rgba(0, 0, 0, 0.7);
+  --plan-ink: #141923;
+  background: #f5c83d;
+  border-color: var(--plan-border);
+  box-shadow: 5px 5px 0 var(--plan-shadow);
 }
 .dark .plan-banner-secondary {
-  background:
-    repeating-linear-gradient(135deg, transparent 0 17px, rgba(255, 255, 255, 0.04) 17px 18px),
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--accent) 30%, var(--bg-surface)) 0%,
-      color-mix(in srgb, var(--accent) 23%, var(--bg-surface)) 55%,
-      color-mix(in srgb, var(--accent) 17%, var(--bg-surface)) 100%
-    );
+  --plan-ink: #141923;
+  background: #6fb9ea;
 }
 
 .plan-banner-action {
@@ -728,30 +727,40 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  border-radius: 0.9rem;
-  border: 2px solid color-mix(in srgb, var(--plan-line) 46%, transparent);
-  background: color-mix(in srgb, var(--bg-surface) 66%, transparent);
-  color: var(--plan-ink);
-  box-shadow:
-    0 2px 0 color-mix(in srgb, var(--plan-line) 16%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+  border-radius: 0.8rem;
+  border: 2px solid var(--plan-border);
+  background: var(--plan-paper);
+  color: #141923;
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
 .plan-banner-action:hover {
-  background: color-mix(in srgb, var(--bg-surface) 86%, transparent);
-  transform: translateY(-1px);
+  background: #ffffff;
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0 var(--plan-shadow);
 }
 .plan-banner-action:active {
-  transform: scale(0.96);
+  transform: translate(2px, 2px);
+  box-shadow: 0.5px 0.5px 0 var(--plan-shadow);
 }
 .plan-banner-action[aria-pressed="true"] {
   background: var(--plan-accent);
-  border-color: var(--plan-accent);
+  border-color: var(--plan-border);
   color: var(--plan-on-accent);
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
 }
 .dark .plan-banner-action {
-  background: color-mix(in srgb, var(--bg-surface) 55%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: var(--plan-paper);
+  color: #f2f4fa;
+  border-color: var(--plan-border);
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
+}
+.dark .plan-banner-action:hover {
+  background: #243142;
+}
+.dark .plan-banner-action[aria-pressed="true"] {
+  background: var(--plan-accent);
+  color: var(--plan-on-accent);
 }
 @media (min-width: 640px) {
   .plan-banner-action {
@@ -763,23 +772,21 @@ button:disabled { cursor: not-allowed; opacity: .62; }
 .plan-calendar-wrap {
   padding-top: 1.5rem;
 }
+
+/* Calendar notebook: flat paper card, ink border, hard offset shadow. */
 .plan-notebook {
+  --plan-ink: #141923;
+  --plan-border: #17191f;
   border-radius: 22px;
-  border: 1px solid color-mix(in srgb, var(--plan-line) 18%, var(--border-hairline));
-  background:
-    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
-    var(--bg-surface);
-  box-shadow:
-    0 24px 40px -32px color-mix(in srgb, var(--plan-line) 42%, transparent),
-    0 2px 6px color-mix(in srgb, var(--plan-line) 8%, transparent);
+  border: 2.5px solid var(--plan-border);
+  background: var(--plan-paper);
+  box-shadow: 5px 5px 0 var(--plan-shadow);
 }
 .dark .plan-notebook {
-  background:
-    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
-    var(--bg-surface);
-  box-shadow:
-    0 24px 40px -32px rgba(0, 0, 0, 0.75),
-    0 2px 6px rgba(0, 0, 0, 0.2);
+  --plan-ink: var(--ink-primary);
+  border-color: var(--plan-border);
+  background: var(--plan-paper);
+  box-shadow: 5px 5px 0 var(--plan-shadow);
 }
 .plan-notebook-ring-defs {
   position: absolute;
@@ -804,14 +811,14 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   height: 40px;
   flex: 0 0 auto;
   overflow: visible;
-  filter: drop-shadow(0 2px 2px rgba(35, 45, 52, 0.3));
-  transform: translateY(1px) rotate(1.2deg);
+  filter: none;
+  transform: translateY(1px) rotate(0.8deg);
 }
 .plan-notebook-ring:nth-child(even) {
-  transform: translateY(0) rotate(-1.2deg);
+  transform: translateY(0) rotate(-0.8deg);
 }
 .dark .plan-notebook-ring {
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+  filter: none;
 }
 
 .plan-calendar-nav {
@@ -821,17 +828,27 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   align-items: center;
   justify-content: center;
   border-radius: 0.7rem;
-  border: 1px solid var(--border-hairline);
-  background: var(--bg-subtle);
-  color: var(--ink-secondary);
-  transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+  border: 2px solid var(--plan-border);
+  background: var(--plan-cell);
+  color: #141923;
+  box-shadow: 2px 2px 0 var(--plan-shadow);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
 }
 .plan-calendar-nav:hover {
-  background: var(--bg-hover);
-  color: var(--plan-ink);
+  background: var(--plan-yellow-soft);
+  transform: translate(-1px, -1px);
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
 }
 .plan-calendar-nav:active {
-  transform: scale(0.93);
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0.5px 0.5px 0 var(--plan-shadow);
+}
+.dark .plan-calendar-nav {
+  background: var(--plan-cell);
+  color: var(--ink-primary);
+}
+.dark .plan-calendar-nav:hover {
+  background: #2b3a4d;
 }
 .plan-calendar-month-pill {
   display: inline-flex;
@@ -839,110 +856,195 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   align-items: center;
   gap: 0.45rem;
   border-radius: 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--plan-line) 20%, var(--border-hairline));
-  background: var(--bg-surface);
+  border: 2px solid var(--plan-border);
+  background: var(--plan-yellow);
   padding: 0 0.65rem;
-  color: var(--plan-ink);
+  color: #141923;
   font-size: 0.8rem;
   font-weight: 800;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow: 2px 2px 0 var(--plan-shadow);
+}
+.dark .plan-calendar-month-pill {
+  background: var(--plan-yellow);
+  color: #141923;
 }
 .plan-calendar-divider {
-  width: 1px;
+  width: 1.5px;
   height: 0.85rem;
-  background: color-mix(in srgb, var(--plan-line) 25%, var(--border-hairline));
+  background: color-mix(in srgb, #141923 35%, transparent);
 }
 .plan-calendar-today {
   height: 2rem;
   border-radius: 0.7rem;
-  background: var(--plan-mint);
-  padding: 0 0.55rem;
-  color: var(--plan-ink);
+  border: 2px solid var(--plan-border);
+  background: var(--plan-accent);
+  padding: 0 0.6rem;
+  color: var(--plan-on-accent);
   font-size: 0.68rem;
   font-weight: 800;
+  box-shadow: 2px 2px 0 var(--plan-shadow);
 }
 .plan-calendar-today:hover {
-  background: var(--plan-mint-strong);
+  filter: brightness(1.08);
 }
 
 .plan-calendar-day {
+  border: 1.5px solid var(--plan-border);
+  background: var(--plan-cell);
+  color: #141923;
+  font-weight: 800;
+  box-shadow: 1.5px 1.5px 0 var(--plan-shadow);
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+.dark .plan-calendar-day {
   color: var(--ink-primary);
-  font-weight: 700;
 }
 .plan-calendar-day.is-current:hover {
-  background: var(--bg-hover);
+  background: var(--plan-yellow-soft);
+  transform: translate(-1px, -1px);
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
 }
 .plan-calendar-day.is-friday {
-  color: #d95c6b;
+  color: #d13f55;
 }
 .dark .plan-calendar-day.is-friday {
-  color: #f07a88;
+  color: #ff8a99;
 }
 .plan-calendar-day.is-outside {
   color: var(--ink-muted);
   font-weight: 500;
-  opacity: 0.55;
+  opacity: 0.45;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
 }
 .plan-calendar-day.is-today {
-  background: var(--plan-mint);
-  color: var(--plan-ink);
-  font-weight: 800;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--plan-line) 30%, transparent);
+  background: var(--plan-yellow-soft);
+  color: #141923;
+  font-weight: 900;
+  border-color: var(--plan-border);
+  box-shadow: 2px 2px 0 var(--plan-shadow);
+}
+.dark .plan-calendar-day.is-today {
+  color: #141923;
 }
 .plan-calendar-day.is-selected,
 .plan-calendar-weekday.is-selected {
   background: var(--plan-accent);
   color: var(--plan-on-accent);
   font-weight: 900;
-  box-shadow: 0 9px 16px -9px color-mix(in srgb, var(--plan-accent) 90%, transparent);
+  border-color: var(--plan-border);
+  box-shadow: 2px 2px 0 var(--plan-shadow);
+}
+.plan-calendar-day.is-selected:hover {
+  transform: none;
+  box-shadow: 2px 2px 0 var(--plan-shadow);
+  background: var(--plan-accent);
 }
 .plan-calendar-weekday {
-  background: var(--bg-subtle);
-  color: var(--ink-secondary);
+  border: 2px solid var(--plan-border);
+  background: var(--plan-cell);
+  color: #141923;
   font-weight: 700;
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+}
+.dark .plan-calendar-weekday {
+  color: var(--ink-primary);
+}
+.plan-calendar-weekday.is-current:hover {
+  background: var(--plan-yellow-soft);
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0 var(--plan-shadow);
 }
 .plan-calendar-weekday.is-today {
-  background: var(--plan-mint);
-  color: var(--plan-ink);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--plan-line) 30%, transparent);
+  background: var(--plan-yellow-soft);
+  color: #141923;
+  box-shadow: 2.5px 2.5px 0 var(--plan-shadow);
+}
+.dark .plan-calendar-weekday.is-today {
+  color: #141923;
+}
+.plan-calendar-weekday.is-selected .plan-calendar-off-badge {
+  border-color: var(--plan-on-accent);
+}
+.plan-calendar-day .plan-calendar-off-badge {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+}
+.plan-calendar-off-badge {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 9999px;
+  border: 1px solid var(--plan-border);
+  background: #f0616d;
+  pointer-events: none;
 }
 .plan-calendar-link {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--plan-ink);
+  border-radius: 0.6rem;
+  border: 1.5px solid var(--plan-border);
+  background: var(--plan-yellow);
+  padding: 0.25rem 0.6rem;
+  color: #141923;
   font-size: 0.7rem;
   font-weight: 800;
+  box-shadow: 1.5px 1.5px 0 var(--plan-shadow);
+  transition: transform 120ms ease, box-shadow 120ms ease;
 }
 .plan-calendar-link:hover {
-  text-decoration: underline;
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 var(--plan-shadow);
+}
+.plan-calendar-link:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0 0 0 var(--plan-shadow);
 }
 .plan-calendar-link.is-muted {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
   color: var(--ink-muted);
   font-weight: 600;
 }
+.plan-calendar-link.is-muted:hover {
+  transform: none;
+  box-shadow: none;
+  text-decoration: underline;
+}
 
+/* Mobile segmented tabs: cartoon pills with hard shadow. */
 .plan-tabs {
-  border: 1px solid color-mix(in srgb, var(--plan-line) 18%, var(--border-hairline));
-  background: color-mix(in srgb, var(--plan-mint) 55%, var(--bg-surface));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  border: 2.5px solid var(--plan-border);
+  background: var(--plan-paper);
+  box-shadow: 3px 3px 0 var(--plan-shadow);
 }
 .dark .plan-tabs {
-  background: color-mix(in srgb, var(--plan-mint) 70%, var(--bg-surface));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: var(--plan-paper);
+  box-shadow: 3px 3px 0 var(--plan-shadow);
 }
 .plan-tab {
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
+}
+.dark .plan-tab {
+  color: var(--ink-secondary);
 }
 .plan-tab[aria-pressed="true"] {
-  background: var(--plan-mint-strong);
-  color: var(--plan-ink);
-  box-shadow:
-    0 2px 8px -5px color-mix(in srgb, var(--plan-accent) 45%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  background: var(--plan-accent);
+  color: var(--plan-on-accent);
+  border: 1.5px solid var(--plan-border);
+  box-shadow: 2px 2px 0 var(--plan-shadow);
 }
 .dark .plan-tab[aria-pressed="true"] {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: var(--plan-accent);
+  color: var(--plan-on-accent);
+  border-color: var(--plan-border);
+  box-shadow: 2px 2px 0 var(--plan-shadow);
 }
 
 .plan-banner button:focus-visible,

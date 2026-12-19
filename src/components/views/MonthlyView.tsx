@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { memo, useMemo, useState } from 'react';
 import {
   Clock,
   Target,
@@ -30,7 +30,13 @@ interface MonthlyViewProps {
   exams: Exam[];
 }
 
-export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => {
+const PERSIAN_MONTHS = [
+  'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
+  'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
+];
+const EMPTY_BUCKET: { sessions: Session[]; exams: Exam[] } = { sessions: [], exams: [] };
+
+const MonthlyViewComponent: React.FC<MonthlyViewProps> = ({ sessions, exams }) => {
   const today = studyDayKey();
   const todayJp = jalaliPartsFromIso(today) || [1405, 1, 1];
   const [curJy, curJm] = todayJp;
@@ -38,76 +44,91 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
   const currentMonthKey = `${curJy}-${String(curJm).padStart(2, '0')}`;
   const [selectedMonthKey, setSelectedMonthKey] = useState(currentMonthKey);
 
-  const monthBuckets: Record<string, { sessions: Session[]; exams: Exam[] }> = {};
+  // All derived chart inputs are memoized per account data so a parent
+  // re-render (live timer, partner heartbeat, toasts…) never creates new
+  // arrays for the memoized Recharts components and replays their animations.
+  const monthBuckets = useMemo(() => {
+    const buckets: Record<string, { sessions: Session[]; exams: Exam[] }> = {};
+    sessions
+      .filter((s) => !s.deleted_at)
+      .forEach((s) => {
+        const mk = jalaliMonthKey(normalizeStudyDay(s.day));
+        if (!mk) return;
+        if (!buckets[mk]) buckets[mk] = { sessions: [], exams: [] };
+        buckets[mk].sessions.push(s);
+      });
+    exams
+      .filter((e) => !e.deleted_at)
+      .forEach((e) => {
+        const mk = jalaliMonthKey(normalizeStudyDay(e.day));
+        if (!mk) return;
+        if (!buckets[mk]) buckets[mk] = { sessions: [], exams: [] };
+        buckets[mk].exams.push(e);
+      });
+    return buckets;
+  }, [sessions, exams]);
 
-  sessions
-    .filter((s) => !s.deleted_at)
-    .forEach((s) => {
-      const mk = jalaliMonthKey(normalizeStudyDay(s.day));
-      if (!mk) return;
-      if (!monthBuckets[mk]) monthBuckets[mk] = { sessions: [], exams: [] };
-      monthBuckets[mk].sessions.push(s);
-    });
+  const availableMonthKeys = useMemo(
+    () => Array.from(new Set([currentMonthKey, ...Object.keys(monthBuckets)])).sort().reverse(),
+    [currentMonthKey, monthBuckets]
+  );
 
-  exams
-    .filter((e) => !e.deleted_at)
-    .forEach((e) => {
-      const mk = jalaliMonthKey(normalizeStudyDay(e.day));
-      if (!mk) return;
-      if (!monthBuckets[mk]) monthBuckets[mk] = { sessions: [], exams: [] };
-      monthBuckets[mk].exams.push(e);
-    });
+  const selectedBucket = monthBuckets[selectedMonthKey] || EMPTY_BUCKET;
 
-  const availableMonthKeys = Array.from(
-    new Set([currentMonthKey, ...Object.keys(monthBuckets)])
-  ).sort().reverse();
+  const { monthMinutes, monthTests, avgExamScore, activeDays } = useMemo(() => {
+    const minutes = Math.round(selectedBucket.sessions.reduce((sum, s) => sum + s.seconds, 0) / 60);
+    const tests = selectedBucket.sessions.reduce(
+      (sum, s) => sum + s.correct + s.wrong + s.blank,
+      0
+    );
+    const monthExamsList = selectedBucket.exams;
+    const avg =
+      monthExamsList.length > 0
+        ? monthExamsList.reduce((sum, e) => sum + e.percent, 0) / monthExamsList.length
+        : null;
+    const active = new Set(selectedBucket.sessions.map((s) => normalizeStudyDay(s.day))).size;
+    return { monthMinutes: minutes, monthTests: tests, avgExamScore: avg, activeDays: active };
+  }, [selectedBucket]);
 
-  const selectedBucket = monthBuckets[selectedMonthKey] || { sessions: [], exams: [] };
-  const monthMinutes = Math.round(selectedBucket.sessions.reduce((sum, s) => sum + s.seconds, 0) / 60);
-  const monthTests = selectedBucket.sessions.reduce((sum, s) => sum + s.correct + s.wrong + s.blank, 0);
   const monthExams = selectedBucket.exams;
-  const avgExamScore =
-    monthExams.length > 0
-      ? monthExams.reduce((sum, e) => sum + e.percent, 0) / monthExams.length
-      : null;
-
-  const activeDays = new Set(selectedBucket.sessions.map((s) => normalizeStudyDay(s.day))).size;
-
   const [mYear, mMonth] = selectedMonthKey.split('-').map(Number);
   const totalDaysInMonth = daysInJMonth(mYear, mMonth);
 
-  const dailyMinutes: number[] = [];
-  for (let d = 1; d <= totalDaysInMonth; d++) {
-    const iso = isoFromJalali(mYear, mMonth, d);
-    if(iso>studyDayKey()) break;
-    const daySec = selectedBucket.sessions
-      .filter((s) => normalizeStudyDay(s.day) === iso)
-      .reduce((sum, s) => sum + s.seconds, 0);
-    dailyMinutes.push(Math.round(daySec / 60));
-  }
+  const dailyMinutes = useMemo(() => {
+    const arr: number[] = [];
+    const todayKey = studyDayKey();
+    for (let d = 1; d <= totalDaysInMonth; d++) {
+      const iso = isoFromJalali(mYear, mMonth, d);
+      if (iso > todayKey) break;
+      const daySec = selectedBucket.sessions
+        .filter((s) => normalizeStudyDay(s.day) === iso)
+        .reduce((sum, s) => sum + s.seconds, 0);
+      arr.push(Math.round(daySec / 60));
+    }
+    return arr;
+  }, [selectedBucket, mYear, mMonth, totalDaysInMonth]);
 
-  const maxMonthDayMins = Math.max(...dailyMinutes, 60);
-  const months = [
-    'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-    'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'
-  ];
+  const dailyBarData = useMemo(
+    () =>
+      dailyMinutes.map((mins, idx) => ({
+        label: faNum(idx + 1),
+        hours: Math.round((mins / 60) * 10) / 10,
+      })),
+    [dailyMinutes]
+  );
 
-  const dailyBarData = dailyMinutes.map((mins, idx) => ({
-    label: faNum(idx + 1),
-    hours: Math.round((mins / 60) * 10) / 10,
-  }));
-
-  const weeks = new Map<string,number>();
-  dailyMinutes.forEach((minutes,i)=>{
-    const start=getWeekDays(isoFromJalali(mYear,mMonth,i+1))[0].iso;
-    weeks.set(start,(weeks.get(start)||0)+minutes);
-  });
-  const weeklyTrendData = [...weeks].map(([start,sumMins],w) => {
-    return {
-      label: `هفته ${faNum(w + 1)}${getWeekDays(start)[6].iso>studyDayKey()?' ناتمام':''}`,
+  const weeklyTrendData = useMemo(() => {
+    const weeks = new Map<string, number>();
+    const todayKey = studyDayKey();
+    dailyMinutes.forEach((minutes, i) => {
+      const start = getWeekDays(isoFromJalali(mYear, mMonth, i + 1))[0].iso;
+      weeks.set(start, (weeks.get(start) || 0) + minutes);
+    });
+    return [...weeks].map(([start, sumMins], w) => ({
+      label: `هفته ${faNum(w + 1)}${getWeekDays(start)[6].iso > todayKey ? ' ناتمام' : ''}`,
       value: Math.round((sumMins / 60) * 10) / 10,
-    };
-  });
+    }));
+  }, [dailyMinutes, mYear, mMonth]);
 
   return (
     <StaggerGroup className="space-y-4 sm:space-y-5">
@@ -136,7 +157,7 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
               const [y, m] = mk.split('-').map(Number);
               return (
                 <option key={mk} value={mk}>
-                  {months[m - 1]} {faNum(y)}
+                  {PERSIAN_MONTHS[m - 1]} {faNum(y)}
                 </option>
               );
             })}
@@ -236,3 +257,6 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({ sessions, exams }) => 
     </StaggerGroup>
   );
 };
+
+export const MonthlyView = memo(MonthlyViewComponent);
+MonthlyView.displayName = 'MonthlyView';

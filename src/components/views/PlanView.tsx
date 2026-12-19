@@ -10,7 +10,6 @@ import {
   BookOpen,
   StickyNote,
   Camera,
-  MoreHorizontal,
 } from 'lucide-react';
 import { DailyPlan, ImportedPlanDay, PlanItem, ProgressEntry, QuickNote, Session } from '../../types';
 import {
@@ -332,10 +331,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               دهم، یازدهم، دوازدهم
             </p>
           </div>
-          <BookOpen className="h-8 w-8 shrink-0 text-[var(--plan-ink)]/80" strokeWidth={2.2} aria-hidden="true" />
-          <span className="plan-banner-action" aria-hidden="true">
-            <MoreHorizontal className="h-5 w-5" strokeWidth={2.6} />
-          </span>
+          <BookOpen className="h-7 w-7 shrink-0 text-[var(--plan-ink)]" strokeWidth={2.3} aria-hidden="true" />
         </div>
       </button>
 

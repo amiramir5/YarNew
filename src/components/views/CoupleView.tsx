@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLiveTimerSeconds } from '../../lib/liveTimer';
 import {
   Clock,
   Trophy,
@@ -70,7 +71,7 @@ interface CoupleViewProps {
 
 export const CoupleView: React.FC<CoupleViewProps> = ({
   sessions,
-  liveTimerSeconds,
+  liveTimerSeconds: committedLiveTimerSeconds,
   settings,
   activeTimerSubject = 'bio',
   isTimerRunning = false,
@@ -80,6 +81,10 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   onResumeTimer,
   onFinishTimer,
 }) => {
+  const storeLiveTimerSeconds = useLiveTimerSeconds();
+  const liveTimerSeconds = isTimerRunning
+    ? Math.max(committedLiveTimerSeconds || 0, storeLiveTimerSeconds)
+    : committedLiveTimerSeconds || 0;
   const { email: authEmail, name: authName } = useAuth();
   const today = studyDayKey();
   const weekDays = getWeekDays(today);

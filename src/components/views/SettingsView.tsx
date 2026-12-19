@@ -55,7 +55,6 @@ import {
   BackupMetadata,
   CloudBackupVersionMeta,
 } from '../../lib/autoBackup';
-import { testAiConnection } from '../../lib/ai';
 import { callCompatibleAi } from '../../lib/compatibleAi';
 import { CompatibleAiFields } from '../common/CompatibleAiFields';
 import { ModelLab } from '../common/ModelLab';
@@ -133,7 +132,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [openrouterModel, setOpenrouterModel] = useState(
     settings.ai.openrouterModel || 'minimax/minimax-m3.1-flash:free'
   );
-  const [autoRotation, setAutoRotation] = useState(settings.ai.autoRotation !== false);
   const [globalAuto, setGlobalAuto] = useState(settings.ai.globalAuto === true);
   const [showOpenrouterKey, setShowOpenrouterKey] = useState(false);
   const [proactiveEnabled, setProactiveEnabled] = useState(settings.ai.proactiveEnabled !== false);
@@ -449,7 +447,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         geminiModel,
         openrouterKey: openrouterKey.trim(),
         openrouterModel,
-        autoRotation,
         globalAuto,
         proactiveEnabled,
         poofyMode,
@@ -879,8 +876,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <option value="auto">✦ خودکار · بین همهٔ سرویس‌های متصل</option>
                 <option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="custom">سرویس دلخواه · OpenAI Compatible</option>
               </select>
-              <p className="mt-2 text-xs leading-6">ممکن است Gemini در ایران بدون VPN در دسترس نباشد. برای استفادهٔ مستقل از OpenRouter، آن را انتخاب کنید، کلید را از پیوند زیر بگیرید و در کادر OpenRouter وارد کنید. پیش از ذخیره، هزینه و دسترسی مدل را بررسی کنید.</p>
-              {globalAuto && <div className="mt-3 flex flex-wrap gap-2">{(['gemini','openrouter','groq','custom'] as const).map(p=><button type="button" key={p} onClick={()=>setAiProvider(p)} className={`px-3 py-2 rounded-lg text-xs ${aiProvider===p?'bg-[var(--accent-soft)] text-[var(--accent-ink)]':'yar-surface'}`}>{p === 'custom' ? 'کلید سرویس دلخواه' : p}</button>)}</div>}
+              <p className="mt-2 text-xs leading-6">ممکن است Gemini یا OpenRouter در ایران بدون VPN در دسترس نباشد. برای گیت‌وی محلی Our Free Model روی همین سیستم، «سرویس دلخواه» را انتخاب کن: آدرس http://127.0.0.1:18900/v1 و یکی از مدل‌های deepseek-v4.1-flash-free یا combo:recommended-free. کلیدها فقط در مرورگر همین دستگاه ذخیره می‌شوند.</p>
+              {globalAuto && <div className="mt-3 flex flex-wrap gap-2">{(['gemini','openrouter','groq','custom'] as const).map(p=><button type="button" key={p} onClick={()=>setAiProvider(p)} className={`px-3 py-2 rounded-lg text-xs ${aiProvider===p?'bg-[var(--accent-soft)] text-[var(--accent-ink)]':'yar-surface'}`}>{p === 'gemini' ? 'Gemini' : p === 'openrouter' ? 'OpenRouter' : p === 'groq' ? 'Groq' : 'سرویس دلخواه'}</button>)}</div>}
             </div>
             <ModelLab provider={aiProvider} base={aiProvider === 'custom' ? customBaseUrl : ''} apiKey={aiProvider === 'groq' ? groqKey : aiProvider === 'custom' ? customKey : aiProvider === 'openrouter' ? openrouterKey : geminiKey} model={aiProvider === 'groq' ? groqModel : aiProvider === 'custom' ? customModel : aiProvider === 'openrouter' ? openrouterModel : geminiModel} onModel={aiProvider === 'groq' ? setGroqModel : aiProvider === 'custom' ? setCustomModel : aiProvider === 'openrouter' ? setOpenrouterModel : setGeminiModel} />
             {aiProvider === 'groq' && <CompatibleAiFields key="groq" base="https://api.groq.com/openai/v1" apiKey={groqKey} model={groqModel} onKey={setGroqKey} onModel={setGroqModel} />}
@@ -1133,15 +1130,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {isTesting ? 'در حال تست اتصال…' : `تست اتصال ${aiProvider}`}
               </button>
 
-              <button
-                type="button"
-                onClick={handleTestAi}
-                disabled={isRunningDiag || isTesting}
-                className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
-              >
-                <Activity className={`w-3.5 h-3.5 ${isRunningDiag ? 'animate-spin' : ''}`} />
-                <span>بررسی مسیر پاسخ‌گویی</span>
-              </button>
+              {(aiProvider === 'gemini' || aiProvider === 'openrouter') && (
+                <button
+                  type="button"
+                  onClick={handleRunFullDiagnostics}
+                  disabled={isRunningDiag || isTesting}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
+                >
+                  <Activity className={`w-3.5 h-3.5 ${isRunningDiag ? 'animate-spin' : ''}`} />
+                  <span>بررسی کامل مسیر پاسخ‌گویی</span>
+                </button>
+              )}
 
               {testResult && (
                 <span

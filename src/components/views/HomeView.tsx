@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useLiveTimerSeconds } from '../../lib/liveTimer';
 import {
   BarChart3,
   BookOpen,
@@ -79,7 +80,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   plans = [],
   settings,
   streak = 0,
-  liveTimerSeconds,
+  liveTimerSeconds: committedLiveTimerSeconds = 0,
   isTimerRunning,
   restStartedAt = null,
   partnerState: propPartnerState,
@@ -90,6 +91,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
 }) => {
   const [showUpcoming, setShowUpcoming] = useState(true);
   const [showWeekly, setShowWeekly] = useState(true);
+
+  // Subscribe only this view to the per-second store so App never re-renders
+  // the whole tree (and charts) while the timer runs.
+  const storeLiveTimerSeconds = useLiveTimerSeconds();
+  const liveTimerSeconds = isTimerRunning
+    ? Math.max(committedLiveTimerSeconds || 0, storeLiveTimerSeconds)
+    : committedLiveTimerSeconds || 0;
 
   const today = studyDayKey();
   const daysLeft = calcDaysLeft(settings.examDate);

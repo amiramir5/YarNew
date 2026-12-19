@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useRef, useEffect } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, Rows3, Plane } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, Rows3 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { EASE_SMOOTH } from '../motion/MotionPrimitives';
 import { formatPersianDate, getWeekDays, studyDayKey } from '../../lib/jalali';
@@ -282,7 +282,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                     >
                       <span className="leading-none">{toPersianDigits(cell.jd)}</span>
                       {daysOff.includes(cell.iso) && (
-                        <Plane size={10} className="absolute left-1 top-1" aria-label="روز تعطیل" />
+                        <span className="plan-calendar-off-badge" aria-label="روز تعطیل" title="روز تعطیل" />
                       )}
                       <span
                         className={`mt-1 h-1 w-1 rounded-full ${
@@ -334,9 +334,11 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                       active ? 'is-selected' : isToday ? 'is-today' : 'is-current'
                     }`}
                   >
-                    <span className="text-[10.5px] font-semibold">
-                      {daysOff.includes(iso) && <Plane size={10} className="inline" aria-label="روز تعطیل" />}
+                    <span className="flex items-center gap-0.5 text-[10.5px] font-semibold">
                       {getShortPersianWeekday(iso)}
+                      {daysOff.includes(iso) && (
+                        <span className="plan-calendar-off-badge" aria-label="روز تعطیل" title="روز تعطیل" />
+                      )}
                     </span>
                     <span className="mt-0.5 text-sm font-extrabold leading-none">{getJalaliDayNumber(iso)}</span>
                     <span
@@ -386,8 +388,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
               </span>
             ) : (
               <button type="button" className="plan-calendar-link" onClick={() => setMenuDay(selectedDate)}>
-                <Plane size={14} />
-                تنظیم تعطیلی
+                {daysOff.includes(selectedDate) ? 'حذف تعطیلی' : 'ثبت تعطیلی'}
               </button>
             ))}
         </div>

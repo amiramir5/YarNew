@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect } from 'react';
+import { useLiveTimerSeconds } from '../../lib/liveTimer';
 import {editedDuration} from '../../lib/sessionDuration';
 import { X, CheckCircle2, BookOpen, Target, Clock, Sparkles, Layers } from 'lucide-react';
 import { Session } from '../../types';
@@ -36,7 +37,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   isOpen,
   onClose,
   onSave,
-  elapsedSeconds,
+  elapsedSeconds: committedElapsedSeconds,
   initialSubject = 'bio',
   initialBook = 'all',
   initialChapter = '',
@@ -44,6 +45,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   initialDay,
   initialSessionId,
 }) => {
+  const storeElapsedSeconds = useLiveTimerSeconds();
+  const elapsedSeconds = Math.max(committedElapsedSeconds || 0, storeElapsedSeconds);
   const [subject, setSubject] = useState(initialSubject);
   const [sessionId, setSessionId] = useState(uid);
   const [book, setBook] = useState(initialBook);

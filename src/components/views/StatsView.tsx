@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { memo, useState, useEffect, useMemo, useRef } from 'react';
 import {
   Sparkles,
   RefreshCw,
@@ -51,7 +51,7 @@ interface InsightsData {
   summary: string;
 }
 
-export const StatsView: React.FC<StatsViewProps> = ({
+const StatsViewComponent: React.FC<StatsViewProps> = ({
   sessions,
   exams,
   streak,
@@ -547,3 +547,6 @@ export const StatsView: React.FC<StatsViewProps> = ({
     </StaggerGroup>
   );
 };
+
+export const StatsView = memo(StatsViewComponent);
+StatsView.displayName = 'StatsView';

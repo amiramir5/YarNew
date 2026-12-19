@@ -1,4 +1,5 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
+import { getLiveTimerSeconds } from '../../lib/liveTimer';
 import {chapterCoverage} from '../../lib/chapterCoverage';
 import {
   Sparkles,
@@ -446,7 +447,7 @@ export const AIView: React.FC<AIViewProps> = ({
         plans,
         progressList,
         settings,
-        liveTimerSeconds,
+        liveTimerSeconds: Math.max(liveTimerSeconds || 0, getLiveTimerSeconds()),
         isTimerRunning,
         activeTimerSubject,
       });

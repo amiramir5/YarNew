@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { MotionConfig } from 'motion/react';
 import { applyAccentThemeTokens } from './tokens/accentThemes';
 import { PageTransition } from './components/motion/MotionPrimitives';
@@ -134,6 +134,42 @@ import { ManualSessionModal } from './components/common/ManualSessionModal';
 import { FinishSessionModal } from './components/common/FinishSessionModal';
 import { RestReasonModal } from './components/common/RestReasonModal';
 import { timerElapsedMs } from './lib/timerElapsed';
+import { getLiveTimerSeconds, setLiveTimerSeconds, useLiveTimerSeconds } from './lib/liveTimer';
+
+/**
+ * Watches the live timer store for the study-target milestone without
+ * re-rendering the whole app each second. Renders nothing.
+ */
+function TimerTargetWatcher({
+  running,
+  startedAt,
+  baseElapsedSeconds,
+  onReach,
+}: {
+  running: boolean;
+  startedAt: number | null;
+  baseElapsedSeconds: number;
+  onReach: () => void;
+}) {
+  const liveSeconds = useLiveTimerSeconds();
+  const firedKeyRef = useRef<string>('');
+  const elapsed = running ? Math.max(baseElapsedSeconds, liveSeconds) : baseElapsedSeconds;
+
+  useEffect(() => {
+    if (!running || !startedAt) {
+      firedKeyRef.current = '';
+      return;
+    }
+    if (loadSavedTimerMode() === 'stopwatch') return;
+    if (elapsed < loadSavedTargetMinutes() * 60) return;
+    const key = `${startedAt}`;
+    if (firedKeyRef.current === key) return;
+    firedKeyRef.current = key;
+    onReach();
+  }, [running, startedAt, elapsed, onReach]);
+
+  return null;
+}
 
 export default function App() {
   // App Core State
@@ -145,6 +181,8 @@ export default function App() {
   const [notes, setNotes] = useState<QuickNote[]>(() => loadNotes());
   const [progressList, setProgressList] = useState<ProgressEntry[]>(() => loadProgress());
   const [checklist, setChecklist] = useState<Record<string, boolean>>(() => loadChecklist());
+  const daysOff = useMemo(() => settings.daysOff || [], [settings.daysOff]);
+  const skippedChapters = useMemo(() => settings.skippedChapters || [], [settings.skippedChapters]);
   const [recoverySettled, setRecoverySettled] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const lastStorageErrorRef = useRef<{ message: string; at: number }>({ message: '', at: 0 });
@@ -508,12 +546,20 @@ export default function App() {
   // so the partner always received todaySeconds: 0 and a frozen session from launch time.
   useEffect(() => {
     isTimerRunningRef.current = isTimerRunning;
+    // Per-second ticks update elapsedSecondsRef directly; this effect only runs
+    // when committed timer state changes (restore, pause, reset, finish…).
     elapsedSecondsRef.current = elapsedSeconds;
     activeSubjectRef.current = activeSubject;
     sessionsRef.current = sessions;
     timerStartedAtRef.current = timerStartedAt;
     accumulatedMsRef.current = accumulatedMs;
   }, [isTimerRunning, elapsedSeconds, activeSubject, sessions, timerStartedAt, accumulatedMs]);
+
+  // Keep the public live-timer store in sync with committed timer values
+  // (restore, pause, reset, finish, stale resolution, cross-tab storage events).
+  useEffect(() => {
+    setLiveTimerSeconds(elapsedSeconds);
+  }, [elapsedSeconds]);
 
   const requestWakeLock = async () => {
     await requestAppWakeLock();
@@ -652,7 +698,10 @@ export default function App() {
           const now = Date.now();
           const limit = loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000;
           const totalMs = Math.max(elapsedSecondsRef.current * 1000, timerElapsedMs(accumulatedMsRef.current, timerStartedAtRef.current, now, limit));
-          setElapsedSeconds(Math.floor(totalMs / 1000));
+          const nextElapsed = Math.floor(totalMs / 1000);
+          elapsedSecondsRef.current = nextElapsed;
+          setElapsedSeconds(nextElapsed);
+          setLiveTimerSeconds(nextElapsed);
           requestWakeLock();
         }
         broadcastMyState({ online: true });
@@ -694,7 +743,7 @@ export default function App() {
     const todayKey = studyDayKey();
     const todaySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
     const completedSecs = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
-    const totalSecs = completedSecs + (isTimerRunning && timerDay === todayKey ? elapsedSeconds : 0);
+    const totalSecs = completedSecs + (isTimerRunning && timerDay === todayKey ? Math.max(elapsedSeconds, getLiveTimerSeconds()) : 0);
     const totalTests = todaySessions.reduce(
       (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
       0
@@ -710,7 +759,13 @@ export default function App() {
       interval = setInterval(() => {
         const limit = loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000;
         const totalMs = Math.max(elapsedSecondsRef.current * 1000, timerElapsedMs(accumulatedMs, timerStartedAt, Date.now(), limit));
-        setElapsedSeconds(Math.floor(totalMs / 1000));
+        const nextElapsed = Math.floor(totalMs / 1000);
+        // Tick into the lightweight external store only. This deliberately does
+        // NOT call setElapsedSeconds: re-rendering the whole app every second made
+        // chart data arrays rebuild and Recharts/CSS animations replay ("jumping").
+        // Only live-clock consumers subscribe via useLiveTimerSeconds().
+        elapsedSecondsRef.current = nextElapsed;
+        setLiveTimerSeconds(nextElapsed);
       }, 1000);
     } else {
       releaseWakeLock();
@@ -928,7 +983,7 @@ export default function App() {
         subjectName: getSubject(activeSubject).name,
         timerStartedAt: now,
         accumulatedSeconds: Math.floor(accumulatedMs / 1000),
-        sessionElapsedSeconds: elapsedSeconds,
+        sessionElapsedSeconds: Math.max(elapsedSeconds, getLiveTimerSeconds()),
         todaySeconds: stats.totalSecs,
         todayTests: stats.totalTests,
       },
@@ -966,16 +1021,18 @@ export default function App() {
     else startTimerNow();
   };
 
-  useEffect(() => {
-    if (!isTimerRunning || !timerStartedAt || loadSavedTimerMode()==='stopwatch' || elapsedSeconds < loadSavedTargetMinutes()*60) return;
+  const handleTargetReached = () => {
     handlePauseTimer();
-    playSound('finish',settings.soundEnabled);
-    if (settings.vibrationEnabled) triggerHaptic([120,60,120]);
+    playSound('finish', settings.soundEnabled);
+    if (settings.vibrationEnabled) triggerHaptic([120, 60, 120]);
     pushToast('زمان مطالعه به پایان رسید. جلسه را ثبت کن یا استراحت کن.', 'info');
-    if (typeof Notification !== 'undefined' && Notification.permission==='granted') {
-      navigator.serviceWorker?.getRegistration().then(reg=>reg?.showNotification('زمان مطالعه به پایان رسید')).catch(()=>pushToast('اعلان دستگاه ارسال نشد.', 'info'));
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      navigator.serviceWorker
+        ?.getRegistration()
+        .then((reg) => reg?.showNotification('زمان مطالعه به پایان رسید'))
+        .catch(() => pushToast('اعلان دستگاه ارسال نشد.', 'info'));
     }
-  }, [isTimerRunning,timerStartedAt,elapsedSeconds]);
+  };
 
   const handleResetTimer = (skipStaleBroadcast = false) => {
     const hadStudyTime = isTimerRunning || isTimerPaused || elapsedSeconds > 0;
@@ -1096,8 +1153,8 @@ export default function App() {
     const curNow = Date.now();
     const limit = loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000;
     const liveElapsed = isTimerRunning && timerStartedAt
-      ? Math.max(elapsedSeconds, Math.floor(timerElapsedMs(accumulatedMs, timerStartedAt, curNow, limit) / 1000))
-      : elapsedSeconds;
+      ? Math.max(elapsedSeconds, getLiveTimerSeconds(), Math.floor(timerElapsedMs(accumulatedMs, timerStartedAt, curNow, limit) / 1000))
+      : Math.max(elapsedSeconds, getLiveTimerSeconds());
 
     // A very short tap must not silently throw the elapsed time away: open the
     // finish form (duration is editable there) so the student can correct it.
@@ -1698,7 +1755,7 @@ export default function App() {
   };
 
   // Streak calculation
-  const streak = computeStreak(sessions, settings.daysOff || []);
+  const streak = computeStreak(sessions, daysOff);
   const dueMistakesCount = mistakes.filter(
     (m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= studyDayKey()
   ).length;
@@ -1785,6 +1842,12 @@ export default function App() {
               <div className="w-8 h-8 border-[3px] border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div>
             </div>
           }>
+              <TimerTargetWatcher
+                running={isTimerRunning}
+                startedAt={timerStartedAt}
+                baseElapsedSeconds={elapsedSeconds}
+                onReach={handleTargetReached}
+              />
           {activeView === 'home' && (
             <HomeView
               checklist={checklist} toggle={handleToggleChecklistItem} finish={handleFinishTimer}
@@ -1901,8 +1964,8 @@ export default function App() {
               progressList={progressList}
               notes={notes}
               sessions={sessions}
-              daysOff={settings.daysOff || []}
-              skippedChapters={settings.skippedChapters || []}
+              daysOff={daysOff}
+              skippedChapters={skippedChapters}
               onSavePlan={handleSavePlan}
               onSavePlans={handleSavePlans}
               onToggleDayOff={handleToggleDayOff}
@@ -1925,7 +1988,7 @@ export default function App() {
               sessions={sessions}
               exams={exams}
               streak={streak}
-              daysOff={settings.daysOff || []}
+              daysOff={daysOff}
               onToggleDayOff={handleToggleDayOff}
             />
           )}

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import {
   AnimatePresence,
   motion,
@@ -52,19 +52,25 @@ export const StaggerGroup: React.FC<StaggerGroupProps> = ({
   children,
   ...rest
 }) => {
+  // Stable variants per (delay, stagger) so re-renders never restart staggering.
+  const variants = React.useMemo(
+    () => ({
+      hidden: {},
+      visible: {
+        transition: {
+          delayChildren: delay,
+          staggerChildren: stagger,
+        },
+      },
+    }),
+    [delay, stagger]
+  );
+
   return (
     <motion.div
       initial="hidden"
       animate="visible"
-      variants={{
-        hidden: {},
-        visible: {
-          transition: {
-            delayChildren: delay,
-            staggerChildren: stagger,
-          },
-        },
-      }}
+      variants={variants}
       className={className}
       {...rest}
     >
@@ -72,6 +78,15 @@ export const StaggerGroup: React.FC<StaggerGroupProps> = ({
     </motion.div>
   );
 };
+
+const STAGGER_ITEM_VARIANTS = {
+  hidden: { opacity: 0, y: 10 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: CARD_DURATION, ease: EASE_SMOOTH },
+  },
+} as const;
 
 /**
  * Individual staggered item — 320ms gentle fade + 10px rise.
@@ -87,14 +102,7 @@ export const StaggerItem: React.FC<StaggerItemProps> = ({
 }) => {
   return (
     <motion.div
-      variants={{
-        hidden: { opacity: 0, y: 10 },
-        visible: {
-          opacity: 1,
-          y: 0,
-          transition: { duration: CARD_DURATION, ease: EASE_SMOOTH },
-        },
-      }}
+      variants={STAGGER_ITEM_VARIANTS}
       className={className}
       {...rest}
     >
@@ -222,7 +230,7 @@ interface ChartViewportProps {
   className?: string;
 }
 
-export const ChartViewport: React.FC<ChartViewportProps> = ({ children, className = '' }) => {
+const ChartViewportComponent: React.FC<ChartViewportProps> = ({ children, className = '' }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [hasEntered, setHasEntered] = useState<boolean>(false);
 
@@ -270,3 +278,13 @@ export const ChartViewport: React.FC<ChartViewportProps> = ({ children, classNam
     </div>
   );
 };
+
+/**
+ * Memoized viewport: while a chart's props (and therefore its render-prop
+ * children) stay referentially stable the viewport never re-renders, so the
+ * chart subtree stays untouched across parent updates. Plain memo (without a
+ * custom comparator) is intentional: the children render-prop closes over the
+ * chart data, so a stale children call would render stale data.
+ */
+export const ChartViewport = memo(ChartViewportComponent);
+ChartViewport.displayName = 'ChartViewport';

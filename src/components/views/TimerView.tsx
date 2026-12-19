@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useLiveTimerSeconds } from '../../lib/liveTimer';
 import { createPortal } from 'react-dom';
 import {
   Play,
@@ -105,7 +106,7 @@ interface TimerViewProps {
 const PRESET_DURATIONS = [25, 45, 50, 60, 90];
 
 export const TimerView: React.FC<TimerViewProps> = ({
-  elapsedSeconds,
+  elapsedSeconds: committedElapsedSeconds,
   isRunning,
   isPaused,
   activeSubject,
@@ -130,6 +131,11 @@ export const TimerView: React.FC<TimerViewProps> = ({
   onEditSession,
   onDeleteSession,
 }) => {
+  const storeElapsedSeconds = useLiveTimerSeconds();
+  const elapsedSeconds = isRunning
+    ? Math.max(committedElapsedSeconds || 0, storeElapsedSeconds)
+    : committedElapsedSeconds || 0;
+
   const [isZenMode, setIsZenMode] = useState(false);
   const [timerMode, setTimerMode] = useState<TimerMode>(() => loadSavedTimerMode());
   const [targetMinutes, setTargetMinutes] = useState<number>(() => loadSavedTargetMinutes());
