@@ -721,68 +721,95 @@ export const AIView: React.FC<AIViewProps> = ({
     }
   };
 
+  const aiTabs = [
+    { id: 'coach' as const, label: 'مشاور هوشمند', icon: MessageSquare },
+    { id: 'schedule' as const, label: 'جدول برنامه رنگی', icon: CalendarCheck },
+    { id: 'photo' as const, label: 'حل عکس و تست کتاب', icon: Camera },
+    { id: 'resources' as const, label: 'منابع درسی و جزوات', icon: FolderPlus },
+    { id: 'slides' as const, label: 'اسلایدساز کتاب', icon: Presentation },
+    { id: 'explain' as const, label: 'آموزش مفهومی', icon: BookOpen },
+    { id: 'mistakes' as const, label: 'تحلیل اشتباهات', icon: BrainCircuit },
+  ];
+
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-200">
-      <div className="flex items-center justify-between p-4.5 rounded-3xl bg-gradient-to-r from-[var(--accent-soft)] via-[var(--bg-surface)] to-[var(--accent-soft)] dark:from-[#0c1c33] dark:via-[var(--bg-surface)] dark:to-[var(--bg-surface)] border border-[var(--border-strong)] shadow-xs">
-        <div className="flex items-center gap-3.5">
-          <PoofyMascot mood="talking" size="lg" />
-          <div>
-            <h2 className="text-base font-black text-[var(--ink-primary)] flex items-center gap-2 flex-wrap">
-              <span>پوفی - دستیار پفکی و مشاور هوشمند کنکور</span>
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-              سلام! من پوفی‌ام 🌟 همراهت برای تنظیم جدول برنامه رنگی، پاسخ به تست‌ها و تحلیل دقیق اشتباهات.
-            </p>
+    <div className="ai-view space-y-4 sm:space-y-5 pb-12 animate-in fade-in duration-200">
+      <section className="ai-hero relative overflow-hidden rounded-[26px] border p-4 sm:p-5">
+        <div className="relative z-[1] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+            <span className="ai-hero-mascot shrink-0" aria-hidden="true">
+              <PoofyMascot mood="talking" size="lg" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <span className="ai-eyebrow inline-flex items-center gap-1.5 text-[11px] font-extrabold">
+                <Sparkles className="w-3.5 h-3.5" />
+                دستیار هوشمند
+              </span>
+              <h1 className="text-base sm:text-xl font-black text-[var(--ink-primary)] leading-snug">
+                پوفی - دستیار پفکی و مشاور هوشمند کنکور
+              </h1>
+              <p className="text-[11.5px] font-semibold text-[var(--ink-secondary)] leading-relaxed">
+                سلام! من پوفی‌ام 🌟 همراهت برای تنظیم جدول برنامه رنگی، پاسخ به تست‌ها و تحلیل دقیق اشتباهات.
+              </p>
+            </div>
           </div>
+          {isKeyConfigured && (
+            <span className="ai-status-chip shrink-0" title="موتور هوش مصنوعی فعال است">
+              <span className="ai-status-dot" aria-hidden="true" />
+              فعال
+            </span>
+          )}
         </div>
-      </div>
+      </section>
 
       {/* Quick AI Key Activator (if no personal key registered) */}
       {!isKeyConfigured && (
-        <div className="p-4 rounded-3xl bg-gradient-to-r from-[var(--accent-soft)] via-[var(--bg-surface)] to-[var(--accent-soft)] dark:from-[#0d1e38] dark:via-[var(--bg-subtle)] dark:to-[var(--bg-surface)] border border-[var(--border-strong)] shadow-sm space-y-3">
-          <div className="flex items-start justify-between gap-2">
+        <section className="ai-quickkey rounded-[22px] border p-4 space-y-3">
+          <div className="flex items-start justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2.5">
-              <div className="p-2.5 rounded-2xl bg-[var(--accent)] text-[var(--accent-on-solid)] shadow-xs">
-                <Sparkles className="w-4 h-4" />
-              </div>
+              <span className="ai-quickkey-icon" aria-hidden="true">
+                <Key className="w-4 h-4" />
+              </span>
               <div>
-                <h4 className="text-xs font-black text-[var(--ink-primary)]">
+                <h4 className="text-xs font-black text-[var(--ink-primary)] leading-relaxed">
                   فعال‌سازی سریع موتور هوش مصنوعی برای پاسخ‌دهی آنی (زیر ۵ ثانیه)
                 </h4>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">
+                <p className="text-[11px] font-semibold text-[var(--ink-secondary)] leading-relaxed mt-0.5">
                   برای فعال‌سازی پوفی، کلید دسترسی رایگان را در کادر زیر وارد کنید:
                 </p>
               </div>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+            <span className="ai-status-chip">
+              <Sparkles className="w-3 h-3" />
               اتصال مستقیم
             </span>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <select
               value={quickProvider}
+              aria-label="سرویس هوش مصنوعی"
               onChange={(e) => setQuickProvider(e.target.value as any)}
-              className="px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-bold text-[var(--ink-primary)]"
+              className="yar-select yar-input ai-quickkey-select"
             >
               <option value="gemini">سرویس اصلی (رایگان و سریع)</option>
               <option value="openrouter">سرویس پشتیبان</option>
             </select>
 
-            <div className="flex-1 relative">
+            <div className="flex-1 relative min-w-0">
               <input
                 type={showQuickKey ? 'text' : 'password'}
                 value={quickKeyInput}
+                aria-label="کلید دسترسی هوش مصنوعی"
                 onChange={(e) => setQuickKeyInput(e.target.value)}
                 placeholder="کلید دسترسی را وارد کنید"
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs font-mono pl-9 text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
+                className="yar-input ai-quickkey-input"
                 dir="ltr"
               />
               <button
                 type="button"
                 onClick={() => setShowQuickKey(!showQuickKey)}
                 aria-label={showQuickKey ? 'پنهان کردن کلید' : 'نمایش کلید'}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="ai-quickkey-eye cursor-pointer"
               >
                 {showQuickKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -792,118 +819,52 @@ export const AIView: React.FC<AIViewProps> = ({
               type="button"
               onClick={handleSaveQuickKey}
               disabled={!quickKeyInput.trim()}
-              className="px-4 py-2 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] text-xs font-black transition-colors disabled:opacity-50 cursor-pointer shrink-0 shadow-xs"
+              className="ai-quickkey-submit cursor-pointer disabled:opacity-50 shrink-0"
             >
               {quickKeySaveSuccess ? 'فعال شد! ✓' : 'ثبت و فعال‌سازی فوری'}
             </button>
           </div>
-        </div>
+        </section>
       )}
 
       {/* Navigation Segmented Controls */}
-      <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] rounded-2xl w-full text-xs font-bold">
-        <button
-          onClick={() => setActiveTab('coach')}
-          className={`px-3 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 ${
-            activeTab === 'coach'
-              ? 'bg-white dark:bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs border border-[var(--border-strong)] font-black'
-              : 'text-slate-600 hover:text-[var(--accent-ink)]'
-          }`}
-        >
-          <MessageSquare className="w-3.5 h-3.5" />
-          <span>مشاور هوشمند</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('schedule')}
-          className={`px-3 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 ${
-            activeTab === 'schedule'
-              ? 'bg-white dark:bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs border border-[var(--border-strong)] font-black'
-              : 'text-slate-600 hover:text-[var(--accent-ink)]'
-          }`}
-        >
-          <CalendarCheck className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-          <span>جدول برنامه رنگی</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('photo')}
-          className={`px-3 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 ${
-            activeTab === 'photo'
-              ? 'bg-white dark:bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs border border-[var(--border-strong)] font-black'
-              : 'text-slate-600 hover:text-[var(--accent-ink)]'
-          }`}
-        >
-          <Camera className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-          <span>حل عکس و تست کتاب</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('resources')}
-          className={`px-3 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 ${
-            activeTab === 'resources'
-              ? 'bg-white dark:bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs border border-[var(--border-strong)] font-black'
-              : 'text-slate-600 hover:text-[var(--accent-ink)]'
-          }`}
-        >
-          <FolderPlus className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-          <span>منابع درسی و جزوات</span>
-          {resources.length > 0 && (
-            <span className="w-4 h-4 rounded-full bg-[var(--accent-soft)] text-[10px] flex items-center justify-center font-bold">
-              {resources.length}
-            </span>
-          )}
-        </button>
-
-        <button
-          onClick={() => setActiveTab('slides')}
-          className={`px-3 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 ${
-            activeTab === 'slides'
-              ? 'bg-white dark:bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs border border-[var(--border-strong)] font-black'
-              : 'text-slate-600 hover:text-[var(--accent-ink)]'
-          }`}
-        >
-          <Presentation className="w-3.5 h-3.5" />
-          <span>اسلایدساز کتاب</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('explain')}
-          className={`px-3 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 ${
-            activeTab === 'explain'
-              ? 'bg-white dark:bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs border border-[var(--border-strong)] font-black'
-              : 'text-slate-600 hover:text-[var(--accent-ink)]'
-          }`}
-        >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>آموزش مفهومی</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('mistakes')}
-          className={`px-3 py-2 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0 ${
-            activeTab === 'mistakes'
-              ? 'bg-white dark:bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs border border-[var(--border-strong)] font-black'
-              : 'text-slate-600 hover:text-[var(--accent-ink)]'
-          }`}
-        >
-          <BrainCircuit className="w-3.5 h-3.5" />
-          <span>تحلیل اشتباهات</span>
-        </button>
+      <div className="ai-tabs" role="tablist" aria-label="ابزارهای هوش مصنوعی">
+        {aiTabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setActiveTab(tab.id)}
+              className={`ai-tab cursor-pointer ${active ? 'is-active' : ''}`}
+            >
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span>{tab.label}</span>
+              {tab.id === 'resources' && resources.length > 0 && (
+                <span className="ai-tab-badge">{faNum(resources.length)}</span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* Active Grounding Resource Banner */}
       {activeResource && (
-        <div className="flex items-center justify-between p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-xs animate-in fade-in">
-          <div className="flex items-center gap-2.5 text-emerald-800 dark:text-emerald-300 font-bold">
-            <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div className="ai-resource-banner animate-in fade-in">
+          <div className="ai-resource-main">
+            <span className="ai-resource-icon" aria-hidden="true">
+              <FileText className="w-4 h-4" />
+            </span>
             <span>
               منبع استنادی فعال: <b>{activeResource.name}</b> (پاسخ‌های مشاور و تحلیل تست‌ها ۱۰۰٪ مطابق این منبع خواهد بود)
             </span>
           </div>
           <button
             onClick={() => setActiveResourceId(null)}
-            className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold hover:underline cursor-pointer shrink-0"
+            className="ai-resource-clear cursor-pointer shrink-0"
           >
             غیرفعال‌سازی محدودیت منبع
           </button>
@@ -912,92 +873,88 @@ export const AIView: React.FC<AIViewProps> = ({
 
       {/* Tab 1: AI Study Coach */}
       {activeTab === 'coach' && (
-        <div className="editorial-card p-3.5 sm:p-5 space-y-3.5">
+        <div className="editorial-card ai-coach p-3.5 sm:p-5 space-y-3.5">
           {/* Theme-aware AI Companion Strip */}
-          <div
-            className="rounded-2xl p-3.5 sm:p-4 text-[var(--accent-on-solid)] flex items-center justify-between gap-3 border border-[var(--border-strong)] shadow-xs"
-            style={{
-              background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-gradient-end) 100%)',
-            }}
-          >
+          <div className="ai-companion-strip flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <PoofyMascot mood={isCoachLoading ? 'thinking' : 'idle'} size="sm" />
+              <span className="ai-companion-mascot shrink-0" aria-hidden="true">
+                <PoofyMascot mood={isCoachLoading ? 'thinking' : 'idle'} size="sm" />
+              </span>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-xs sm:text-sm font-black">دستیار هوشمند کنکوریار</span>
-                  <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30">
-                    PRO
-                  </span>
+                  <span className="ai-pro-pill">PRO</span>
                 </div>
-                <p className="text-[11px] text-blue-200/80 truncate mt-0.5">
+                <p className="text-[11px] font-semibold opacity-85 truncate mt-0.5">
                   سلام! چطور می‌تونم در مطالعه امروز کمکت کنم؟
                 </p>
               </div>
             </div>
+            <Sparkles className="w-4 h-4 opacity-70 shrink-0" aria-hidden="true" />
           </div>
 
-          <details className="yar-details p-3 rounded-xl editorial-card-subtle space-y-3">
+          <details className="yar-details ai-prefs p-3 rounded-2xl editorial-card-subtle space-y-3">
             <summary className="text-xs font-bold">
               <span className="yar-summary-main"><span className="truncate">{coachGoal ? `هدف من: ${coachGoal}` : 'هدف، حافظه و ترجیحات من'}</span></span>
               <span className="shrink-0 text-[var(--accent-ink)] text-[11px] font-extrabold">ویرایش</span>
               <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
             </summary>
             <p className="text-xs leading-6 text-[var(--ink-muted)]">گفت‌وگوها ذخیره می‌شوند؛ ۲۴ پیام اخیر به همراه ترجیحات زیر برای مشاور ارسال می‌شود. درخواست‌های صریح «پیشنهاد نده» هم اینجا نگه داشته می‌شوند.</p>
-            <span className="text-[11px] font-extrabold text-[var(--ink-primary)] block">
+            <label className="block text-[11px] font-extrabold text-[var(--ink-primary)]">
               هدف‌گذاری شما برای مشاور:
-            </span>
-            <input
-              type="text"
-              value={coachGoal}
-              onChange={(e) => setCoachGoal(e.target.value)}
-              className="w-full h-9 px-3 rounded-lg bg-[var(--bg-surface)] text-xs border border-[var(--border-hairline)] focus:outline-none focus:border-[var(--accent)]"
-            />
-            <label className="block text-xs font-bold">چیزهایی که باید یادش بماند<textarea value={coachMemory} disabled={isCoachLoading} onChange={e => setCoachMemory(e.target.value)} rows={4} maxLength={6000} className="mt-2 w-full rounded-xl p-3 bg-[var(--bg-surface)] border border-[var(--border-hairline)]" placeholder="مثلاً: مطالعهٔ صبح زود را پیشنهاد نده؛ عصرها بهتر تمرکز می‌کنم." /></label>
-            <div className="flex flex-wrap gap-2"><button type="button" className="neu-btn-primary px-4 py-3 rounded-xl text-xs" onClick={() => persistCoach(chatMessages,coachMemory)}>ذخیرهٔ ترجیحات و هدف</button><button type="button" disabled={isCoachLoading} className="yar-surface px-4 py-3 rounded-xl text-xs" onClick={() => {if(window.confirm('تاریخچهٔ گفت‌وگو پاک شود؟ ترجیحات حفظ می‌شوند.')) {setChatMessages([]);persistCoach([],coachMemory);}}}>پاک‌کردن گفت‌وگو</button></div>
+              <input
+                type="text"
+                value={coachGoal}
+                onChange={(e) => setCoachGoal(e.target.value)}
+                className="yar-input ai-prefs-input mt-1.5"
+              />
+            </label>
+            <label className="block text-xs font-bold">
+              چیزهایی که باید یادش بماند
+              <textarea
+                value={coachMemory}
+                disabled={isCoachLoading}
+                onChange={e => setCoachMemory(e.target.value)}
+                rows={4}
+                maxLength={6000}
+                className="yar-input mt-2 w-full rounded-xl p-3"
+                placeholder="مثلاً: مطالعهٔ صبح زود را پیشنهاد نده؛ عصرها بهتر تمرکز می‌کنم."
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="ai-prefs-save px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => persistCoach(chatMessages, coachMemory)}>
+                ذخیرهٔ ترجیحات و هدف
+              </button>
+              <button type="button" disabled={isCoachLoading} className="ai-prefs-clear px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => { if (window.confirm('تاریخچهٔ گفت‌وگو پاک شود؟ ترجیحات حفظ می‌شوند.')) { setChatMessages([]); persistCoach([], coachMemory); } }}>
+                پاک‌کردن گفت‌وگو
+              </button>
+            </div>
           </details>
 
           {/* Quick Prompts */}
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <button
-              onClick={() => handleSendCoach(undefined, 'وضعیت من را تحلیل کن')}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-strong)] hover:border-[var(--accent)] bg-[var(--accent-soft)]/30 dark:bg-blue-950/30 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <BarChart2 className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+          <div className="ai-prompts flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="پرسش‌های سریع از مشاور">
+            <button onClick={() => handleSendCoach(undefined, 'وضعیت من را تحلیل کن')} className="ai-prompt cursor-pointer">
+              <BarChart2 className="w-3.5 h-3.5 shrink-0" />
               <span>تحلیل جامع وضعیت امروز من</span>
             </button>
-            <button
-              onClick={() => handleSendCoach(undefined, 'برای فردا و این هفته برنامه عملی بده')}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-strong)] hover:border-[var(--accent)] bg-[var(--accent-soft)]/30 dark:bg-blue-950/30 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <Calendar className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            <button onClick={() => handleSendCoach(undefined, 'برای فردا و این هفته برنامه عملی بده')} className="ai-prompt cursor-pointer">
+              <Calendar className="w-3.5 h-3.5 shrink-0" />
               <span>تدوین برنامه عملیاتی این هفته</span>
             </button>
-            <button
-              onClick={() => handleSendCoach(undefined, 'آزمون‌های من را به طور دقیق تحلیل کن و خطاهای بی‌دقتی یا کمبود زمان را تفکیک کن')}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-strong)] hover:border-[var(--accent)] bg-[var(--accent-soft)]/30 dark:bg-blue-950/30 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <Zap className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            <button onClick={() => handleSendCoach(undefined, 'آزمون‌های من را به طور دقیق تحلیل کن و خطاهای بی‌دقتی یا کمبود زمان را تفکیک کن')} className="ai-prompt cursor-pointer">
+              <Zap className="w-3.5 h-3.5 shrink-0" />
               <span>تحلیل آزمون‌ها و تفکیک خطاها</span>
             </button>
-            <button
-              onClick={() => handleSendCoach(undefined, 'یک گزارش هفتگی جامع و مستند از مطالعه من ارائه کن')}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-strong)] hover:border-[var(--accent)] bg-[var(--accent-soft)]/30 dark:bg-blue-950/30 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <FileText className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            <button onClick={() => handleSendCoach(undefined, 'یک گزارش هفتگی جامع و مستند از مطالعه من ارائه کن')} className="ai-prompt cursor-pointer">
+              <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>گزارش هفتگی عملکرد</span>
             </button>
-            <button
-              onClick={() => handleSendCoach(undefined, 'وضعیت جعبه لایتنر و کارت‌های قفل‌شده من را بررسی کن')}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-strong)] hover:border-[var(--accent)] bg-[var(--accent-soft)]/30 dark:bg-blue-950/30 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <BrainCircuit className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            <button onClick={() => handleSendCoach(undefined, 'وضعیت جعبه لایتنر و کارت‌های قفل‌شده من را بررسی کن')} className="ai-prompt cursor-pointer">
+              <BrainCircuit className="w-3.5 h-3.5 shrink-0" />
               <span>بررسی جعبه لایتنر</span>
             </button>
-            <button
-              onClick={() => handleSendCoach(undefined, 'کدام سرفصل‌ها بیش از دو هفته است رها شده‌اند؟')}
-              className="px-3 py-1.5 rounded-xl border border-[var(--border-strong)] hover:border-[var(--accent)] bg-[var(--accent-soft)]/30 dark:bg-blue-950/30 text-slate-700 dark:text-slate-300 font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <Compass className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            <button onClick={() => handleSendCoach(undefined, 'کدام سرفصل‌ها بیش از دو هفته است رها شده‌اند؟')} className="ai-prompt cursor-pointer">
+              <Compass className="w-3.5 h-3.5 shrink-0" />
               <span>پایش سرفصل‌های رهاشده</span>
             </button>
           </div>
@@ -1011,7 +968,10 @@ export const AIView: React.FC<AIViewProps> = ({
               if (!el) return;
               isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
             }}
-            className="h-88 overflow-y-auto space-y-3 p-3 bg-[var(--bg-subtle)] rounded-xl border border-[var(--border-hairline)] text-xs scroll-smooth"
+            className="ai-chat h-88 overflow-y-auto space-y-3 p-3 text-xs scroll-smooth"
+            role="log"
+            aria-live="polite"
+            aria-label="گفت‌وگو با مشاور هوشمند"
           >
             {chatMessages.map((msg, idx) => {
               const hasAssistantContent = Boolean(msg.text?.trim() || msg.pendingAction);
@@ -1019,20 +979,20 @@ export const AIView: React.FC<AIViewProps> = ({
               return (
               <div
                 key={idx}
-                className={`flex gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                className={`flex gap-2.5 items-end ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-[85%] p-3.5 rounded-2xl leading-relaxed text-right transition-all duration-200 ${
+                  className={`ai-bubble max-w-[88%] p-3.5 leading-relaxed text-right transition-all duration-200 ${
                     msg.role === 'user'
-                      ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] rounded-tr-xs shadow-xs'
-                      : 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-hairline)] rounded-tl-xs shadow-xs'
+                      ? 'is-user rounded-2xl rounded-tr-sm'
+                      : 'is-assistant rounded-2xl rounded-tl-sm'
                   }`}
                 >
                   {msg.role === 'assistant' ? (
                     <>
                       <FormattedCoachMessage content={msg.text} />
                       {msg.pendingAction && (
-                        <div className="mt-3 pt-2 border-t border-slate-200/60 dark:border-blue-900/50">
+                        <div className="mt-3 pt-2 border-t border-[var(--border-hairline)]">
                           {msg.actionApplied ? (
                             <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 flex items-center gap-2 text-xs font-semibold">
                               <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -1083,7 +1043,7 @@ export const AIView: React.FC<AIViewProps> = ({
             {isCoachLoading && !chatMessages[chatMessages.length - 1]?.text?.trim() && (
               <div className="flex gap-2.5 justify-start" role="status" aria-live="polite">
                 <PoofyMascot mood="thinking" size="sm" />
-                <div className="max-w-[85%] px-3.5 py-3 rounded-2xl bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-hairline)] rounded-tl-xs shadow-xs flex items-center gap-2.5">
+                <div className="ai-bubble is-assistant max-w-[85%] px-3.5 py-3 rounded-2xl rounded-tl-sm flex items-center gap-2.5">
                   <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent rounded-full animate-spin shrink-0" aria-hidden="true" />
                   <span className="text-xs font-semibold text-[var(--ink-secondary)] animate-pulse">دارم پاسخ را آماده می‌کنم…</span>
                 </div>
@@ -1098,14 +1058,15 @@ export const AIView: React.FC<AIViewProps> = ({
               e.preventDefault();
               handleSendCoach();
             }}
-            className="flex items-center gap-2"
+            className="ai-chat-form flex items-center gap-2"
           >
             <input
               type="text"
               value={chatInput}
+              aria-label="متن پیام به مشاور"
               onChange={(e) => setChatInput(e.target.value)}
               placeholder="از مشاور بپرسید… مثلاً: چطور تراز فیزیک را از ۵۰ به ۷۰ برسانم؟"
-              className="flex-1 px-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-xs focus:outline-none focus:border-[var(--accent)]"
+              className="ai-chat-input flex-1 min-w-0"
             />
             <VoiceMicButton
               onTranscript={(text) =>
@@ -1116,7 +1077,7 @@ export const AIView: React.FC<AIViewProps> = ({
             <button
               type="submit"
               disabled={isCoachLoading || !chatInput.trim()}
-              className="px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] text-xs font-bold transition-colors flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+              className="ai-send-btn cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
               <span>ارسال</span>
@@ -1125,7 +1086,7 @@ export const AIView: React.FC<AIViewProps> = ({
         </div>
       )}
 
-      {/* Tab: Colorful AI Study Schedule Table */}
+{/* Tab: Colorful AI Study Schedule Table */}
       {activeTab === 'schedule' && (
         <div className="rounded-2xl bg-[var(--bg-surface)] border border-blue-100 dark:border-blue-900/50 p-5 shadow-xs space-y-5 animate-in fade-in duration-200">
           <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
@@ -1184,7 +1145,7 @@ export const AIView: React.FC<AIViewProps> = ({
               <select
                 value={scheduleGradeFocus}
                 onChange={(e) => setScheduleGradeFocus(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold"
+                className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold"
               >
                 <option value="ترکیب دوازدهم و پایه (پیشنهادی)">ترکیب دوازدهم و پایه (پیشنهادی کنکور)</option>
                 <option value="تمرکز روی دوازدهم و نهایی">تمرکز ویژه روی دوازدهم و نهایی</option>
@@ -1233,7 +1194,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 <select
                   value={scheduleSchoolStatus}
                   onChange={(e) => setScheduleSchoolStatus(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-bold"
+                  className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-bold"
                 >
                   <option value="دوازدهم تجربی (مدرسه‌رو - ظهر به بعد در خانه)">دوازدهم تجربی (مدرسه‌رو - ظهر به بعد در خانه)</option>
                   <option value="دوازدهم تجربی (غیرحضوری / مرخصی)">دوازدهم تجربی (غیرحضوری / مطالعه تمام‌وقت)</option>
@@ -1276,7 +1237,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 <select
                   value={scheduleStudyStyle}
                   onChange={(e) => setScheduleStudyStyle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-bold"
+                  className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-bold"
                 >
                   <option value="ترکیب تست‌محور سرعتی با مرور خط‌به‌خط قیدهای کتاب درسی">ترکیب تست‌محور سرعتی با مرور خط‌به‌خط قیدهای کتاب درسی</option>
                   <option value="تست‌محور سنجشی زمان‌دار برای افزایش تراز">تست‌محور سنجشی زمان‌دار برای افزایش تراز</option>
@@ -1404,7 +1365,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     setExplainSubj(e.target.value);
                     setExplainChapter('');
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-medium"
+                  className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-medium"
                 >
                   <optgroup label="دروس اختصاصی کنکور سراسری (۴ تخصصی + زمین‌شناسی)">
                     {KONKOOR_SUBJECTS.map((s) => (
@@ -1430,7 +1391,7 @@ export const AIView: React.FC<AIViewProps> = ({
                 <select
                   value={explainChapter}
                   onChange={(e) => setExplainChapter(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                  className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
                 >
                   <option value="">— انتخاب فصل یا وارد کردن مبحث دلخواه در پایین —</option>
                   {(SUBJECT_CHAPTERS[explainSubj] || []).map((ch, idx) => (
@@ -1581,7 +1542,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     setPhotoChapter('');
                     setPhotoGoftar('');
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium"
+                  className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium"
                 >
                   <optgroup label="دروس اختصاصی کنکور سراسری">
                     {KONKOOR_SUBJECTS.map((s) => (
@@ -1610,7 +1571,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     setPhotoChapter(e.target.value);
                     setPhotoGoftar('');
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium"
+                  className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium"
                 >
                   <option value="">— تشخیص خودکار یا انتخاب فصل —</option>
                   {(SUBJECT_CHAPTERS[photoSubj] || []).map((ch, idx) => (
@@ -1630,7 +1591,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     value={photoGoftar}
                     onChange={(e) => setPhotoGoftar(e.target.value)}
                     disabled={!photoChapter}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium disabled:opacity-50"
+                    className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium disabled:opacity-50"
                   >
                     <option value="">— گفتار فصل یا تشخیص خودکار —</option>
                     {getGoftarsForChapter(photoChapter).map((g, idx) => (
@@ -1894,7 +1855,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     setSlidesChapter('');
                     setSlidesGoftar('');
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium"
+                  className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium"
                 >
                   <optgroup label="دروس اختصاصی کنکور سراسری (۴ تخصصی + زمین‌شناسی)">
                     {KONKOOR_SUBJECTS.map((s) => (
@@ -1923,7 +1884,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     setSlidesChapter(e.target.value);
                     setSlidesGoftar('');
                   }}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium"
+                  className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium"
                 >
                   <option value="">— انتخاب فصل کتاب درسی —</option>
                   {(SUBJECT_CHAPTERS[slidesSubj] || []).map((ch, idx) => (
@@ -1960,7 +1921,7 @@ export const AIView: React.FC<AIViewProps> = ({
                   value={slidesGoftar}
                   onChange={(e) => setSlidesGoftar(e.target.value)}
                   disabled={!slidesChapter}
-                  className="w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium disabled:opacity-50"
+                  className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium disabled:opacity-50"
                 >
                   <option value="">— انتخاب گفتار فصل کتاب زیست —</option>
                   {getGoftarsForChapter(slidesChapter).map((g, idx) => (
