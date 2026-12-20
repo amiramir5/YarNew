@@ -7,11 +7,9 @@ import {
   Bot,
   CalendarCheck2,
   CalendarDays,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronUp,
-  Circle,
   ClipboardCheck,
   FileSpreadsheet,
   Flame,
@@ -21,7 +19,6 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import { AppSettings, DailyPlan, Exam, MistakeCard, Session, ViewId } from '../../types';
 import {
   calcDaysLeft,
@@ -39,6 +36,7 @@ import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import { ProgressBar } from '../ui/ProgressBar';
 import { Avatar } from '../common/Avatar';
+import { CheckToggle } from '../common/CheckToggle';
 import {
   AnimatedCollapse,
   CountUpNumber,
@@ -416,21 +414,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         key={task.id || idx}
                         className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--accent)]/35 hover:bg-[var(--accent-soft)]/35 transition-colors"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <motion.button
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <CheckToggle
+                            checked={!!task.done}
+                            onToggle={() => handleTogglePlanItem(idx)}
+                            label={task.done ? 'لغو تکمیل' : 'علامت تکمیل'}
+                          />
+                          <button
                             type="button"
-                            whileTap={{ scale: 0.88 }}
                             onClick={() => handleTogglePlanItem(idx)}
-                            className="w-7 h-7 flex items-center justify-center shrink-0 cursor-pointer"
-                            aria-label={task.done ? 'لغو تکمیل' : 'علامت تکمیل'}
+                            className="min-w-0 flex-1 text-right cursor-pointer"
                           >
-                            {task.done ? (
-                              <CheckCircle2 className="w-5 h-5 text-[var(--accent-ink)]" />
-                            ) : (
-                              <Circle className="w-5 h-5 text-[var(--ink-muted)]" />
-                            )}
-                          </motion.button>
-                          <div className="min-w-0">
                             <div
                               className={`text-[13px] font-semibold leading-snug break-words transition-colors ${
                                 task.done
@@ -440,7 +434,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                             >
                               {task.text}
                             </div>
-                          </div>
+                          </button>
                         </div>
                       </div>
                     ))

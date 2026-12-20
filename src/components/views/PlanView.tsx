@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import {
   CalendarCheck,
   CalendarDays,
-  CheckCircle2,
-  Circle,
   Plus,
   Clock,
   Sparkles,
@@ -27,6 +25,7 @@ import { uid } from '../../lib/storage';
 import { playSound } from '../../lib/audio';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { Subject3DIcon } from '../common/Subject3DIcon';
+import { CheckToggle } from '../common/CheckToggle';
 import { PersianCalendar } from '../planner/PersianCalendar';
 import { PlanImportModal } from '../common/PlanImportModal';
 import { VoiceMicButton } from '../common/VoiceMicButton';
@@ -460,24 +459,26 @@ export const PlanView: React.FC<PlanViewProps> = ({
                       : 'bg-white dark:bg-[var(--bg-subtle)] border-[var(--border-hairline)]'
                   }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleToggleItem(idx)}
-                    className="flex items-center gap-2 text-right flex-1 cursor-pointer min-w-0"
-                  >
-                    {item.done ? (
-                      <CheckCircle2 className="w-4 h-4 text-[#0F9D68] shrink-0" />
-                    ) : (
-                      <Circle className="w-4 h-4 text-[#767C86] shrink-0" />
-                    )}
-                    <span
-                      className={`text-xs truncate ${
-                        item.done ? 'line-through text-[#767C86]' : 'text-[var(--ink-primary)] font-semibold'
-                      }`}
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <CheckToggle
+                      checked={!!item.done}
+                      onToggle={() => handleToggleItem(idx)}
+                      label={item.done ? 'لغو تکمیل' : 'علامت تکمیل'}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleToggleItem(idx)}
+                      className="text-right flex-1 cursor-pointer min-w-0"
                     >
-                      {item.text}
-                    </span>
-                  </button>
+                      <span
+                        className={`block text-xs truncate ${
+                          item.done ? 'line-through text-[#767C86]' : 'text-[var(--ink-primary)] font-semibold'
+                        }`}
+                      >
+                        {item.text}
+                      </span>
+                    </button>
+                  </div>
                   <AnimatedDeleteButton onDelete={() => handleDeleteItem(idx)} size="sm" title="حذف هدف" />
                 </div>
               ))

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { ChevronDown } from 'lucide-react';
 import {
   Timer,
   Play,
@@ -320,8 +321,11 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
               </label>)}
             </div>
 
-            <details className="study-rule text-[var(--ink-secondary)] text-xs">
-              <summary className="cursor-pointer leading-10">کلید پاسخ (اختیاری) {keyText && `· ${faNum(keyText.length)} رقم`}</summary>
+            <details className="yar-details study-rule text-[var(--ink-secondary)] text-xs">
+              <summary className="min-h-11">
+                <span className="yar-summary-main"><span>کلید پاسخ (اختیاری) {keyText && `· ${faNum(keyText.length)} رقم`}</span></span>
+                <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+              </summary>
               <label>برای ثبت دستی، خالی بگذار.
                 <input className="block w-full h-11 p-2 mt-2 rounded-lg bg-[var(--bg-subtle)] text-base" inputMode="numeric" dir="ltr" value={faNum(keyText)} placeholder="۱۲۳۴…" onChange={e=>editDigits(e.currentTarget,s=>setKeyText(toEnNum(s).replace(/\s/g,'')))} />
               </label>

@@ -1623,6 +1623,151 @@ button.plan-banner:active {
   padding: 12px 14px;
 }
 
+/* ── Custom disclosure rows: replaces the browser's default black triangle ── */
+.yar-details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.yar-details > summary::-webkit-details-marker {
+  display: none;
+}
+.yar-details > summary::marker {
+  content: '';
+}
+.yar-summary-main {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.yar-summary-icon {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 0.7rem;
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border-hairline));
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.yar-summary-icon svg {
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 2.6;
+}
+.yar-details > summary:hover .yar-summary-icon {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-hairline));
+}
+.yar-details[open] > summary .yar-summary-icon {
+  transform: rotate(180deg);
+  background-color: var(--accent);
+  color: var(--accent-on-solid);
+  border-color: transparent;
+}
+.yar-details[open] > :not(summary) {
+  animation: yar-details-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes yar-details-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.plan-view .yar-details > summary .yar-summary-icon {
+  background-color: var(--plan-cell);
+  color: var(--plan-ink);
+  border: 1.5px solid var(--plan-border);
+  border-radius: 0.6rem;
+  box-shadow: 2px 2px 0 var(--plan-shadow);
+}
+.plan-view .yar-details[open] > summary .yar-summary-icon {
+  background-color: var(--plan-yellow);
+  color: var(--plan-ink);
+  border-color: var(--plan-border);
+}
+
+/* ── App-wide custom check toggle ── */
+.yar-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  flex: 0 0 auto;
+  padding: 0;
+  border-radius: 0.55rem;
+  border: 2px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: transparent;
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.16s cubic-bezier(0.3, 1.4, 0.5, 1), box-shadow 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.yar-check svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  stroke-width: 3.4;
+  transform: scale(0.4);
+  opacity: 0;
+  transition: transform 0.24s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.12s ease;
+}
+.yar-check:hover {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border-strong));
+}
+.yar-check:active {
+  transform: scale(0.86);
+}
+.yar-check[aria-checked="true"],
+.yar-check.is-checked {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on-solid);
+  box-shadow: 0 5px 12px -5px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.yar-check[aria-checked="true"] svg,
+.yar-check.is-checked svg {
+  transform: scale(1);
+  opacity: 1;
+}
+.yar-check:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.plan-view .yar-check {
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 0.5rem;
+  border: 2px solid var(--plan-border);
+  background-color: var(--plan-cell);
+  color: transparent;
+  box-shadow: 2px 2px 0 var(--plan-shadow);
+}
+.plan-view .yar-check:hover {
+  border-color: var(--plan-border);
+  background-color: var(--plan-yellow-soft);
+}
+.plan-view .yar-check[aria-checked="true"],
+.plan-view .yar-check.is-checked {
+  background-color: var(--plan-accent);
+  border-color: var(--plan-border);
+  color: var(--plan-on-accent);
+  box-shadow: 2px 2px 0 var(--plan-shadow);
+}
+
 /* ── Leitner flashcard mode: bolder type, deck stack and next-card motion ── */
 .mistakes-view h1,
 .mistakes-view h2,

@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Check, Copy, Printer} from 'lucide-react';
+import {Check, ChevronDown, Copy, Printer} from 'lucide-react';
 import type {DailyPlan, Session} from '../../types';
 import {formatPersianDate, getWeekDays, normalizeStudyDay, faNum} from '../../lib/jalali';
 import {uid} from '../../lib/storage';
@@ -291,6 +291,12 @@ export function WeeklyPlanSheet({day,plans,sessions,onSave,soundEnabled=true}:{d
         </td>;
       })}</tr>)}
     </tbody></table></div>
-    <details className="text-xs leading-7"><summary className="cursor-pointer font-bold">گزارش کار هفتگی</summary><pre className="whitespace-pre-wrap font-[inherit] mt-3 leading-8 report-pre">{report}</pre></details>
+    <details className="yar-details text-xs leading-7 mt-3 pt-3 border-t border-[var(--border-hairline)]">
+      <summary className="font-bold min-h-10 rounded-xl px-3 py-2 bg-[var(--plan-cell)] border-[1.5px] border-[var(--plan-border)] shadow-[2px_2px_0_var(--plan-shadow)]">
+        <span className="yar-summary-main"><span>گزارش کار هفتگی</span></span>
+        <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+      </summary>
+      <pre className="whitespace-pre-wrap font-[inherit] mt-3 leading-8 report-pre">{report}</pre>
+    </details>
   </section>;
 }

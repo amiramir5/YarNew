@@ -1,4 +1,5 @@
 ﻿import React, { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import {PrintableStudyReport} from '../common/PrintableStudyReport';
 import {
   Settings,
@@ -717,8 +718,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Goal & Exam Target */}
-        <details className="neu-card p-5 space-y-4">
-          <summary className="cursor-pointer text-sm font-bold">{settings.examTitle} · {settings.examDate} · ویرایش هدف</summary>
+        <details className="yar-details neu-card p-5 space-y-4">
+          <summary className="text-sm font-bold py-1">
+            <span className="yar-summary-main"><Target className="w-4 h-4 text-[var(--accent-ink)] shrink-0" /><span className="truncate">{settings.examTitle} · {settings.examDate} · ویرایش هدف</span></span>
+            <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+          </summary>
           <div className="flex items-center gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800">
             <Target className="w-4 h-4 text-[var(--accent-ink)]" />
             <h3 id="setting-1" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold">
@@ -1211,8 +1215,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Supabase Cloud Database Configuration */}
-        <details className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
-          <summary className="cursor-pointer text-xs font-bold text-[var(--ink-muted)]">تنظیمات فنی اتصال ابری (پیشرفته)</summary>
+        <details className="yar-details rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+          <summary className="text-xs font-bold text-[var(--ink-muted)] py-1">
+            <span className="yar-summary-main"><Database className="w-4 h-4 text-[var(--accent-ink)] shrink-0" /><span>تنظیمات فنی اتصال ابری (پیشرفته)</span></span>
+            <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+          </summary>
           <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
               <Database className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -1628,8 +1635,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Selective Data Wiping */}
-      <details className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 space-y-4">
-        <summary className="cursor-pointer font-bold text-sm flex items-center gap-2"><ShieldCheck size={18}/>حریم خصوصی و امنیت داده‌ها</summary>
+      <details className="yar-details rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 space-y-4">
+        <summary className="font-bold text-sm py-1">
+          <span className="yar-summary-main"><ShieldCheck size={18} className="text-rose-500 shrink-0" /><span>حریم خصوصی و امنیت داده‌ها</span></span>
+          <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+        </summary>
         <div className="flex items-center gap-2 pb-3 border-b border-rose-100 dark:border-rose-950">
           <Trash2 className="w-4 h-4 text-rose-600" />
           <h3 className="text-sm font-extrabold text-rose-600">

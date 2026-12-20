@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { examTicks } from '../../lib/examDisplay';
 import {
   FileCheck2,
@@ -234,8 +235,11 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 {range && <><span className="text-[var(--ink-muted)]">┄ کمترین</span>
                 <span className="text-[var(--success)]">╌ بیشترین</span></>}
               </div>
-              <details className="border-t border-[var(--border-hairline)] text-xs">
-                <summary className="pt-3 min-h-11 cursor-pointer font-bold">جزئیات ماه‌ها ({faNum(monthly.length)})</summary>
+              <details className="yar-details border-t border-[var(--border-hairline)] text-xs">
+                <summary className="pt-3 min-h-11 font-bold">
+                  <span className="yar-summary-main"><span>جزئیات ماه‌ها ({faNum(monthly.length)})</span></span>
+                  <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+                </summary>
                 <p className="text-[var(--ink-secondary)]">فقط ماه‌های دارای آزمون</p>
                 {monthly.map(m=><div key={m.month} className="flex justify-between py-2 tabular-nums">
                   <bdi dir="ltr">{faNum(m.month)}</bdi><span>{fmtPercent(m.average)}</span><span>{faNum(m.count)} آزمون</span>

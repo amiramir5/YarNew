@@ -1,5 +1,6 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
 import { getLiveTimerSeconds } from '../../lib/liveTimer';
+import { ChevronDown } from 'lucide-react';
 import {chapterCoverage} from '../../lib/chapterCoverage';
 import {
   Sparkles,
@@ -935,8 +936,12 @@ export const AIView: React.FC<AIViewProps> = ({
             </div>
           </div>
 
-          <details className="p-3 rounded-xl editorial-card-subtle space-y-3">
-            <summary className="cursor-pointer text-xs font-bold flex justify-between gap-3"><span className="truncate">{coachGoal ? `هدف من: ${coachGoal}` : 'هدف، حافظه و ترجیحات من'}</span><span className="shrink-0 text-[var(--accent-ink)]">ویرایش</span></summary>
+          <details className="yar-details p-3 rounded-xl editorial-card-subtle space-y-3">
+            <summary className="text-xs font-bold">
+              <span className="yar-summary-main"><span className="truncate">{coachGoal ? `هدف من: ${coachGoal}` : 'هدف، حافظه و ترجیحات من'}</span></span>
+              <span className="shrink-0 text-[var(--accent-ink)] text-[11px] font-extrabold">ویرایش</span>
+              <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+            </summary>
             <p className="text-xs leading-6 text-[var(--ink-muted)]">گفت‌وگوها ذخیره می‌شوند؛ ۲۴ پیام اخیر به همراه ترجیحات زیر برای مشاور ارسال می‌شود. درخواست‌های صریح «پیشنهاد نده» هم اینجا نگه داشته می‌شوند.</p>
             <span className="text-[11px] font-extrabold text-[var(--ink-primary)] block">
               هدف‌گذاری شما برای مشاور:

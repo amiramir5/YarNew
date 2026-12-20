@@ -1,4 +1,5 @@
 import React from 'react';
+import {ChevronDown} from 'lucide-react';
 import type {ProgressEntry,Session} from '../../types';
 import {chapterCoverage, chapterShortTitle} from '../../lib/chapterCoverage';
 import {getSubject} from '../../lib/constants';
@@ -63,9 +64,12 @@ export function ChapterCoverage({
               </p>
 
               {onToggleSkippedChapter && (
-                <details className="pt-1 border-t border-[var(--border-hairline)]">
-                  <summary className="cursor-pointer text-[11px] font-bold text-[var(--accent-ink)] py-1">
-                    مدیریت فصل‌ها و اسکیپ
+                <details className="yar-details pt-1 border-t border-[var(--border-hairline)]">
+                  <summary className="text-[11px] font-bold text-[var(--accent-ink)] py-1.5 min-h-10">
+                    <span className="yar-summary-main">
+                      <span>مدیریت فصل‌ها و اسکیپ</span>
+                    </span>
+                    <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
                   </summary>
                   <div className="mt-1.5 max-h-56 overflow-y-auto space-y-1 pr-0.5">
                     {row.chapters.map((chapter) => {

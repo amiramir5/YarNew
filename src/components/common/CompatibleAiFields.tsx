@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import { ChevronDown } from 'lucide-react';
 import {fetchCompatibleModels} from '../../lib/compatibleAi';
 
 export function CompatibleAiFields({base, apiKey, model, onBase, onKey, onModel}: {base:string;apiKey:string;model:string;onBase?:(v:string)=>void;onKey:(v:string)=>void;onModel:(v:string)=>void}) {
@@ -8,7 +9,7 @@ export function CompatibleAiFields({base, apiKey, model, onBase, onKey, onModel}
   return <div className="space-y-3 rounded-2xl bg-[var(--bg-subtle)] p-4 text-xs">
     {onBase && <label className="block font-bold">آدرس پایهٔ OpenAI-compatible (مثلاً https://host/v1)<input type="url" dir="ltr" value={base} placeholder="http://127.0.0.1:18900/v1" onChange={e => {onBase(e.target.value);setModels([]);}} className="mt-2 w-full rounded-xl p-3 bg-[var(--bg-surface)] border border-[var(--border-hairline)]" /></label>}
     <label className="block font-bold">کلید API<input type="password" autoComplete="off" dir="ltr" value={apiKey} onChange={e => {onKey(e.target.value);setModels([]);}} className="mt-2 w-full rounded-xl p-3 bg-[var(--bg-surface)] border border-[var(--border-hairline)]" /></label>
-    <details className="space-y-3"><summary className="cursor-pointer py-2 font-bold">انتخاب دستی و تنظیمات پیشرفته · {model || 'بدون مدل'}</summary>
+    <details className="yar-details space-y-3"><summary className="py-2 font-bold min-h-10"><span className="yar-summary-main"><span>انتخاب دستی و تنظیمات پیشرفته · {model || 'بدون مدل'}</span></span><span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span></summary>
     <button type="button" disabled={loading || !apiKey.trim() || !base.trim()} onClick={async () => {setLoading(true);setMessage('');try {const found=await fetchCompatibleModels(base,apiKey);setModels(found);setMessage(found.length ? `${found.length} مدل دریافت شد؛ مدل را خودت انتخاب کن.` : 'مدلی برگردانده نشد؛ شناسه را دستی وارد کن.');}catch {setMessage('دریافت مدل‌ها ممکن نشد؛ آدرس، کلید و CORS سرویس را بررسی کن. می‌توانی شناسهٔ مدل را دستی وارد کنی.');}finally{setLoading(false);}}} className="yar-surface rounded-xl px-3 py-3 font-bold cursor-pointer disabled:opacity-50">{loading ? 'در حال دریافت…' : 'دریافت فهرست مدل‌ها'}</button>
     {models.length > 0 && <label className="block font-bold">انتخاب از مدل‌های دریافت‌شده
       <select aria-label="مدل‌های دریافت‌شده" value={models.includes(model) ? model : ''} onChange={e => {if (e.target.value) onModel(e.target.value);}} dir="ltr" className="mt-2 w-full min-w-0 min-h-12 rounded-xl p-3 bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-hairline)]">

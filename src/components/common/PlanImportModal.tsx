@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import {
   X,
   Camera,
@@ -276,7 +277,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
         {parsedDays.length > 0 && (
           <div className="mt-4 space-y-3">
             {warnings.length > 0 && <div role="alert" className="rounded-xl p-3 bg-amber-100 dark:bg-amber-950 text-xs leading-6">{warnings.map((warning,i) => <p key={i}>{warning}</p>)}</div>}
-            <details className="rounded-xl border border-[var(--border-hairline)] p-3 text-xs leading-6"><summary className="font-bold cursor-pointer">مرحلهٔ دوم · مقایسه با پیشرفت واقعی درس‌ها</summary><p className="text-[var(--ink-muted)]">این اطلاعات جدا از رونویسی است و هیچ پارت عکس را جایگزین نمی‌کند.</p>{latestSubjectProgress(progressList,sessions,studyDayKey()).map(entry => <p key={entry.subject} className="mt-2"><strong>{getSubject(entry.subject).name}</strong> · {entry.chapter} · {entry.note}</p>)}</details>
+            <details className="yar-details rounded-xl border border-[var(--border-hairline)] p-3 text-xs leading-6"><summary className="font-bold py-0.5"><span className="yar-summary-main"><span>مرحلهٔ دوم · مقایسه با پیشرفت واقعی درس‌ها</span></span><span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span></summary><p className="text-[var(--ink-muted)]">این اطلاعات جدا از رونویسی است و هیچ پارت عکس را جایگزین نمی‌کند.</p>{latestSubjectProgress(progressList,sessions,studyDayKey()).map(entry => <p key={entry.subject} className="mt-2"><strong>{getSubject(entry.subject).name}</strong> · {entry.chapter} · {entry.note}</p>)}</details>
             <label className="flex items-start gap-3 rounded-xl border border-[var(--border-hairline)] p-3 text-xs leading-6"><input type="checkbox" checked={reviewed} onChange={e => setReviewed(e.target.checked)} className="mt-1" />رونویسی روزها و پارت‌ها را با عکس مقایسه کردم. فقط همین متن‌های تأییدشده ثبت شوند؛ پیشرفت درسی نباید متن عکس را تغییر دهد.</label>
             <p className="rounded-xl bg-[var(--accent-soft)] p-3 text-xs leading-6">پیش‌نویس قابل ویرایش است. نوشتهٔ نامطمئن را با عکس مقایسه کن؛ خواندن عکس و تطبیق با فهرست دروس تضمین بی‌خطا بودن نیست. فقط پس از تأیید تو ذخیره می‌شود.</p>
             <div className="flex items-center justify-between gap-2">

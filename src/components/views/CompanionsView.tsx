@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, Check, CheckCircle2, Trophy } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, ChevronDown, Trophy } from 'lucide-react';
 import type { AppSettings, Session, StudyCompanionCollection } from '../../types';
 import {
   companionAchievement, companionCollection, STEADY_WEEK_DAYS, STEADY_WEEK_SECONDS, studyMilestones,
@@ -75,7 +75,11 @@ export function CompanionsView({ sessions, settings, onUpdateSettings, onHome }:
               <div className="h-1 rounded bg-[var(--border-hairline)]"><div className="h-full rounded bg-[var(--accent)]" style={{width:`${step.percent}%`}}/></div></>}
           </li>;
         })}</ol>
-        <details><summary className="text-sm font-bold cursor-pointer">تالار افتخار من · {toPersianDigits(milestones.filter(m=>m.earnedOn).length+(earned?1:0))} یادگار</summary>
+        <details className="yar-details">
+          <summary className="text-sm font-bold py-2">
+            <span className="yar-summary-main"><Trophy size={16} className="text-amber-500 shrink-0" /><span>تالار افتخار من · {toPersianDigits(milestones.filter(m=>m.earnedOn).length+(earned?1:0))} یادگار</span></span>
+            <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+          </summary>
           <div className="flex flex-wrap gap-2 mt-3">{milestones.filter(m=>m.earnedOn).map(m=><span key={m.id} className="yar-surface rounded-xl p-3 text-xs">{m.reward} · {formatPersianDate(m.earnedOn!,'short')}</span>)}{earned&&<span className="yar-surface rounded-xl p-3 text-xs">نشان هفتهٔ پیوسته</span>}{!earned&&!milestones.some(m=>m.earnedOn)&&<p className="text-xs text-[var(--ink-muted)]">اولین یادگارت با یک ساعت مطالعهٔ ثبت‌شده می‌رسد.</p>}</div>
         </details>
       </section>

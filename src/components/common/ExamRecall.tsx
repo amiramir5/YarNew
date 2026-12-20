@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import type {Exam,MistakeCard} from '../../types';
 import {answerMarker} from '../../lib/recall';
 import {faNum,studyDayKey} from '../../lib/jalali';
@@ -11,7 +12,10 @@ export function ExamRecall({exam,cards,save}:{exam:Exam;cards:MistakeCard[];save
   const exists=(n:number)=>cards.some(card=>card.source===source(n));
   const sheet=exam.sheet;
   if(!exam.wrong && !sheet) return null;
-  return <details className="text-xs"><summary className="py-3 cursor-pointer">پاسخ‌برگ و انتقال غلط‌ها به لایتنر</summary>
+  return <details className="yar-details text-xs"><summary className="py-3 font-bold">
+    <span className="yar-summary-main"><span>پاسخ‌برگ و انتقال غلط‌ها به لایتنر</span></span>
+    <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+  </summary>
     <form onSubmit={event=>{
       event.preventDefault();
       const data=new FormData(event.currentTarget);
