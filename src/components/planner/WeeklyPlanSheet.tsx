@@ -4,6 +4,7 @@ import type {DailyPlan, Session} from '../../types';
 import {formatPersianDate, getWeekDays, normalizeStudyDay, faNum} from '../../lib/jalali';
 import {uid} from '../../lib/storage';
 import {getSubject} from '../../lib/constants';
+import {parseChapterPosition} from '../../lib/chapterPosition';
 import {playSound} from '../../lib/audio';
 import {
   PLAN_TASK_STATUS_LABELS,
@@ -37,6 +38,51 @@ function formatStudyDuration(seconds: number): string {
   const rest = minutes % 60;
   if (!hours) return `${faNum(minutes)} دقیقه`;
   return rest ? `${faNum(hours)} ساعت و ${faNum(rest)} دقیقه` : `${faNum(hours)} ساعت`;
+}
+
+interface CompactPosition {
+  grade: string | null;
+  chapter: number | null;
+  goftar: number | null;
+}
+
+/** Numbers only for reports: `دوازدهم ف۳ گ۲`, never chapter/goftar names or notes. */
+function compactSessionPosition(session: Session): CompactPosition | null {
+  const position = parseChapterPosition(session.book, session.chapter, session.goftar);
+  if (position.chapter === null && position.goftar === null) return null;
+  return position;
+}
+
+function formatCompactPositions(positions: CompactPosition[]): string {
+  const byNumbers = new Map<string, string | null>();
+  for (const position of positions) {
+    const numbers = [
+      position.chapter !== null ? `ف${faNum(position.chapter)}` : '',
+      position.goftar !== null ? `گ${faNum(position.goftar)}` : '',
+    ].filter(Boolean).join(' ');
+    if (!numbers) continue;
+    const current = byNumbers.get(numbers);
+    if (current === undefined || (!current && position.grade)) byNumbers.set(numbers, position.grade);
+  }
+  const groups = new Map<string, string[]>();
+  for (const [numbers, grade] of byNumbers) {
+    const key = grade || '';
+    groups.set(key, [...(groups.get(key) || []), numbers]);
+  }
+  const parts: string[] = [];
+  for (const [grade, numbers] of groups) {
+    parts.push(`${grade ? `${grade} ` : ''}${numbers.slice(0, 3).join('، ')}`);
+  }
+  return parts.join(' · ');
+}
+
+interface DaySubjectSummary {
+  name: string;
+  seconds: number;
+  tests: number;
+  correct: number;
+  attempted: number;
+  positions: CompactPosition[];
 }
 
 const REPORT_RULE = '──────────────';
@@ -94,50 +140,72 @@ export function WeeklyPlanSheet({day,plans,sessions,onSave,soundEnabled=true}:{d
       planTotals.full+=counts.full;
       planTotals.partial+=counts.partial;
       planTotals.unread+=counts.unread;
-      const daySeconds=parts.reduce((sum,s)=>sum+(s.seconds||0),0);
-      totalSeconds+=daySeconds;
-      const lines:string[]=[];
-      lines.push(`${formatPersianDate(date.iso,'long')} — ${parts.length?formatStudyDuration(daySeconds):'بدون مطالعه'}`);
 
-      if(parts.length){
-        lines.push('  مطالعه:');
-        parts.forEach((s,index)=>{
-          const subjectName=getSubject(s.subject).name;
-          const topic=[s.chapter,s.goftar,s.note].filter(Boolean).join('، ');
-          const tests=(s.correct||0)+(s.wrong||0)+(s.blank||0);
-          const attempted=(s.correct||0)+(s.wrong||0);
-          totalTests+=tests;
-          totalAttempted+=attempted;
-          totalCorrect+=(s.correct||0);
-          const meta=[formatStudyDuration(s.seconds)];
-          if(tests>0){
-            meta.push(`${faNum(tests)} تست${attempted>0?` (${faNum(Math.round(((s.correct||0)/attempted)*100))}٪ درست)`:''}`);
-          }
-          lines.push(`    ${faNum(index+1)}. ${subjectName}${topic?` — ${topic}`:''} · ${meta.join(' · ')}`);
-        });
+      // Group the day's sessions by subject so three short parts become one neat line.
+      const bySubject=new Map<string,DaySubjectSummary>();
+      let daySeconds=0;
+      for(const session of parts){
+        daySeconds+=(session.seconds||0);
+        const name=getSubject(session.subject).name;
+        let entry=bySubject.get(session.subject);
+        if(!entry){
+          entry={name,seconds:0,tests:0,correct:0,attempted:0,positions:[]};
+          bySubject.set(session.subject,entry);
+        }
+        entry.seconds+=(session.seconds||0);
+        const correct=session.correct||0;
+        const wrong=session.wrong||0;
+        const blank=session.blank||0;
+        entry.tests+=correct+wrong+blank;
+        entry.correct+=correct;
+        entry.attempted+=correct+wrong;
+        const position=compactSessionPosition(session);
+        if(position)entry.positions.push(position);
+      }
+      for(const entry of bySubject.values()){
+        totalSeconds+=entry.seconds;
+        totalTests+=entry.tests;
+        totalCorrect+=entry.correct;
+        totalAttempted+=entry.attempted;
+      }
+
+      const lines:string[]=[];
+      lines.push(`📅 ${formatPersianDate(date.iso,'weekday')} · ${parts.length?formatStudyDuration(daySeconds):'بدون مطالعه'}`);
+
+      const summaries=[...bySubject.values()].sort((a,b)=>b.seconds-a.seconds);
+      for(const summary of summaries){
+        const meta:string[]=[formatStudyDuration(summary.seconds)];
+        if(summary.tests>0){
+          const accuracy=summary.attempted>0?` (${faNum(Math.round((summary.correct/summary.attempted)*100))}٪)`:'';
+          meta.push(`${faNum(summary.tests)} تست${accuracy}`);
+        }
+        const positions=formatCompactPositions(summary.positions);
+        if(positions)meta.push(positions);
+        lines.push(`  • ${summary.name} — ${meta.join(' · ')}`);
       }
 
       if(rows.length){
-        lines.push(`  برنامه (${faNum(counts.full)} کامل، ${faNum(counts.partial)} ناقص، ${faNum(counts.unread)} نخونده):`);
-        rows.forEach((row)=>{
-          const status=planItemStatus(row.item);
-          const mark=status==='full'?'✓':status==='partial'?'◐':'○';
-          lines.push(`    ${mark} ${(row.item.text||'بدون عنوان').trim()} — ${PLAN_TASK_STATUS_LABELS[status]}`);
-        });
+        lines.push(`  ✅ برنامه: ${faNum(counts.full)} کامل · ${faNum(counts.partial)} ناقص · ${faNum(counts.unread)} نخونده`);
       }
-
       if(!parts.length && !rows.length) lines.push('  بدون مطالعه و برنامهٔ ثبت‌شده');
       return lines.join('\n');
     });
 
     const summary:string[]=[];
-    summary.push(`جمع هفته: ${formatStudyDuration(totalSeconds)} · ${faNum(totalTests)} تست${totalAttempted>0?` · دقت ${faNum(Math.round((totalCorrect/totalAttempted)*100))}٪`:''}`);
+    const accuracy=totalAttempted>0?` · دقت ${faNum(Math.round((totalCorrect/totalAttempted)*100))}٪`:'';
+    summary.push(`⏱ جمع هفته: ${formatStudyDuration(totalSeconds)} · ${faNum(totalTests)} تست${accuracy}`);
     const planTotal=planTotals.full+planTotals.partial+planTotals.unread;
     if(planTotal>0){
-      summary.push(`برنامهٔ هفته: ${faNum(planTotals.full)} کامل · ${faNum(planTotals.partial)} ناقص · ${faNum(planTotals.unread)} نخونده`);
+      summary.push(`✅ برنامهٔ هفته: ${faNum(planTotals.full)} کامل · ${faNum(planTotals.partial)} ناقص · ${faNum(planTotals.unread)} نخونده`);
     }
     return [...blocks, REPORT_RULE, ...summary].join('\n\n');
   },[days,sessionsByDay,columns]);
+
+  const autoSize=(el:HTMLTextAreaElement|null)=>{
+    if(!el)return;
+    el.style.height='auto';
+    el.style.height=`${Math.max(el.scrollHeight, 64)}px`;
+  };
 
   const commitCell=(dateIso:string,rowIndex:number,rawText:string)=>{
     const column=columns.find(c=>c.date.iso===dateIso);
@@ -187,14 +255,23 @@ export function WeeklyPlanSheet({day,plans,sessions,onSave,soundEnabled=true}:{d
         <button type="button" onClick={()=>{playTap();window.print();}} className="yar-surface rounded-xl p-3 text-xs flex gap-2 cursor-pointer"><Printer size={16}/> چاپ / PDF</button>
       </div>
     </header>
-    <p className="text-xs text-[var(--ink-muted)] print:hidden">هر خانه را مستقیم ویرایش کن؛ با خروج از خانه ذخیره می‌شود. پارت‌های اضافی قبلی هم حفظ می‌شوند و وضعیت کامل/ناقص/نخونده در گزارش کار هفته می‌آید.</p>
-    <div className="overflow-x-auto"><table className="weekly-paper w-full min-w-[780px] table-fixed border-collapse text-xs"><thead><tr><th className="w-14">پارت</th>{days.map(date=><th key={date.iso}>{formatPersianDate(date.iso,'weekday')}<small className="block font-normal mt-1">{formatPersianDate(date.iso,'short')}</small></th>)}</tr></thead><tbody>
+    <p className="text-xs text-[var(--ink-muted)] print:hidden">هر خانه را مستقیم ویرایش کن؛ با خروج از خانه ذخیره می‌شود و ارتفاع خانه خودکار باز می‌شود. پارت‌های اضافی قبلی هم حفظ می‌شوند.</p>
+    <div className="overflow-x-auto"><table className="weekly-paper w-full min-w-[780px] table-fixed border-collapse text-xs"><thead><tr><th className="w-14">پارت</th>{days.map(date=><th key={date.iso}>{formatPersianDate(date.iso,'weekday')}</th>)}</tr></thead><tbody>
       {Array.from({length:rowCount},(_,index)=><tr key={index}><th>{faNum(index+1)}</th>{columns.map(column=>{
         const row=column.rows[index];
         const status=row?planItemStatus(row.item):null;
         return <td key={column.date.iso}>
           <div className="weekly-cell">
-            <textarea key={`${column.date.iso}-${index}-${row?.item.id || row?.plan.id || 'new'}-${row?.item.text || ''}`} aria-label={`پارت ${index+1} ${formatPersianDate(column.date.iso,'weekday')}`} defaultValue={row?.item.text || ''} rows={3} className="w-full resize-y bg-transparent p-2 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] leading-6" onBlur={e=>commitCell(column.date.iso,index,e.target.value)}/>
+            <textarea
+              key={`${column.date.iso}-${index}-${row?.item.id || row?.plan.id || 'new'}-${row?.item.text || ''}`}
+              aria-label={`پارت ${index+1} ${formatPersianDate(column.date.iso,'weekday')}`}
+              defaultValue={row?.item.text || ''}
+              rows={2}
+              ref={autoSize}
+              onInput={e=>autoSize(e.currentTarget)}
+              className="w-full resize-none overflow-hidden bg-transparent px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              onBlur={e=>commitCell(column.date.iso,index,e.target.value)}
+            />
             {row && status && (
               <button
                 type="button"
@@ -214,6 +291,6 @@ export function WeeklyPlanSheet({day,plans,sessions,onSave,soundEnabled=true}:{d
         </td>;
       })}</tr>)}
     </tbody></table></div>
-    <details className="text-xs leading-7"><summary className="cursor-pointer font-bold">گزارش کار هفتگی</summary><pre className="whitespace-pre-wrap font-[inherit] mt-3 leading-7">{report}</pre></details>
+    <details className="text-xs leading-7"><summary className="cursor-pointer font-bold">گزارش کار هفتگی</summary><pre className="whitespace-pre-wrap font-[inherit] mt-3 leading-8 report-pre">{report}</pre></details>
   </section>;
 }

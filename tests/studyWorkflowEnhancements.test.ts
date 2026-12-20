@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { DailyPlan, MistakeCard, Session } from '../src/types';
-import { latestSubjectProgress, sessionProgress, sessionReview } from '../src/lib/studyWorkflow';
+import { cleanupReviewPlans, latestSubjectProgress, sessionProgress, sessionReview } from '../src/lib/studyWorkflow';
 import { markNote, noteSegments, similarNotes } from '../src/lib/noteFormatting';
 import { compatibleBaseUrl, fetchCompatibleModels } from '../src/lib/compatibleAi';
 import { addDays, getWeekDays } from '../src/lib/jalali';
@@ -25,7 +25,9 @@ test('saved sessions become subject progress and one-week reviews; removed sessi
   assert.match(progress.note, /گفتار ۲.*مرور جهش/);
   const review = sessionReview(session, [], 5000)!;
   assert.equal(review.day, addDays(day, 7));
-  assert.match(review.items[0].text, /زیست.*فصل ۳.*گفتار ۲.*مرور جهش/);
+  assert.equal(review.items.length, 1);
+  assert.match(review.items[0].text, /زیست.*دوازدهم.*ف۳.*گ۲/);
+  assert.doesNotMatch(review.items[0].text, /فصل ۳|گفتار ۲|مرور جهش/, 'review title keeps numbers only, not chapter names or notes');
   assert.equal(sessionReview(session, [review]), null, 'same session does not schedule duplicate reviews');
   assert.equal(sessionProgress(makeSession({ deleted_at: 2000 })), null);
 
@@ -33,7 +35,33 @@ test('saved sessions become subject progress and one-week reviews; removed sessi
   assert.equal(latestSubjectProgress([progress], [later], day)[0].chapter, 'فصل ۴');
   assert.equal(latestSubjectProgress([progress], [], day).length, 0, 'orphaned derived progress is not shown');
   const existing: DailyPlan = { ...review, id: 'existing-review-day' };
-  assert.equal(sessionReview(makeSession({ id: 'p2' }), [existing], 6000)?.items.length, 2);
+  assert.equal(sessionReview(makeSession({ id: 'p2' }), [existing], 6000), null, 'same subject/day merges into the single review item');
+
+  const chemistry = (id: string, chapter: string, goftar: string, note: string) => makeSession({
+    id, subject: 'chem', book: 'شیمی دوازدهم', chapter, goftar, note, created_at: 3000,
+  });
+  const first = sessionReview(chemistry('c1', 'فصل ۱', 'گفتار ۱', 'نکتهٔ خیلی طولانی که نباید در عنوان بیاید'), [], 7000)!;
+  const merged = sessionReview(chemistry('c2', 'فصل ۱', 'گفتار ۱', 'توضیح طولانی دیگر'), [first], 8000);
+  assert.equal(merged, null, 'a repeated position does not rewrite or duplicate the review box');
+  const mergedAgain = sessionReview(chemistry('c3', 'فصل ۲', 'گفتار ۲', 'مرور نمودارها و تمرین‌های ترکیبی'), [first], 9000)!;
+  assert.equal(mergedAgain.items.length, 1, 'three chemistry boxes become one review box');
+  assert.match(mergedAgain.items[0].text, /شیمی.*دوازدهم ف۱ گ۱، ف۲ گ۲/);
+  assert.doesNotMatch(mergedAgain.items[0].text, /فصل|گفتار|نکته|توضیح|نمودار/);
+
+  const legacyDupes: DailyPlan = {
+    ...first,
+    id: 'legacy-review-day',
+    items: [
+      { id: 'session-review-a', text: 'مرور هفتگی شیمی — فصل ۱ · گفتار ۱ · نکتهٔ طولانی', done: false },
+      { id: 'session-review-b', text: 'مرور هفتگی شیمی — فصل ۱ · گفتار ۱', done: false },
+      { id: 'manual', text: 'تمرین تست', done: false },
+    ],
+  };
+  const [cleaned] = cleanupReviewPlans([legacyDupes], 10000);
+  assert.equal(cleaned.items.length, 2);
+  assert.equal(cleaned.items[0].id, 'session-review-a');
+  assert.match(cleaned.items[0].text, /مرور هفتگی شیمی — ف۱ گ۱/);
+  assert.equal(cleaned.items[1].id, 'manual');
 });
 
 test('Leitner note formatting is text-only and duplicate/conflict warnings are local and conservative', () => {

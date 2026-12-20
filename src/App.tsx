@@ -108,7 +108,7 @@ import { ToastContainer, ToastItem } from './components/common/ToastContainer';
 // Views
 import { HomeView } from './components/views/HomeView';
 import { companionAchievement, studyMilestones } from './lib/studyCompanions';
-import { sessionProgress, sessionReview } from './lib/studyWorkflow';
+import { cleanupReviewPlans, sessionProgress, sessionReview } from './lib/studyWorkflow';
 
 // Non-home views are split into separate chunks so the first screen does not
 // wait for charts, simulator and settings code to download.
@@ -177,7 +177,12 @@ export default function App() {
   const [sessions, setSessions] = useState<Session[]>(() => loadSessions());
   const [exams, setExams] = useState<Exam[]>(() => loadExams());
   const [mistakes, setMistakes] = useState<MistakeCard[]>(() => loadMistakes());
-  const [plans, setPlans] = useState<DailyPlan[]>(() => loadPlans());
+  const [plans, setPlans] = useState<DailyPlan[]>(() => {
+    const loaded = loadPlans();
+    const cleaned = cleanupReviewPlans(loaded);
+    if (cleaned !== loaded) savePlans(cleaned);
+    return cleaned;
+  });
   const [notes, setNotes] = useState<QuickNote[]>(() => loadNotes());
   const [progressList, setProgressList] = useState<ProgressEntry[]>(() => loadProgress());
   const [checklist, setChecklist] = useState<Record<string, boolean>>(() => loadChecklist());

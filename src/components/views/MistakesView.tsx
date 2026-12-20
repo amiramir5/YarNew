@@ -239,38 +239,44 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     .map((ch) => ch.replace(`${checklistGrade}:`, '').trim());
 
   return (
-    <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-        <div>
-          <h1 className="text-base sm:text-xl font-black text-[var(--ink-primary)]">
-            دفترچه غلط و لایتنر
-          </h1>
-          <p className="text-[11px] text-[var(--ink-muted)]">
-            مرور فاصله‌دار ۵ مرحله‌ای و چک‌لیست فصول
-          </p>
+    <div className="plan-view leitner-view space-y-3 sm:space-y-4 animate-in fade-in duration-150">
+      {/* Notebook header */}
+      <section className="plan-banner relative overflow-hidden rounded-[22px] border-2 px-3.5 py-3 sm:px-4 sm:py-3.5">
+        <div className="relative z-10 flex items-center justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <BookOpenCheck className="h-5 w-5 shrink-0 text-[var(--plan-ink)]" strokeWidth={2.3} aria-hidden="true" />
+            <div className="min-w-0">
+              <h1 className="truncate text-[15px] font-black leading-6 text-[var(--plan-ink)] sm:text-lg">
+                دفترچه غلط و لایتنر
+              </h1>
+              <p className="mt-0.5 text-[10.5px] font-semibold text-[var(--plan-ink)]/75 sm:text-[11px]">
+                مرور فاصله‌دار ۵ مرحله‌ای و چک‌لیست فصول
+              </p>
+            </div>
+          </div>
         </div>
+      </section>
 
-        {/* Compact 5-Stage Leitner Strip */}
-        <div className="grid grid-cols-5 gap-1.5">
-          {[1, 2, 3, 4, 5].map((b, idx) => (
-            <button
-              key={b}
-              type="button"
-              onClick={() => setInspectBox(b)}
-              className="px-2 py-1.5 rounded-xl editorial-card text-center cursor-pointer hover:border-[var(--accent)]/40"
-              title={`مرحله ${faNum(b)} (${faNum(LEITNER_DAYS[idx])} روز)`}
-            >
-              <span className="block text-[9.5px] text-[#767C86]">م{faNum(b)}</span>
-              <span className="font-mono text-xs font-black text-[var(--accent-ink)] tabular-nums">
-                {faNum(boxCounts[idx])}
-              </span>
-            </button>
-          ))}
-        </div>
+      {/* Compact 5-Stage Leitner Strip */}
+      <div className="grid grid-cols-5 gap-1.5">
+        {[1, 2, 3, 4, 5].map((b, idx) => (
+          <button
+            key={b}
+            type="button"
+            onClick={() => setInspectBox(b)}
+            className="plan-task leitner-box-ticket px-2 py-1.5 text-center cursor-pointer"
+            title={`مرحله ${faNum(b)} (${faNum(LEITNER_DAYS[idx])} روز)`}
+          >
+            <span className="block text-[9.5px] text-[var(--ink-muted)]">م{faNum(b)}</span>
+            <span className="font-mono text-xs font-black text-[var(--accent-ink)] tabular-nums">
+              {faNum(boxCounts[idx])}
+            </span>
+          </button>
+        ))}
       </div>
 
-      {/* Compact Segmented Sub-Tabs */}
-      <div className="p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] grid grid-cols-4 gap-1 text-[11px] font-bold">
+      {/* Paper sub-tabs */}
+      <div className="plan-tabs leitner-tabs grid grid-cols-4 gap-1 p-1.5 text-[11px] font-bold">
         {[
           { id: 'review' as const, label: `مرور (${faNum(dueTodayCards.length)})` },
           { id: 'add' as const, label: 'ثبت جدید' },
@@ -281,11 +287,8 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             key={t.id}
             type="button"
             onClick={() => setActiveTab(t.id)}
-            className={`py-2 rounded-lg transition-all cursor-pointer truncate px-1 ${
-              activeTab === t.id
-                ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
-                : 'text-[var(--ink-muted)]'
-            }`}
+            aria-pressed={activeTab === t.id}
+            className="plan-tab py-2 rounded-lg transition-all cursor-pointer truncate px-1"
           >
             {t.label}
           </button>
@@ -360,7 +363,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="p-4 rounded-xl bg-[var(--bg-surface)] border-s-4 border-[var(--accent)] text-base leading-8 whitespace-pre-line [overflow-wrap:anywhere]">
+                    <div className="leitner-question p-4 rounded-xl text-base leading-8 whitespace-pre-line [overflow-wrap:anywhere]">
                       <FormattedNote text={note ? card.question : sides.front} />
                     </div>
 
@@ -369,7 +372,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     )}
 
                     {isRevealed && (
-                      <div className="p-3 rounded-xl bg-[var(--accent-soft)]/40 dark:bg-[var(--bg-surface)] border border-[var(--accent)]/20 text-[11px] leading-relaxed space-y-1.5">
+                      <div className="leitner-answer p-3 rounded-xl text-[11px] leading-relaxed space-y-1.5">
                         <div className="flex items-center justify-between gap-2 font-bold text-[var(--accent-ink)]">
                           <span>{note ? 'یادداشت' : 'پاسخ و تحلیل خطا'}</span>
                           <span>موعد مرور {faNum(card.next_review)}</span>
@@ -409,7 +412,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleReviewResult(card.id, false)}
-                            className="h-8 px-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-bold border border-rose-500/20 flex items-center gap-1 cursor-pointer"
+                            className="leitner-forgot-btn h-8 px-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-bold border border-rose-500/20 flex items-center gap-1 cursor-pointer"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />
                             <span>فراموش کردم</span>
@@ -459,8 +462,8 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     setGrade(g);
                     setChapter('');
                   }}
-                  className={`h-8 rounded-xl font-bold cursor-pointer ${
-                    grade === g ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)] text-[#4B515A]'
+                  className={`leitner-grade-btn h-8 rounded-xl font-bold cursor-pointer ${
+                    grade === g ? 'is-active bg-[var(--accent)] text-white' : 'bg-[var(--bg-subtle)] text-[#4B515A]'
                   }`}
                 >
                   پایه {g}
@@ -610,14 +613,14 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               </optgroup>
             </select>
 
-            <div className="inline-flex items-center p-0.5 bg-[var(--bg-subtle)] rounded-xl text-[11px] font-bold">
+            <div className="leitner-seg inline-flex items-center p-0.5 bg-[var(--bg-subtle)] rounded-xl text-[11px] font-bold">
               {(['دهم', 'یازدهم', 'دوازدهم'] as const).map((g) => (
                 <button
                   key={g}
                   type="button"
                   onClick={() => setChecklistGrade(g)}
-                  className={`px-2.5 py-1 rounded-lg cursor-pointer ${
-                    checklistGrade === g ? 'bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs' : 'text-[#767C86]'
+                  className={`leitner-seg-btn px-2.5 py-1 rounded-lg cursor-pointer ${
+                    checklistGrade === g ? 'is-active bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs' : 'text-[#767C86]'
                   }`}
                 >
                   {g}
@@ -641,9 +644,9 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                         key={st.id}
                         type="button"
                         onClick={() => onToggleChecklistItem(key)}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border text-center cursor-pointer ${
+                        className={`leitner-stage-btn px-2 py-1 rounded-lg text-[10px] font-bold border text-center cursor-pointer ${
                           isChecked
-                            ? 'bg-[var(--accent)] text-white border-transparent'
+                            ? 'is-active bg-[var(--accent)] text-white border-transparent'
                             : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[#767C86]'
                         }`}
                       >
