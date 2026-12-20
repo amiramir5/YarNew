@@ -1,10 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ChevronDown } from 'lucide-react';
 import {
   Timer,
   Play,
   RotateCcw,
   CheckCircle2,
+  ChevronDown,
+  X,
+  Sparkles,
+  Clock,
+  ListChecks,
+  Gauge,
+  KeyRound,
+  Trophy,
 } from 'lucide-react';
 import { getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
 import { calcKonkoorPercent, faNum, fmtClock, fmtPercent, studyDayKey, toInt, toEnNum } from '../../lib/jalali';
@@ -250,91 +257,180 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
     Math.min(1, 1 - remainingSeconds / (allocatedMinutes * 60 || 1))
   );
 
+  const subj = getSubject(subject);
+  const presets = [
+    { label: 'آزمون سریع', sub: '۱۰ سؤال · ۱۵ دقیقه', q: 10, m: 15 },
+    { label: 'استاندارد', sub: '۳۰ سؤال · ۳۵ دقیقه', q: 30, m: 35 },
+    { label: 'آزمون کامل', sub: '۵۰ سؤال · ۶۰ دقیقه', q: 50, m: 60 },
+  ];
+  const isPreset = (q: number, m: number) => safeQuestions === q && safeMinutes === m;
+
   return (
-    <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
-      <div>
-        <span className="inline-block text-[11px] font-bold text-[var(--accent-ink)] mb-0.5">
-          سنجش زمان‌دار
-        </span>
-        <h1 className="text-xl sm:text-2xl font-black text-[var(--ink-primary)]">
-          شبیه‌ساز آزمون کنکور
-        </h1>
-        <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-          تمرین در شرایط زمانی واقعی با محاسبه لحظه‌ای درصد و نمره منفی
-        </p>
+    <div className="sim-view space-y-4 sm:space-y-5 animate-in fade-in duration-200">
+      {/* Hero */}
+      <div className="sim-hero relative overflow-hidden rounded-[26px] border p-4 sm:p-5">
+        <div className="relative z-[1] flex items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <span className="sim-eyebrow inline-flex items-center gap-1.5 text-[11px] font-extrabold">
+              <Sparkles className="w-3.5 h-3.5" />
+              سنجش زمان‌دار
+            </span>
+            <h1 className="text-lg sm:text-2xl font-black text-[var(--ink-primary)] leading-tight">
+              شبیه‌ساز آزمون کنکور
+            </h1>
+            <p className="text-[11px] font-semibold text-[var(--ink-secondary)]">
+              تمرین در شرایط زمانی واقعی با محاسبه لحظه‌ای درصد و نمره منفی
+            </p>
+          </div>
+          <span className="sim-hero-icon shrink-0" aria-hidden="true">
+            <Gauge className="w-6 h-6" />
+          </span>
+        </div>
       </div>
 
       {!isActive && !isFinished ? (
-        <div className="editorial-card p-5 sm:p-6 max-w-xl mx-auto space-y-5">
-          <div className="flex items-center gap-3 pb-3 border-b border-[var(--border-hairline)]">
-            <div className="w-11 h-11 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center shrink-0">
+        <div className="sim-setup editorial-card p-4 sm:p-6 max-w-xl mx-auto space-y-4 sm:space-y-5">
+          <div className="sim-setup-head flex items-center gap-3 pb-3.5 border-b border-[var(--border-hairline)]">
+            <div className="sim-icon-tile">
               <Timer className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-extrabold text-sm text-[var(--ink-primary)]">
-                تنظیمات آزمون
-              </h2>
-              <p className="text-xs text-[var(--ink-muted)]">
+              <h2 className="font-black text-sm text-[var(--ink-primary)]">تنظیمات آزمون</h2>
+              <p className="text-[11px] font-semibold text-[var(--ink-muted)]">
                 درس و زمان تمرین را انتخاب کن.
               </p>
             </div>
           </div>
 
           <form onSubmit={handleStart} className="space-y-4 text-sm">
-            <div>
-              <label htmlFor="sim-subject" className="block font-bold text-[var(--ink-secondary)] mb-1.5">
+            {/* Quick presets */}
+            <div className="sim-presets grid grid-cols-3 gap-2" role="group" aria-label="پیش‌تنظیم سریع آزمون">
+              {presets.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  aria-pressed={isPreset(p.q, p.m)}
+                  onClick={() => {
+                    setQuestions(faNum(p.q));
+                    setMinutes(faNum(p.m));
+                  }}
+                  className={`sim-preset cursor-pointer ${isPreset(p.q, p.m) ? 'is-active' : ''}`}
+                >
+                  <span className="sim-preset-title">{p.label}</span>
+                  <span className="sim-preset-sub">{p.sub}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="sim-field">
+              <label htmlFor="sim-subject" className="sim-label">
                 درس آزمون
               </label>
-              <select
-                id="sim-subject"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                className="w-full h-12 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold"
-              >
-                <optgroup label="دروس اختصاصی کنکور">
-                  {KONKOOR_SUBJECTS.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="دروس عمومی (نهایی)">
-                  {FINAL_SUBJECTS.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
+              <div className="flex items-center gap-2">
+                <span
+                  className="sim-subject-chip"
+                  style={{
+                    backgroundColor: `color-mix(in srgb, ${subj.color} 13%, var(--bg-surface))`,
+                    color: subj.color,
+                  }}
+                >
+                  <Subject3DIcon subject={subj} size="sm" />
+                </span>
+                <select
+                  id="sim-subject"
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  className="yar-select yar-input flex-1 min-w-0 h-12 rounded-xl font-extrabold text-[13px]"
+                >
+                  <optgroup label="دروس اختصاصی کنکور">
+                    {KONKOOR_SUBJECTS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="دروس عمومی (نهایی)">
+                    {FINAL_SUBJECTS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               {[
-                {id:'count', label:'تعداد سؤال', value:questions, set:setQuestions, valid:safeQuestions, hint:'۵ تا ۱۰۰ سؤال'},
-                {id:'time', label:'زمان مجاز (دقیقه)', value:minutes, set:setMinutes, valid:safeMinutes, hint:'۱ تا ۲۴۰ دقیقه'},
-              ].map(field => <label key={field.label} className="min-w-0 text-[13px] font-bold">{field.label}
-                <input type="text" inputMode="numeric" required dir="ltr" value={field.value} aria-label={field.label}
-                  aria-describedby={!field.valid ? `sim-${field.id}-error` : undefined}
-                  onChange={e=>editDigits(e.currentTarget, field.set)} aria-invalid={!field.valid}
-                  className="w-full mt-2 h-12 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-center text-lg tabular-nums" />
-                {!field.valid && <span id={`sim-${field.id}-error`} className="text-xs text-[var(--danger)]" role="alert">{field.hint}</span>}
-              </label>)}
+                { id: 'count', label: 'تعداد سؤال', icon: ListChecks, value: questions, set: setQuestions, valid: safeQuestions, hint: '۵ تا ۱۰۰ سؤال' },
+                { id: 'time', label: 'زمان مجاز (دقیقه)', icon: Clock, value: minutes, set: setMinutes, valid: safeMinutes, hint: '۱ تا ۲۴۰ دقیقه' },
+              ].map((field) => {
+                const FieldIcon = field.icon;
+                return (
+                  <label
+                    key={field.id}
+                    className={`sim-num-card min-w-0 ${!field.valid ? 'is-invalid' : ''}`}
+                  >
+                    <span className="sim-label inline-flex items-center gap-1.5">
+                      <FieldIcon className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                      {field.label}
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      required
+                      dir="ltr"
+                      value={field.value}
+                      aria-label={field.label}
+                      aria-describedby={!field.valid ? `sim-${field.id}-error` : undefined}
+                      onChange={(e) => editDigits(e.currentTarget, field.set)}
+                      aria-invalid={!field.valid}
+                      className="sim-num-input"
+                    />
+                    {!field.valid && (
+                      <span id={`sim-${field.id}-error`} className="block text-xs text-[var(--danger)] mt-1" role="alert">
+                        {field.hint}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
             </div>
 
-            <details className="yar-details study-rule text-[var(--ink-secondary)] text-xs">
+            <details className="yar-details sim-key-details">
               <summary className="min-h-11">
-                <span className="yar-summary-main"><span>کلید پاسخ (اختیاری) {keyText && `· ${faNum(keyText.length)} رقم`}</span></span>
-                <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+                <span className="yar-summary-main">
+                  <KeyRound className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />
+                  <span>کلید پاسخ (اختیاری) {keyText && `· ${faNum(keyText.length)} رقم`}</span>
+                </span>
+                <span className="yar-summary-icon" aria-hidden="true">
+                  <ChevronDown />
+                </span>
               </summary>
-              <label>برای ثبت دستی، خالی بگذار.
-                <input className="block w-full h-11 p-2 mt-2 rounded-lg bg-[var(--bg-subtle)] text-base" inputMode="numeric" dir="ltr" value={faNum(keyText)} placeholder="۱۲۳۴…" onChange={e=>editDigits(e.currentTarget,s=>setKeyText(toEnNum(s).replace(/\s/g,'')))} />
-              </label>
+              <div className="pt-3 space-y-2 text-xs font-semibold text-[var(--ink-secondary)]">
+                <label className="block">
+                  برای ثبت دستی، خالی بگذار.
+                  <input
+                    className="yar-input block w-full h-11 px-3 mt-2 rounded-xl text-base font-bold"
+                    inputMode="numeric"
+                    dir="ltr"
+                    value={faNum(keyText)}
+                    placeholder="۱۲۳۴…"
+                    onChange={(e) => editDigits(e.currentTarget, (s) => setKeyText(toEnNum(s).replace(/\s/g, '')))}
+                  />
+                </label>
+              </div>
             </details>
-            {!validKey && <p role="alert" className="text-xs">برای هر سؤال یک رقم از ۱ تا ۴ وارد کن یا کلید را پاک کن.</p>}
+            {!validKey && (
+              <p role="alert" className="sim-error-banner text-xs">
+                برای هر سؤال یک رقم از ۱ تا ۴ وارد کن یا کلید را پاک کن.
+              </p>
+            )}
+
             <button
               type="submit"
               disabled={!validKey || !safeMinutes || !safeQuestions}
-              className="w-full h-12 rounded-xl neu-btn-primary font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="sim-start-btn w-full min-h-12 rounded-2xl font-black text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Play className="w-4 h-4 fill-current" />
               <span>شروع آزمون</span>
@@ -342,110 +438,179 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
           </form>
         </div>
       ) : isActive ? (
-        <div className="editorial-card p-5 sm:p-7 max-w-xl mx-auto space-y-5">
-          <div className="flex items-center justify-between pb-3.5 border-b border-[var(--border-hairline)]">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[var(--bg-subtle)] flex items-center justify-center">
-                <Subject3DIcon subject={subject} size="sm" />
-              </div>
-              <div>
-                <span className="font-extrabold text-sm text-[var(--ink-primary)] block">
-                  {getSubject(subject).name} — {faNum(questionCount)} سوال
+        <div className="sim-exam editorial-card p-4 sm:p-7 max-w-xl mx-auto space-y-4 sm:space-y-5">
+          <div className="sim-exam-head flex items-center justify-between gap-2 pb-3.5 border-b border-[var(--border-hairline)]">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                className="sim-subject-chip"
+                style={{
+                  backgroundColor: `color-mix(in srgb, ${subj.color} 13%, var(--bg-surface))`,
+                  color: subj.color,
+                }}
+              >
+                <Subject3DIcon subject={subj} size="md" />
+              </span>
+              <div className="min-w-0">
+                <span className="font-black text-sm text-[var(--ink-primary)] block truncate">
+                  {subj.name} — {faNum(questionCount)} سوال
                 </span>
                 <span className="text-[11px] text-[var(--accent-ink)] font-bold">
-                  {getSubject(subject).categoryLabel || 'درس'}
+                  {subj.categoryLabel || 'درس'}
                 </span>
               </div>
             </div>
-            <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/12 text-amber-600 dark:text-amber-400">
+            <span className="sim-live-badge">
+              <span className="sim-live-dot" aria-hidden="true" />
               در حال اجرا
             </span>
           </div>
 
-          {/* Countdown Display */}
-          <div className="relative w-64 h-64 mx-auto rounded-full flex flex-col justify-center items-center text-center">
-            <svg viewBox="0 0 260 260" className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" aria-hidden="true"><circle cx="130" cy="130" r="120" fill="none" stroke="var(--border-hairline)" strokeWidth="8"/><circle cx="130" cy="130" r="120" fill="none" stroke="var(--accent)" strokeWidth="8" strokeLinecap="round" strokeDasharray={2*Math.PI*120} strokeDashoffset={2*Math.PI*120*progressFraction}/></svg>
-            <span className="text-[11px] text-[var(--ink-muted)] font-bold block mb-1">
-              زمان باقی‌مانده
-            </span>
-            <span
-              className={`font-black text-4xl font-mono tracking-tight tabular-nums ${
-                remainingSeconds < 300
-                  ? 'text-rose-600 dark:text-rose-400 animate-pulse'
-                  : 'text-[var(--ink-primary)]'
-              }`}
-              dir="ltr"
-            >
-              {fmtClock(remainingSeconds)}
-            </span>
-
+          {/* Countdown ring */}
+          <div className="sim-ring-wrap">
+            <div className="sim-ring relative w-60 h-60 sm:w-64 sm:h-64 mx-auto rounded-full flex flex-col justify-center items-center text-center">
+              <svg viewBox="0 0 260 260" className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="sim-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="var(--accent)" />
+                    <stop offset="100%" stopColor="var(--accent-gradient-end)" />
+                  </linearGradient>
+                </defs>
+                <circle cx="130" cy="130" r="120" fill="none" stroke="var(--bg-subtle)" strokeWidth="12" />
+                <circle cx="130" cy="130" r="120" fill="none" stroke="var(--border-hairline)" strokeWidth="2" strokeDasharray="2 10" />
+                <circle
+                  cx="130"
+                  cy="130"
+                  r="120"
+                  fill="none"
+                  stroke={remainingSeconds < 300 ? '#e11d48' : 'url(#sim-ring-grad)'}
+                  strokeWidth="12"
+                  strokeLinecap="round"
+                  strokeDasharray={2 * Math.PI * 120}
+                  strokeDashoffset={2 * Math.PI * 120 * progressFraction}
+                  style={{ transition: 'stroke-dashoffset 0.4s linear' }}
+                />
+              </svg>
+              <span className="text-[11px] text-[var(--ink-muted)] font-bold block mb-1">زمان باقی‌مانده</span>
+              <span
+                className={`font-black text-4xl sm:text-[2.6rem] font-mono tracking-tight tabular-nums ${
+                  remainingSeconds < 300 ? 'text-rose-600 dark:text-rose-400 animate-pulse' : 'text-[var(--ink-primary)]'
+                }`}
+                dir="ltr"
+              >
+                {fmtClock(remainingSeconds)}
+              </span>
+              <span className="sim-ring-sub mt-1.5">
+                {remainingSeconds < 300 ? 'کمتر از ۵ دقیقه باقی مانده' : `${faNum(questionCount)} سؤال · ${faNum(allocatedMinutes)} دقیقه`}
+              </span>
+            </div>
           </div>
 
-          {/* Live Answer Counts */}
-          {sheet ? <div className="text-xs space-y-3">
-            <p>پاسخ‌برگ · سؤال {faNum(sheet.index+1)} · {faNum(Math.floor((sheet.milliseconds[sheet.index]+Math.max(0,Math.min(Date.now(),deadlineRef.current)-sheet.since))/1000))} ثانیه</p>
-            <div className="grid grid-cols-5 gap-1">{[1,2,3,4,0].map(a=><button key={a} className={`h-11 rounded-xl ${sheet.answers[sheet.index]===a?'neu-btn-primary':'yar-surface'}`} onClick={()=>changeSheet(sheet.index,a)}>{a?faNum(a):'نزده'}</button>)}</div>
-            <div className="grid grid-cols-5 gap-1 max-h-48 overflow-auto">{sheet.answers.map((a,i)=><button key={i} className={`rounded-lg h-11 ${sheet.index===i?'neu-btn-primary':'yar-surface'}`} onClick={()=>changeSheet(i)}>س {faNum(i+1)} · {a?faNum(a):'ـ'}</button>)}</div>
-          </div> :
-          <div className="space-y-3">
-            <h3 className="text-xs font-extrabold text-[var(--ink-secondary)]">
-              پاسخنامه زنده
-            </h3>
-
-            <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
-              <div className="p-3 rounded-xl border border-[#2557D6]/25 bg-[var(--accent)]/8 dark:bg-[#5B8AF5]/12">
-                <span className="block font-bold text-[var(--accent-ink)] mb-1">
-                  درست
+          {sheet ? (
+            <div className="sim-sheet text-xs space-y-3">
+              <div className="sim-sheet-status flex items-center justify-between gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--ink-primary)]">
+                  <ListChecks className="w-4 h-4 text-[var(--accent-ink)]" />
+                  پاسخ‌برگ · سؤال {faNum(sheet.index + 1)}
                 </span>
-                <input
-                  type="number"
-                  min="0"
-                  max={questionCount}
-                  value={correct}
-                  onChange={(e) => applyCounts(toInt(e.target.value, 0), wrong)}
-                  className="w-full text-center font-mono font-black text-lg bg-transparent text-[var(--accent-ink)] focus:outline-none tabular-nums"
-                  dir="ltr"
-                />
+                <span className="sim-sheet-timer inline-flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  {faNum(Math.floor((sheet.milliseconds[sheet.index] + Math.max(0, Math.min(Date.now(), deadlineRef.current) - sheet.since)) / 1000))} ثانیه
+                </span>
+              </div>
+              <div className="sim-options grid grid-cols-5 gap-1.5" role="group" aria-label="گزینه‌های پاسخ">
+                {[1, 2, 3, 4, 0].map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    aria-pressed={sheet.answers[sheet.index] === a}
+                    onClick={() => changeSheet(sheet.index, a)}
+                    className={`sim-opt-btn cursor-pointer ${sheet.answers[sheet.index] === a ? 'is-active' : ''}`}
+                  >
+                    {a ? faNum(a) : 'نزده'}
+                  </button>
+                ))}
+              </div>
+              <div className="sim-bubbles grid grid-cols-5 gap-1.5 max-h-48 overflow-auto pl-1">
+                {sheet.answers.map((a, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => changeSheet(i)}
+                    className={`sim-bubble cursor-pointer ${sheet.index === i ? 'is-current' : a ? 'is-answered' : ''}`}
+                  >
+                    <span className="sim-bubble-num">س {faNum(i + 1)}</span>
+                    <span className="sim-bubble-ans">{a ? faNum(a) : 'ـ'}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <h3 className="text-xs font-extrabold text-[var(--ink-secondary)] inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                پاسخنامه زنده
+              </h3>
+
+              <div className="grid grid-cols-3 gap-2.5 text-center text-xs">
+                <div className="sim-count-card is-correct">
+                  <span className="sim-count-label">درست</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max={questionCount}
+                    value={correct}
+                    onChange={(e) => applyCounts(toInt(e.target.value, 0), wrong)}
+                    className="sim-count-input"
+                    dir="ltr"
+                    aria-label="پاسخ‌های درست"
+                  />
+                </div>
+
+                <div className="sim-count-card is-wrong">
+                  <span className="sim-count-label">غلط</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max={questionCount}
+                    value={wrong}
+                    onChange={(e) => applyCounts(correct, toInt(e.target.value, 0))}
+                    className="sim-count-input"
+                    dir="ltr"
+                    aria-label="پاسخ‌های غلط"
+                  />
+                </div>
+
+                <div className="sim-count-card is-blank">
+                  <span className="sim-count-label">نزده</span>
+                  <span className="sim-count-static">{faNum(blank)}</span>
+                </div>
               </div>
 
-              <div className="p-3 rounded-xl border border-rose-500/25 bg-rose-500/8">
-                <span className="block font-bold text-rose-600 dark:text-rose-400 mb-1">
-                  غلط
-                </span>
-                <input
-                  type="number"
-                  min="0"
-                  max={questionCount}
-                  value={wrong}
-                  onChange={(e) => applyCounts(correct, toInt(e.target.value, 0))}
-                  className="w-full text-center font-mono font-black text-lg bg-transparent text-rose-600 dark:text-rose-400 focus:outline-none tabular-nums"
-                  dir="ltr"
-                />
-              </div>
-
-              <div className="p-3 rounded-xl editorial-card-subtle">
-                <span className="block font-bold text-[var(--ink-muted)] mb-1">نزده</span>
-                <span className="font-mono font-black text-lg text-[var(--ink-primary)] block tabular-nums">
-                  {faNum(blank)}
+              <div className="sim-live-percent flex items-center justify-between gap-2">
+                <span className="font-bold text-[var(--ink-secondary)]">درصد لحظه‌ای با نمره منفی:</span>
+                <span className="text-xl font-black font-mono text-[var(--accent-ink)] tabular-nums">
+                  {fmtPercent(currentPercent)}
                 </span>
               </div>
             </div>
-
-            <div className="p-3.5 rounded-xl editorial-card-subtle flex items-center justify-between text-xs">
-              <span className="font-bold text-[var(--ink-secondary)]">
-                درصد لحظه‌ای با نمره منفی:
-              </span>
-              <span className="text-xl font-black font-mono text-[var(--accent-ink)] tabular-nums">
-                {fmtPercent(currentPercent)}
-              </span>
-            </div>
-          </div>}
-          {saveFailed && <button className="p-3" onClick={()=>{completedRef.current=false;completeSimulation()}}>ذخیره نشد، تلاش دوباره</button>}
+          )}
+          {saveFailed && (
+            <button
+              type="button"
+              className="sim-error-banner w-full p-3 cursor-pointer"
+              onClick={() => {
+                completedRef.current = false;
+                completeSimulation();
+              }}
+            >
+              ذخیره نشد، تلاش دوباره
+            </button>
+          )}
           <div className="flex items-center gap-2.5 pt-1">
             <button
               type="button"
               onClick={() => completeSimulation(false)}
-              className="flex-1 h-11 rounded-xl neu-btn-primary font-extrabold text-xs flex items-center justify-center gap-2 cursor-pointer"
+              className="sim-finish-btn flex-1 min-h-12 rounded-2xl font-black text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>پایان و ثبت کارنامه</span>
@@ -453,62 +618,56 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
             <button
               type="button"
               onClick={handleReset}
-              className="h-11 px-4 rounded-xl neu-btn-secondary text-xs font-bold cursor-pointer"
+              className="sim-cancel-btn min-h-12 px-4 rounded-2xl text-xs font-bold cursor-pointer inline-flex items-center gap-1.5"
             >
+              <X className="w-4 h-4" />
               لغو
             </button>
           </div>
         </div>
       ) : (
-        <div className="editorial-card p-6 sm:p-8 max-w-xl mx-auto text-center space-y-5 animate-in zoom-in-95 duration-200">
-          <div className="w-28 h-28 rounded-2xl overflow-hidden border border-[var(--border-hairline)] mx-auto bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]">
-            <img
-              src={achievementTrophyImg}
-              alt="پایان آزمون شبیه‌ساز"
-              className="w-full h-full object-cover dark:brightness-95"
-            />
+        <div className="sim-result editorial-card p-5 sm:p-8 max-w-xl mx-auto text-center space-y-5 animate-in zoom-in-95 duration-200">
+          <div className="sim-trophy-wrap mx-auto">
+            <div className="sim-trophy">
+              <img src={achievementTrophyImg} alt="پایان آزمون شبیه‌ساز" className="w-full h-full object-cover" />
+            </div>
+            <span className="sim-trophy-badge" aria-hidden="true">
+              <Trophy className="w-4 h-4" />
+            </span>
           </div>
 
           <div>
-            <h2 className="text-lg font-black text-[var(--ink-primary)]">
+            <h2 className="text-base sm:text-lg font-black text-[var(--ink-primary)]">
               آزمون شبیه‌ساز با موفقیت ثبت شد!
             </h2>
-            <p className="text-xs text-[var(--ink-muted)] mt-1">
+            <p className="text-[11px] font-semibold text-[var(--ink-muted)] mt-1">
               کارنامه و جلسه مطالعه به‌صورت خودکار در سوابق شما ثبت گردید.
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl editorial-card-subtle grid grid-cols-4 gap-2 text-center text-xs">
-            <div>
-              <span className="block text-[var(--ink-muted)] text-[10.5px]">درست</span>
-              <span className="font-mono font-bold text-[#0F9D68] dark:text-[#22C58B] text-lg tabular-nums">
-                {faNum(correct)}
-              </span>
+          <div className="sim-result-grid grid grid-cols-4 gap-2 text-center text-xs">
+            <div className="sim-result-tile is-correct">
+              <span className="sim-result-label">درست</span>
+              <span className="sim-result-value">{faNum(correct)}</span>
             </div>
-            <div>
-              <span className="block text-[var(--ink-muted)] text-[10.5px]">غلط</span>
-              <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-lg tabular-nums">
-                {faNum(wrong)}
-              </span>
+            <div className="sim-result-tile is-wrong">
+              <span className="sim-result-label">غلط</span>
+              <span className="sim-result-value">{faNum(wrong)}</span>
             </div>
-            <div>
-              <span className="block text-[var(--ink-muted)] text-[10.5px]">نزده</span>
-              <span className="font-mono font-bold text-[var(--ink-muted)] text-lg tabular-nums">
-                {faNum(blank)}
-              </span>
+            <div className="sim-result-tile is-blank">
+              <span className="sim-result-label">نزده</span>
+              <span className="sim-result-value">{faNum(blank)}</span>
             </div>
-            <div>
-              <span className="block text-[var(--ink-muted)] text-[10.5px]">درصد</span>
-              <span className="font-mono font-black text-[var(--accent-ink)] text-lg tabular-nums">
-                {fmtPercent(currentPercent)}
-              </span>
+            <div className="sim-result-tile is-percent">
+              <span className="sim-result-label">درصد</span>
+              <span className="sim-result-value">{fmtPercent(currentPercent)}</span>
             </div>
           </div>
 
           <button
             type="button"
             onClick={handleReset}
-            className="w-full h-11 rounded-xl neu-btn-primary font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+            className="sim-start-btn w-full min-h-12 rounded-2xl font-black text-xs flex items-center justify-center gap-2 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
             <span>تنظیم و اجرای آزمون جدید</span>
