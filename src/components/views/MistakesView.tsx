@@ -237,9 +237,11 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
   const currentChecklistChapters = getChaptersForGrade(checklistSubject, checklistGrade)
     .map((ch) => ch.replace(`${checklistGrade}:`, '').trim());
+  const reviewTotal = reviewed + dueTodayCards.length;
+  const reviewProgress = reviewTotal > 0 ? (reviewed / reviewTotal) * 100 : 0;
 
   return (
-    <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
+    <div className="mistakes-view space-y-3 sm:space-y-4 animate-in fade-in duration-150">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div>
           <h1 className="text-base sm:text-xl font-black text-[var(--ink-primary)]">
@@ -309,133 +311,158 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
         </div>)}
       </details>}
       {activeTab === 'review' && (
-        <div className="editorial-card p-3.5 sm:p-4 space-y-3">
+        <div className="space-y-3">
           {dueTodayCards.length === 0 ? (
-            <div className="text-center py-8 space-y-2.5">
-              <div className="inline-flex items-center gap-2 text-xs text-[#0F9D68] dark:text-[#22C58B] font-bold">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>همه کارت‌های امروز مرور شده‌اند!</span>
-              </div>
-              <div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('add')}
-                  className="h-9 px-4 rounded-xl neu-btn-primary text-xs font-bold cursor-pointer"
-                >
-                  + ثبت یادداشت یا سؤال
-                </button>
+            <div className="editorial-card p-3.5 sm:p-4 leitner-done">
+              <div className="text-center py-8 space-y-2.5">
+                <div className="inline-flex items-center gap-2 text-xs text-[#0F9D68] dark:text-[#22C58B] font-bold">
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>همه کارت‌های امروز مرور شده‌اند!</span>
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('add')}
+                    className="h-10 px-4 rounded-xl neu-btn-primary text-xs font-bold cursor-pointer"
+                  >
+                    + ثبت یادداشت یا سؤال
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
             <div className="space-y-3">
-              <p className="text-xs">{faNum(reviewed+1)} از {faNum(reviewed+dueTodayCards.length)}</p>
-              {dueTodayCards.slice(0,1).map((card) => {
+              <div className="leitner-progress-row space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-extrabold">
+                  <span>کارت {faNum(reviewed + 1)} از {faNum(reviewTotal)}</span>
+                  <span className="text-[var(--ink-muted)] font-bold">{faNum(dueTodayCards.length)} کارت مونده</span>
+                </div>
+                <div
+                  className="leitner-progress h-1.5 rounded-full overflow-hidden"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={reviewTotal}
+                  aria-valuenow={reviewed}
+                  aria-label="پیشرفت مرور امروز"
+                >
+                  <div className="leitner-progress-fill h-full rounded-full" style={{ width: `${reviewProgress}%` }} />
+                </div>
+              </div>
+              {dueTodayCards.slice(0, 1).map((card) => {
                 const subj = getSubject(card.subject);
                 const sides = recallSides(card.question, `نکتهٔ ${card.chapter || subj.name} را به یاد بیاور.`);
                 const note = !needsAnswer(card.question);
                 const isRevealed = note || revealedCardIds.has(card.id);
                 return (
-                  <div key={card.id} className="p-3.5 rounded-xl editorial-card-subtle space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Subject3DIcon subject={subj} size="xs" />
-                        <div className="min-w-0">
-                          <span className="text-xs font-bold text-[var(--ink-primary)] block truncate">
-                            {subj.name} {card.chapter ? `— ${card.chapter}` : ''}
-                          </span>
-                          <span className="text-[10.5px] text-[#767C86] block">
-                            مرحله {faNum(card.box)} از ۵{isRevealed ? ` · ${card.cause}` : ''}
-                          </span>
+                  <div key={card.id} className="leitner-deck">
+                    <div className="leitner-flashcard p-3.5 sm:p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Subject3DIcon subject={subj} size="xs" />
+                          <div className="min-w-0">
+                            <span className="text-[13px] font-extrabold text-[var(--ink-primary)] block truncate">
+                              {subj.name} {card.chapter ? `— ${card.chapter}` : ''}
+                            </span>
+                            <span className="leitner-meta text-[10.5px] text-[#767C86] block font-bold">
+                              مرحله {faNum(card.box)} از ۵{isRevealed ? ` · ${card.cause}` : ''}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {Array.from({ length: 5 }, (_, i) => (
+                            <Star
+                              key={i}
+                              className={`w-3 h-3 ${
+                                i < card.importance ? 'fill-amber-400 text-amber-400' : 'text-black/10 dark:text-white/15'
+                              }`}
+                            />
+                          ))}
                         </div>
                       </div>
-                      <div className="flex items-center gap-0.5 shrink-0">
-                        {Array.from({ length: 5 }, (_, i) => (
-                          <Star
-                            key={i}
-                            className={`w-3 h-3 ${
-                              i < card.importance ? 'fill-amber-400 text-amber-400' : 'text-black/10 dark:text-white/15'
-                            }`}
-                          />
-                        ))}
+
+                      <div className="leitner-question p-4 rounded-xl text-base leading-8 whitespace-pre-line [overflow-wrap:anywhere]">
+                        <FormattedNote text={note ? card.question : sides.front} />
                       </div>
-                    </div>
 
-                    <div className="p-4 rounded-xl bg-[var(--bg-surface)] border-s-4 border-[var(--accent)] text-base leading-8 whitespace-pre-line [overflow-wrap:anywhere]">
-                      <FormattedNote text={note ? card.question : sides.front} />
-                    </div>
-
-                    {isRevealed && card.image_data && (
-                      <MistakeImageThumbnail imageData={card.image_data} onOpenLightbox={onOpenLightbox} />
-                    )}
-
-                    {isRevealed && (
-                      <div className="p-3 rounded-xl bg-[var(--accent-soft)]/40 dark:bg-[var(--bg-surface)] border border-[var(--accent)]/20 text-[11px] leading-relaxed space-y-1.5">
-                        <div className="flex items-center justify-between gap-2 font-bold text-[var(--accent-ink)]">
-                          <span>{note ? 'یادداشت' : 'پاسخ و تحلیل خطا'}</span>
-                          <span>موعد مرور {faNum(card.next_review)}</span>
-                        </div>
-                        {!note && <div className="text-base leading-8"><FormattedNote text={sides.back}/></div>}
-                        <p className="text-[var(--ink-primary)]">
-                          <span className="font-bold">علت اشتباه: </span>
-                          {card.cause}
-                        </p>
-                        {card.source && (
-                          <p className="text-[var(--ink-secondary)]">
-                            <span className="font-bold">منبع: </span>
-                            {card.source}
-                          </p>
-                        )}
-                        {card.history && card.history.length > 0 && (
-                          <p className="text-[var(--ink-muted)]">
-                            تعداد مرورهای قبلی: {faNum(card.history.length)} · آخرین نتیجه:{' '}
-                            {card.history.at(-1)?.hard ? 'سخت بود' : card.history.at(-1)?.right ? 'بلد بودم' : 'فراموش کردم'}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                      {isRevealed ? (
-                        <div className="flex flex-wrap items-center gap-1.5 [&>button]:min-h-11">
-                          <button className="text-xs px-2 rounded-xl yar-surface" onClick={()=>handleReviewResult(card.id,'hard')}>سخت بود</button>
-                          <button
-                            type="button"
-                            onClick={() => handleReviewResult(card.id, true)}
-                            className="h-8 px-3 rounded-xl neu-btn-primary text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>بلد بودم</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleReviewResult(card.id, false)}
-                            className="h-8 px-3 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-[11px] font-bold border border-rose-500/20 flex items-center gap-1 cursor-pointer"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>فراموش کردم</span>
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleRevealCard(card.id)}
-                          className="h-8 px-3 rounded-xl neu-btn-secondary text-[11px] font-bold flex items-center gap-1 cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>نمایش پاسخ</span>
-                        </button>
+                      {isRevealed && card.image_data && (
+                        <MistakeImageThumbnail imageData={card.image_data} onOpenLightbox={onOpenLightbox} />
                       )}
 
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => setEditingCard(card)}
-                          className="w-8 h-8 rounded-lg text-[#767C86] hover:text-[var(--accent-ink)] flex items-center justify-center cursor-pointer"
-                          title="ویرایش"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <AnimatedDeleteButton onDelete={() => onDeleteMistake(card.id)} confirmRequired={true} title="انتقال به بازیافت" />
+                      {isRevealed && (
+                        <div className="leitner-answer leitner-answer-panel p-3.5 rounded-xl text-[11px] leading-relaxed space-y-2">
+                          <div className="flex items-center justify-between gap-2 font-extrabold text-[var(--accent-ink)]">
+                            <span>{note ? 'یادداشت' : 'پاسخ و تحلیل خطا'}</span>
+                            <span>موعد مرور {faNum(card.next_review)}</span>
+                          </div>
+                          {!note && <div className="text-[15px] font-bold leading-8"><FormattedNote text={sides.back}/></div>}
+                          <p className="text-[var(--ink-primary)] font-semibold">
+                            <span className="font-extrabold">علت اشتباه: </span>
+                            {card.cause}
+                          </p>
+                          {card.source && (
+                            <p className="text-[var(--ink-secondary)] font-semibold">
+                              <span className="font-extrabold">منبع: </span>
+                              {card.source}
+                            </p>
+                          )}
+                          {card.history && card.history.length > 0 && (
+                            <p className="text-[var(--ink-muted)] font-semibold">
+                              تعداد مرورهای قبلی: {faNum(card.history.length)} · آخرین نتیجه:{' '}
+                              {card.history.at(-1)?.hard ? 'سخت بود' : card.history.at(-1)?.right ? 'بلد بودم' : 'فراموش کردم'}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        {isRevealed ? (
+                          <div className="flex flex-wrap items-center gap-1.5 [&>button]:min-h-10">
+                            <button
+                              type="button"
+                              className="leitner-action-btn is-hard text-xs px-3.5 rounded-xl yar-surface cursor-pointer"
+                              onClick={() => handleReviewResult(card.id, 'hard')}
+                            >
+                              سخت بود
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleReviewResult(card.id, true)}
+                              className="leitner-action-btn is-good px-4 rounded-xl neu-btn-primary text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Check className="w-4 h-4" />
+                              <span>بلد بودم</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleReviewResult(card.id, false)}
+                              className="leitner-action-btn is-forgot px-4 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 text-xs font-extrabold border border-rose-500/20 flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <RotateCcw className="w-4 h-4" />
+                              <span>فراموش کردم</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleRevealCard(card.id)}
+                            className="leitner-action-btn is-reveal min-h-10 px-4 rounded-xl neu-btn-secondary text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Eye className="w-4 h-4" />
+                            <span>نمایش پاسخ</span>
+                          </button>
+                        )}
+
+                        <div className="flex items-center gap-1 mr-auto">
+                          <button
+                            type="button"
+                            onClick={() => setEditingCard(card)}
+                            className="w-9 h-9 rounded-lg text-[#767C86] hover:text-[var(--accent-ink)] flex items-center justify-center cursor-pointer"
+                            title="ویرایش"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <AnimatedDeleteButton onDelete={() => onDeleteMistake(card.id)} confirmRequired={true} title="انتقال به بازیافت" />
+                        </div>
                       </div>
                     </div>
                   </div>
