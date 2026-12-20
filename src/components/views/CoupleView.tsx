@@ -446,47 +446,49 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     ) + partnerTodayMinutes;
 
   return (
-    <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
-      <section className="duo-pressure rounded-2xl p-4 border border-[var(--border-hairline)] relative overflow-hidden" style={{'--duo-fill':`${Math.min(100,Math.abs(diffMinutes)/360*100)}%`} as React.CSSProperties} data-behind={!isAhead}>
-        <div className="duo-pressure-wave" aria-hidden="true"/>
-        <div className="relative z-10 flex flex-wrap justify-between gap-3 text-xs"><strong>{Math.abs(diffMinutes)>=360 ? (isAhead?'موجِ پیشتازی تو':'موجِ پارتنرت به این‌سو رسیده') : 'رقابتِ امروز'}</strong><span>{faNum(Math.abs(diffMinutes))} دقیقه {isAhead?'جلوتر':'عقب‌تر'}</span></div><p className="relative z-10 mt-2 text-xs text-[var(--ink-secondary)]">هر روز از نو شروع می‌شود؛ یک پارت کوتاه هم فاصله را کمتر می‌کند. آمار و کنترل‌ها همیشه در دسترس‌اند.</p>
-      </section>
-      {/* Periwinkle-Lavender Shared Study Hero (Matching Reference Screen 7) */}
-      <div className="hero-periwinkle rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="flex -space-x-3 space-x-reverse shrink-0">
-            <Avatar name={displayMyName} avatarId={settings.avatarId} size="lg" className="relative z-10" />
-            <Avatar name={displayPartnerName} avatarId={partnerState.avatar as AppSettings['avatarId']} variant="partner" size="lg" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-black text-[var(--ink-primary)] truncate">
-                فضای مطالعه اشتراکی
-              </h1>
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shrink-0">
-                <Radio className="w-3 h-3 animate-pulse" />
-                <span>آنلاین</span>
-              </span>
+    <div className="couple-view space-y-4 sm:space-y-5 animate-in fade-in duration-200">
+      {/* Shared study hero */}
+      <section className="couple-hero relative overflow-hidden rounded-[26px] border p-4 sm:p-5">
+        <div className="relative z-[1] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="couple-avatars flex shrink-0">
+              <Avatar name={displayMyName} avatarId={settings.avatarId} size="lg" className="relative z-10" />
+              <Avatar name={displayPartnerName} avatarId={partnerState.avatar as AppSettings['avatarId']} variant="partner" size="lg" />
             </div>
-            <p className="text-xs text-[var(--ink-secondary)] mt-1">
-              همراهی زنده با پارتنر درسی، مقایسه روزانه و روند هفتگی
-            </p>
+            <div className="min-w-0 space-y-1">
+              <span className="couple-eyebrow inline-flex items-center gap-1.5 text-[11px] font-extrabold">
+                <Users className="w-3.5 h-3.5" />
+                همراه مطالعه
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-lg sm:text-xl font-black text-[var(--ink-primary)] leading-tight">
+                  فضای مطالعه اشتراکی
+                </h1>
+                <span className="couple-online-pill">
+                  <Radio className="w-3 h-3 animate-pulse" />
+                  <span>آنلاین</span>
+                </span>
+              </div>
+              <p className="text-[11.5px] font-semibold text-[var(--ink-secondary)] leading-relaxed">
+                همراهی زنده با پارتنر درسی، مقایسه روزانه و روند هفتگی
+              </p>
+            </div>
           </div>
-        </div>
 
-        <button
-          type="button"
-          onClick={handleManualSync}
-          disabled={isSyncing}
-          className="h-9 px-3.5 rounded-xl bg-white/90 dark:bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 text-[var(--accent-ink)] ${isSyncing ? 'animate-spin' : ''}`} />
-          <span>همگام‌سازی</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={handleManualSync}
+            disabled={isSyncing}
+            className="couple-sync-btn cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+            <span>همگام‌سازی</span>
+          </button>
+        </div>
+      </section>
 
       {/* Segmented Tabs */}
-      <div className="p-1 rounded-2xl bg-[#F0EFEA] dark:bg-[var(--bg-surface)] border border-[var(--border-hairline)] grid grid-cols-4 gap-1 text-[11px] sm:text-xs font-bold">
+      <div className="couple-tabs grid grid-cols-4 gap-1" role="tablist" aria-label="بخش‌های فضای مطالعه اشتراکی">
         {[
           { id: 'today' as const, label: 'امروز', icon: Clock },
           { id: 'weekly' as const, label: 'هفتگی', icon: Calendar },
@@ -499,12 +501,10 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             <button
               key={tab.id}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`py-2 px-1.5 rounded-xl transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                active
-                  ? 'bg-white dark:bg-[#1E2942] text-[var(--ink-primary)] shadow-xs'
-                  : 'text-[var(--ink-muted)]'
-              }`}
+              className={`couple-tab cursor-pointer ${active ? 'is-active' : ''}`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">{tab.label}</span>
@@ -515,14 +515,16 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
 
       {/* TAB 1: TODAY LIVE */}
       {activeTab === 'today' && (
-        <div className="space-y-4 animate-in fade-in duration-150">
+        <div className="couple-tabpane space-y-4 animate-in fade-in duration-150">
           {!pairCode && (
-            <div className="editorial-card p-4 bg-amber-500/8 border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2.5 text-amber-800 dark:text-amber-200">
-                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+            <div className="couple-setup-banner flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2.5">
+                <span className="couple-setup-icon" aria-hidden="true">
+                  <AlertCircle className="w-5 h-5" />
+                </span>
                 <div>
-                  <p className="font-extrabold">اتاق مطالعه اشتراکی هنوز متصل نشده است</p>
-                  <p className="text-[11px] opacity-80 mt-0.5">
+                  <p className="font-extrabold text-[var(--ink-primary)]">اتاق مطالعه اشتراکی هنوز متصل نشده است</p>
+                  <p className="text-[11px] font-semibold text-[var(--ink-secondary)] mt-0.5 leading-relaxed">
                     برای مشاهده زنده تایمر پارتنر درسی، یک اتاق بسازید یا با کد دعوت ملحق شوید.
                   </p>
                 </div>
@@ -530,24 +532,44 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('settings')}
-                className="h-9 px-3.5 rounded-xl neu-btn-primary font-bold shrink-0 cursor-pointer self-start sm:self-auto"
+                className="couple-setup-btn min-h-11 px-4 rounded-xl font-extrabold shrink-0 cursor-pointer self-start sm:self-auto"
               >
                 ساخت یا پیوستن
               </button>
             </div>
           )}
 
-          {/* Status Banner */}
-          <div className="editorial-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Race wave */}
+          <section
+            className="duo-pressure couple-race rounded-2xl p-4 border relative overflow-hidden"
+            style={{ '--duo-fill': `${Math.min(100, Math.abs(diffMinutes) / 360 * 100)}%` } as React.CSSProperties}
+            data-behind={!isAhead}
+          >
+            <div className="duo-pressure-wave" aria-hidden="true" />
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <strong className="couple-race-title">
+                {Math.abs(diffMinutes) >= 360 ? (isAhead ? 'موجِ پیشتازی تو' : 'موجِ پارتنرت به این‌سو رسیده') : 'رقابتِ امروز'}
+              </strong>
+              <span className="couple-race-diff tabular-nums">
+                {faNum(Math.abs(diffMinutes))} دقیقه {isAhead ? 'جلوتر' : 'عقب‌تر'}
+              </span>
+            </div>
+            <p className="relative z-10 mt-2 text-[11.5px] font-semibold text-[var(--ink-secondary)] leading-relaxed">
+              هر روز از نو شروع می‌شود؛ یک پارت کوتاه هم فاصله را کمتر می‌کند. آمار و کنترل‌ها همیشه در دسترس‌اند.
+            </p>
+          </section>
+
+          {/* Status card */}
+          <div className="editorial-card couple-status-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[var(--accent)]/10 dark:bg-[#5B8AF5]/15 text-[var(--accent-ink)] flex items-center justify-center shrink-0">
+              <span className="couple-icon-tile" aria-hidden="true">
                 <Trophy className="w-5 h-5" />
-              </div>
+              </span>
               <div className="min-w-0">
                 <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
                   وضعیت رقابت امروز
                 </h2>
-                <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                <p className="text-[11.5px] font-semibold text-[var(--ink-muted)] mt-0.5">
                   {diffMinutes === 0
                     ? 'هر دو نفر در وضعیت مطالعه همگام هستید.'
                     : isAhead
@@ -557,63 +579,55 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
               </div>
             </div>
 
-            <span className="text-xs font-black px-3 py-1.5 rounded-full editorial-card-subtle text-[var(--accent-ink)] shrink-0 self-start sm:self-auto tabular-nums">
+            <span className="couple-diff-chip tabular-nums shrink-0 self-start sm:self-auto">
               اختلاف: {faNum(Math.abs(diffMinutes))} دقیقه
             </span>
           </div>
 
           {/* Dual Live Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="couple-live-grid grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* My Card */}
-            <div className="editorial-card p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
+            <div className="editorial-card couple-live-card is-me p-4 sm:p-5 space-y-4">
+              <div className="couple-live-head flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Avatar name={displayMyName} avatarId={settings.avatarId} size="md" />
                   <div className="min-w-0">
                     <span className="font-extrabold text-sm text-[var(--ink-primary)] block truncate">
                       {displayMyName}
                     </span>
-                    <span className="text-[11px] text-[var(--ink-muted)] block truncate">
+                    <span className="text-[11px] font-semibold text-[var(--ink-muted)] block truncate">
                       {isTimerRunning ? 'در حال مطالعه' : 'آماده پارت'}
                     </span>
                   </div>
                 </div>
 
-                <span
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${
-                    isTimerRunning
-                      ? 'bg-[var(--accent)]/12 text-[var(--accent-ink)] dark:bg-[#5B8AF5]/20 dark:text-[#93B4FF]'
-                      : 'bg-[var(--bg-subtle)] text-[#767C86]'
-                  }`}
-                >
+                <span className={`couple-state-pill shrink-0 ${isTimerRunning ? 'is-active' : 'is-idle'}`}>
                   {isTimerRunning ? 'مطالعه فعال' : 'توقف'}
                 </span>
               </div>
 
-              <div className="p-4 rounded-2xl editorial-card-subtle text-center space-y-2">
-                <span className="text-[11px] font-bold text-[var(--ink-muted)] block">
-                  مطالعه امروز شما
-                </span>
-                <div className="text-3xl font-black font-mono text-[var(--accent-ink)] tabular-nums" dir="ltr">
+              <div className="couple-time-panel space-y-2">
+                <span className="couple-time-label block">مطالعه امروز شما</span>
+                <div className="couple-big-time is-me tabular-nums" dir="ltr">
                   {fmtHM(ownTodayMinutes)}
                 </div>
 
                 {/* Live Online Stopwatch */}
-                <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
-                  <div className="text-right">
-                    <span className="text-[10px] text-[var(--ink-muted)] block">
+                <div className="couple-live-timer-row flex items-center justify-between gap-2">
+                  <div className="text-right min-w-0">
+                    <span className="text-[10px] font-bold text-[var(--ink-muted)] block truncate">
                       {isTimerRunning ? `تایمر زنده (${getSubject(activeTimerSubject).name})` : isTimerPaused ? 'تایمر متوقف‌شده' : 'زمان‌سنج زنده'}
                     </span>
                     <span className="font-mono font-black text-sm text-[var(--ink-primary)] tabular-nums" dir="ltr">
                       {fmtClock(liveTimerSeconds)}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {!isTimerRunning ? (
                       <button
                         type="button"
                         onClick={() => (isTimerPaused ? onResumeTimer?.() : onStartTimer?.())}
-                        className="h-8 px-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        className="couple-mini-btn is-play cursor-pointer"
                       >
                         <Play className="w-3 h-3 fill-current" />
                         <span>{isTimerPaused ? 'ادامه' : 'شروع زنده'}</span>
@@ -622,7 +636,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onPauseTimer?.()}
-                        className="h-8 px-3 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        className="couple-mini-btn is-pause cursor-pointer"
                       >
                         <Pause className="w-3 h-3" />
                         <span>مکث</span>
@@ -632,7 +646,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onFinishTimer?.()}
-                        className="h-8 px-2.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        className="couple-mini-btn is-finish cursor-pointer"
                         title="ثبت پارت"
                       >
                         <Check className="w-3 h-3" />
@@ -643,32 +657,28 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 text-center">
-                <div className="p-2.5 rounded-xl editorial-card-subtle">
-                  <span className="text-[10.5px] text-[#767C86] block">تست‌های امروز</span>
-                  <span className="text-base font-black text-[var(--ink-primary)] font-mono tabular-nums">
-                    {faNum(ownTodayTests)}
-                  </span>
+              <div className="couple-mini-stats grid grid-cols-2 gap-2.5 text-center">
+                <div className="couple-mini-stat">
+                  <span className="couple-mini-label block">تست‌های امروز</span>
+                  <span className="couple-mini-value tabular-nums">{faNum(ownTodayTests)}</span>
                 </div>
-                <div className="p-2.5 rounded-xl editorial-card-subtle">
-                  <span className="text-[10.5px] text-[#767C86] block">پارت‌ها</span>
-                  <span className="text-base font-black text-[var(--ink-primary)] font-mono tabular-nums">
-                    {faNum(todaySessions.length)}
-                  </span>
+                <div className="couple-mini-stat">
+                  <span className="couple-mini-label block">پارت‌ها</span>
+                  <span className="couple-mini-value tabular-nums">{faNum(todaySessions.length)}</span>
                 </div>
               </div>
             </div>
 
             {/* Partner Card */}
-            <div className="editorial-card p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
+            <div className="editorial-card couple-live-card is-partner p-4 sm:p-5 space-y-4">
+              <div className="couple-live-head flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Avatar name={displayPartnerName} avatarId={partnerState.avatar as AppSettings['avatarId']} variant="partner" size="md" />
                   <div className="min-w-0">
                     <span className="font-extrabold text-sm text-[var(--ink-primary)] block truncate">
                       {displayPartnerName}
                     </span>
-                    <span className="text-[11px] text-[var(--ink-muted)] block truncate">
+                    <span className="text-[11px] font-semibold text-[var(--ink-muted)] block truncate">
                       {partnerState.isStudying
                         ? partnerState.online
                           ? `در حال مطالعه ${partnerState.subjectName}`
@@ -678,71 +688,63 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                   </div>
                 </div>
 
-                <span
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${
-                    partnerState.isStudying
-                      ? 'bg-[#0F9D68]/12 text-[#0F9D68] dark:bg-[#22C58B]/15 dark:text-[#22C58B]'
-                      : 'bg-[var(--bg-subtle)] text-[#767C86]'
-                  }`}
-                >
+                <span className={`couple-state-pill shrink-0 ${partnerState.isStudying ? 'is-partner-active' : 'is-idle'}`}>
                   {partnerState.isStudying ? 'مطالعه زنده' : 'استراحت'}
                 </span>
               </div>
 
-              <div className="p-4 rounded-2xl editorial-card-subtle text-center space-y-2">
-                <span className="text-[11px] font-bold text-[var(--ink-muted)] block">
-                  مطالعه امروز {displayPartnerName}
-                </span>
-                <div className="text-3xl font-black font-mono text-[#0F9D68] dark:text-[#22C58B] tabular-nums" dir="ltr">
+              <div className="couple-time-panel space-y-2">
+                <span className="couple-time-label block">مطالعه امروز {displayPartnerName}</span>
+                <div className="couple-big-time is-partner tabular-nums" dir="ltr">
                   {fmtHM(partnerTodayMinutes)}
                 </div>
-                <div className="pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px]">
-                  <span className="text-[var(--ink-muted)]">
+                <div className="couple-live-timer-row flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-[var(--ink-muted)] truncate">
                     {partnerState.isStudying ? `در حال مطالعه ${partnerState.subjectName}` : 'زمان‌سنج پارتنر'}
                   </span>
-                  <span className="font-mono font-black text-sm text-[#0F9D68] dark:text-[#22C58B] tabular-nums" dir="ltr">
+                  <span className="font-mono font-black text-sm couple-partner-ink tabular-nums shrink-0" dir="ltr">
                     {partnerState.isStudying ? fmtClock(partnerState.sessionElapsedSeconds) : '۰۰:۰۰:۰۰'}
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 text-center">
-                <div className="p-2.5 rounded-xl editorial-card-subtle">
-                  <span className="text-[10.5px] text-[#767C86] block">تست‌های امروز</span>
-                  <span className="text-base font-black text-[var(--ink-primary)] font-mono tabular-nums">
-                    {faNum(partnerTodayTests)}
-                  </span>
+              <div className="couple-mini-stats grid grid-cols-2 gap-2.5 text-center">
+                <div className="couple-mini-stat">
+                  <span className="couple-mini-label block">تست‌های امروز</span>
+                  <span className="couple-mini-value tabular-nums">{faNum(partnerTodayTests)}</span>
                 </div>
-                <div className="p-2.5 rounded-xl editorial-card-subtle">
-                  <span className="text-[10.5px] text-[#767C86] block">وضعیت اتصال</span>
-                  <span className="text-xs font-bold text-[var(--ink-primary)]">
-                    {partnerState.online ? 'متصل' : 'آفلاین'}
-                  </span>
+                <div className="couple-mini-stat">
+                  <span className="couple-mini-label block">وضعیت اتصال</span>
+                  <span className="couple-mini-value is-text">{partnerState.online ? 'متصل' : 'آفلاین'}</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Ratio Bar */}
-          <div className="editorial-card p-4 space-y-2.5">
+          <div className="editorial-card couple-ratio-card p-4 space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-bold gap-1">
-              <span className="text-[var(--ink-secondary)]">
+              <span className="text-[var(--ink-secondary)] leading-relaxed">
                 نسبت امروز: {displayMyName} ({fmtPercent((ownTodayMinutes / Math.max(1, ownTodayMinutes + partnerTodayMinutes)) * 100)}) به {displayPartnerName} ({fmtPercent((partnerTodayMinutes / Math.max(1, ownTodayMinutes + partnerTodayMinutes)) * 100)})
               </span>
-              <span className="text-[var(--accent-ink)] font-mono tabular-nums">
+              <span className="couple-ratio-total tabular-nums shrink-0">
                 مجموع: {fmtHM(ownTodayMinutes + partnerTodayMinutes)}
               </span>
             </div>
 
-            <div className="w-full h-3 rounded-full bg-[var(--bg-subtle)] p-0.5 flex gap-0.5 overflow-hidden">
+            <div className="couple-ratio-track flex gap-0.5 overflow-hidden" aria-hidden="true">
               <div
-                className="bg-[var(--accent)] h-full rounded-full transition-all duration-300"
+                className="couple-ratio-seg is-me"
                 style={{ width: `${(ownTodayMinutes / Math.max(1, ownTodayMinutes + partnerTodayMinutes)) * 100}%` }}
               />
               <div
-                className="bg-[#0F9D68] dark:bg-[#22C58B] h-full rounded-full transition-all duration-300"
+                className="couple-ratio-seg is-partner"
                 style={{ width: `${(partnerTodayMinutes / Math.max(1, ownTodayMinutes + partnerTodayMinutes)) * 100}%` }}
               />
+            </div>
+            <div className="couple-ratio-legend flex items-center justify-between gap-2 text-[10.5px] font-bold">
+              <span className="couple-ratio-key is-me"><span aria-hidden="true" />{displayMyName}</span>
+              <span className="couple-ratio-key is-partner"><span aria-hidden="true" />{displayPartnerName}</span>
             </div>
           </div>
         </div>
@@ -750,44 +752,44 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
 
       {/* TAB 2: WEEKLY */}
       {activeTab === 'weekly' && (
-        <div className="space-y-4 animate-in fade-in duration-150">
-          <div className="editorial-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[var(--accent)] text-white flex items-center justify-center shrink-0">
+        <div className="couple-tabpane space-y-4 animate-in fade-in duration-150">
+          <div className="editorial-card couple-winner-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="couple-winner-icon" aria-hidden="true">
                 <Award className="w-5 h-5" />
-              </div>
-              <div>
+              </span>
+              <div className="min-w-0">
                 <h2 className="text-sm font-black text-[var(--ink-primary)]">
                   برتر هفته: {weekWinner}
                 </h2>
-                <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                <p className="text-[11.5px] font-semibold text-[var(--ink-muted)] mt-0.5 tabular-nums">
                   شما: {fmtHM(totalWeekMyMinutes)} · پارتنر درسی: {fmtHM(totalWeekPartnerMinutes)}
                 </p>
               </div>
             </div>
-            <span className="text-xs font-bold px-3 py-1.5 rounded-xl editorial-card-subtle text-[var(--accent-ink)] self-start sm:self-auto">
+            <span className="couple-diff-chip tabular-nums shrink-0 self-start sm:self-auto">
               مجموع مشترک: {fmtHM(totalWeekMyMinutes + totalWeekPartnerMinutes)}
             </span>
           </div>
 
-          <div className="editorial-card p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-[var(--border-hairline)] gap-2">
+          <div className="editorial-card couple-chart-card p-4 sm:p-5 space-y-4">
+            <div className="couple-chart-head flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[var(--border-hairline)] gap-2">
               <h3 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
                 نمودار شانه به شانه هفته
               </h3>
-              <div className="flex items-center gap-4 text-xs font-bold">
-                <span className="flex items-center gap-1.5 text-[var(--accent-ink)]">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[var(--accent)]" />
+              <div className="couple-chart-legend flex items-center gap-4 text-xs font-bold">
+                <span className="flex items-center gap-1.5 couple-my-ink">
+                  <span className="couple-legend-dot is-me" aria-hidden="true" />
                   <span>{displayMyName}</span>
                 </span>
-                <span className="flex items-center gap-1.5 text-[#0F9D68] dark:text-[#22C58B]">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[#0F9D68]" />
+                <span className="flex items-center gap-1.5 couple-partner-ink">
+                  <span className="couple-legend-dot is-partner" aria-hidden="true" />
                   <span>{displayPartnerName}</span>
                 </span>
               </div>
             </div>
 
-            <div className="w-full h-64 pt-2" dir="ltr">
+            <div className="couple-chart-wrap w-full h-64 pt-2" dir="ltr">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklyData} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.12} />
@@ -825,70 +827,69 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
 
       {/* TAB 3: MONTHLY */}
       {activeTab === 'monthly' && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 animate-in fade-in duration-150">
-          <div className="editorial-card p-5 text-center space-y-1.5">
-            <span className="text-xs font-bold text-[#767C86] block">میانگین روزانه من در ماه</span>
-            <div className="text-2xl font-black font-mono text-[var(--accent-ink)] tabular-nums">
+        <div className="couple-month-grid grid grid-cols-1 sm:grid-cols-3 gap-3 animate-in fade-in duration-150">
+          <div className="editorial-card couple-month-card is-me">
+            <span className="couple-month-icon" aria-hidden="true"><Clock className="w-4 h-4" /></span>
+            <span className="couple-month-label">میانگین روزانه من در ماه</span>
+            <div className="couple-month-value is-me tabular-nums" dir="ltr">
               {fmtHM(Math.round(myMonthTotalMinutes / passedDaysInMonth))}
             </div>
-            <span className="text-[11px] text-[#767C86] block">کل ماه: {fmtHM(myMonthTotalMinutes)}</span>
+            <span className="couple-month-sub tabular-nums">کل ماه: {fmtHM(myMonthTotalMinutes)}</span>
           </div>
 
-          <div className="editorial-card p-5 text-center space-y-1.5">
-            <span className="text-xs font-bold text-[#767C86] block">میانگین روزانه پارتنر درسی</span>
-            <div className="text-2xl font-black font-mono text-[#0F9D68] dark:text-[#22C58B] tabular-nums">
+          <div className="editorial-card couple-month-card is-partner">
+            <span className="couple-month-icon" aria-hidden="true"><TrendingUp className="w-4 h-4" /></span>
+            <span className="couple-month-label">میانگین روزانه پارتنر درسی</span>
+            <div className="couple-month-value is-partner tabular-nums" dir="ltr">
               {fmtHM(Math.round(partnerMonthTotalMinutes / passedDaysInMonth))}
             </div>
-            <span className="text-[11px] text-[#767C86] block">کل ماه: {fmtHM(partnerMonthTotalMinutes)}</span>
+            <span className="couple-month-sub tabular-nums">کل ماه: {fmtHM(partnerMonthTotalMinutes)}</span>
           </div>
 
-          <div className="editorial-card p-5 text-center space-y-1.5">
-            <span className="text-xs font-bold text-[#767C86] block">تست‌های امروز دو نفر</span>
-            <div className="text-2xl font-black font-mono text-[var(--ink-primary)] tabular-nums">
+          <div className="editorial-card couple-month-card is-tests">
+            <span className="couple-month-icon" aria-hidden="true"><CheckCircle2 className="w-4 h-4" /></span>
+            <span className="couple-month-label">تست‌های امروز دو نفر</span>
+            <div className="couple-month-value tabular-nums">
               {faNum(ownTodayTests + partnerState.todayTests)}
             </div>
-            <span className="text-[11px] text-[#767C86] block">مجموع مشترک</span>
+            <span className="couple-month-sub">مجموع مشترک</span>
           </div>
         </div>
       )}
 
       {/* TAB 4: SETTINGS */}
       {activeTab === 'settings' && (
-        <div className="space-y-4 max-w-xl animate-in fade-in duration-150">
-          <div className="editorial-card p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[var(--accent-ink)]" />
-                <h2 className="text-sm font-extrabold text-[var(--ink-primary)]">
+        <div className="couple-settings space-y-4 max-w-xl mx-auto animate-in fade-in duration-150">
+          <div className="editorial-card couple-room-card p-4 sm:p-5 space-y-4">
+            <div className="couple-room-head flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="couple-section-icon" aria-hidden="true"><ShieldCheck className="w-4 h-4" /></span>
+                <h2 className="text-sm font-extrabold text-[var(--ink-primary)] truncate">
                   مدیریت اتاق دونفره
                 </h2>
               </div>
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold ${
-                  pairCode ? 'bg-[#0F9D68]/12 text-[#0F9D68]' : 'bg-amber-500/12 text-amber-600'
-                }`}
-              >
+              <span className={`couple-state-pill shrink-0 ${pairCode ? 'is-partner-active' : 'is-warn'}`}>
                 {pairCode ? 'متصل' : 'غیرمتصل'}
               </span>
             </div>
 
             {pairActionError && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold">
+              <div className="couple-error-banner" role="alert">
                 {pairActionError}
               </div>
             )}
 
             {pairCode ? (
               <div className="space-y-3 text-xs">
-                <div className="p-3.5 rounded-xl editorial-card-subtle space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#767C86] font-bold">شناسه اتاق:</span>
-                    <span className="font-mono font-extrabold text-[var(--accent-ink)]">{pairCode}</span>
+                <div className="couple-room-id space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[var(--ink-muted)]">شناسه اتاق:</span>
+                    <span className="font-mono font-extrabold text-[var(--accent-ink)]" dir="ltr">{pairCode}</span>
                   </div>
 
                   {(createdInviteCode || (pairStatus?.inviteCode && pairStatus?.memberCount === 1)) && (
-                    <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] space-y-2">
-                      <div className="flex items-center justify-between">
+                    <div className="couple-invite-box space-y-2">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-[var(--ink-primary)]">
                           کد دعوت پارتنر درسی:
                         </span>
@@ -899,13 +900,13 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                             setInviteCopied(true);
                             setTimeout(() => setInviteCopied(false), 2500);
                           }}
-                          className="px-2.5 py-1 rounded-lg neu-btn-primary text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                          className="couple-copy-btn cursor-pointer"
                         >
                           <Copy className="w-3 h-3" />
                           <span>{inviteCopied ? 'کپی شد!' : 'کپی'}</span>
                         </button>
                       </div>
-                      <div className="font-mono text-center text-base font-black tracking-widest text-[var(--accent-ink)] py-1 select-all">
+                      <div className="couple-invite-code select-all" dir="ltr">
                         {createdInviteCode || pairStatus?.inviteCode}
                       </div>
                     </div>
@@ -916,21 +917,21 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                   type="button"
                   onClick={handleLeaveRoom}
                   disabled={isPairActionLoading}
-                  className="h-9 px-4 rounded-xl border border-rose-500/30 text-rose-600 dark:text-rose-400 font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="couple-leave-btn cursor-pointer disabled:opacity-50"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>خروج از اتاق</span>
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-4 rounded-xl editorial-card-subtle flex flex-col justify-between gap-3">
+              <div className="couple-join-grid grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="couple-join-card flex flex-col justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-1.5 font-extrabold text-[var(--ink-primary)]">
-                      <UserPlus className="w-4 h-4 text-[var(--accent-ink)]" />
+                    <div className="couple-join-title">
+                      <span className="couple-join-icon" aria-hidden="true"><UserPlus className="w-4 h-4" /></span>
                       <span>ساخت اتاق جدید</span>
                     </div>
-                    <p className="text-[11px] text-[#767C86] mt-1">
+                    <p className="couple-join-desc">
                       کد دعوت را برای پارتنر درسی‌تان ارسال کنید.
                     </p>
                   </div>
@@ -938,15 +939,15 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                     type="button"
                     onClick={handleCreateRoom}
                     disabled={isPairActionLoading}
-                    className="w-full h-9 rounded-xl neu-btn-primary font-bold cursor-pointer disabled:opacity-50"
+                    className="couple-join-submit cursor-pointer disabled:opacity-50"
                   >
                     {isPairActionLoading ? 'در حال ساخت…' : 'ایجاد اتاق'}
                   </button>
                 </div>
 
-                <form onSubmit={handleJoinRoom} className="p-4 rounded-xl editorial-card-subtle flex flex-col justify-between gap-2.5">
-                  <div className="flex items-center gap-1.5 font-extrabold text-[var(--ink-primary)]">
-                    <Key className="w-4 h-4 text-[var(--accent-ink)]" />
+                <form onSubmit={handleJoinRoom} className="couple-join-card flex flex-col justify-between gap-2.5">
+                  <div className="couple-join-title">
+                    <span className="couple-join-icon" aria-hidden="true"><Key className="w-4 h-4" /></span>
                     <span>پیوستن با کد دعوت</span>
                   </div>
                   <input
@@ -954,13 +955,13 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                     value={inviteInput}
                     onChange={(e) => setInviteInput(e.target.value.toUpperCase())}
                     placeholder="INV-A1B2C3D4"
-                    className="w-full h-9 px-3 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] font-mono uppercase text-center font-bold"
+                    className="yar-input couple-invite-input"
                     dir="ltr"
                   />
                   <button
                     type="submit"
                     disabled={isPairActionLoading || !inviteInput.trim()}
-                    className="w-full h-9 rounded-xl neu-btn-primary font-bold cursor-pointer disabled:opacity-50"
+                    className="couple-join-submit cursor-pointer disabled:opacity-50"
                   >
                     پیوستن
                   </button>
@@ -970,18 +971,18 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
           </div>
 
           {/* Profile Name (Partner sets their own name) */}
-          <div className="editorial-card p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="editorial-card couple-name-card p-4 sm:p-5 space-y-4">
+            <div className="flex items-start justify-between gap-2 flex-wrap">
               <div>
                 <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
                   نام نمایشی من در اتاق
                 </h3>
-                <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                <p className="text-[11px] font-semibold text-[var(--ink-muted)] mt-1 leading-relaxed">
                   نام شما به صورت خودکار برای پارتنر نمایش داده می‌شود و پارتنر هم نام خودش را انتخاب می‌کند.
                 </p>
               </div>
               {authEmail && (
-                <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] font-bold" dir="ltr">
+                <span className="couple-email-chip" dir="ltr">
                   {authEmail}
                 </span>
               )}
@@ -992,14 +993,14 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 value={myName}
                 placeholder="نام نمایشی من (مثلاً: علی یا سارا)"
                 onChange={(e) => setMyName(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold focus:outline-none focus:border-[var(--accent)]"
+                className="yar-input couple-name-input"
               />
-              <div className="flex items-center gap-3">
-                <button type="submit" className="h-10 px-5 rounded-xl neu-btn-primary font-bold cursor-pointer">
+              <div className="flex items-center gap-3 flex-wrap">
+                <button type="submit" className="couple-save-btn cursor-pointer">
                   ذخیره نام من
                 </button>
                 {pairSavedSuccess && (
-                  <span className="text-[#0F9D68] font-bold flex items-center gap-1">
+                  <span className="couple-saved-note">
                     <CheckCircle2 className="w-4 h-4" />
                     <span>ذخیره شد</span>
                   </span>
@@ -1009,18 +1010,18 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
           </div>
 
           {/* Supabase SQL */}
-          <div className="editorial-card p-4 space-y-3 text-xs">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-bold">
-                <Database className="w-4 h-4 text-[var(--accent-ink)]" />
+          <div className="editorial-card couple-db-card p-4 space-y-3 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-[var(--ink-primary)]">
+                <span className="couple-section-icon" aria-hidden="true"><Database className="w-4 h-4" /></span>
                 <span>وضعیت پایگاه‌داده ابری</span>
               </div>
-              <button type="button" onClick={handleManualSync} className="text-[var(--accent-ink)] font-bold cursor-pointer">
+              <button type="button" onClick={handleManualSync} className="couple-db-test cursor-pointer">
                 تست اتصال
               </button>
             </div>
-            {sbStatus && <p className="text-[11px] text-[var(--accent-ink)]">{sbStatus}</p>}
-            <div className="flex items-center gap-2 pt-1">
+            {sbStatus && <p className="couple-db-status">{sbStatus}</p>}
+            <div className="flex items-center gap-2 pt-1 flex-wrap">
               <button
                 type="button"
                 onClick={() => {
@@ -1028,7 +1029,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                   setSqlCopied(true);
                   setTimeout(() => setSqlCopied(false), 3000);
                 }}
-                className="h-9 px-3.5 rounded-xl neu-btn-primary font-bold cursor-pointer"
+                className="couple-db-btn is-primary cursor-pointer"
               >
                 {sqlCopied ? 'کپی شد!' : 'کپی اسکریپت SQL'}
               </button>
@@ -1043,7 +1044,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                   a.click();
                   setTimeout(() => URL.revokeObjectURL(url), 1000);
                 }}
-                className="h-9 px-3.5 rounded-xl neu-btn-secondary font-bold cursor-pointer"
+                className="couple-db-btn cursor-pointer"
               >
                 دانلود SQL
               </button>
