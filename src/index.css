@@ -6318,3 +6318,234 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
     transition: none !important;
   }
 }
+
+/* ── System health (Diag): emerald hero, colored stat tiles, feature pills and LTR device ID ── */
+.diag-view .diag-hero {
+  border-color: color-mix(in srgb, #0f9d68 24%, var(--border-hairline));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, #0f9d68 12%, var(--bg-surface)), color-mix(in srgb, #38bdf8 7%, var(--bg-surface)) 58%, var(--bg-surface));
+  box-shadow: var(--surface-highlight), var(--shadow-sm);
+}
+.dark .diag-view .diag-hero {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, #22c58b 16%, var(--bg-surface)), color-mix(in srgb, #38bdf8 9%, var(--bg-surface)) 58%, var(--bg-surface));
+}
+.diag-view .diag-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 88% 12%, color-mix(in srgb, #0f9d68 20%, transparent), transparent 46%);
+  opacity: 0.85;
+}
+.diag-view .diag-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, #0f9d68 34%, transparent) 1px, transparent 1.25px);
+  background-size: 15px 15px;
+  opacity: 0.24;
+  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent 60%);
+  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent 60%);
+}
+.diag-view .diag-eyebrow {
+  width: fit-content;
+  padding: 0.2rem 0.58rem;
+  border-radius: 999px;
+  color: #047857;
+  background-color: color-mix(in srgb, #10b981 11%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, #10b981 24%, var(--border-hairline));
+}
+.dark .diag-view .diag-eyebrow {
+  color: #6ee7b7;
+}
+.diag-view .diag-hero-icon {
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background-image: linear-gradient(145deg, #0f9d68, #16b98a);
+  box-shadow: 0 12px 22px -14px color-mix(in srgb, #0f9d68 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.diag-view .diag-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.45rem;
+  padding: 0.3rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, #0f9d68 28%, var(--border-hairline));
+  background-color: var(--bg-surface);
+  color: #047857;
+  font-size: 11.5px;
+  font-weight: 800;
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.diag-view .diag-refresh:hover {
+  transform: translateY(-1px);
+  background-color: color-mix(in srgb, #10b981 8%, var(--bg-surface));
+}
+.dark .diag-view .diag-refresh {
+  color: #6ee7b7;
+}
+.diag-view .diag-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  background-color: color-mix(in srgb, var(--bg-surface) 72%, transparent);
+  border: 1px solid var(--border-hairline);
+}
+
+/* Stat tiles */
+.diag-view .diag-stat {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+}
+.diag-view .diag-stat::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background-color: var(--diag-tone, var(--accent));
+  opacity: 0.85;
+}
+.diag-view .diag-stat.is-blue { --diag-tone: var(--accent); --diag-tone-soft: color-mix(in srgb, var(--accent) 12%, var(--bg-surface)); --diag-tone-ink: var(--accent-ink); }
+.diag-view .diag-stat.is-violet { --diag-tone: #7c5cf0; --diag-tone-soft: color-mix(in srgb, #7c5cf0 12%, var(--bg-surface)); --diag-tone-ink: #5b3fd6; }
+.diag-view .diag-stat.is-amber { --diag-tone: #f59e0b; --diag-tone-soft: color-mix(in srgb, #f59e0b 13%, var(--bg-surface)); --diag-tone-ink: #b45309; }
+.diag-view .diag-stat.is-emerald { --diag-tone: #10b981; --diag-tone-soft: color-mix(in srgb, #10b981 12%, var(--bg-surface)); --diag-tone-ink: #047857; }
+.dark .diag-view .diag-stat.is-violet { --diag-tone-ink: #b3a2ff; }
+.dark .diag-view .diag-stat.is-amber { --diag-tone-ink: #fcd34d; }
+.dark .diag-view .diag-stat.is-emerald { --diag-tone-ink: #6ee7b7; }
+.diag-view .diag-stat-icon {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  color: var(--diag-tone-ink);
+  background-color: var(--diag-tone-soft);
+  border: 1px solid color-mix(in srgb, var(--diag-tone) 24%, var(--border-hairline));
+}
+
+/* Support panel */
+.diag-view .diag-panel {
+  border-radius: 20px;
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+}
+.diag-view .diag-panel-icon {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 12px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--accent-ink);
+  background-color: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border-hairline));
+}
+.diag-view .diag-panel-icon.is-violet {
+  color: #5b3fd6;
+  background-color: color-mix(in srgb, #7c5cf0 11%, var(--bg-surface));
+  border-color: color-mix(in srgb, #7c5cf0 24%, var(--border-hairline));
+}
+.dark .diag-view .diag-panel-icon.is-violet {
+  color: #b3a2ff;
+}
+.diag-view .diag-feature {
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-subtle);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.diag-view .diag-feature.is-ok {
+  border-color: color-mix(in srgb, #10b981 24%, var(--border-hairline));
+  background-color: color-mix(in srgb, #10b981 6%, var(--bg-surface));
+}
+.diag-view .diag-feature.is-warn {
+  border-color: color-mix(in srgb, #f59e0b 30%, var(--border-hairline));
+  background-color: color-mix(in srgb, #f59e0b 7%, var(--bg-surface));
+}
+.diag-view .diag-feature-pill {
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--ink-secondary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+.diag-view .diag-feature.is-ok .diag-feature-pill {
+  color: #047857;
+  background-color: color-mix(in srgb, #10b981 12%, var(--bg-surface));
+  border-color: color-mix(in srgb, #10b981 28%, var(--border-hairline));
+}
+.diag-view .diag-feature.is-warn .diag-feature-pill {
+  color: #b45309;
+  background-color: color-mix(in srgb, #f59e0b 13%, var(--bg-surface));
+  border-color: color-mix(in srgb, #f59e0b 32%, var(--border-hairline));
+}
+.dark .diag-view .diag-feature.is-ok .diag-feature-pill {
+  color: #6ee7b7;
+}
+.dark .diag-view .diag-feature.is-warn .diag-feature-pill {
+  color: #fcd34d;
+}
+.diag-view .diag-feature.is-neutral .diag-feature-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Device ID */
+.diag-view .diag-device {
+  border-radius: 20px;
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+}
+.diag-view .diag-device-id {
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 30%, var(--border-hairline));
+  background-color: var(--bg-subtle);
+  color: var(--ink-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  user-select: all;
+}
+.diag-view button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .diag-view .diag-hero-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diag-view .diag-refresh {
+    transition: none !important;
+  }
+}

@@ -3,6 +3,13 @@ import {
   Activity,
   Cpu,
   RefreshCw,
+  CheckCircle2,
+  AlertTriangle,
+  Database,
+  Target,
+  HardDrive,
+  ShieldCheck,
+  Layers,
 } from 'lucide-react';
 import { AppSettings, Exam, MistakeCard, Session } from '../../types';
 import { faNum, studyDayKey } from '../../lib/jalali';
@@ -44,96 +51,153 @@ export const DiagView: React.FC<DiagViewProps> = ({
     typeof window !== 'undefined' &&
     ('AudioContext' in window || 'webkitAudioContext' in window);
 
+  const stats = [
+    { label: 'جلسات ثبت‌شده', value: faNum(sessions.length), icon: Database, tone: 'is-blue', hint: 'دفتر مطالعه' },
+    { label: 'کارنامه‌ها', value: faNum(exams.length), icon: Target, tone: 'is-violet', hint: 'آزمون‌های ثبت‌شده' },
+    { label: 'کارت‌های لایتنر', value: faNum(mistakes.length), icon: Layers, tone: 'is-amber', hint: 'در جعبه مرور' },
+    {
+      label: 'حجم حافظه محلی',
+      value: `${faNum(approximateSize)} KB`,
+      icon: HardDrive,
+      tone: 'is-emerald',
+      hint: 'داده‌های روی این دستگاه',
+      ltr: true,
+    },
+  ];
+
+  const features = [
+    { label: 'روشن نگه‌داشتن صفحه (Wake Lock)', ok: hasWakeLock, okText: 'پشتیبانی می‌شود', noText: 'پشتیبانی نمی‌شود' },
+    { label: 'موتور صوتی Web Audio API', ok: hasAudioContext, okText: 'پشتیبانی می‌شود', noText: 'پشتیبانی نمی‌شود' },
+    { label: 'موتور لرزش لمسی (Vibration)', ok: hasVibration, okText: 'پشتیبانی می‌شود', noText: 'غیرفعال در دسکتاپ' },
+  ];
+
   return (
-    <div className="space-y-4 sm:space-y-5 animate-in fade-in duration-200">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <span className="inline-block text-[11px] font-bold text-[var(--accent-ink)] mb-0.5">
-            عیب‌یابی و وضعیت
+    <div className="diag-view space-y-4 sm:space-y-5 pb-12 animate-in fade-in duration-200">
+      <section className="diag-hero relative overflow-hidden rounded-[26px] border p-4 sm:p-5">
+        <div className="relative z-[1] flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <span className="diag-eyebrow inline-flex items-center gap-1.5 text-[11px] font-extrabold">
+              <Activity className="w-3.5 h-3.5" />
+              عیب‌یابی و وضعیت
+            </span>
+            <h1 className="text-base sm:text-xl font-black text-[var(--ink-primary)] leading-tight flex items-center gap-2">
+              <span>سلامت سیستم</span>
+            </h1>
+            <p className="text-[11.5px] font-semibold text-[var(--ink-secondary)] leading-relaxed">
+              وضعیت پایداری داده‌های آفلاین، قابلیت‌های مرورگر و حافظه محلی
+            </p>
+          </div>
+          <span className="diag-hero-icon shrink-0" aria-hidden="true">
+            <Activity className="w-5 h-5" />
           </span>
-          <h1 className="text-xl sm:text-2xl font-black text-[var(--ink-primary)] flex items-center gap-2">
-            <span>سلامت سیستم</span>
-            <Activity className="w-5 h-5 text-[#0F9D68] dark:text-[#22C58B]" />
-          </h1>
-          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-            وضعیت پایداری داده‌های آفلاین، قابلیت‌های مرورگر و حافظه محلی
-          </p>
         </div>
+        <div className="relative z-[1] mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="diag-refresh cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>بازخوانی حافظه</span>
+          </button>
+          <span className="diag-hero-chip">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            داده‌ها فقط روی همین دستگاه ذخیره می‌شوند
+          </span>
+        </div>
+      </section>
 
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="h-9 px-3.5 rounded-xl neu-btn-secondary text-xs font-bold flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-          <span>بازخوانی حافظه</span>
-        </button>
+      <div className="diag-stats grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+        {stats.map((s) => {
+          const Icon = s.icon;
+          return (
+            <div key={s.label} className={`diag-stat editorial-card ${s.tone} p-3.5 sm:p-4`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="diag-stat-label block text-[11px] font-bold text-[var(--ink-muted)] mb-1">
+                    {s.label}
+                  </span>
+                  <span
+                    className="diag-stat-value block text-xl sm:text-2xl font-black font-mono text-[var(--ink-primary)] tabular-nums"
+                    dir={s.ltr ? 'ltr' : undefined}
+                  >
+                    {s.value}
+                  </span>
+                </div>
+                <span className="diag-stat-icon shrink-0" aria-hidden="true">
+                  <Icon className="w-4 h-4" />
+                </span>
+              </div>
+              <span className="diag-stat-hint block text-[10.5px] font-semibold text-[var(--ink-muted)] mt-1.5">
+                {s.hint}
+              </span>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="editorial-card p-3.5 sm:p-4">
-          <span className="block text-[11px] font-bold text-[var(--ink-muted)] mb-1">جلسات ثبت‌شده</span>
-          <span className="text-2xl font-black font-mono text-[var(--ink-primary)] tabular-nums">
-            {faNum(sessions.length)}
+      <section className="diag-panel editorial-card p-4 sm:p-5 space-y-3.5">
+        <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border-hairline)]">
+          <span className="diag-panel-icon" aria-hidden="true">
+            <Cpu className="w-4 h-4" />
           </span>
-        </div>
-
-        <div className="editorial-card p-3.5 sm:p-4">
-          <span className="block text-[11px] font-bold text-[var(--ink-muted)] mb-1">کارنامه‌ها</span>
-          <span className="text-2xl font-black font-mono text-[var(--ink-primary)] tabular-nums">
-            {faNum(exams.length)}
-          </span>
-        </div>
-
-        <div className="editorial-card p-3.5 sm:p-4">
-          <span className="block text-[11px] font-bold text-[var(--ink-muted)] mb-1">کارت‌های لایتنر</span>
-          <span className="text-2xl font-black font-mono text-[var(--ink-primary)] tabular-nums">
-            {faNum(mistakes.length)}
-          </span>
-        </div>
-
-        <div className="editorial-card p-3.5 sm:p-4">
-          <span className="block text-[11px] font-bold text-[var(--ink-muted)] mb-1">حجم حافظه محلی</span>
-          <span className="text-2xl font-black font-mono text-[var(--accent-ink)] tabular-nums" dir="ltr">
-            {faNum(approximateSize)} KB
-          </span>
-        </div>
-      </div>
-
-      <div className="editorial-card p-4 sm:p-5 space-y-4">
-        <div className="flex items-center gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
-          <Cpu className="w-4 h-4 text-[var(--accent-ink)]" />
-          <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
-            پشتیبانی از فناوری‌های مرورگر
-          </h2>
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)] leading-tight">
+              پشتیبانی از فناوری‌های مرورگر
+            </h2>
+            <p className="text-[10.5px] font-semibold text-[var(--ink-muted)] mt-0.5">
+              قابلیت‌هایی که مرورگر فعلی برای تجربه مطالعه در اختیار برنامه می‌گذارد
+            </p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          {[
-            { label: 'روشن نگه‌داشتن صفحه (Wake Lock)', ok: hasWakeLock, okText: 'پشتیبانی می‌شود', noText: 'پشتیبانی نمی‌شود' },
-            { label: 'موتور صوتی Web Audio API', ok: hasAudioContext, okText: 'پشتیبانی می‌شود', noText: 'پشتیبانی نمی‌شود' },
-            { label: 'موتور لرزش لمسی (Vibration)', ok: hasVibration, okText: 'پشتیبانی می‌شود', noText: 'غیرفعال در دسکتاپ' },
-          ].map((row, idx) => (
-            <div key={idx} className="p-3.5 rounded-xl editorial-card-subtle flex items-center justify-between gap-2">
-              <span className="font-bold text-[var(--ink-primary)]">{row.label}</span>
-              <span className={`font-bold shrink-0 ${row.ok ? 'text-[#0F9D68] dark:text-[#22C58B]' : 'text-amber-600 dark:text-amber-400'}`}>
-                {row.ok ? row.okText : row.noText}
+          {features.map((row) => (
+            <div
+              key={row.label}
+              className={`diag-feature flex items-center justify-between gap-2.5 p-3.5 rounded-xl ${row.ok ? 'is-ok' : 'is-warn'}`}
+            >
+              <span className="font-bold text-[var(--ink-primary)] leading-relaxed">{row.label}</span>
+              <span className="diag-feature-pill shrink-0 inline-flex items-center gap-1">
+                {row.ok ? (
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>{row.ok ? row.okText : row.noText}</span>
               </span>
             </div>
           ))}
 
-          <div className="p-3.5 rounded-xl editorial-card-subtle flex items-center justify-between gap-2">
+          <div className="diag-feature is-neutral flex items-center justify-between gap-2.5 p-3.5 rounded-xl">
             <span className="font-bold text-[var(--ink-primary)]">مرز شبانه‌روز (۵ صبح)</span>
-            <span className="font-mono font-bold text-[var(--accent-ink)] tabular-nums">
+            <span className="diag-feature-pill shrink-0 inline-flex items-center gap-1" dir="ltr">
               {studyDayKey()}
             </span>
           </div>
         </div>
+      </section>
 
-        <div className="pt-1 text-[11px] text-[var(--ink-muted)] font-mono">
-          Device ID: {settings.deviceId.slice(0, 16)}…
+      <section className="diag-device editorial-card p-4 sm:p-5">
+        <div className="flex items-start gap-2.5">
+          <span className="diag-panel-icon is-violet" aria-hidden="true">
+            <ShieldCheck className="w-4 h-4" />
+          </span>
+          <div className="min-w-0 flex-1 space-y-2">
+            <div>
+              <h2 className="text-xs font-extrabold text-[var(--ink-primary)] leading-tight">
+                شناسه یکتای دستگاه (Device ID)
+              </h2>
+              <p className="text-[10.5px] font-semibold text-[var(--ink-muted)] mt-0.5 leading-relaxed">
+                این شناسه برای اتصال پشتیبان ابری و همگام‌سازی امن بین دستگاه‌ها استفاده می‌شود.
+              </p>
+            </div>
+            <code dir="ltr" className="diag-device-id block text-left">
+              {settings.deviceId || '—'}
+            </code>
+          </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 };
