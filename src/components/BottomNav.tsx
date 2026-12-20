@@ -92,67 +92,62 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       {/* More Views Bottom Sheet Drawer (Mobile & Tablet) */}
       {moreOpen && (
         <dialog ref={sheet} aria-label="همه بخش‌های یارنو" onCancel={() => setMoreOpen(false)}
-          className="fixed inset-x-0 top-auto bottom-0 mx-auto w-full max-w-lg max-h-none bg-transparent text-[var(--ink-primary)] backdrop:bg-black/45"
+          className="nav-sheet fixed inset-x-0 top-auto bottom-0 mx-auto w-full max-w-lg max-h-none bg-transparent text-[var(--ink-primary)] backdrop:bg-black/45"
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="w-full max-w-lg bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-2xl p-4 pb-6 pb-safe shadow-2xl"
+            className="nav-sheet-panel w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain p-4 pb-6 pb-safe"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-1 rounded-full bg-[var(--border-strong)] mx-auto mb-3" />
-            <div className="flex items-center justify-between px-1 mb-3">
-              <div>
+            <div className="nav-sheet-handle" aria-hidden="true" />
+            <div className="nav-sheet-head flex items-start justify-between gap-3 px-1 mb-3">
+              <div className="min-w-0">
+                <span className="nav-sheet-eyebrow inline-flex items-center gap-1.5">
+                  <LayoutGrid className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  دسترسی سریع
+                </span>
                 <h3 className="text-sm font-black text-[var(--ink-primary)]">
                   همه بخش‌های یارنو
                 </h3>
-                <p className="text-[11px] text-[var(--ink-muted)]">
+                <p className="text-[11px] font-semibold text-[var(--ink-muted)] mt-0.5">
                   دسترسی سریع به ابزارهای سنجش، تحلیل و همراهی
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                className="w-9 h-9 rounded-xl bg-[var(--bg-subtle)] flex items-center justify-center text-[var(--ink-secondary)] cursor-pointer"
+                className="nav-sheet-close cursor-pointer"
                 aria-label="بستن منو"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              {secondaryViews.map((item) => {
+            <div className="nav-sheet-grid grid grid-cols-2 gap-2.5">
+              {secondaryViews.map((item, idx) => {
                 const Icon = item.icon;
                 const active = activeView === item.id;
+                const isLastOdd = idx === secondaryViews.length - 1 && secondaryViews.length % 2 === 1;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => handleSelectView(item.id)}
-                    className={`flex items-center gap-2.5 p-3 rounded-2xl border text-right transition-all cursor-pointer active:scale-[0.98] ${
-                      active
-                        ? 'bg-[var(--accent-soft)] border-[var(--border-strong)] text-[var(--accent-ink)]'
-                        : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-[var(--ink-primary)]'
-                    }`}
+                    aria-current={active ? 'page' : undefined}
+                    className={`nav-sheet-item flex items-center gap-2.5 p-3 rounded-2xl border text-right cursor-pointer active:scale-[0.98] ${
+                      active ? 'is-active' : ''
+                    } ${item.accent ? 'is-accent' : ''} ${isLastOdd ? 'is-wide col-span-2' : ''}`}
                   >
-                    <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                        active
-                          ? 'bg-[var(--accent)] text-[var(--accent-on-solid)]'
-                          : 'bg-[var(--bg-surface)] border border-[var(--border-hairline)]'
-                      }`}
-                    >
-                      <Icon
-                        className={`w-4 h-4 ${
-                          active ? 'text-[var(--accent-on-solid)]' : item.accent ? 'text-[var(--accent-ink)]' : 'text-[var(--ink-secondary)]'
-                        }`}
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold truncate">{item.label}</div>
-                      <div className="text-[10px] text-[var(--ink-muted)] truncate mt-0.5">
+                    <span className="nav-sheet-icon flex items-center justify-center shrink-0" aria-hidden="true">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <span className="nav-sheet-item-body min-w-0 flex-1">
+                      <span className="nav-sheet-item-title block text-xs font-extrabold truncate">{item.label}</span>
+                      <span className="nav-sheet-item-sub block text-[10px] font-semibold text-[var(--ink-muted)] truncate mt-0.5">
                         {item.subtitle}
-                      </div>
-                    </div>
+                      </span>
+                    </span>
+                    {active && <span className="nav-sheet-active-dot shrink-0" aria-hidden="true" />}
                   </button>
                 );
               })}
@@ -162,8 +157,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       )}
 
       {/* Persistent Mobile Bottom Navigation Bar (4 Primary + More) */}
-      <nav aria-label="بخش‌های اصلی" className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-surface)] border-t border-[var(--border-hairline)] pb-safe">
-        <div className="grid grid-cols-5 items-center px-1.5 py-1.5 max-w-lg mx-auto">
+      <nav aria-label="بخش‌های اصلی" className="app-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe">
+        <div className="app-bottom-nav-inner grid grid-cols-5 items-center px-1.5 py-1.5 max-w-lg mx-auto">
           {primaryItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.id;
@@ -173,20 +168,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 aria-current={isActive ? "page" : undefined}
                 type="button"
                 onClick={() => handleSelectView(item.id)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all cursor-pointer active:scale-95 ${
-                  isActive
-                    ? 'text-[var(--accent-ink)]'
-                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                className={`bn-item relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl cursor-pointer active:scale-95 ${
+                  isActive ? 'is-active' : ''
                 }`}
               >
-                <div
-                  className={`relative p-1.5 rounded-xl transition-colors ${
-                    isActive ? 'bg-[var(--accent-soft)]' : ''
-                  }`}
-                >
+                <div className="bn-icon relative p-1.5 rounded-xl">
                   <Icon className="w-[19px] h-[19px]" strokeWidth={isActive ? 2.3 : 1.9} />
                   {item.badge !== undefined && item.badge > 0 && (
-                    <span className="absolute -top-1 -left-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-on-solid)] text-[9px] font-bold flex items-center justify-center tabular-nums">
+                    <span className="bn-badge absolute -top-1 -left-1.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums">
                       {faNum(item.badge > 99 ? '99+' : item.badge)}
                     </span>
                   )}
@@ -205,17 +194,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             type="button"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
-            className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl transition-all cursor-pointer active:scale-95 ${
-              moreOpen || isSecondaryActive
-                ? 'text-[var(--accent-ink)]'
-                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+            className={`bn-item relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl cursor-pointer active:scale-95 ${
+              moreOpen || isSecondaryActive ? 'is-active' : ''
             }`}
           >
-            <div
-              className={`p-1.5 rounded-xl transition-colors ${
-                moreOpen || isSecondaryActive ? 'bg-[var(--accent-soft)]' : ''
-              }`}
-            >
+            <div className="bn-icon p-1.5 rounded-xl">
               <LayoutGrid className="w-[19px] h-[19px]" strokeWidth={moreOpen || isSecondaryActive ? 2.3 : 1.9} />
             </div>
             <span className={`text-xs leading-none ${moreOpen || isSecondaryActive ? 'font-bold' : 'font-medium'}`}>
