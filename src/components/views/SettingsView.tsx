@@ -25,6 +25,7 @@ import {
   Plus,
   X,
   RotateCcw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { AppSettings, Exam, MistakeCard, Session } from '../../types';
 import { ACCENT_THEME_LIST } from '../../tokens/accentThemes';
@@ -589,72 +590,74 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-12 animate-in fade-in duration-200">
-      <div>
-        <h1 className="font-black text-[var(--ink-primary)]">
-          تنظیمات و مدیریت داده‌ها
-        </h1>
-        <nav aria-label="دسترسی سریع تنظیمات" className="flex flex-wrap gap-2 mt-3">
-          {['ظاهر','هدف‌ها','هوش مصنوعی','همگام‌سازی','خروجی','پشتیبان‌گیری'].map((name,index) => (
-            <button type="button" key={name} className="yar-surface rounded-lg px-3 py-2 text-xs font-semibold"
-              onClick={()=>{
-                const heading = document.getElementById(`setting-${index}`);
-                const details = heading?.closest('details');
-                if (details) details.open = true;
-                heading?.focus({preventScroll:true});
-                heading?.scrollIntoView({block:'start'});
-              }}>{name}</button>
-          ))}
-        </nav>
-      </div>
+    <div className="settings-view space-y-4 sm:space-y-5 pb-12 animate-in fade-in duration-200">
+      <section className="settings-hero relative overflow-hidden rounded-[26px] border p-4 sm:p-5">
+        <div className="relative z-[1] space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <span className="settings-eyebrow inline-flex items-center gap-1.5 text-[11px] font-extrabold">
+                <Settings className="w-3.5 h-3.5" />
+                شخصی‌سازی و مدیریت
+              </span>
+              <h1 className="font-black text-[var(--ink-primary)] leading-tight">
+                تنظیمات و مدیریت داده‌ها
+              </h1>
+            </div>
+            <span className="settings-hero-icon shrink-0" aria-hidden="true">
+              <SlidersHorizontal className="w-5 h-5" />
+            </span>
+          </div>
 
-      <form onSubmit={handleSaveGeneral} className="space-y-5 text-xs">
+          <nav aria-label="دسترسی سریع تنظیمات" className="settings-jump flex flex-wrap gap-1.5">
+            {['ظاهر','هدف‌ها','هوش مصنوعی','همگام‌سازی','خروجی','پشتیبان‌گیری'].map((name,index) => (
+              <button type="button" key={name} className="settings-jump-chip cursor-pointer"
+                onClick={()=>{
+                  const heading = document.getElementById(`setting-${index}`);
+                  const details = heading?.closest('details');
+                  if (details) details.open = true;
+                  heading?.focus({preventScroll:true});
+                  heading?.scrollIntoView({block:'start'});
+                }}>{name}</button>
+            ))}
+          </nav>
+        </div>
+      </section>
+
+<form onSubmit={handleSaveGeneral} className="space-y-5 text-xs">
         {/* Visual Theme Selection (Light / Dark / System) */}
-        <div className="neu-card p-5 space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-200/60 dark:border-slate-800">
-            <Sun className="w-4 h-4 text-amber-500" />
+        <div className="neu-card settings-theme-card p-5 space-y-4">
+          <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
+            <span className="settings-section-icon" aria-hidden="true"><Sun className="w-4 h-4" /></span>
             <h3 id="setting-0" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold">
               پوسته و تم بصری برنامه
             </h3>
           </div>
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="settings-theme-grid grid grid-cols-3 gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => onUpdateSettings({ ...settings, theme: 'light' })}
               aria-pressed={settings.theme === 'light'}
-              className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
-                settings.theme === 'light'
-                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[var(--accent)]/20 font-black'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-muted)] font-bold'
-              }`}
+              className="settings-theme-btn cursor-pointer"
             >
-              <Sun className="w-5 h-5 text-amber-500" />
+              <span className="settings-theme-icon is-light" aria-hidden="true"><Sun className="w-5 h-5" /></span>
               <span className="text-xs">روشن</span>
             </button>
             <button
               type="button"
               onClick={() => onUpdateSettings({ ...settings, theme: 'dark' })}
               aria-pressed={settings.theme === 'dark'}
-              className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
-                settings.theme === 'dark'
-                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[#1E3A8A] dark:bg-[#1E2942] dark:border-[#60A5FA] dark:text-[#F8FAFC] ring-2 ring-[var(--accent)]/25 font-black'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-muted)] font-bold'
-              }`}
+              className="settings-theme-btn cursor-pointer"
             >
-              <Moon className="w-5 h-5 text-[#3B82F6]" />
+              <span className="settings-theme-icon is-dark" aria-hidden="true"><Moon className="w-5 h-5" /></span>
               <span className="text-xs">تاریک</span>
             </button>
             <button
               type="button"
               onClick={() => onUpdateSettings({ ...settings, theme: 'system' })}
               aria-pressed={settings.theme === 'system'}
-              className={`p-3 rounded-2xl border flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer ${
-                settings.theme === 'system'
-                  ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent-ink)] ring-2 ring-[var(--accent)]/20 font-black'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] font-bold'
-              }`}
+              className="settings-theme-btn cursor-pointer"
             >
-              <Monitor className="w-5 h-5 text-indigo-500" />
+              <span className="settings-theme-icon is-system" aria-hidden="true"><Monitor className="w-5 h-5" /></span>
               <span className="text-xs">خودکار</span>
             </button>
           </div>
@@ -790,7 +793,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </details>
 
         {/* Rest stop reasons */}
-        <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+        <div className="editorial-card settings-card p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
               <Coffee className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -860,7 +863,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* AI Engine Configuration */}
-        <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+        <div className="editorial-card settings-card p-5 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -876,7 +879,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1.5 text-xs">
                 انتخاب سرویس‌دهنده هوش مصنوعی
               </label>
-              <select aria-label="سرویس هوش مصنوعی" value={globalAuto ? 'auto' : aiProvider} onChange={e=>{if(e.target.value==='auto')setGlobalAuto(true);else {setGlobalAuto(false);setAiProvider(e.target.value as typeof aiProvider);}}} className="w-full yar-surface rounded-xl p-3 text-sm font-bold">
+              <select aria-label="سرویس هوش مصنوعی" value={globalAuto ? 'auto' : aiProvider} onChange={e=>{if(e.target.value==='auto')setGlobalAuto(true);else {setGlobalAuto(false);setAiProvider(e.target.value as typeof aiProvider);}}} className="yar-select yar-input w-full yar-surface rounded-xl p-3 text-sm font-bold">
                 <option value="auto">✦ خودکار · بین همهٔ سرویس‌های متصل</option>
                 <option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="groq">Groq</option><option value="custom">سرویس دلخواه · OpenAI Compatible</option>
               </select>
@@ -966,7 +969,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <select
                     value={openrouterModel}
                     onChange={(e) => setOpenrouterModel(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-medium text-xs font-mono"
+                    className="yar-select yar-input w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-medium text-xs font-mono"
                     dir="ltr"
                   >
                     <option value="auto">خودکار · مدل‌های تست‌شده</option>
@@ -1215,7 +1218,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Supabase Cloud Database Configuration */}
-        <details className="yar-details rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+        <details className="yar-details editorial-card settings-card p-5 space-y-4">
           <summary className="text-xs font-bold text-[var(--ink-muted)] py-1">
             <span className="yar-summary-main"><Database className="w-4 h-4 text-[var(--accent-ink)] shrink-0" /><span>تنظیمات فنی اتصال ابری (پیشرفته)</span></span>
             <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
@@ -1306,7 +1309,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Export to Excel (CSV) */}
       <PrintableStudyReport sessions={sessions} exams={exams}/>
-      <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+      <div className="editorial-card settings-card p-5 space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
           <FileSpreadsheet className="w-4 h-4 text-[var(--accent-ink)]" />
           <h3 id="setting-4" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold">
@@ -1346,7 +1349,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Full Backup & Restore */}
-      <div className="rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 shadow-xs space-y-4">
+      <div className="editorial-card settings-card p-5 space-y-4">
         <div className="flex items-center gap-2 pb-3 border-b border-[var(--border-hairline)]">
           <Download className="w-4 h-4 text-[var(--accent-ink)]" />
           <h3 id="setting-5" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold">
@@ -1635,7 +1638,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       </div>
 
       {/* Selective Data Wiping */}
-      <details className="yar-details rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] p-5 space-y-4">
+      <details className="yar-details editorial-card settings-card p-5 space-y-4">
         <summary className="font-bold text-sm py-1">
           <span className="yar-summary-main"><ShieldCheck size={18} className="text-rose-500 shrink-0" /><span>حریم خصوصی و امنیت داده‌ها</span></span>
           <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>

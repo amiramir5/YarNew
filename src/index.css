@@ -6098,3 +6098,223 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
     transition: none !important;
   }
 }
+
+/* ── Settings section: hero with quick jump chips, clearer theme/accent pickers and section cards ── */
+.settings-view .settings-hero {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border-hairline));
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 13%, var(--bg-surface)), color-mix(in srgb, var(--accent-gradient-end) 8%, var(--bg-surface)) 55%, var(--bg-surface));
+  box-shadow: var(--surface-highlight), var(--shadow-sm);
+}
+.dark .settings-view .settings-hero {
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 19%, var(--bg-surface)), color-mix(in srgb, var(--accent-gradient-end) 12%, var(--bg-surface)) 55%, var(--bg-surface));
+}
+.settings-view .settings-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 88% 14%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 46%);
+  opacity: 0.85;
+}
+.settings-view .settings-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--accent) 34%, transparent) 1px, transparent 1.25px);
+  background-size: 15px 15px;
+  opacity: 0.26;
+  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent 60%);
+  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent 60%);
+}
+.settings-view .settings-eyebrow {
+  width: fit-content;
+  padding: 0.22rem 0.58rem;
+  border-radius: 999px;
+  color: var(--accent-ink);
+  background-color: color-mix(in srgb, var(--accent) 10%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border-hairline));
+}
+.settings-view .settings-hero h1 {
+  font-size: 1.25rem;
+}
+@media (min-width: 640px) {
+  .settings-view .settings-hero h1 {
+    font-size: 1.45rem;
+  }
+}
+.settings-view .settings-hero-icon {
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background-image: linear-gradient(145deg, var(--accent), var(--accent-gradient-end));
+  box-shadow: 0 12px 22px -14px color-mix(in srgb, var(--accent) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.settings-view .settings-jump-chip {
+  min-height: 2.3rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--bg-surface) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--border-hairline));
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.4;
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease, transform 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-view .settings-jump-chip:hover {
+  color: var(--accent-ink);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border-hairline));
+  background-color: var(--bg-surface);
+  transform: translateY(-1px);
+}
+
+/* Section cards */
+.settings-view .settings-card,
+.settings-view .settings-theme-card {
+  border-radius: 20px;
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+}
+.settings-view .settings-card > div:first-child,
+.settings-view .settings-theme-card > div:first-child {
+  border-color: var(--border-hairline) !important;
+}
+.settings-view .settings-card h3,
+.settings-view .settings-theme-card h3 {
+  color: var(--ink-primary);
+}
+.settings-view .settings-section-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 11px;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #b45309;
+  background-color: color-mix(in srgb, #f59e0b 14%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, #f59e0b 28%, var(--border-hairline));
+}
+.dark .settings-view .settings-section-icon {
+  color: #fcd34d;
+}
+.settings-view details.settings-card > summary,
+.settings-view details.neu-card > summary {
+  color: var(--ink-primary);
+}
+
+/* Theme picker */
+.settings-view .settings-theme-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.75rem 0.5rem;
+  border-radius: 16px;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-subtle);
+  color: var(--ink-muted);
+  font-weight: 700;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-view .settings-theme-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+  transform: translateY(-1px);
+}
+.settings-view .settings-theme-btn[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-hairline));
+  background-color: color-mix(in srgb, var(--accent) 9%, var(--bg-surface));
+  color: var(--accent-ink);
+  font-weight: 900;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent), 0 12px 20px -16px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.settings-view .settings-theme-icon {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-surface);
+}
+.settings-view .settings-theme-icon.is-light {
+  color: #d97706;
+}
+.settings-view .settings-theme-icon.is-dark {
+  color: var(--accent-ink);
+}
+.settings-view .settings-theme-icon.is-system {
+  color: #6d4de0;
+}
+.dark .settings-view .settings-theme-icon.is-system {
+  color: #b3a2ff;
+}
+.settings-view .settings-theme-btn[aria-pressed="true"] .settings-theme-icon {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--border-hairline));
+  background-color: var(--bg-surface);
+}
+
+/* Broad form polish inside settings */
+.settings-view select:not(.yar-select) {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+.settings-view select.yar-select {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  background-color: var(--bg-surface);
+}
+.settings-view input[type="text"],
+.settings-view input[type="password"],
+.settings-view input[type="number"] {
+  border-radius: 12px;
+}
+.settings-view button:focus-visible,
+.settings-view select:focus-visible,
+.settings-view input:focus-visible,
+.settings-view summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.settings-view .settings-card input[type="text"],
+.settings-view .settings-card input[type="password"],
+.settings-view .settings-card input[type="number"] {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-primary);
+}
+
+@media (max-width: 480px) {
+  .settings-view .settings-hero-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 14px;
+  }
+  .settings-view .settings-jump-chip {
+    min-height: 2.4rem;
+    padding-inline: 0.7rem;
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-view .settings-theme-btn,
+  .settings-view .settings-jump-chip {
+    transition: none !important;
+  }
+}
