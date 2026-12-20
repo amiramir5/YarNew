@@ -8,6 +8,10 @@ import {
   FileText,
   Upload,
   BookOpen,
+  Edit3,
+  TrendingUp,
+  CalendarDays,
+  Timer as TimerIcon,
 } from 'lucide-react';
 import { Exam, QuizQuestion, MistakeCard } from '../../types';
 import {ExamRecall} from '../common/ExamRecall';
@@ -184,7 +188,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
         </div>
 
         {/* Compact Segmented Tabs */}
-        <div className="p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] grid grid-cols-3 gap-1 text-[11px] font-bold">
+        <div className="exam-tabs p-1 grid grid-cols-3 gap-1 text-[11px] font-extrabold" role="tablist" aria-label="بخش‌های آزمون‌ها">
           {[
             { id: 'list' as const, label: `سوابق (${faNum(sortedExams.length)})` },
             { id: 'add' as const, label: 'ثبت کارنامه' },
@@ -194,11 +198,10 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               key={t.id}
               aria-pressed={activeTab === t.id}
               type="button"
+              role="tab"
               onClick={() => {if(t.id==='add' && editing){setEditing(undefined);setDate('');setNote('')} setActiveTab(t.id)}}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer truncate ${
-                activeTab === t.id
-                  ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs'
-                  : 'text-[var(--ink-muted)]'
+              className={`exam-tab px-3 py-2 rounded-xl transition-all cursor-pointer truncate ${
+                activeTab === t.id ? 'is-active' : ''
               }`}
             >
               {t.label}
@@ -210,44 +213,87 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
       {/* TAB: Historical Exams */}
       {activeTab === 'list' && (
         <div className="space-y-3">
-          <section aria-label="روند ماهانهٔ آزمون‌ها" className="editorial-card p-3.5 sm:p-4 space-y-3">
-            <div className="flex flex-wrap justify-between gap-3 items-center"><h2 className="text-sm font-bold">روند درصد آزمون‌ها</h2><select aria-label="درس نمودار آزمون" value={chartSubject} onChange={e=>setChartSubject(e.target.value)} className="yar-surface p-2 rounded-lg text-xs"><option value="all">همهٔ دروس</option>{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
-            {monthly.length ? <>
-              <ChartViewport className={monthly.length === 1 ? 'h-44' : 'h-52'}>
-                {visible => visible && <div dir="ltr" className="h-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart key={chartSubject} data={monthly} margin={{ right: 12, top: 12 }} aria-label="درصد آزمون‌ها به تفکیک ماه">
-                      <CartesianGrid stroke="var(--border-hairline)" strokeDasharray="3 3" vertical={false}/>
-                      <XAxis dataKey="month" padding={monthly.length>1?{left:24,right:24}:undefined} tickLine={false} tickFormatter={faNum} minTickGap={12} tick={{fontSize:12,fill:'var(--ink-secondary)'}}/>
-                      <YAxis width={42} axisLine={false} tickLine={false} domain={[ticks[0],ticks[ticks.length-1]]} ticks={ticks} tickFormatter={v=>`${faNum(v)}٪`} tick={{fontSize:12,fill:'var(--ink-secondary)'}}/>
-                      <Tooltip position={{y:4}} cursor={{stroke:'var(--border-strong)'}} isAnimationActive={false} labelFormatter={v=>faNum(String(v))}
-                        contentStyle={{background:'var(--bg-surface)',border:'1px solid var(--border-strong)',borderRadius:12,fontSize:12}}
-                        formatter={value=>fmtPercent(Number(value))}/>
-                      {range && <Line isAnimationActive={false} dot={{r:2}} activeDot={false} dataKey="min" stroke="var(--ink-muted)" strokeDasharray="3 4" name="کمترین"/>}
-                      {range && <Line isAnimationActive={false} dot={{r:2}} activeDot={false} dataKey="max" stroke="var(--success)" strokeDasharray="7 3" name="بیشترین"/>}
-                      <Line isAnimationActive={false} dataKey="average" dot={{r:monthly.length>12?2:4,fill:'var(--bg-surface)',strokeWidth:2}} activeDot={{r:5,stroke:'var(--bg-surface)',fill:'var(--accent)'}} stroke="var(--accent)" strokeWidth={2.5} name="میانگین"/>
-                    </LineChart>
-                  </ResponsiveContainer>
-                </div>}
-              </ChartViewport>
-              <div className="flex flex-wrap justify-center gap-4 text-xs font-bold">
-                <span className="text-[var(--accent-ink)]">━ میانگین ماهانه {monthly.length===1 && fmtPercent(monthly[0].average)}</span>
-                {range && <><span className="text-[var(--ink-muted)]">┄ کمترین</span>
-                <span className="text-[var(--success)]">╌ بیشترین</span></>}
+          <section aria-label="روند ماهانهٔ آزمون‌ها" className="editorial-card exam-trend p-3.5 sm:p-4 space-y-3.5">
+            <div className="flex flex-wrap justify-between gap-2.5 items-center">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="exam-head-icon"><TrendingUp className="w-4 h-4" /></span>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-extrabold text-[var(--ink-primary)] leading-tight">روند درصد آزمون‌ها</h2>
+                  <p className="text-[10.5px] font-semibold text-[var(--ink-muted)] leading-tight mt-0.5">میانگین درصد آزمون‌ها به تفکیک ماه</p>
+                </div>
               </div>
+              <select aria-label="درس نمودار آزمون" value={chartSubject} onChange={e=>setChartSubject(e.target.value)} className="yar-select yar-select-compact yar-input h-10 rounded-xl text-xs font-bold max-w-[9.5rem]"><option value="all">همهٔ دروس</option>{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+            </div>
+            {monthly.length ? <>
+              {monthly.length === 1 ? (
+                <div className="exam-single">
+                  <div
+                    className="exam-single-ring"
+                    style={{ background: `conic-gradient(var(--accent) ${Math.max(0, Math.min(100, monthly[0].average))}%, color-mix(in srgb, var(--accent) 14%, var(--bg-subtle)) 0)` }}
+                  >
+                    <div className="exam-single-ring-inner">
+                      <span className="tabular-nums">{fmtPercent(monthly[0].average)}</span>
+                      <small>میانگین ماه</small>
+                    </div>
+                  </div>
+                  <div className="exam-single-info">
+                    <span className="exam-month-pill"><CalendarDays className="w-3.5 h-3.5" /><bdi dir="ltr">{faNum(monthly[0].month)}</bdi></span>
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className="exam-chip">{faNum(monthly[0].count)} آزمون ثبت‌شده</span>
+                      {range && <span className="exam-chip is-high">بیشترین {fmtPercent(monthly[0].max)}</span>}
+                      {range && <span className="exam-chip is-low">کمترین {fmtPercent(monthly[0].min)}</span>}
+                    </div>
+                    <p className="exam-single-hint">با ثبت آزمون‌های ماه‌های بعد، روند پیشرفت اینجا رسم می‌شود.</p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <ChartViewport className="h-52">
+                    {visible => visible && <div dir="ltr" className="h-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <LineChart key={chartSubject} data={monthly} margin={{ right: 12, top: 12 }} aria-label="درصد آزمون‌ها به تفکیک ماه">
+                          <CartesianGrid stroke="var(--border-hairline)" strokeDasharray="3 3" vertical={false}/>
+                          <XAxis dataKey="month" padding={{left:24,right:24}} tickLine={false} tickFormatter={faNum} minTickGap={12} tick={{fontSize:12,fill:'var(--ink-secondary)'}}/>
+                          <YAxis width={42} axisLine={false} tickLine={false} domain={[ticks[0],ticks[ticks.length-1]]} ticks={ticks} tickFormatter={v=>`${faNum(v)}٪`} tick={{fontSize:12,fill:'var(--ink-secondary)'}}/>
+                          <Tooltip position={{y:4}} cursor={{stroke:'var(--border-strong)'}} isAnimationActive={false} labelFormatter={v=>faNum(String(v))}
+                            contentStyle={{background:'var(--bg-surface)',border:'1px solid var(--border-strong)',borderRadius:12,fontSize:12}}
+                            formatter={value=>fmtPercent(Number(value))}/>
+                          {range && <Line isAnimationActive={false} dot={{r:2}} activeDot={false} dataKey="min" stroke="var(--ink-muted)" strokeDasharray="3 4" name="کمترین"/>}
+                          {range && <Line isAnimationActive={false} dot={{r:2}} activeDot={false} dataKey="max" stroke="var(--success)" strokeDasharray="7 3" name="بیشترین"/>}
+                          <Line isAnimationActive={false} dataKey="average" dot={{r:monthly.length>12?2:4,fill:'var(--bg-surface)',strokeWidth:2}} activeDot={{r:5,stroke:'var(--bg-surface)',fill:'var(--accent)'}} stroke="var(--accent)" strokeWidth={2.5} name="میانگین"/>
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </div>}
+                  </ChartViewport>
+                  <div className="exam-legend flex flex-wrap justify-center gap-3.5 text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1.5 text-[var(--accent-ink)]"><i className="exam-legend-dot is-avg" />میانگین ماهانه</span>
+                    {range && <>
+                      <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]"><i className="exam-legend-dot is-min" />کمترین</span>
+                      <span className="inline-flex items-center gap-1.5 text-[var(--success)]"><i className="exam-legend-dot is-max" />بیشترین</span>
+                    </>}
+                  </div>
+                </>
+              )}
               <details className="yar-details border-t border-[var(--border-hairline)] text-xs">
                 <summary className="pt-3 min-h-11 font-bold">
                   <span className="yar-summary-main"><span>جزئیات ماه‌ها ({faNum(monthly.length)})</span></span>
                   <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
                 </summary>
-                <p className="text-[var(--ink-secondary)]">فقط ماه‌های دارای آزمون</p>
-                {monthly.map(m=><div key={m.month} className="flex justify-between py-2 tabular-nums">
-                  <bdi dir="ltr">{faNum(m.month)}</bdi><span>{fmtPercent(m.average)}</span><span>{faNum(m.count)} آزمون</span>
-                </div>)}
+                <p className="text-[var(--ink-secondary)] text-[11px] leading-6 pt-1">فقط ماه‌های دارای آزمون</p>
+                <div className="exam-months space-y-1.5 pt-1">
+                  {monthly.map(m=><div key={m.month} className="exam-month-row tabular-nums">
+                    <bdi dir="ltr" className="font-extrabold">{faNum(m.month)}</bdi>
+                    <span className="exam-month-row-val">{fmtPercent(m.average)}</span>
+                    <span className="exam-month-row-count">{faNum(m.count)} آزمون</span>
+                  </div>)}
+                </div>
               </details>
-            </> : <p className="text-sm text-[var(--ink-secondary)]">برای این فیلتر هنوز آزمونی ثبت نشده است.</p>}
+            </> : <p className="text-xs font-semibold text-[var(--ink-secondary)] py-4 text-center rounded-xl bg-[var(--bg-subtle)]">برای این فیلتر هنوز آزمونی ثبت نشده است.</p>}
           </section>
-          <h2 className="pt-2 font-extrabold">کارنامه‌ها</h2>
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <h2 className="font-extrabold text-sm text-[var(--ink-primary)]">کارنامه‌ها</h2>
+            {sortedExams.length > 0 && <span className="exam-count-pill">{faNum(sortedExams.length)} کارنامه</span>}
+          </div>
           {sortedExams.length === 0 ? (
             <div className="text-center py-8 text-xs text-[#767C86] editorial-card-subtle space-y-2.5">
               <p>هنوز آزمونی ثبت نشده است.</p>
@@ -261,59 +307,100 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               </div>
             </div>
           ) : (
+            <>
+            <div className="editorial-card-subtle rounded-2xl p-3 text-[11px] leading-6 text-[var(--ink-secondary)]">
+              کارنامهٔ چنددرسی · {score===null?'نتایج را انتخاب و ضریب هر درس را وارد کن.':<span className="font-extrabold text-[var(--accent-ink)]">امتیاز وزنی {fmtPercent(score)}</span>}
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              <p className="md:col-span-2 text-xs text-[var(--ink-secondary)] leading-6">کارنامهٔ چنددرسی · {score===null?'نتایج را انتخاب و ضریب هر درس را وارد کن.':`امتیاز وزنی ${fmtPercent(score)}`}</p>
               {sortedExams.map((exam) => {
                 const subj = getSubject(exam.subject);
                 const isPassing = exam.percent >= 50;
+                const total = exam.correct + exam.wrong + exam.blank;
+                const pct = (n: number) => total > 0 ? `${Math.round((n / total) * 1000) / 10}%` : '0%';
                 return (
-                  <div key={exam.id} className="p-3 rounded-xl yar-surface flex flex-col gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs"><label className="py-2"><input type="checkbox" checked={selected.includes(exam.id)} onChange={e=>setSelected(e.target.checked?[...selected,exam.id]:selected.filter(id=>id!==exam.id))}/> مقایسه · {faNum(exam.correct+exam.wrong+exam.blank)} سؤال</label>
-                    {selected.includes(exam.id)&&<input type="number" min="0" step="any" placeholder="ضریب" aria-label="ضریب درس" className="w-16 yar-surface p-2" value={weights[exam.subject]||''} onChange={e=>setWeights({...weights,[exam.subject]:e.target.value})}/>}
-                    <button className="p-2" onClick={()=>{setEditing(exam);setSubject(exam.subject);setCorrect(String(exam.correct));setWrong(String(exam.wrong));setBlank(String(exam.blank));setDate(exam.day);setDuration(String(exam.duration||0));setNote(exam.note||'');setActiveTab('add')}}>ویرایش</button></div>
-                    <ExamRecall exam={exam} cards={cards} save={saveCards}/>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Subject3DIcon subject={subj} size="xs" />
+                  <div key={exam.id} className="exam-card p-3.5 flex flex-col gap-3" style={{ ['--exam-accent' as string]: subj.color } as React.CSSProperties}>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="exam-subject-tile">
+                          <Subject3DIcon subject={subj} size="sm" />
+                        </span>
                         <div className="min-w-0">
-                          <span className="font-bold text-xs text-[var(--ink-primary)] block truncate">
+                          <span className="font-black text-[13px] text-[var(--ink-primary)] block truncate">
                             {subj.name}
                           </span>
-                          <span className="text-[10.5px] text-[#767C86] block">
+                          <span className="text-[10.5px] font-semibold text-[var(--ink-muted)] flex items-center gap-1 mt-0.5">
+                            <CalendarDays className="w-3 h-3" />
                             {formatPersianDate(exam.day, 'short')}
-                            {exam.duration ? ` · ${faNum(exam.duration)}د` : ''}
+                            {exam.duration ? <><span className="opacity-50">·</span><TimerIcon className="w-3 h-3" />{faNum(exam.duration)} دقیقه</> : null}
                           </span>
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span
-                          className={`text-sm font-black font-mono tabular-nums ${
-                            isPassing ? 'text-[#0F9D68] dark:text-[#22C58B]' : 'text-amber-600 dark:text-amber-400'
-                          }`}
-                        >
-                          {fmtPercent(exam.percent)}
-                        </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <span className={`exam-percent-badge ${isPassing ? 'is-pass' : 'is-warn'}`}>{fmtPercent(exam.percent)}</span>
                         <AnimatedDeleteButton onDelete={() => onDeleteExam(exam.id)} confirmRequired={true} title="حذف آزمون" />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between text-[10.5px] font-bold pt-1.5 border-t border-[var(--border-hairline)] tabular-nums">
-                      <span className="text-[var(--accent-ink)]">درست: {faNum(exam.correct)}</span>
-                      <span className="text-rose-600 dark:text-rose-400">غلط: {faNum(exam.wrong)}</span>
-                      <span className="text-[#767C86]">نزده: {faNum(exam.blank)}</span>
+                    <div className="exam-breakdown space-y-2">
+                      <div className="exam-bar" aria-hidden="true">
+                        {total > 0 && <>
+                          <span className="is-correct" style={{ width: pct(exam.correct) }} />
+                          <span className="is-wrong" style={{ width: pct(exam.wrong) }} />
+                          <span className="is-blank" style={{ width: pct(exam.blank) }} />
+                        </>}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[10.5px] font-extrabold tabular-nums">
+                        <span className="exam-stat-cell is-correct"><i />درست {faNum(exam.correct)}</span>
+                        <span className="exam-stat-cell is-wrong"><i />غلط {faNum(exam.wrong)}</span>
+                        <span className="exam-stat-cell is-blank"><i />نزده {faNum(exam.blank)}</span>
+                      </div>
+                    </div>
+
+                    <ExamRecall exam={exam} cards={cards} save={saveCards}/>
+
+                    <div className="exam-card-foot">
+                      <label className="exam-compare">
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(exam.id)}
+                          onChange={e=>setSelected(e.target.checked?[...selected,exam.id]:selected.filter(id=>id!==exam.id))}
+                        />
+                        <span>مقایسه</span>
+                        <span className="exam-count">{faNum(total)} سؤال</span>
+                      </label>
+                      {selected.includes(exam.id) && (
+                        <input
+                          type="number"
+                          min="0"
+                          step="any"
+                          placeholder="ضریب"
+                          aria-label="ضریب درس"
+                          className="exam-weight yar-input"
+                          value={weights[exam.subject] || ''}
+                          onChange={e=>setWeights({...weights,[exam.subject]:e.target.value})}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        className="exam-edit-btn inline-flex items-center gap-1 cursor-pointer"
+                        onClick={()=>{setEditing(exam);setSubject(exam.subject);setCorrect(String(exam.correct));setWrong(String(exam.wrong));setBlank(String(exam.blank));setDate(exam.day);setDuration(String(exam.duration||0));setNote(exam.note||'');setActiveTab('add')}}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        ویرایش
+                      </button>
                     </div>
                   </div>
                 );
               })}
             </div>
+            </>
           )}
         </div>
       )}
 
       {/* TAB: Manual Exam Form */}
       {activeTab === 'add' && (
-        <div className="editorial-card p-4 sm:p-5 max-w-xl space-y-3.5">
+        <div className="editorial-card exam-form-card p-4 sm:p-5 max-w-xl mx-auto space-y-3.5">
           <div className="flex items-center gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
             <FileCheck2 className="w-4 h-4 text-[var(--accent-ink)]" />
             <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
@@ -322,13 +409,13 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           </div>
 
           <form onSubmit={handleManualSubmit} className="space-y-3 text-xs">
-            <button type="button" className="p-3" onClick={()=>setPicker(true)}>{editing?'ویرایش آزمون':'تاریخ آزمون'} · {formatPersianDate(date||studyDayKey(),'short')}</button>
+            <button type="button" className="exam-date-btn inline-flex items-center gap-2 w-full p-3 min-h-11 rounded-xl cursor-pointer" onClick={()=>setPicker(true)}>{editing?'ویرایش آزمون':'تاریخ آزمون'} · {formatPersianDate(date||studyDayKey(),'short')}</button>
             {picker&&<JalaliDatePickerModal isOpen initialIso={date||studyDayKey()} title="تاریخ آزمون" onClose={()=>setPicker(false)} onSelect={iso=>{setDate(iso>studyDayKey()?studyDayKey():iso);setPicker(false)}}/>}
             <div className="grid grid-cols-2 gap-2.5">
               <select
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-bold"
+                className="yar-select yar-input w-full h-11 rounded-xl font-bold"
               >
                 <optgroup label="دروس اختصاصی">
                   {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -344,7 +431,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 value={duration}
                 onChange={(e) => setDuration(e.target.value)}
                 placeholder="مدت (دقیقه)"
-                className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-mono text-center font-bold"
+                className="yar-input w-full h-11 rounded-xl font-mono text-center font-bold"
                 dir="ltr"
               />
             </div>
@@ -376,7 +463,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="توضیحات آزمون (اختیاری)"
-              className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
+              className="yar-input w-full h-11 rounded-xl font-semibold"
             />
 
             <button
@@ -393,7 +480,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
 
       {/* TAB: AI Exam Builder */}
       {activeTab === 'ai' && (
-        <div className="editorial-card p-4 sm:p-5 max-w-xl space-y-3.5">
+        <div className="editorial-card exam-form-card p-4 sm:p-5 max-w-xl mx-auto space-y-3.5">
           <div className="flex items-center gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
             <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
             <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
@@ -401,12 +488,14 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
             </h2>
           </div>
 
-          <div className="flex rounded-xl bg-[var(--bg-subtle)] p-1 text-[11px] font-bold gap-1">
+          <div className="exam-tabs p-1 rounded-xl grid grid-cols-2 gap-1 text-[11px] font-extrabold" role="tablist" aria-label="منبع آزمون">
             <button
               type="button"
+              role="tab"
+              aria-selected={aiSourceMode === 'textbook'}
               onClick={() => setAiSourceMode('textbook')}
-              className={`flex-1 py-1.5 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
-                aiSourceMode === 'textbook' ? 'bg-[var(--bg-surface)] shadow-xs' : 'text-[#767C86]'
+              className={`exam-tab py-2 rounded-xl flex items-center justify-center gap-1 cursor-pointer ${
+                aiSourceMode === 'textbook' ? 'is-active' : ''
               }`}
             >
               <BookOpen className="w-3.5 h-3.5" />
@@ -414,9 +503,11 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={aiSourceMode === 'custom_source'}
               onClick={() => setAiSourceMode('custom_source')}
-              className={`flex-1 py-1.5 rounded-lg flex items-center justify-center gap-1 cursor-pointer ${
-                aiSourceMode === 'custom_source' ? 'bg-[var(--bg-surface)] shadow-xs' : 'text-[#767C86]'
+              className={`exam-tab py-2 rounded-xl flex items-center justify-center gap-1 cursor-pointer ${
+                aiSourceMode === 'custom_source' ? 'is-active' : ''
               }`}
             >
               <Upload className="w-3.5 h-3.5" />
@@ -432,7 +523,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                   setAiSubject(e.target.value);
                   setAiChapter('');
                 }}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-bold"
+                className="yar-select yar-input w-full h-11 rounded-xl font-bold"
               >
                 <optgroup label="دروس اختصاصی">
                   {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -445,7 +536,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               <select
                 value={aiLevel}
                 onChange={(e) => setAiLevel(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-bold"
+                className="yar-select yar-input w-full h-11 rounded-xl font-bold"
               >
                 <option value="آسان">آسان</option>
                 <option value="متوسط">متوسط</option>
@@ -458,7 +549,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 <select
                   value={aiChapter}
                   onChange={(e) => setAiChapter(e.target.value)}
-                  className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
+                  className="yar-select yar-input w-full h-11 rounded-xl font-bold"
                 >
                   <option value="">— انتخاب فصل —</option>
                   {(SUBJECT_CHAPTERS[aiSubject] || []).map((ch, idx) => (
@@ -470,7 +561,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                   value={aiTopic}
                   onChange={(e) => setAiTopic(e.target.value)}
                   placeholder="مبحث ویژه (اختیاری)"
-                  className="w-full h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)]"
+                  className="yar-input w-full h-11 rounded-xl font-semibold"
                 />
               </>
             ) : (
@@ -495,7 +586,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                   value={sourceText}
                   onChange={(e) => setSourceText(e.target.value)}
                   placeholder="متن جزوه یا کتاب را اینجا قرار دهید…"
-                  className="w-full p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-xs"
+                  className="yar-input w-full p-3 rounded-xl text-xs leading-6 font-medium"
                 />
               </div>
             )}
@@ -508,7 +599,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 max="15"
                 value={aiCount}
                 onChange={(e) => setAiCount(Number(e.target.value) || 5)}
-                className="w-24 h-9 px-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] font-mono text-center font-bold"
+                className="yar-input w-24 h-10 px-2 rounded-xl font-mono text-center font-bold"
                 dir="ltr"
               />
             </div>
@@ -518,7 +609,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
             <button
               type="submit"
               disabled={isAiLoading || (aiSourceMode === 'custom_source' && sourceText.trim().length < 20)}
-              className="w-full h-10 rounded-xl neu-btn-primary font-bold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="w-full h-11 rounded-xl neu-btn-primary font-extrabold flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
               <span>{isAiLoading ? 'در حال طراحی…' : 'تولید آزمون و شروع'}</span>
