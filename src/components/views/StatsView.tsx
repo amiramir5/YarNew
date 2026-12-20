@@ -8,6 +8,14 @@ import {
   ChevronLeft,
   ChevronRight,
   CalendarOff,
+  Clock3,
+  ListChecks,
+  Target,
+  Flame,
+  BarChart3,
+  PieChart,
+  TrendingUp,
+  CalendarRange,
 } from 'lucide-react';
 import { Exam, Session } from '../../types';
 import { SUBJECTS, getSubject } from '../../lib/constants';
@@ -23,7 +31,6 @@ import {
 } from '../../lib/jalali';
 import { getPerformanceInsights } from '../../lib/ai';
 import { Card } from '../ui/Card';
-import { ProgressBar } from '../ui/ProgressBar';
 import {
   CountUpNumber,
   StaggerGroup,
@@ -247,59 +254,66 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
   }, [weekOffset, range, subjectFilter]);
 
   return (
-    <StaggerGroup className="space-y-4 lg:space-y-5">
-      {/* Header + Filters */}
-      <StaggerItem className="analysis-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-extrabold text-[var(--ink-primary)]">
-            آمار و تحلیل هفتگی
-          </h1>
-          <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-            پایش دقیق ساعات مطالعه، سهم دروس، تعداد تست و ثبات روزانه
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
-            {(['7d', '14d'] as const).map((r) => (
-              <button
-                key={r}
-                aria-pressed={range === r}
-                type="button"
-                onClick={() => setRange(r)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
-                  range === r
-                    ? 'bg-[var(--bg-surface)] text-[var(--accent-ink)] shadow-xs'
-                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {r === '7d' ? '۷ روز اخیر' : '۱۴ روز اخیر'}
-              </button>
-            ))}
+    <StaggerGroup className="stats-view space-y-4 lg:space-y-5">
+      {/* Hero header + filters */}
+      <StaggerItem className="stats-hero relative overflow-hidden rounded-[26px] border p-4 sm:p-5">
+        <div className="relative z-[1] space-y-3.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <span className="stats-eyebrow inline-flex items-center gap-1.5 text-[11px] font-extrabold">
+                <TrendingUp className="w-3.5 h-3.5" />
+                تحلیل عملکرد
+              </span>
+              <h1 className="font-extrabold text-[var(--ink-primary)] leading-tight">
+                آمار و تحلیل هفتگی
+              </h1>
+              <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                پایش دقیق ساعات مطالعه، سهم دروس، تعداد تست و ثبات روزانه
+              </p>
+            </div>
+            <span className="stats-hero-icon shrink-0" aria-hidden="true">
+              <BarChart3 className="w-5 h-5" />
+            </span>
           </div>
 
-          <select
-            value={subjectFilter}
-            aria-label="درس گزارش"
-            onChange={(e) => setSubjectFilter(e.target.value)}
-            className="h-9 rounded-xl yar-input appearance-none px-3 text-xs font-bold"
-          >
-            <option value="all">همه دروس</option>
-            {SUBJECTS.filter((s) => s.category === 'konkoor').map((sub) => (
-              <option key={sub.id} value={sub.id}>
-                {sub.name}
-              </option>
-            ))}
-          </select>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="stats-range inline-flex p-1 rounded-2xl">
+              {(['7d', '14d'] as const).map((r) => (
+                <button
+                  key={r}
+                  aria-pressed={range === r}
+                  type="button"
+                  onClick={() => setRange(r)}
+                  className={`stats-range-btn cursor-pointer ${range === r ? 'is-active' : ''}`}
+                >
+                  {r === '7d' ? '۷ روز اخیر' : '۱۴ روز اخیر'}
+                </button>
+              ))}
+            </div>
+
+            <select
+              value={subjectFilter}
+              aria-label="درس گزارش"
+              onChange={(e) => setSubjectFilter(e.target.value)}
+              className="yar-select yar-select-compact yar-input stats-filter min-h-11 rounded-2xl text-xs font-bold"
+            >
+              <option value="all">همه دروس</option>
+              {SUBJECTS.filter((s) => s.category === 'konkoor').map((sub) => (
+                <option key={sub.id} value={sub.id}>
+                  {sub.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </StaggerItem>
 
       {/* Week navigation: inspect any previous week without losing context */}
-      <StaggerItem className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-2">
+      <StaggerItem className="stats-weeknav flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-2.5 py-2">
         <button
           type="button"
           onClick={() => setWeekOffset((o) => o - 1)}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--bg-subtle)] text-[11px] font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+          className="stats-nav-btn cursor-pointer"
           title="هفته قبل"
         >
           <ChevronRight className="w-3.5 h-3.5" />
@@ -307,10 +321,11 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
         </button>
 
         <div className="text-center min-w-0">
-          <div className="text-xs font-black text-[var(--ink-primary)]">
+          <div className="flex items-center justify-center gap-1.5 text-xs font-black text-[var(--ink-primary)]">
+            <CalendarRange className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
             {weekOffset === 0 ? 'هفته جاری' : `${faNum(Math.abs(weekOffset))} هفته قبل`}
           </div>
-          <div className="text-[10px] text-[var(--ink-muted)] tabular-nums" dir="ltr">
+          <div className="text-[10px] text-[var(--ink-muted)] tabular-nums mt-0.5" dir="ltr">
             {formatPersianDate(dateWindow[0], 'short')} — {formatPersianDate(dateWindow[dateWindow.length - 1], 'short')}
           </div>
         </div>
@@ -320,11 +335,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
             <button
               type="button"
               onClick={() => onToggleDayOff(today)}
-              className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-xl text-[10px] font-bold transition-colors cursor-pointer ${
-                offDaySet.has(today)
-                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
-                  : 'bg-[var(--bg-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-              }`}
+              className={`stats-off-btn cursor-pointer ${offDaySet.has(today) ? 'is-on' : ''}`}
               title="تعطیل کردن امروز"
             >
               <CalendarOff className="w-3.5 h-3.5" />
@@ -335,7 +346,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
             type="button"
             disabled={weekOffset >= 0}
             onClick={() => setWeekOffset((o) => Math.min(0, o + 1))}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[var(--bg-subtle)] text-[11px] font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="stats-nav-btn cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             title="هفته بعد"
           >
             هفته بعد
@@ -343,58 +354,87 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
           </button>
         </div>
       </StaggerItem>
-      <StaggerItem className="report-summary grid grid-cols-2 lg:grid-cols-4">
-        <Card padding="sm" className="space-y-1">
-          <div className="text-[11px] text-[var(--ink-muted)]">مجموع مطالعه</div>
-          <div className="text-xl font-extrabold text-[var(--accent-ink)] tabular-nums">
+
+      {/* Summary stat tiles */}
+      <StaggerItem className="report-summary stats-summary grid grid-cols-2 lg:grid-cols-4">
+        <Card padding="sm" className="stats-stat is-blue space-y-1.5">
+          <div className="stats-stat-head">
+            <span className="stats-stat-label">مجموع مطالعه</span>
+            <span className="stats-stat-icon" aria-hidden="true">
+              <Clock3 className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="stats-stat-value tabular-nums">
             <CountUpNumber
               value={totalMinutes}
               formatter={(m) => formatStudyDuration(m, true)}
             />
           </div>
-          <div className="text-[11px] text-[var(--ink-muted)] tabular-nums">
+          <div className="stats-stat-sub tabular-nums">
             میانگین روزانه: {fmtHM(dailyAvgMinutes)}
           </div>
         </Card>
 
-        <Card padding="sm" className="space-y-1">
-          <div className="text-[11px] text-[var(--ink-muted)]">تست‌های تکمیل‌شده</div>
-          <div className="text-xl font-extrabold text-[var(--ink-primary)] tabular-nums">
-            <CountUpNumber value={totalTests} /> تست
+        <Card padding="sm" className="stats-stat is-violet space-y-1.5">
+          <div className="stats-stat-head">
+            <span className="stats-stat-label">تست‌های تکمیل‌شده</span>
+            <span className="stats-stat-icon" aria-hidden="true">
+              <ListChecks className="w-4 h-4" />
+            </span>
           </div>
-          <div className="text-[11px] text-[var(--success)] tabular-nums">
+          <div className="stats-stat-value tabular-nums">
+            <CountUpNumber value={totalTests} /> <span className="stats-stat-unit">تست</span>
+          </div>
+          <div className="stats-stat-sub is-positive tabular-nums">
             دقت آزمون‌ها: {avgExamPercent !== null ? fmtPercent(avgExamPercent) : '—'}
           </div>
         </Card>
 
-        <Card padding="sm" className="space-y-2">
-          <div className="text-[11px] text-[var(--ink-muted)]">تحقق هدف مطالعه</div>
-          <div className="text-xl font-extrabold text-[var(--accent-ink)] tabular-nums">
+        <Card padding="sm" className="stats-stat is-green space-y-1.5">
+          <div className="stats-stat-head">
+            <span className="stats-stat-label">تحقق هدف مطالعه</span>
+            <span className="stats-stat-icon" aria-hidden="true">
+              <Target className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="stats-stat-value tabular-nums">
             <CountUpNumber value={goalCompletionPct} />٪
           </div>
-          <ProgressBar value={goalCompletionPct} height="sm" />
+          <div className="stats-goal-bar" role="presentation">
+            <span style={{ width: `${goalCompletionPct}%` }} />
+          </div>
         </Card>
 
-        <Card padding="sm" className="space-y-1">
-          <div className="text-[11px] text-[var(--ink-muted)]">ثبات و پیوستگی</div>
-          <div className="text-xl font-extrabold text-[var(--success)] tabular-nums">
+        <Card padding="sm" className="stats-stat is-amber space-y-1.5">
+          <div className="stats-stat-head">
+            <span className="stats-stat-label">ثبات و پیوستگی</span>
+            <span className="stats-stat-icon" aria-hidden="true">
+              <Flame className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="stats-stat-value tabular-nums">
             <CountUpNumber value={consistencyPct} />٪
           </div>
-          <div className="text-[11px] text-[var(--ink-muted)] tabular-nums">
+          <div className="stats-stat-sub tabular-nums">
             {toPersianDigits(activeDaysCount)} روز فعال از {toPersianDigits(daysCount)} روز
           </div>
         </Card>
       </StaggerItem>
 
-      {/* Main Charts Row */}
+      {/* Main charts row */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5">
         <StaggerItem className="lg:col-span-7">
-          <Card padding="md" className="space-y-3">
-            <div className="flex flex-wrap gap-2 items-center justify-between pb-2.5 border-b border-[var(--border-hairline)]">
-              <h3 className="text-sm font-bold text-[var(--ink-primary)]">
-                نمودار مطالعه روزانه (ساعت)
-              </h3>
-              <span className="text-xs text-[var(--ink-muted)]">
+          <Card padding="md" className="stats-panel space-y-3 h-full">
+            <div className="stats-panel-head">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="stats-panel-icon" aria-hidden="true">
+                  <BarChart3 className="w-4 h-4" />
+                </span>
+                <h3 className="text-sm font-bold text-[var(--ink-primary)] truncate">
+                  نمودار مطالعه روزانه (ساعت)
+                </h3>
+              </div>
+              <span className="stats-panel-chip">
                 {subjectFilter === 'all' ? 'همه دروس' : getSubject(subjectFilter).name}
               </span>
             </div>
@@ -410,38 +450,50 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
         </StaggerItem>
 
         <StaggerItem className="lg:col-span-5">
-          <Card padding="md" className="space-y-3 h-full flex flex-col justify-between">
-            <h3 className="text-sm font-bold text-[var(--ink-primary)] pb-2.5 border-b border-[var(--border-hairline)]">
-              سهم مطالعه هر درس
-            </h3>
+          <Card padding="md" className="stats-panel space-y-3 h-full flex flex-col justify-between">
+            <div className="stats-panel-head">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="stats-panel-icon is-violet" aria-hidden="true">
+                  <PieChart className="w-4 h-4" />
+                </span>
+                <h3 className="text-sm font-bold text-[var(--ink-primary)] truncate">
+                  سهم مطالعه هر درس
+                </h3>
+              </div>
+              <span className="stats-panel-chip">این بازه</span>
+            </div>
 
             {donutChartData.length > 0 ? (
-              <AnimatedDonutChart
-                data={donutChartData}
-                animationKey={`stats-donut-${weekOffset}-${range}-${subjectFilter}`}
-              />
+              <div className="stats-donut-wrap">
+                <AnimatedDonutChart
+                  data={donutChartData}
+                  animationKey={`stats-donut-${weekOffset}-${range}-${subjectFilter}`}
+                />
+              </div>
             ) : (
-              <div className="h-44 flex items-center justify-center text-xs text-[var(--ink-muted)]">
-                هنوز مطالعه‌ای در این بازه ثبت نشده است.
+              <div className="stats-empty-donut">
+                <PieChart className="w-6 h-6 opacity-50" />
+                <span>هنوز مطالعه‌ای در این بازه ثبت نشده است.</span>
               </div>
             )}
 
-            <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
+            <div className="stats-legend space-y-2 pt-2 border-t border-[var(--border-hairline)]">
               {subjectBreakdown.map((sub) => (
-                <div key={sub.id} className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
+                <div key={sub.id} className="stats-legend-row">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      className="stats-legend-dot"
                       style={{ backgroundColor: sub.color }}
                     />
-                    <span className="font-semibold text-[var(--ink-primary)]">{sub.name}</span>
+                    <span className="text-xs font-semibold text-[var(--ink-primary)] truncate">{sub.name}</span>
                   </div>
-                  <div className="flex items-center gap-2.5 tabular-nums text-[var(--ink-muted)]">
+                  <div className="flex items-center gap-2.5 tabular-nums text-[var(--ink-muted)] text-[11px] shrink-0">
                     <span>{toPersianDigits(sub.hours)} ساعت</span>
-                    <span className="font-bold text-[var(--ink-primary)] w-8 text-left">
-                      {toPersianDigits(sub.share)}٪
-                    </span>
+                    <span className="stats-legend-share">{toPersianDigits(sub.share)}٪</span>
                   </div>
+                  <span className="stats-legend-track" aria-hidden="true">
+                    <span style={{ width: `${Math.min(100, sub.share)}%`, backgroundColor: sub.color }} />
+                  </span>
                 </div>
               ))}
             </div>
@@ -451,12 +503,12 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
 
       {/* AI Performance Insights (YarNew intelligence preserved) */}
       <StaggerItem>
-        <Card padding="md" className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center shrink-0">
+        <Card padding="md" className="stats-insights space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-[var(--border-hairline)]">
+            <div className="flex items-center gap-2.5">
+              <span className="stats-insights-icon" aria-hidden="true">
                 <Sparkles className="w-4 h-4" />
-              </div>
+              </span>
               <div>
                 <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
                   تحلیل هوشمند عملکرد
@@ -471,7 +523,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
               type="button"
               onClick={fetchInsights}
               disabled={isInsightsLoading}
-              className="h-9 px-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-xs font-bold text-[var(--ink-primary)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+              className="stats-refresh-btn cursor-pointer disabled:opacity-50 self-start sm:self-auto"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 text-[var(--accent-ink)] ${isInsightsLoading ? 'animate-spin' : ''}`}
@@ -481,65 +533,68 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
           </div>
 
           {isInsightsLoading ? (
-            <div className="py-6 flex flex-col items-center justify-center gap-2 text-[var(--ink-muted)] text-xs">
-              <RefreshCw className="w-5 h-5 animate-spin text-[var(--accent-ink)]" />
+            <div className="stats-insights-loading">
+              <span className="stats-insights-spinner">
+                <RefreshCw className="w-4 h-4 animate-spin" />
+              </span>
               <span>در حال واکاوی داده‌های مطالعه…</span>
             </div>
           ) : insightsError ? (
-            <div className="p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/20 text-xs text-[var(--danger)] flex items-center justify-between gap-2">
+            <div className="stats-insights-error">
               <span>{insightsError}</span>
               <button
                 type="button"
                 onClick={fetchInsights}
-                className="px-3 py-1.5 rounded-lg bg-[var(--danger)] text-white font-bold text-[11px] cursor-pointer shrink-0"
+                className="stats-retry-btn cursor-pointer shrink-0"
               >
                 تلاش مجدد
               </button>
             </div>
           ) : insights ? (
             <div className="space-y-3 text-xs">
-              <p className="text-[var(--ink-secondary)] leading-relaxed">{insights.summary}</p>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="p-3 rounded-2xl bg-[var(--success-soft)] space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-bold text-[var(--success)]">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+              <p className="stats-insights-summary">{insights.summary}</p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <div className="stats-insight-col is-success">
+                  <div className="stats-insight-title">
+                    <span className="stats-insight-chip"><CheckCircle2 className="w-3.5 h-3.5" /></span>
                     <span>نقاط قوت</span>
                   </div>
-                  <ul className="space-y-1 text-[var(--ink-primary)]">
+                  <ul>
                     {insights.strengths.map((s, i) => (
-                      <li key={i}>• {s}</li>
+                      <li key={i} className="stats-insight-item">{s}</li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-[var(--warning-soft)] space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-bold text-[var(--warning)]">
-                    <AlertTriangle className="w-3.5 h-3.5" />
+                <div className="stats-insight-col is-warning">
+                  <div className="stats-insight-title">
+                    <span className="stats-insight-chip"><AlertTriangle className="w-3.5 h-3.5" /></span>
                     <span>چالش‌ها</span>
                   </div>
-                  <ul className="space-y-1 text-[var(--ink-primary)]">
+                  <ul>
                     {insights.weaknesses.map((w, i) => (
-                      <li key={i}>• {w}</li>
+                      <li key={i} className="stats-insight-item">{w}</li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="p-3 rounded-2xl bg-[var(--accent-soft)] space-y-1.5">
-                  <div className="flex items-center gap-1.5 font-bold text-[var(--accent-ink)]">
-                    <Lightbulb className="w-3.5 h-3.5" />
+                <div className="stats-insight-col is-accent">
+                  <div className="stats-insight-title">
+                    <span className="stats-insight-chip"><Lightbulb className="w-3.5 h-3.5" /></span>
                     <span>اقدام‌های پیشنهادی</span>
                   </div>
-                  <ul className="space-y-1 text-[var(--ink-primary)]">
+                  <ul>
                     {insights.actionItems.map((a, i) => (
-                      <li key={i}>• {a}</li>
+                      <li key={i} className="stats-insight-item">{a}</li>
                     ))}
                   </ul>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="py-4 text-center text-xs text-[var(--ink-muted)]">
-              پس از ثبت چند جلسه مطالعه، تحلیل هوشمند به صورت خودکار نمایش داده می‌شود.
+            <div className="stats-insights-empty">
+              <span className="stats-insights-spinner"><Sparkles className="w-4 h-4" /></span>
+              <span>پس از ثبت چند جلسه مطالعه، تحلیل هوشمند به صورت خودکار نمایش داده می‌شود.</span>
             </div>
           )}
         </Card>
