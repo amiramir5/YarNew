@@ -1,4 +1,4 @@
-﻿import React, { useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import {PrintableStudyReport} from '../common/PrintableStudyReport';
 import {
@@ -101,6 +101,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [goalTests, setGoalTests] = useState(settings.dailyGoalTests);
   const restReasons = sanitizeRestReasons(settings.restReasons);
   const [newRestReason, setNewRestReason] = useState('');
+  const [customHexDraft, setCustomHexDraft] = useState(settings.customAccent || '#2563eb');
+  useEffect(() => {
+    setCustomHexDraft(settings.customAccent || '#2563eb');
+  }, [settings.customAccent]);
+  const applyCustomAccent = (raw: string) => {
+    const trimmed = raw.trim();
+    const hex = (trimmed.startsWith('#') ? trimmed : `#${trimmed}`).toLowerCase();
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) return;
+    setCustomHexDraft(hex);
+    onUpdateSettings({ ...settings, customAccent: hex });
+  };
+  const customHexTrimmed = customHexDraft.trim();
+  const customHexNormalized = (customHexTrimmed.startsWith('#') ? customHexTrimmed : `#${customHexTrimmed}`).toLowerCase();
+  const customHexIsValid = /^#[0-9a-f]{6}$/i.test(customHexNormalized);
+  const activePreset = ACCENT_THEME_LIST.find((p) => p.id === (settings.accentTheme ?? 'royal-blue')) ?? ACCENT_THEME_LIST[0];
+  const previewAccent = settings.customAccent || (customHexIsValid ? customHexNormalized : activePreset.swatchHex);
+  const previewAccentEnd = settings.customAccent ? previewAccent : activePreset.swatchSecondaryHex;
+  const previewInk = (() => {
+    const raw = previewAccent.replace('#', '');
+    if (raw.length !== 6) return '#ffffff';
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(raw.slice(i, i + 2), 16));
+    const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    return lum > 0.72 ? '#111827' : '#ffffff';
+  })();
+  const customQuickColors = ['#2563eb', '#0ea5e9', '#06b6d4', '#14b8a6', '#22c55e', '#84cc16', '#eab308', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#6366f1'];
 
   const updateRestReasons = (next: string[]) => {
     onUpdateSettings({ ...settings, restReasons: sanitizeRestReasons(next) });
@@ -663,11 +688,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           {/* Accent Theme Picker (from AI Studio Design System) */}
-          <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2.5">
-            <div className="text-xs font-extrabold text-[var(--ink-primary)]">
-              تم رنگی اصلی (Accent Theme)
+          <div className="pt-3 border-t border-[var(--border-hairline)] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-extrabold text-[var(--ink-primary)]">
+                تم رنگی اصلی
+                <span className="mr-1 text-[10px] font-semibold text-[var(--ink-muted)]">Accent Theme</span>
+              </div>
+              {settings.customAccent && (
+                <button
+                  type="button"
+                  onClick={() => onUpdateSettings({ ...settings, customAccent: undefined })}
+                  className="settings-accent-reset inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>حذف رنگ دلخواه</span>
+                </button>
+              )}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+
+            <div className="settings-accent-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
               {ACCENT_THEME_LIST.map((preset) => {
                 const isSelected = !settings.customAccent && (settings.accentTheme ?? 'royal-blue') === preset.id;
                 return (
@@ -676,36 +715,155 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     aria-pressed={isSelected}
                     type="button"
                     onClick={() => onUpdateSettings({ ...settings, accentTheme: preset.id, customAccent: undefined })}
-                    className={`p-2 rounded-xl border flex items-center gap-2 text-right transition-colors cursor-pointer ${
-                      isSelected
-                        ? 'bg-[var(--accent-soft)] border-[var(--accent)] ring-2 ring-[var(--accent)]/20'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--border-strong)]'
-                    }`}
+                    className={`settings-accent-preset cursor-pointer ${isSelected ? 'is-selected' : ''}`}
                   >
                     <span
-                      className="size-7 rounded-full shrink-0 grid place-items-center text-white"
-                      style={{
-                        background: preset.swatchHex,
-                      }}
-                    >{isSelected && '✓'}</span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[var(--ink-primary)]">
-                        {preset.label}
-                      </div>
-                    </div>
+                      className="settings-accent-swatch"
+                      style={{ background: `linear-gradient(135deg, ${preset.swatchHex}, ${preset.swatchSecondaryHex})` }}
+                      aria-hidden="true"
+                    >
+                      {isSelected && <CheckCircle2 className="w-3.5 h-3.5" />}
+                    </span>
+                    <span className="min-w-0 text-right">
+                      <span className="block text-xs font-extrabold text-[var(--ink-primary)] truncate">{preset.label}</span>
+                      <span className="block text-[10px] font-semibold text-[var(--ink-muted)] truncate">{preset.description}</span>
+                    </span>
                   </button>
                 );
               })}
             </div>
-            <label className="flex gap-3 items-center text-sm font-bold cursor-pointer w-fit">
-              <span className={`relative size-11 grid place-items-center rounded-full focus-within:outline-2 outline-[var(--accent-ink)] ${settings.customAccent ? 'ring-2 ring-[var(--accent-ink)]' : ''}`}>
-                <span className="size-7 rounded-full grid place-items-center border border-[var(--border-strong)] text-[var(--accent-on-solid)]" style={{background:settings.customAccent || 'var(--accent-soft)'}}>
-                  {settings.customAccent ? '✓' : <span className="text-[var(--accent-ink)]">+</span>}
-                </span>
-                <input type="color" aria-label="انتخاب رنگ دلخواه" value={settings.customAccent || '#2563eb'} onChange={e=>onUpdateSettings({...settings,customAccent:e.target.value})} className="absolute inset-0 size-full opacity-0 cursor-pointer"/>
-              </span>
-              رنگ دلخواه <bdi dir="ltr" className="text-xs text-[var(--ink-secondary)]">{settings.customAccent || 'انتخاب کن'}</bdi>
-            </label>
+
+            {/* Custom accent color studio */}
+            <div className={`settings-color-studio ${settings.customAccent ? 'is-active' : ''}`}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className="settings-color-dot"
+                    style={{ background: `linear-gradient(135deg, ${previewAccent}, ${previewAccentEnd})` }}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-extrabold text-[var(--ink-primary)]">رنگ دلخواه خودت را بساز</div>
+                    <div className="text-[10px] font-semibold text-[var(--ink-muted)]">
+                      {settings.customAccent ? 'رنگ دلخواه روی کل برنامه اعمال شده است.' : 'یک رنگ انتخاب کن تا کل برنامه هم‌رنگش شود.'}
+                    </div>
+                  </div>
+                </div>
+                <bdi dir="ltr" className="settings-color-code shrink-0">{settings.customAccent ? settings.customAccent.toUpperCase() : 'CUSTOM'}</bdi>
+              </div>
+
+              <div className="settings-color-body">
+                {/* Live preview */}
+                <div className="settings-color-preview" style={{ ['--preview-accent' as string]: previewAccent, ['--preview-accent-end' as string]: previewAccentEnd, ['--preview-ink' as string]: previewInk }}>
+                  <div className="settings-color-preview-top">
+                    <span className="settings-color-preview-avatar" />
+                    <span className="settings-color-preview-lines">
+                      <i />
+                      <i />
+                    </span>
+                    <span className="settings-color-preview-pill">فعال</span>
+                  </div>
+                  <div className="settings-color-preview-bar"><i /></div>
+                  <div className="settings-color-preview-actions">
+                    <span className="settings-color-preview-btn">شروع مطالعه</span>
+                    <span className="settings-color-preview-chip">۱۲ روز</span>
+                  </div>
+                </div>
+
+                {/* Controls */}
+                <div className="settings-color-controls">
+                  <div className="flex items-center gap-2">
+                    <label className="settings-color-wheel cursor-pointer" title="انتخاب از رنگ‌ساز">
+                      <input
+                        type="color"
+                        aria-label="انتخاب رنگ دلخواه"
+                        value={settings.customAccent || (customHexIsValid ? customHexNormalized : '#2563eb')}
+                        onChange={(e) => {
+                          const value = e.target.value.toLowerCase();
+                          setCustomHexDraft(value);
+                          onUpdateSettings({ ...settings, customAccent: value });
+                        }}
+                        className="absolute inset-0 size-full opacity-0 cursor-pointer"
+                      />
+                      <span
+                        className="settings-color-wheel-core"
+                        style={{ background: `linear-gradient(135deg, ${previewAccent}, ${previewAccentEnd})` }}
+                        aria-hidden="true"
+                      >
+                        <Plus className="w-4 h-4" />
+                      </span>
+                    </label>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[10.5px] font-bold text-[var(--ink-secondary)] mb-1">انتخاب از رنگ‌ساز</div>
+                      <div className="flex items-center gap-1.5">
+                        <div className={`settings-color-hex-wrap ${customHexIsValid ? '' : 'is-invalid'}`}>
+                          <bdi dir="ltr" className="settings-color-hash">#</bdi>
+                          <input
+                            type="text"
+                            aria-label="کد رنگ دلخواه"
+                            dir="ltr"
+                            value={customHexDraft.replace(/^#/, '')}
+                            onChange={(e) => setCustomHexDraft(`#${e.target.value.replace(/[^0-9a-fA-F]/g, '').slice(0, 6)}`)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                applyCustomAccent(customHexDraft);
+                              }
+                            }}
+                            onBlur={() => {
+                              if (customHexIsValid && customHexNormalized !== (settings.customAccent || '')) {
+                                applyCustomAccent(customHexDraft);
+                              }
+                            }}
+                            maxLength={6}
+                            placeholder="2563EB"
+                            className="settings-color-hex"
+                            spellCheck={false}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          disabled={!customHexIsValid}
+                          onClick={() => applyCustomAccent(customHexDraft)}
+                          className="settings-color-apply cursor-pointer disabled:opacity-45"
+                        >
+                          اعمال
+                        </button>
+                      </div>
+                      {!customHexIsValid && (
+                        <div className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 mt-1">کد شش‌رقمی مثل 2563EB وارد کن.</div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-[10.5px] font-bold text-[var(--ink-secondary)] mb-1.5">رنگ‌های پیشنهادی سریع</div>
+                    <div className="settings-color-quick">
+                      {customQuickColors.map((hex) => {
+                        const isActive = settings.customAccent?.toLowerCase() === hex;
+                        return (
+                          <button
+                            key={hex}
+                            type="button"
+                            aria-label={`رنگ ${hex}`}
+                            aria-pressed={isActive}
+                            title={hex}
+                            onClick={() => {
+                              setCustomHexDraft(hex);
+                              onUpdateSettings({ ...settings, customAccent: hex });
+                            }}
+                            className={`settings-color-quick-btn cursor-pointer ${isActive ? 'is-selected' : ''}`}
+                            style={{ background: hex }}
+                          >
+                            {isActive && <CheckCircle2 className="w-3.5 h-3.5" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Avatar Picker */}

@@ -6804,3 +6804,338 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
 .dark .konkur-countdown-hatch {
   opacity: 0.55;
 }
+
+/* ── Settings accent theme + custom color studio ── */
+.settings-view .settings-accent-preset {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-subtle);
+  text-align: right;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.settings-view .settings-accent-preset:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+.settings-view .settings-accent-preset.is-selected {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.settings-view .settings-accent-swatch {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 10px -5px rgba(15, 23, 42, 0.45);
+}
+.settings-view .settings-accent-reset {
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 10px;
+  font-weight: 800;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.settings-view .settings-accent-reset:hover {
+  color: var(--ink-primary);
+  border-color: var(--border-strong);
+}
+
+/* Custom color studio */
+.settings-view .settings-color-studio {
+  position: relative;
+  padding: 0.85rem;
+  border-radius: 18px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 30%, var(--border-hairline));
+  background:
+    radial-gradient(circle at 92% 10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 46%),
+    linear-gradient(140deg, color-mix(in srgb, var(--accent) 5%, var(--bg-surface)), var(--bg-surface) 65%);
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.settings-view .settings-color-studio.is-active {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--border-hairline));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 13%, transparent), var(--surface-highlight), var(--shadow-xs);
+}
+.settings-view .settings-color-dot {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--border-hairline), 0 6px 12px -6px var(--accent-shadow);
+}
+.settings-view .settings-color-code {
+  padding: 0.2rem 0.55rem;
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--accent-ink);
+  background-color: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border-hairline));
+}
+.settings-view .settings-color-body {
+  margin-top: 0.8rem;
+  display: grid;
+  gap: 0.85rem;
+}
+@media (min-width: 560px) {
+  .settings-view .settings-color-body {
+    grid-template-columns: 0.9fr 1.1fr;
+    align-items: stretch;
+  }
+}
+.settings-view .settings-color-preview {
+  position: relative;
+  overflow: hidden;
+  padding: 0.7rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--preview-accent) 26%, var(--border-hairline));
+  background:
+    radial-gradient(circle at 85% 15%, color-mix(in srgb, var(--preview-accent) 26%, transparent), transparent 52%),
+    color-mix(in srgb, var(--preview-accent) 8%, var(--bg-surface));
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 7.4rem;
+}
+.settings-view .settings-color-preview::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--preview-accent) 42%, transparent) 1px, transparent 1.2px);
+  background-size: 11px 11px;
+  opacity: 0.32;
+  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent 65%);
+  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.9), transparent 65%);
+}
+.settings-view .settings-color-preview > * {
+  position: relative;
+  z-index: 1;
+}
+.settings-view .settings-color-preview-top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.settings-view .settings-color-preview-avatar {
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 10px;
+  flex-shrink: 0;
+  background-image: linear-gradient(140deg, var(--preview-accent), var(--preview-accent-end));
+  box-shadow: 0 6px 12px -8px var(--preview-accent);
+}
+.settings-view .settings-color-preview-lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+.settings-view .settings-color-preview-lines i {
+  display: block;
+  height: 0.42rem;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--preview-accent) 55%, var(--bg-surface));
+}
+.settings-view .settings-color-preview-lines i:first-child {
+  width: 62%;
+  background-color: color-mix(in srgb, var(--ink-primary) 62%, transparent);
+}
+.settings-view .settings-color-preview-lines i:last-child {
+  width: 42%;
+}
+.settings-view .settings-color-preview-pill {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--preview-ink);
+  background-image: linear-gradient(135deg, var(--preview-accent), var(--preview-accent-end));
+}
+.settings-view .settings-color-preview-bar {
+  height: 0.5rem;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--preview-accent) 16%, var(--bg-surface));
+  overflow: hidden;
+}
+.settings-view .settings-color-preview-bar i {
+  display: block;
+  height: 100%;
+  width: 64%;
+  border-radius: inherit;
+  background-image: linear-gradient(to left, var(--preview-accent), var(--preview-accent-end));
+}
+.settings-view .settings-color-preview-actions {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.settings-view .settings-color-preview-btn {
+  padding: 0.32rem 0.7rem;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 900;
+  color: var(--preview-ink);
+  background-image: linear-gradient(135deg, var(--preview-accent), var(--preview-accent-end));
+  box-shadow: 0 8px 14px -9px var(--preview-accent);
+}
+.settings-view .settings-color-preview-chip {
+  padding: 0.32rem 0.6rem;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--preview-accent);
+  background-color: var(--bg-surface);
+  border: 1px solid color-mix(in srgb, var(--preview-accent) 28%, var(--border-hairline));
+}
+.settings-view .settings-color-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  justify-content: center;
+}
+.settings-view .settings-color-wheel {
+  position: relative;
+  width: 2.9rem;
+  height: 2.9rem;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  padding: 3px;
+  background: conic-gradient(#ef4444, #f97316, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ec4899, #ef4444);
+  box-shadow: 0 8px 16px -10px var(--accent-shadow);
+  transition: transform 0.16s ease;
+}
+.settings-view .settings-color-wheel:hover {
+  transform: scale(1.05) rotate(8deg);
+}
+.settings-view .settings-color-wheel:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.settings-view .settings-color-wheel-core {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--preview-ink);
+  border: 2px solid var(--bg-surface);
+}
+.settings-view .settings-color-hex-wrap {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  direction: ltr;
+  min-height: 2.8rem;
+  padding-inline: 0.65rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.settings-view .settings-color-hex-wrap:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.settings-view .settings-color-hex-wrap.is-invalid {
+  border-color: #f43f5e;
+}
+.settings-view .settings-color-hash {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+.settings-view .settings-color-hex {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem !important;
+  padding: 0 0.35rem !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px !important;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--ink-primary);
+  text-transform: uppercase;
+}
+.settings-view .settings-color-hex:focus {
+  outline: none !important;
+}
+.settings-view .settings-color-apply {
+  min-height: 2.8rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 12px;
+  background-image: linear-gradient(135deg, var(--accent), var(--accent-gradient-end));
+  color: var(--accent-on-solid);
+  font-size: 11.5px;
+  font-weight: 900;
+  flex-shrink: 0;
+  box-shadow: 0 10px 18px -12px var(--accent-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.settings-view .settings-color-apply:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+.settings-view .settings-color-quick {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+@media (max-width: 420px) {
+  .settings-view .settings-color-quick {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.settings-view .settings-color-quick-btn {
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 1.8rem;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  border: 2px solid var(--bg-surface);
+  box-shadow: 0 0 0 1px var(--border-hairline), 0 4px 8px -5px rgba(15, 23, 42, 0.4);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.settings-view .settings-color-quick-btn:hover {
+  transform: translateY(-2px) scale(1.06);
+}
+.settings-view .settings-color-quick-btn.is-selected {
+  box-shadow: 0 0 0 2px var(--accent), 0 6px 10px -5px var(--accent-shadow);
+  transform: scale(1.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-view .settings-accent-preset,
+  .settings-view .settings-color-wheel,
+  .settings-view .settings-color-quick-btn,
+  .settings-view .settings-color-apply {
+    transition: none !important;
+  }
+}
