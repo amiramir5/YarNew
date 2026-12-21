@@ -6758,3 +6758,35 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
     transform: none;
   }
 }
+
+/* ── Chapter coverage: numeric chapter/goftar pills instead of full names ── */
+#plan-chapter-coverage .chapter-percent {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--accent-ink);
+  background-color: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+}
+#plan-chapter-coverage .chapter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.7rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-secondary);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+#plan-chapter-coverage .chapter-pill.is-current {
+  color: var(--accent-ink);
+  background-color: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border-hairline));
+}
+#plan-chapter-coverage .chapter-empty {
+  padding: 0.35rem 0;
+}

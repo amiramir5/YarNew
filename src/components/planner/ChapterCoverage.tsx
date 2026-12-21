@@ -1,7 +1,8 @@
 import React from 'react';
 import {ChevronDown} from 'lucide-react';
 import type {ProgressEntry,Session} from '../../types';
-import {chapterCoverage, chapterShortTitle} from '../../lib/chapterCoverage';
+import {chapterCoverage} from '../../lib/chapterCoverage';
+import {chapterNumberFromCanonical} from '../../lib/chapterPosition';
 import {getSubject} from '../../lib/constants';
 import {faNum} from '../../lib/jalali';
 import {playSound} from '../../lib/audio';
@@ -38,21 +39,36 @@ export function ChapterCoverage({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((row) => {
           const bookTitle = getSubject(row.subject).name;
+          const currentIndex = row.chapters.findIndex((chapter) => chapter === row.chapter);
+          const currentNumber = row.known
+            ? chapterNumberFromCanonical(row.chapter) ?? (currentIndex >= 0 ? currentIndex + 1 : null)
+            : null;
           return (
             <article key={`${row.subject}-${row.grade}`} className="yar-surface p-3 rounded-xl space-y-2.5">
-              <div className="flex justify-between gap-2 text-xs font-bold">
-                <span>{bookTitle} · {row.grade}</span>
-                <span className="shrink-0">{row.known ? `${faNum(row.percent)}٪` : 'ثبت نشده'}</span>
+              <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                <span className="min-w-0 truncate">
+                  {bookTitle} <span className="text-[10px] font-semibold text-[var(--ink-muted)]">· {row.grade}</span>
+                </span>
+                <span className="chapter-percent shrink-0 tabular-nums">
+                  {row.known ? `${faNum(row.percent)}٪` : 'ثبت نشده'}
+                </span>
               </div>
 
-              <p className="text-xs leading-6">
-                {row.known ? row.chapter : 'هنوز فصلی برای این کتاب ثبت نکرده‌ای'}
-              </p>
-              {row.currentGoftar && (
-                <p className="text-[11px] font-semibold text-[var(--accent-ink)] leading-5">{row.currentGoftar}</p>
-              )}
-              {row.note && !row.currentGoftar.includes(row.note) && (
-                <p className="text-xs text-[var(--ink-muted)] line-clamp-2">{row.note}</p>
+              {row.known ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="chapter-pill is-current">
+                    فصل {faNum(currentNumber ?? 0)} از {faNum(row.total)}
+                  </span>
+                  {row.goftarNumber && row.goftarTotal > 0 && (
+                    <span className="chapter-pill">
+                      گفتار {faNum(Math.min(row.goftarTotal, Math.max(1, row.goftarNumber)))} از {faNum(row.goftarTotal)}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p className="chapter-empty text-[11px] leading-6 text-[var(--ink-muted)]">
+                  هنوز فصلی برای این کتاب ثبت نکرده‌ای
+                </p>
               )}
 
               <div className="plan-progress h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden" aria-hidden="true">
@@ -72,10 +88,11 @@ export function ChapterCoverage({
                     <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
                   </summary>
                   <div className="mt-1.5 max-h-56 overflow-y-auto space-y-1 pr-0.5">
-                    {row.chapters.map((chapter) => {
+                    {row.chapters.map((chapter, index) => {
                       const isSkipped = row.skippedChapters.includes(chapter);
                       const isCurrent = row.chapter === chapter;
                       const isRead = row.readChapters.includes(chapter);
+                      const number = chapterNumberFromCanonical(chapter) ?? index + 1;
                       const state = isSkipped
                         ? 'اسکیپ‌شده'
                         : isCurrent
@@ -94,7 +111,7 @@ export function ChapterCoverage({
                             onToggleSkippedChapter(chapter);
                           }}
                           aria-pressed={isSkipped}
-                          title={isSkipped ? `${chapter} — برگرداندن به برنامه` : `${chapter} — اسکیپ برای بعد`}
+                          title={isSkipped ? `فصل ${faNum(number)} — برگرداندن به برنامه` : `فصل ${faNum(number)} — اسکیپ برای بعد`}
                           className={`w-full flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-right text-[10px] leading-5 transition-colors cursor-pointer ${
                             isSkipped
                               ? 'border-amber-300/70 bg-amber-50/60 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
@@ -105,7 +122,7 @@ export function ChapterCoverage({
                                   : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
                           }`}
                         >
-                          <span className="min-w-0 truncate">{chapterShortTitle(chapter)}</span>
+                          <span className="min-w-0 truncate font-extrabold">فصل {faNum(number)}</span>
                           <span className="shrink-0 font-bold">{state}</span>
                         </button>
                       );
