@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Coffee, X } from 'lucide-react';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { formatRestClock } from '../../lib/studyTimeline';
 
 interface RestReasonModalProps {
@@ -28,14 +29,7 @@ export const RestReasonModal: React.FC<RestReasonModalProps> = ({
     return () => window.clearInterval(id);
   }, [isOpen]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -46,10 +40,14 @@ export const RestReasonModal: React.FC<RestReasonModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="rest-reason-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+      className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
       dir="rtl"
     >
-      <div className="w-full max-w-md space-y-4 rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 text-right shadow-2xl sm:p-6">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel w-full max-w-md space-y-4 rounded-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 text-right shadow-2xl sm:p-6 outline-none max-h-[90dvh] overflow-y-auto"
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">

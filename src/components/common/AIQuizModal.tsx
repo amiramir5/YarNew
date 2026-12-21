@@ -15,6 +15,7 @@ import { QuizQuestion, Session, Exam } from '../../types';
 import { calcKonkoorPercent, faNum, fmtClock, fmtPercent, studyDayKey } from '../../lib/jalali';
 import { playSound, triggerHaptic } from '../../lib/audio';
 import { uid } from '../../lib/storage';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface AIQuizModalProps {
   isOpen: boolean;
@@ -39,6 +40,7 @@ export const AIQuizModal: React.FC<AIQuizModalProps> = ({
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isTimerActive, setIsTimerActive] = useState(true);
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen && Boolean(questions?.length), onClose);
 
   useEffect(() => {
     if (!isOpen) {
@@ -160,10 +162,19 @@ export const AIQuizModal: React.FC<AIQuizModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
-      <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-md" onClick={onClose} />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ai-quiz-title"
+      className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
+    >
+      <div className="rn-modal-backdrop fixed inset-0 bg-slate-950/70 backdrop-blur-md" onClick={onClose} />
 
-      <div className="relative z-10 w-full max-w-2xl bg-white dark:bg-[#191B1F] rounded-3xl shadow-2xl border border-[var(--border-hairline)] max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel relative z-10 w-full max-w-2xl bg-white dark:bg-[#191B1F] rounded-3xl shadow-2xl border border-[var(--border-hairline)] max-h-[92vh] flex flex-col overflow-hidden outline-none"
+      >
         {/* Header */}
         <div className="p-4 sm:px-6 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -171,7 +182,7 @@ export const AIQuizModal: React.FC<AIQuizModalProps> = ({
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-extrabold text-sm sm:text-base text-[#141619] dark:text-[#F3F4F6] truncate">
+              <h3 id="ai-quiz-title" className="font-extrabold text-sm sm:text-base text-[#141619] dark:text-[#F3F4F6] truncate">
                 آزمون تستی هوشمند: {topicTitle}
               </h3>
               <div className="flex items-center gap-2 text-xs text-[#767C86] dark:text-[#8E95A2] mt-0.5">
@@ -186,7 +197,9 @@ export const AIQuizModal: React.FC<AIQuizModalProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={onClose}
+            aria-label="بستن"
             className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-5 h-5" />

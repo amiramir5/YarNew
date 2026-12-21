@@ -19,6 +19,7 @@ import {
 import { calcKonkoorPercent, faNum, fmtClock, fmtPercent, studyDayKey, toInt, formatSessionTimeRange, formatPersianDate } from '../../lib/jalali';
 import { uid } from '../../lib/storage';
 import { Subject3DIcon } from './Subject3DIcon';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface FinishSessionModalProps {
   isOpen: boolean;
@@ -79,6 +80,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
     }
   }, [isOpen, initialSubject, initialBook, initialChapter, initialGoftar, initialDay, elapsedSeconds]);
 
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const currentSubj = getSubject(subject);
@@ -129,8 +132,17 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="relative w-full max-w-lg bg-[var(--bg-surface)] rounded-3xl border border-[var(--border-strong)] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="finish-session-title"
+      className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel relative w-full max-w-lg bg-[var(--bg-surface)] rounded-3xl border border-[var(--border-strong)] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col outline-none"
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[var(--border-hairline)] bg-[var(--accent-soft)]/45">
           <div className="flex items-center gap-3">
@@ -138,7 +150,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-base text-[var(--ink-primary)]">
+              <h3 id="finish-session-title" className="font-extrabold text-base text-[var(--ink-primary)]">
                 پایان و ثبت پارت مطالعه
               </h3>
               <p className="text-xs text-[var(--ink-muted)] mt-0.5">

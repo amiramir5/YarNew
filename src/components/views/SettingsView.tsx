@@ -69,6 +69,7 @@ import {
 } from '../../lib/supabase';
 import { ConfirmModal } from '../common/ConfirmModal';
 import { APP_VERSION, getBuildTime } from '../../lib/appMeta';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { pushAutoBackupToCloud } from '../../lib/cloudSync';
 import {
   runAiFullDiagnostics,
@@ -186,6 +187,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [wipePassword, setWipePassword] = useState('');
   const [wipeError, setWipeError] = useState('');
   const [isVerifyingWipe, setIsVerifyingWipe] = useState(false);
+  const wipePanelRef = useModalA11y<HTMLFormElement>(Boolean(wipeTarget), () => {
+    setWipeTarget(null);
+    setWipePassword('');
+    setWipeError('');
+  });
 
   const handleConfirmPasswordWipe = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -960,7 +966,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => updateRestReasons([...DEFAULT_REST_REASONS])}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+              className="settings-reset-btn inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[var(--ink-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
             >
               <RotateCcw className="size-3" />
               بازگشت به پیش‌فرض
@@ -1089,7 +1095,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       href="https://aistudio.google.com/app/apikey"
                       target="_blank"
                       rel="noreferrer"
-                      className="text-[11px] font-bold text-[var(--accent-ink)] hover:underline flex items-center gap-1 cursor-pointer"
+                      className="settings-key-help text-[11px] font-bold text-[var(--accent-ink)] hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       راهنمای دریافت کلید
                     </a>
@@ -1290,7 +1296,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={handleTestAi}
                 disabled={isTesting || isRunningDiag}
-                className="px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft-hover)] text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
+                className="settings-test-btn px-3.5 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft-hover)] text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
               >
                 {isTesting ? 'در حال تست اتصال…' : `تست اتصال ${aiProvider}`}
               </button>
@@ -1300,7 +1306,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   type="button"
                   onClick={handleRunFullDiagnostics}
                   disabled={isRunningDiag || isTesting}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
+                  className="settings-test-btn px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 font-bold border border-emerald-200 dark:border-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 text-xs"
                 >
                   <Activity className={`w-3.5 h-3.5 ${isRunningDiag ? 'animate-spin' : ''}`} />
                   <span>بررسی کامل مسیر پاسخ‌گویی</span>
@@ -1425,7 +1431,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={handleTestSupabase}
                 disabled={isTestingSb}
-                className="px-4 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft-hover)] text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="settings-test-btn px-4 py-2 rounded-xl bg-[var(--accent-soft)] hover:bg-[var(--accent-soft-hover)] text-[var(--accent-ink)] font-bold border border-[var(--border-strong)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {isTestingSb ? 'در حال بررسی اتصال…' : 'تست اتصال Supabase'}
               </button>
@@ -1452,7 +1458,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="flex items-center gap-3">
           <button
             type="submit"
-            className="px-6 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] font-bold transition-colors cursor-pointer"
+            className="settings-save-btn px-6 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] font-bold transition-colors cursor-pointer"
           >
             ذخیره تغییرات
           </button>
@@ -1596,7 +1602,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         });
                       }
                     })}
-                    className="px-2.5 py-1 shrink-0 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/40 text-[11px] font-bold transition-colors"
+                    className="settings-restore-btn px-2.5 py-1 shrink-0 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/40 text-[11px] font-bold transition-colors"
                   >
                     بازیابی
                   </button>
@@ -1662,7 +1668,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <button
                       onClick={() => handleRestoreLocalSnapshot(snap.id)}
                       disabled={!!operation || cloudBackupBusy}
-                      className="px-2.5 py-1 shrink-0 rounded-lg border border-[var(--border-strong)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] text-[11px] font-bold transition-colors cursor-pointer"
+                      className="settings-restore-btn px-2.5 py-1 shrink-0 rounded-lg border border-[var(--border-strong)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] text-[11px] font-bold transition-colors cursor-pointer"
                     >
                       بازیابی امن
                     </button>
@@ -1701,7 +1707,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
                     <button
                       onClick={() => handleAdoptGuestSnapshot(snap)}
-                      className="px-2.5 py-1 shrink-0 rounded-lg border border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-950/40 text-[11px] font-bold transition-colors cursor-pointer"
+                      className="settings-restore-btn px-2.5 py-1 shrink-0 rounded-lg border border-amber-300 dark:border-amber-800 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-950/40 text-[11px] font-bold transition-colors cursor-pointer"
                     >
                       انتقال به حساب من
                     </button>
@@ -1777,7 +1783,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="button"
                     onClick={() => handleRestoreCloudBackup(version)}
                     disabled={!!operation || cloudBackupBusy}
-                    className="px-2.5 py-1 shrink-0 rounded-lg border border-[var(--border-strong)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] text-[11px] font-bold transition-colors cursor-pointer"
+                    className="settings-restore-btn px-2.5 py-1 shrink-0 rounded-lg border border-[var(--border-strong)] text-[var(--accent-ink)] hover:bg-[var(--accent-soft)] text-[11px] font-bold transition-colors cursor-pointer"
                   >
                     بازیابی امن
                   </button>
@@ -1865,14 +1871,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Password Verification Modal for Data Wipe */}
       {wipeTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wipe-confirm-title"
+          className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+        >
           <form
+            ref={wipePanelRef}
+            tabIndex={-1}
             onSubmit={handleConfirmPasswordWipe}
-            className="w-full max-w-sm rounded-3xl yar-surface p-5 space-y-4 shadow-2xl border border-rose-500/30 text-right"
+            className="rn-modal-panel w-full max-w-sm rounded-3xl yar-surface p-5 space-y-4 shadow-2xl border border-rose-500/30 text-right outline-none"
           >
             <div className="flex items-center gap-2 text-rose-600">
               <ShieldCheck className="w-5 h-5 shrink-0" />
-              <h4 className="text-sm font-black">تایید رمز عبور برای پاکسازی</h4>
+              <h4 id="wipe-confirm-title" className="text-sm font-black">تایید رمز عبور برای پاکسازی</h4>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
               برای پاکسازی بخش انتخاب‌شده، رمز عبور حساب کاربری خود را وارد کنید. اتصال به حساب برای تأیید الزامی است.
@@ -1912,12 +1925,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      <p className="text-[10px] text-[var(--ink-muted)] text-center tabular-nums">
+      <div className="text-[10px] text-[var(--ink-muted)] text-center tabular-nums space-y-1">
         <p>یادآوری‌ها هنگام اجرای برنامه فعال‌اند. ارسال مطمئن اعلان پس از بستن کامل برنامه به سرور پوش نیاز دارد.</p>
-        YarNew نسخه {APP_VERSION}
-        <button className="p-3" onClick={()=>window.dispatchEvent(new Event('yar-check-update'))}>بررسی نسخهٔ تازه</button>
-        {getBuildTime() ? ` · زمان ساخت: ${new Date(getBuildTime()).toLocaleString('fa-IR')}` : ''}
-      </p>
+        <p>
+          YarNew نسخه {APP_VERSION}
+          <button type="button" className="p-3" onClick={() => window.dispatchEvent(new Event('yar-check-update'))}>بررسی نسخهٔ تازه</button>
+          {getBuildTime() ? ` · زمان ساخت: ${new Date(getBuildTime()).toLocaleString('fa-IR')}` : ''}
+        </p>
+      </div>
 
       {operation && <div role="status" aria-busy="true" className="pointer-events-none sticky bottom-24 yar-surface p-3 rounded-xl text-sm">{operation}</div>}
       <ConfirmModal

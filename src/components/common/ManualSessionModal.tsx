@@ -17,6 +17,7 @@ import { extractGrade } from '../../lib/chapterPosition';
 import { uid } from '../../lib/storage';
 import { Session } from '../../types';
 import { JalaliDatePickerModal } from './JalaliDatePickerModal';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface ManualSessionModalProps {
   isOpen: boolean;
@@ -92,6 +93,8 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
     setDay(studyDayKey());
   }, [isOpen, editingSession, defaultSubject]);
 
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const bookOptions = SUBJECT_BOOK_OPTIONS[subject] || [];
@@ -135,21 +138,32 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="manual-session-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
+      <div className="rn-modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative z-10 w-full max-w-lg bg-white dark:bg-[#191B1F] rounded-3xl p-6 shadow-2xl border border-[var(--border-hairline)] animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel relative z-10 w-full max-w-lg bg-white dark:bg-[#191B1F] rounded-3xl p-6 shadow-2xl border border-[var(--border-hairline)] outline-none max-h-[90vh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
               <Clock className="w-5 h-5" />
             </div>
-            <h3 className="font-extrabold text-sm sm:text-base text-slate-800 dark:text-slate-100">
+            <h3 id="manual-session-title" className="font-extrabold text-sm sm:text-base text-slate-800 dark:text-slate-100">
               {editingSession ? 'ویرایش جلسه مطالعه' : 'ثبت دستی جلسه مطالعه'}
             </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="بستن"
             className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />

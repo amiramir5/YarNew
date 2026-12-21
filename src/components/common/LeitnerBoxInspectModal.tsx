@@ -15,6 +15,7 @@ import { MistakeCard } from '../../types';
 import { faNum, formatPersianDate } from '../../lib/jalali';
 import { getSubject } from '../../lib/constants';
 import { Subject3DIcon } from './Subject3DIcon';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface LeitnerBoxInspectModalProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSubject, setSelectedSubject] = useState<string>('all');
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
   const filteredCards = useMemo(() => {
     return cards.filter((card) => {
@@ -81,8 +83,17 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
   const boxTotal = cards.filter((c) => c.box === boxNumber && !c.deleted_at).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl max-h-[90vh] bg-[var(--bg-surface)] rounded-[26px] border border-[var(--border-hairline)] shadow-2xl flex flex-col overflow-hidden text-right">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="leitner-inspect-title"
+      className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel relative w-full max-w-2xl max-h-[90vh] bg-[var(--bg-surface)] rounded-[26px] border border-[var(--border-hairline)] shadow-2xl flex flex-col overflow-hidden text-right outline-none"
+      >
         {/* Header */}
         <div className="leitner-inspect-head p-4 sm:p-5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -90,7 +101,7 @@ export const LeitnerBoxInspectModal: React.FC<LeitnerBoxInspectModalProps> = ({
               <Layers className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black text-[var(--ink-primary)] flex items-center flex-wrap gap-2">
+              <h3 id="leitner-inspect-title" className="text-sm sm:text-base font-black text-[var(--ink-primary)] flex items-center flex-wrap gap-2">
                 <span>بازرسی کارت‌های مرحله {faNum(boxNumber)} لایتنر</span>
                 <span className="leitner-inspect-pill">
                   دوره {faNum(intervalDays)} روزه

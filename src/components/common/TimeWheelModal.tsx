@@ -1,6 +1,7 @@
 ﻿import React, { useState } from 'react';
 import { X, Clock } from 'lucide-react';
 import { faNum } from '../../lib/jalali';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface TimeWheelModalProps {
   isOpen: boolean;
@@ -24,6 +25,8 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
     return parseInt(parts[1], 10) || 0;
   });
 
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
+
   if (!isOpen) return null;
 
   const handleSave = () => {
@@ -36,21 +39,32 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
   const minutes = Array.from({ length: 12 }, (_, i) => i * 5); // 5 min steps
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="time-wheel-title"
+      className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
+      <div className="rn-modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative z-10 w-full max-w-sm bg-[var(--bg-surface)] rounded-3xl p-6 shadow-2xl border border-[var(--border-hairline)] animate-in zoom-in-95 duration-150">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel relative z-10 w-full max-w-sm bg-[var(--bg-surface)] rounded-3xl p-6 shadow-2xl border border-[var(--border-hairline)] outline-none max-h-[90dvh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
               <Clock className="w-5 h-5" />
             </div>
-            <h3 className="font-bold text-sm text-[var(--ink-primary)]">
+            <h3 id="time-wheel-title" className="font-bold text-sm text-[var(--ink-primary)]">
               انتخاب ساعت بیدارباش
             </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="بستن"
             className="p-1 rounded-lg text-[var(--ink-muted)] hover:bg-[var(--bg-hover)]"
           >
             <X className="w-4 h-4" />
@@ -76,6 +90,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
               {hours.map((h) => (
                 <button
                   key={h}
+                  type="button"
                   onClick={() => setHour(h)}
                   className={`w-full py-1.5 rounded-lg text-xs font-mono font-bold transition-colors ${
                     hour === h
@@ -98,6 +113,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
               {minutes.map((m) => (
                 <button
                   key={m}
+                  type="button"
                   onClick={() => setMinute(m)}
                   className={`w-full py-1.5 rounded-lg text-xs font-mono font-bold transition-colors ${
                     minute === m
@@ -114,12 +130,14 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
 
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={onClose}
             className="flex-1 py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-bold text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] transition-colors"
           >
             انصراف
           </button>
           <button
+            type="button"
             onClick={handleSave}
             className="flex-1 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-on-solid)] text-xs font-bold shadow-md hover:bg-[var(--accent-hover)] transition-colors"
           >

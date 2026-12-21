@@ -17,6 +17,7 @@ import { getSubject } from '../../lib/constants';
 import { compressImage, shrinkImageDataUrl } from '../../lib/imageUtils';
 import { parsePlanFromImage, isAiKeyConfigured } from '../../lib/ai';
 import { getWeekDays, studyDayKey, formatPersianDate, normalizeStudyDay } from '../../lib/jalali';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface PlanImportModalProps {
   isOpen: boolean;
@@ -48,11 +49,6 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
   const [reviewed, setReviewed] = useState(false);
   const [targetWeek, setTargetWeek] = useState(() => getWeekDays(studyDayKey())[0].iso);
 
-  if (!isOpen) return null;
-
-  const weekStart = getWeekDays(targetWeek)[0].iso;
-  const weekEnd = getWeekDays(targetWeek)[6].iso;
-
   const reset = () => {
     requestVersion.current++;
     setImageData('');
@@ -70,6 +66,13 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
     reset();
     onClose();
   };
+
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen, close);
+
+  if (!isOpen) return null;
+
+  const weekStart = getWeekDays(targetWeek)[0].iso;
+  const weekEnd = getWeekDays(targetWeek)[6].iso;
 
   const handlePick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -165,17 +168,26 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={close} />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="plan-import-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
+      <div className="rn-modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={close} />
 
-      <div className="relative z-10 w-full max-w-2xl bg-white dark:bg-[#191B1F] rounded-3xl p-4 sm:p-6 shadow-2xl border border-[var(--border-hairline)] animate-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel relative z-10 w-full max-w-2xl bg-white dark:bg-[#191B1F] rounded-3xl p-4 sm:p-6 shadow-2xl border border-[var(--border-hairline)] outline-none max-h-[90vh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center">
               <Camera className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-sm font-black text-[var(--ink-primary)]">ثبت برنامه از عکس</h2>
+              <h2 id="plan-import-title" className="text-sm font-black text-[var(--ink-primary)]">ثبت برنامه از عکس</h2>
               <p className="text-[11px] text-[var(--ink-muted)]">
                 ۱. انتخاب عکس ← ۲. رونویسی و بازبینی ← ۳. تأیید و ثبت
               </p>

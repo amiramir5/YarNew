@@ -679,21 +679,35 @@
 @keyframes rn-pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(.8);}}
 .rn-live-dot{animation:rn-pulse 1.4s ease-in-out infinite;}
 
-/* ── Floating Poofy: side-aware placement, glass orb and mobile dock clearance ── */
+/* ── Floating Poofy: bare cloud mascot, side-aware placement, dock clearance ── */
 .poofy-dock[data-poofy-side="left"] > *{margin-left:0;margin-right:auto;}
 .poofy-dock[data-poofy-side="right"] > *{margin-right:0;margin-left:auto;}
 .poofy-dock[data-poofy-side="right"] > .relative{flex-direction:row-reverse;}
+
+/* No bubble or halo behind the mascot: the cloud itself floats with its own soft depth. */
 .poofy-dock > .relative .poofy-soft{
-  width:56px;height:56px;padding:7px;border-radius:50%;
-  background:color-mix(in srgb,var(--surface) 82%,transparent);
-  border:1px solid var(--line);
-  box-shadow:0 14px 28px -14px rgba(14,26,50,.45),inset 0 1px 0 rgba(255,255,255,.55);
-  backdrop-filter:blur(10px) saturate(1.3);-webkit-backdrop-filter:blur(10px) saturate(1.3);
+  width:58px;height:58px;min-width:48px;min-height:48px;padding:0;
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  backdrop-filter:none;-webkit-backdrop-filter:none;
+  transition:transform .34s cubic-bezier(.23,1,.32,1);
 }
-.dark .poofy-dock > .relative .poofy-soft{
-  background:color-mix(in srgb,#121C2A 86%,transparent);
-  border-color:var(--line);
-  box-shadow:0 16px 32px -14px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);
+.poofy-dock > .relative .poofy-soft svg{
+  filter:drop-shadow(0 5px 5px rgba(20,25,35,.22)) drop-shadow(0 12px 18px rgba(20,25,35,.14));
+}
+.poofy-dock > .relative .poofy-soft svg > path:first-of-type{stroke-opacity:.42;}
+.dark .poofy-dock > .relative .poofy-soft svg{
+  filter:drop-shadow(0 6px 6px rgba(0,0,0,.52)) drop-shadow(0 14px 24px rgba(0,0,0,.38));
+}
+.dark .poofy-dock > .relative .poofy-soft svg > path:first-of-type{stroke-opacity:.62;}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .poofy-dock > .relative .poofy-soft:hover{transform:translateY(-3px) rotate(-3deg) scale(1.03);}
+}
+@media (prefers-reduced-motion:no-preference){
+  .poofy-dock > .relative .poofy-soft:active{transform:translateY(-1px) scale(.95);}
+}
+@media (prefers-reduced-motion:reduce){
+  .poofy-dock > .relative .poofy-soft:hover,
+  .poofy-dock > .relative .poofy-soft:active{transform:none;}
 }
 .poofy-dock .poofy-drawer,
 .poofy-dock .poofy-toast{
@@ -718,7 +732,7 @@
     align-items:flex-start;
   }
   .poofy-dock > .mb-2{margin-top:0;}
-  .poofy-dock > .relative .poofy-soft{width:54px;height:54px;padding:6px;}
+  .poofy-dock > .relative .poofy-soft{width:54px;height:54px;padding:0;}
 }
 
 /* ── AI Poofy inline: keep mascot inside its glass tile ── */

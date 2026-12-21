@@ -51,6 +51,7 @@ import {
   StaggerGroup,
   StaggerItem,
 } from '../motion/MotionPrimitives';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
 import {
   loadSavedTimerMode, loadSavedTargetMinutes, timerDisplaySeconds,
@@ -158,6 +159,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
   const [wakeLockActive, setWakeLockActive] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<'konkoor' | 'final' | 'all'>('konkoor');
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const resetPanelRef = useModalA11y<HTMLDivElement>(confirmResetOpen, () => setConfirmResetOpen(false));
   const [targetReached, setTargetReached] = useState(false);
   const targetFiredRef = useRef(false);
 
@@ -1059,11 +1061,20 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
       {/* Confirm Reset Modal */}
       {confirmResetOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-3xl yar-surface p-5 space-y-4 shadow-2xl">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="timer-reset-title"
+          className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+        >
+          <div
+            ref={resetPanelRef}
+            tabIndex={-1}
+            className="rn-modal-panel w-full max-w-sm rounded-3xl yar-surface p-5 space-y-4 shadow-2xl outline-none"
+          >
             <div className="flex items-center gap-2.5 text-[var(--danger)]">
               <AlertCircle className="w-5 h-5 shrink-0" />
-              <h4 className="text-sm font-black">بازنشانی تایمر</h4>
+              <h4 id="timer-reset-title" className="text-sm font-black">بازنشانی تایمر</h4>
             </div>
             <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
               زمان سپری‌شده ({fmtClock(elapsedSeconds)}) بدون ثبت در کارنامه پاک شود؟

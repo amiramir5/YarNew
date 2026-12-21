@@ -128,6 +128,7 @@ const DiagView = lazy(() => import('./components/views/DiagView').then((m) => ({
 import { TimeWheelModal } from './components/common/TimeWheelModal';
 import { JalaliDatePickerModal } from './components/common/JalaliDatePickerModal';
 import { ImageLightbox } from './components/common/ImageLightbox';
+import { StaleTimerModal } from './components/common/StaleTimerModal';
 const AIQuizModal = lazy(() => import('./components/common/AIQuizModal').then(m => ({default:m.AIQuizModal})));
 import { ManualSessionModal } from './components/common/ManualSessionModal';
 import { FinishSessionModal } from './components/common/FinishSessionModal';
@@ -1834,8 +1835,11 @@ export default function App() {
         <main data-view={activeView} className="rn-main">
           <PageTransition pageKey={activeView}>
           <Suspense fallback={
-            <div className="min-h-[45vh] flex items-center justify-center">
-              <div className="w-8 h-8 border-[3px] border-[var(--accent)] border-t-transparent rounded-full animate-spin"></div>
+            <div className="rn-view-loader min-h-[45vh] flex flex-col items-center justify-center gap-3" role="status" aria-live="polite">
+              <span className="rn-loader-mark" aria-hidden="true">
+                <span className="rn-loader-cloud" />
+              </span>
+              <span className="text-xs font-semibold text-[var(--muted)]">در حال آماده‌سازی بخش…</span>
             </div>
           }>
               <TimerTargetWatcher
@@ -2083,6 +2087,7 @@ export default function App() {
       {/* Modals */}
       <CommandPalette
         isOpen={cmdOpen}
+        onOpen={() => setCmdOpen(true)}
         onClose={() => setCmdOpen(false)}
         onNavigate={(view) => {
           setActiveView(view);
@@ -2107,6 +2112,11 @@ export default function App() {
           })
         }
         onExport={exportAllDataJson}
+        onOpenManualSession={() => {
+          setEditingSession(null);
+          setManualSessionOpen(true);
+        }}
+        onOpenAuth={() => setAuthModalOpen(true)}
       />
 
       <TimeWheelModal
@@ -2160,65 +2170,13 @@ export default function App() {
         onSaveResult={handleSaveQuizResult}
       /></Suspense>}
 
-      {staleTimer && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="stale-timer-title"
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
-          dir="rtl"
-        >
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-strong)] rounded-3xl max-w-md w-full p-5 sm:p-6 text-right shadow-2xl space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 bg-amber-100 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
-                <span aria-hidden="true" className="text-lg">⏱️</span>
-              </div>
-              <div className="min-w-0">
-                <h3 id="stale-timer-title" className="text-base font-black text-[var(--ink-primary)]">
-                  تایمر رهاشده پیدا شد
-                </h3>
-                <p className="text-xs text-[var(--ink-secondary)] mt-1 leading-relaxed">
-                  تایمر از حدود <span className="font-black tabular-nums">{fmtClock(staleTimer.elapsedSecs)}</span> پیش روشن مانده بود.
-                  {staleTimer.severe
-                    ? ' این مدت بسیار طولانی است و احتمالاً یادت رفته تایمر را خاموش کنی؛ پس چیزی به‌طور خودکار ثبت نشد.'
-                    : ' قبل از ادامه مشخص کن چقدرش واقعی بوده تا زمانی از دست نرود.'}
-                </p>
-                <p className="text-[11px] text-[var(--ink-muted)] mt-1 leading-relaxed">
-                  زمان ذخیره‌شدهٔ قبل از بستن صفحه: <span className="font-bold tabular-nums">{fmtClock(staleTimer.savedElapsedSecs)}</span>
-                  {' · '}موضوع: {getSubject(staleTimer.subject).name}
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-1">
-              <label className="text-xs">مدت دلخواه به دقیقه، برای ثبت کل زمان خالی بگذار
-                <input type="number" min="1" value={selectedMinutes} onChange={e=>setSelectedMinutes(e.target.value)} className="yar-surface w-full p-2"/>
-              </label>
-              <button
-                type="button"
-                onClick={() => handleStaleTimerChoice('record')}
-                className="w-full py-2.5 px-3 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] font-extrabold text-xs transition-colors cursor-pointer"
-              >
-                ثبت زمان و پایان تایمر
-              </button>
-              <button
-                type="button"
-                onClick={() => handleStaleTimerChoice('continue')}
-                className="w-full py-2.5 px-3 rounded-xl border border-[var(--border-strong)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] font-bold text-xs transition-colors cursor-pointer"
-              >
-                ادامهٔ شمارش از همان زمان
-              </button>
-              <button
-                type="button"
-                onClick={() => handleStaleTimerChoice('keep')}
-                className="w-full py-2.5 px-3 rounded-xl border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] font-bold text-xs transition-colors cursor-pointer"
-              >
-                نگه‌داشتن فقط زمان ذخیره‌شده ({fmtClock(staleTimer.savedElapsedSecs)})
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <StaleTimerModal
+        info={staleTimer}
+        selectedMinutes={selectedMinutes}
+        onSelectedMinutesChange={setSelectedMinutes}
+        onChoose={handleStaleTimerChoice}
+        onClose={() => handleStaleTimerChoice('keep')}
+      />
 
       <ManualSessionModal
         isOpen={manualSessionOpen}

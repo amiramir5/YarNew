@@ -15,6 +15,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import {
   getCoupleSettings,
 } from '../../lib/coupleSync';
@@ -83,6 +84,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
     }
   }, [isOpen]);
+
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -201,8 +204,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const isLoggedIn = Boolean(user || activeEmail);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-[#0d1627] border border-[var(--border-strong)]/60 rounded-3xl max-w-md w-full p-6 text-right shadow-2xl space-y-4 animate-in zoom-in-95 duration-200 max-h-[92vh] overflow-y-auto">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="auth-modal-title"
+      className="rn-modal-overlay fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel bg-white dark:bg-[#0d1627] border border-[var(--border-strong)]/60 rounded-3xl max-w-md w-full p-6 text-right shadow-2xl space-y-4 outline-none max-h-[92vh] overflow-y-auto"
+      >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-[var(--border-hairline)]">
           <div className="flex items-center gap-2.5">
@@ -210,7 +222,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <Mail className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-black text-base text-[#141619] dark:text-[#F3F4F6]">
+              <h3 id="auth-modal-title" className="font-black text-base text-[#141619] dark:text-[#F3F4F6]">
                 حساب کاربری کنکوریار
               </h3>
               <p className="text-[11px] text-[#767C86] dark:text-[#8E95A2]">
@@ -220,7 +232,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={onClose}
+            aria-label="بستن"
             className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
           >
             ✕

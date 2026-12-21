@@ -19,6 +19,7 @@ import { getSubject } from '../../lib/constants';
 import { generateProactiveSchedule } from '../../lib/ai';
 import { buildScheduleStudyContext } from '../../lib/studySnapshot';
 import { PoofyMascot, PoofyMood } from './PoofyMascot';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface ProactiveAiBannerProps {
   sessions: Session[];
@@ -65,6 +66,7 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
   const [isGeneratingSchedule, setIsGeneratingSchedule] = useState(false);
   const [proposedSchedule, setProposedSchedule] = useState<ScheduleProposal | null>(null);
   const [acceptedSuccess, setAcceptedSuccess] = useState(false);
+  const schedulePanelRef = useModalA11y<HTMLDivElement>(scheduleModalOpen, () => setScheduleModalOpen(false));
 
   const today = studyDayKey();
 
@@ -337,8 +339,17 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
 
       {/* Proactive Colorful Timetable Modal */}
       {scheduleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="relative w-full max-w-2xl max-h-[92vh] bg-white dark:bg-[#0b1728] rounded-3xl border border-slate-200 dark:border-blue-900/60 shadow-2xl flex flex-col overflow-hidden text-right">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="proactive-schedule-title"
+          className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs"
+        >
+          <div
+            ref={schedulePanelRef}
+            tabIndex={-1}
+            className="rn-modal-panel relative w-full max-w-2xl max-h-[92dvh] bg-white dark:bg-[#0b1728] rounded-3xl border border-slate-200 dark:border-blue-900/60 shadow-2xl flex flex-col overflow-hidden text-right outline-none"
+          >
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-[var(--border-hairline)] flex items-center justify-between bg-slate-50/60 dark:bg-slate-900/40">
               <div className="flex items-center gap-3">
@@ -346,7 +357,7 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
                   <CalendarCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-2">
+                  <h3 id="proactive-schedule-title" className="text-sm sm:text-base font-black text-[#141619] dark:text-[#F3F4F6] flex items-center gap-2">
                     <span>{proposedSchedule?.title || 'جدول برنامه‌ریزی متوازن روزانه'}</span>
                     <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
                       طراحی هوشمند مشاور
@@ -359,6 +370,8 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
               </div>
 
               <button
+                type="button"
+                aria-label="بستن"
                 onClick={() => setScheduleModalOpen(false)}
                 className="p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >

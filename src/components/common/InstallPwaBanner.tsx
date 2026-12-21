@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { Download, X, Smartphone, CheckCircle, Share2, PlusSquare } from 'lucide-react';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -16,6 +17,7 @@ export const InstallPwaBanner: React.FC = () => {
   const [isDismissed, setIsDismissed] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const guidePanelRef = useModalA11y<HTMLDivElement>(showGuide, () => setShowGuide(false));
 
   useEffect(() => {
     // Check if running in standalone mode (already installed as PWA)
@@ -105,16 +107,27 @@ export const InstallPwaBanner: React.FC = () => {
 
       {/* Guide Modal when direct prompt is not automatically triggered */}
       {showGuide && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] rounded-3xl max-w-md w-full p-6 text-right space-y-4 shadow-2xl">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pwa-guide-title"
+          className="rn-modal-overlay fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            ref={guidePanelRef}
+            tabIndex={-1}
+            className="rn-modal-panel bg-white dark:bg-[#191B1F] border border-[var(--border-hairline)] rounded-3xl max-w-md w-full p-6 text-right space-y-4 shadow-2xl outline-none max-h-[90dvh] overflow-y-auto"
+          >
             <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-3">
               <div className="flex items-center gap-2">
                 <Smartphone className="w-5 h-5 text-blue-600" />
-                <h3 className="font-black text-base text-slate-800 dark:text-slate-100">
+                <h3 id="pwa-guide-title" className="font-black text-base text-slate-800 dark:text-slate-100">
                   راهنمای نصب وب‌اپلیکیشن در مرورگر
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="بستن"
                 onClick={() => setShowGuide(false)}
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
@@ -167,6 +180,7 @@ export const InstallPwaBanner: React.FC = () => {
             </div>
 
             <button
+              type="button"
               onClick={() => setShowGuide(false)}
               className="w-full py-2.5 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 transition-colors"
             >

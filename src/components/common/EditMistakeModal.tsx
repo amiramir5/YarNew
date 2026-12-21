@@ -7,6 +7,7 @@ import { faNum } from '../../lib/jalali';
 import {NoteEditor} from './NoteEditor';
 import {answerMarker} from '../../lib/recall';
 import { similarNotes } from '../../lib/noteFormatting';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface EditMistakeModalProps {
   card: MistakeCard | null;
@@ -48,6 +49,8 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
     }
   }, [card]);
 
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen && Boolean(card), onClose);
+
   if (!isOpen || !card) return null;
 
   const subj = getSubject(card.subject);
@@ -80,8 +83,17 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-[var(--bg-surface)] rounded-[26px] border border-[var(--border-hairline)] shadow-2xl flex flex-col overflow-hidden text-right max-h-[92vh]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-mistake-title"
+      className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel relative w-full max-w-lg bg-[var(--bg-surface)] rounded-[26px] border border-[var(--border-hairline)] shadow-2xl flex flex-col overflow-hidden text-right max-h-[92vh] outline-none"
+      >
         {/* Header */}
         <div className="leitner-inspect-head p-4 sm:p-5 border-b border-[var(--border-hairline)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -89,7 +101,7 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
               <Edit3 className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-black text-[var(--ink-primary)]">
+              <h3 id="edit-mistake-title" className="text-sm sm:text-base font-black text-[var(--ink-primary)]">
                 ویرایش کارت لایتنر
               </h3>
               <p className="text-[11px] font-semibold text-[var(--ink-muted)] mt-0.5">

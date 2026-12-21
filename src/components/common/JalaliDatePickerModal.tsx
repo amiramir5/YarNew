@@ -1,5 +1,6 @@
 ﻿import React, { useState } from 'react';
 import { X, ChevronRight, ChevronLeft, Calendar } from 'lucide-react';
+import { useModalA11y } from '../../hooks/useModalA11y';
 import {
   daysInJMonth,
   faNum,
@@ -47,6 +48,7 @@ export const JalaliDatePickerModal: React.FC<JalaliDatePickerModalProps> = ({
   const [jy, setJy] = useState(initialJp[0]);
   const [jm, setJm] = useState(initialJp[1]);
   const [selectedIso, setSelectedIso] = useState(currentIso);
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -90,21 +92,32 @@ export const JalaliDatePickerModal: React.FC<JalaliDatePickerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="date-picker-title"
+      className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
+      <div className="rn-modal-backdrop fixed inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={onClose} />
 
-      <div className="relative z-10 w-full max-w-sm bg-white dark:bg-[#191B1F] rounded-3xl p-5 shadow-2xl border border-[var(--border-hairline)] animate-in zoom-in-95 duration-150">
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel relative z-10 w-full max-w-sm bg-white dark:bg-[#191B1F] rounded-3xl p-5 shadow-2xl border border-[var(--border-hairline)] outline-none max-h-[90dvh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
               <Calendar className="w-4 h-4" />
             </div>
-            <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100">
+            <h3 id="date-picker-title" className="font-bold text-sm text-slate-800 dark:text-slate-100">
               {title}
             </h3>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="بستن"
             className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X className="w-4 h-4" />

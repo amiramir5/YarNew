@@ -20,6 +20,7 @@ import { getSubject } from '../../lib/constants';
 import { consultPoofyLive } from '../../lib/ai';
 import { buildScheduleStudyContext } from '../../lib/studySnapshot';
 import { PoofyMascot, PoofyMood } from './PoofyMascot';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface ProactiveFloatingWidgetProps {
   sessions: Session[];
@@ -44,6 +45,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
   activeView,
 }) => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const drawerPanelRef = useModalA11y<HTMLDivElement>(isDrawerOpen, () => setIsDrawerOpen(false));
   const [isHovered, setIsHovered] = useState(false);
   const [milestoneToast, setMilestoneToast] = useState<{
     id: string;
@@ -420,7 +422,14 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
 
       {/* 2. Interactive Companion Dialogue Card (Opens ONLY when user clicks Poofy) */}
       {isDrawerOpen && (
-        <div className="poofy-drawer mb-2 w-76 sm:w-84 max-w-[92vw] max-h-[70dvh] overflow-y-auto overscroll-contain p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-xl space-y-3 text-right pointer-events-auto">
+        <div
+          ref={drawerPanelRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label="پوفی؛ همراه هوشمند کنکور"
+          className="poofy-drawer mb-2 w-76 sm:w-84 max-w-[92vw] max-h-[70dvh] overflow-y-auto overscroll-contain p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-xl space-y-3 text-right pointer-events-auto outline-none"
+        >
           {/* Header */}
           <div className="flex items-center justify-between pb-2 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">
@@ -435,6 +444,8 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
               </div>
             </div>
             <button
+              type="button"
+              aria-label="بستن گفتگو با پوفی"
               onClick={() => setIsDrawerOpen(false)}
               className="p-1 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               title="بستن"

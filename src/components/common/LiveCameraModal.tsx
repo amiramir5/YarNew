@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Sparkles,
 } from 'lucide-react';
+import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface LiveCameraModalProps {
   isOpen: boolean;
@@ -31,6 +32,7 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
   // Start stream
   const startCamera = async () => {
@@ -148,17 +150,28 @@ export const LiveCameraModal: React.FC<LiveCameraModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-xl bg-slate-950 text-white rounded-3xl border border-slate-800 shadow-2xl flex flex-col overflow-hidden">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="live-camera-title"
+      className="rn-modal-overlay fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md"
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        className="rn-modal-panel relative w-full max-w-xl bg-slate-950 text-white rounded-3xl border border-slate-800 shadow-2xl flex flex-col overflow-hidden outline-none max-h-[92dvh]"
+      >
         {/* Header */}
         <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Camera className="w-5 h-5 text-blue-400" />
-            <h3 className="text-sm font-bold">
+            <h3 id="live-camera-title" className="text-sm font-bold">
               {capturedImage ? 'تنظیم جهت و چرخش سوال' : 'عکس‌برداری لحظه‌ای از سوال یا تست'}
             </h3>
           </div>
           <button
+            type="button"
+            aria-label="بستن"
             onClick={() => {
               stopCamera();
               onClose();
