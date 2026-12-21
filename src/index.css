@@ -7676,3 +7676,370 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
     transition: none !important;
   }
 }
+
+/* ── Exams trend chart round 2: KPIs, month tabs, interactive selected-month detail and custom tooltip ── */
+main[data-view="exams"] .exam-trend-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+main[data-view="exams"] .exam-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: 15px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  box-shadow: inset 0 1px 0 var(--surface-highlight);
+}
+main[data-view="exams"] .exam-kpi-label {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  line-height: 1.4;
+}
+main[data-view="exams"] .exam-kpi-value {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ink-primary);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+main[data-view="exams"] .exam-kpi-hint {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+main[data-view="exams"] .exam-kpi-delta,
+main[data-view="exams"] .exam-delta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.7;
+  white-space: nowrap;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-surface);
+  color: var(--ink-muted);
+}
+main[data-view="exams"] .exam-kpi-delta.is-up,
+main[data-view="exams"] .exam-delta-chip.is-up {
+  color: #047857;
+  background-color: color-mix(in srgb, #10b981 10%, var(--bg-surface));
+  border-color: color-mix(in srgb, #10b981 28%, var(--border-hairline));
+}
+main[data-view="exams"] .exam-kpi-delta.is-down,
+main[data-view="exams"] .exam-delta-chip.is-down {
+  color: #be123c;
+  background-color: color-mix(in srgb, #f43f5e 10%, var(--bg-surface));
+  border-color: color-mix(in srgb, #f43f5e 28%, var(--border-hairline));
+}
+main[data-view="exams"] .exam-kpi-delta.is-flat,
+main[data-view="exams"] .exam-delta-chip.is-flat {
+  color: var(--ink-muted);
+}
+.dark main[data-view="exams"] .exam-kpi-delta.is-up,
+.dark main[data-view="exams"] .exam-delta-chip.is-up {
+  color: #6ee7b7;
+}
+.dark main[data-view="exams"] .exam-kpi-delta.is-down,
+.dark main[data-view="exams"] .exam-delta-chip.is-down {
+  color: #fda4af;
+}
+
+main[data-view="exams"] .exam-month-tabs {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding-bottom: 0.15rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+main[data-view="exams"] .exam-month-tabs::-webkit-scrollbar {
+  display: none;
+}
+main[data-view="exams"] .exam-month-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.35rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-subtle);
+  color: var(--ink-secondary);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+main[data-view="exams"] .exam-month-tab bdi {
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+main[data-view="exams"] .exam-month-tab:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+main[data-view="exams"] .exam-month-tab.is-active {
+  background-color: color-mix(in srgb, var(--accent) 10%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--border-hairline));
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+main[data-view="exams"] .exam-month-detail {
+  padding: 0.8rem;
+  border-radius: 18px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  box-shadow: inset 0 1px 0 var(--surface-highlight);
+}
+main[data-view="exams"] .exam-month-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+main[data-view="exams"] .exam-month-detail-icon {
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--accent-ink);
+  background-color: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border-hairline));
+}
+main[data-view="exams"] .exam-month-detail-head strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ink-primary);
+  line-height: 1.5;
+}
+main[data-view="exams"] .exam-month-detail-head > div:first-child span:not(.exam-month-detail-icon) {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+main[data-view="exams"] .exam-month-exam-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.6rem;
+  max-height: 11rem;
+  overflow-y: auto;
+}
+main[data-view="exams"] .exam-month-exam {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 11px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+main[data-view="exams"] .exam-month-exam-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background-color: var(--exam-dot, var(--accent));
+}
+main[data-view="exams"] .exam-month-exam-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 800;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+main[data-view="exams"] .exam-month-exam-date {
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+main[data-view="exams"] .exam-month-exam-percent {
+  min-width: 3.1rem;
+  text-align: left;
+  font-weight: 900;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+main[data-view="exams"] .exam-tooltip {
+  min-width: 10rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 12px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+  font-size: 11px;
+  color: var(--ink-primary);
+}
+main[data-view="exams"] .exam-tooltip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-weight: 900;
+}
+main[data-view="exams"] .exam-tooltip-count {
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--ink-muted);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+}
+main[data-view="exams"] .exam-tooltip-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.3rem;
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+}
+main[data-view="exams"] .exam-tooltip-value {
+  font-weight: 900;
+  color: var(--accent-ink);
+}
+main[data-view="exams"] .exam-tooltip-range {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.2rem;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+main[data-view="exams"] .exam-tooltip-hint {
+  margin-top: 0.35rem;
+  padding-top: 0.3rem;
+  border-top: 1px dashed var(--border-hairline);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}
+
+main[data-view="exams"] .exam-month-row {
+  font-family: inherit;
+  border: 1px solid var(--border-hairline);
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+main[data-view="exams"] .exam-month-row:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+main[data-view="exams"] .exam-month-row.is-active {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-hairline));
+  background-color: color-mix(in srgb, var(--accent) 8%, var(--bg-surface));
+  color: var(--accent-ink);
+}
+
+main[data-view="exams"] .exam-trend-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1.4rem 0.9rem;
+  border-radius: 16px;
+  background-color: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+  text-align: center;
+}
+main[data-view="exams"] .exam-trend-empty-icon {
+  width: 2.7rem;
+  height: 2.7rem;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  color: var(--accent-ink);
+  background-color: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border-hairline));
+  margin-bottom: 0.15rem;
+}
+main[data-view="exams"] .exam-trend-empty p {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-primary);
+}
+main[data-view="exams"] .exam-trend-empty > span:not(.exam-trend-empty-icon) {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  line-height: 1.8;
+}
+main[data-view="exams"] .exam-trend-empty > div {
+  margin-top: 0.4rem;
+}
+
+main[data-view="exams"] .exam-tooltip,
+main[data-view="exams"] .exam-trend-empty {
+  animation: examFadeIn 0.18s ease both;
+}
+@keyframes examFadeIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+main[data-view="exams"] .exam-month-tab:focus-visible,
+main[data-view="exams"] .exam-month-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  main[data-view="exams"] .exam-trend-kpis {
+    gap: 0.35rem;
+  }
+  main[data-view="exams"] .exam-kpi {
+    padding: 0.5rem;
+    border-radius: 13px;
+  }
+  main[data-view="exams"] .exam-kpi-value {
+    font-size: 12.5px;
+  }
+  main[data-view="exams"] .exam-kpi-delta {
+    font-size: 8.5px;
+    padding-inline: 0.35rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main[data-view="exams"] .exam-tooltip,
+  main[data-view="exams"] .exam-trend-empty {
+    animation: none !important;
+  }
+  main[data-view="exams"] .exam-month-tab,
+  main[data-view="exams"] .exam-month-row {
+    transition: none !important;
+  }
+}

@@ -18,7 +18,7 @@ import {ExamRecall} from '../common/ExamRecall';
 import {weightedScore} from '../../lib/studyReport';
 import {JalaliDatePickerModal} from '../common/JalaliDatePickerModal';
 import { SUBJECT_CHAPTERS, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
-import { calcKonkoorPercent, faNum, formatPersianDate, fmtPercent, studyDayKey, toInt } from '../../lib/jalali';
+import { calcKonkoorPercent, faNum, formatPersianDate, fmtPercent, studyDayKey, toEnNum, toInt } from '../../lib/jalali';
 import { uid } from '../../lib/storage';
 import { generateQuiz, extractDocumentText } from '../../lib/ai';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
@@ -27,6 +27,33 @@ import {ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGr
 import { ChartViewport } from '../motion/MotionPrimitives';
 
 const monthFormatter = new Intl.DateTimeFormat('en-US-u-ca-persian', { year: 'numeric', month: '2-digit' });
+
+const PERSIAN_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+
+const ExamChartTooltip = ({ active, payload, range }: { active?: boolean; payload?: any[]; range: boolean }) => {
+  if (!active || !payload || !payload.length) return null;
+  const point = payload[0]?.payload;
+  if (!point) return null;
+  return (
+    <div dir="rtl" className="exam-tooltip">
+      <div className="exam-tooltip-head">
+        <span>{point.fullLabel}</span>
+        <span className="exam-tooltip-count">{faNum(point.count)} آزمون</span>
+      </div>
+      <div className="exam-tooltip-main">
+        <span>میانگین ماه</span>
+        <bdi className="exam-tooltip-value">{fmtPercent(point.average)}</bdi>
+      </div>
+      {range && (
+        <div className="exam-tooltip-range">
+          <span>کمترین {fmtPercent(point.min)}</span>
+          <span>بیشترین {fmtPercent(point.max)}</span>
+        </div>
+      )}
+      <p className="exam-tooltip-hint">برای دیدن کارنامه‌های این ماه کلیک کن</p>
+    </div>
+  );
+};
 
 interface ExamsViewProps {
   exams: Exam[];
@@ -46,6 +73,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'list' | 'add' | 'ai'>('list');
   const [chartSubject,setChartSubject]=useState('all');
+  const [chartMonth,setChartMonth]=useState('');
 
   const [subject, setSubject] = useState('bio');
   const [correct, setCorrect] = useState('20');
@@ -160,20 +188,60 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
     .filter((e) => !e.deleted_at)
     .sort((a, b) => b.created_at - a.created_at), [exams]);
   const monthly = React.useMemo(() => {
-  const monthMap=new Map<string, number[]>();
-  for(const exam of sortedExams) {
-    if(chartSubject!=='all' && exam.subject!==chartSubject || !Number.isFinite(exam.percent))continue;
-    const examDate=new Date(`${exam.day}T12:00:00`);
-    if (!Number.isFinite(examDate.getTime())) continue;
-    const parts = monthFormatter.formatToParts(examDate);
-    const key = `${parts.find(p=>p.type==='year')?.value}/${parts.find(p=>p.type==='month')?.value}`;
-    if (!monthMap.has(key)) monthMap.set(key, []);
-    monthMap.get(key)!.push(exam.percent);
-  }
-  return [...monthMap].sort(([a],[b])=>a.localeCompare(b)).map(([month,values])=>({month,average:values.reduce((s,v)=>s+v,0)/values.length,min:Math.min(...values),max:Math.max(...values),count:values.length}));
+    const monthMap = new Map<string, { year: number; month: number; values: number[]; exams: Exam[] }>();
+    for (const exam of sortedExams) {
+      if ((chartSubject !== 'all' && exam.subject !== chartSubject) || !Number.isFinite(Number(exam.percent))) continue;
+      const examDate = new Date(`${exam.day}T12:00:00`);
+      if (!Number.isFinite(examDate.getTime())) continue;
+      const parts = monthFormatter.formatToParts(examDate);
+      const year = Number(toEnNum(parts.find(p => p.type === 'year')?.value || ''));
+      const month = Number(toEnNum(parts.find(p => p.type === 'month')?.value || ''));
+      if (!year || !month) continue;
+      const key = `${year}/${String(month).padStart(2, '0')}`;
+      let bucket = monthMap.get(key);
+      if (!bucket) {
+        bucket = { year, month, values: [], exams: [] };
+        monthMap.set(key, bucket);
+      }
+      bucket.values.push(Number(exam.percent));
+      bucket.exams.push(exam);
+    }
+    const points = [...monthMap.entries()]
+      .sort((a, b) => (a[1].year * 12 + a[1].month) - (b[1].year * 12 + b[1].month))
+      .map(([key, bucket]) => ({
+        key,
+        year: bucket.year,
+        month: bucket.month,
+        monthName: PERSIAN_MONTHS[bucket.month - 1] || '',
+        shortLabel: `${PERSIAN_MONTHS[bucket.month - 1] || ''} ${faNum(String(bucket.year).slice(-2))}`,
+        fullLabel: `${PERSIAN_MONTHS[bucket.month - 1] || ''} ${faNum(bucket.year)}`,
+        average: bucket.values.reduce((sum, value) => sum + value, 0) / bucket.values.length,
+        min: Math.min(...bucket.values),
+        max: Math.max(...bucket.values),
+        count: bucket.values.length,
+        exams: [...bucket.exams].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : b.created_at - a.created_at)),
+      }));
+    return points.map((point, index) => ({
+      ...point,
+      delta: index > 0 ? point.average - points[index - 1].average : null,
+    }));
   }, [sortedExams, chartSubject]);
   const ticks = examTicks(monthly);
   const range = monthly.some(m => m.min !== m.max);
+  const activeMonth = monthly.find(m => m.key === chartMonth) || monthly[monthly.length - 1] || null;
+  const sameYear = monthly.length > 0 && monthly.every(m => m.year === monthly[0].year);
+  const axisLabel = (key: string) => {
+    const point = monthly.find(m => m.key === key);
+    if (!point) return faNum(key);
+    return sameYear ? point.monthName : point.shortLabel;
+  };
+  const overallCount = monthly.reduce((sum, m) => sum + m.count, 0);
+  const overallAverage = overallCount > 0 ? monthly.reduce((sum, m) => sum + m.average * m.count, 0) / overallCount : 0;
+  const bestMonth = monthly.reduce<typeof monthly[number] | null>((best, m) => (!best || m.average > best.average ? m : best), null);
+  const latestMonth = monthly[monthly.length - 1] || null;
+  const deltaClass = (delta: number) => (delta > 0.05 ? 'is-up' : delta < -0.05 ? 'is-down' : 'is-flat');
+  const deltaArrow = (delta: number) => (delta > 0.05 ? '▲' : delta < -0.05 ? '▼' : '◆');
+
 
   return (
     <div className="space-y-3 sm:space-y-4 animate-in fade-in duration-150">
@@ -222,73 +290,204 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                   <p className="text-[10.5px] font-semibold text-[var(--ink-muted)] leading-tight mt-0.5">میانگین درصد آزمون‌ها به تفکیک ماه</p>
                 </div>
               </div>
-              <select aria-label="درس نمودار آزمون" value={chartSubject} onChange={e=>setChartSubject(e.target.value)} className="yar-select yar-select-compact yar-input h-10 rounded-xl text-xs font-bold max-w-[9.5rem]"><option value="all">همهٔ دروس</option>{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+              <select aria-label="درس نمودار آزمون" value={chartSubject} onChange={e=>{setChartSubject(e.target.value);setChartMonth('');}} className="yar-select yar-select-compact yar-input h-10 rounded-xl text-xs font-bold max-w-[9.5rem]"><option value="all">همهٔ دروس</option>{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
             </div>
-            {monthly.length ? <>
-              {monthly.length === 1 ? (
-                <div className="exam-single">
-                  <div
-                    className="exam-single-ring"
-                    style={{ background: `conic-gradient(var(--accent) ${Math.max(0, Math.min(100, monthly[0].average))}%, color-mix(in srgb, var(--accent) 14%, var(--bg-subtle)) 0)` }}
-                  >
-                    <div className="exam-single-ring-inner">
-                      <span className="tabular-nums">{fmtPercent(monthly[0].average)}</span>
-                      <small>میانگین ماه</small>
+                        {monthly.length ? (
+              <>
+                {monthly.length > 1 && latestMonth && (
+                  <div className="exam-trend-kpis" role="group" aria-label="خلاصهٔ روند آزمون‌ها">
+                    <div className="exam-kpi">
+                      <span className="exam-kpi-label">میانگین کل</span>
+                      <strong className="exam-kpi-value">{fmtPercent(overallAverage)}</strong>
+                      <span className="exam-kpi-hint">{faNum(overallCount)} آزمون در {faNum(monthly.length)} ماه</span>
+                    </div>
+                    <div className="exam-kpi">
+                      <span className="exam-kpi-label">آخرین ماه</span>
+                      <strong className="exam-kpi-value">{fmtPercent(latestMonth.average)}</strong>
+                      {latestMonth.delta !== null ? (
+                        <span className={`exam-kpi-delta ${deltaClass(latestMonth.delta)}`}>
+                          {deltaArrow(latestMonth.delta)} {fmtPercent(Math.abs(latestMonth.delta))} نسبت به ماه قبل
+                        </span>
+                      ) : (
+                        <span className="exam-kpi-hint">اولین ماه ثبت‌شده</span>
+                      )}
+                    </div>
+                    <div className="exam-kpi">
+                      <span className="exam-kpi-label">بهترین ماه</span>
+                      <strong className="exam-kpi-value">{bestMonth ? fmtPercent(bestMonth.average) : '—'}</strong>
+                      <span className="exam-kpi-hint">{bestMonth ? bestMonth.fullLabel : ''}</span>
                     </div>
                   </div>
-                  <div className="exam-single-info">
-                    <span className="exam-month-pill"><CalendarDays className="w-3.5 h-3.5" /><bdi dir="ltr">{faNum(monthly[0].month)}</bdi></span>
-                    <div className="flex flex-wrap gap-1.5">
-                      <span className="exam-chip">{faNum(monthly[0].count)} آزمون ثبت‌شده</span>
-                      {range && <span className="exam-chip is-high">بیشترین {fmtPercent(monthly[0].max)}</span>}
-                      {range && <span className="exam-chip is-low">کمترین {fmtPercent(monthly[0].min)}</span>}
+                )}
+
+                {monthly.length === 1 ? (
+                  <div className="exam-single">
+                    <div
+                      className="exam-single-ring"
+                      style={{ background: `conic-gradient(var(--accent) ${Math.max(0, Math.min(100, monthly[0].average))}%, color-mix(in srgb, var(--accent) 14%, var(--bg-subtle)) 0)` }}
+                    >
+                      <div className="exam-single-ring-inner">
+                        <span className="tabular-nums">{fmtPercent(monthly[0].average)}</span>
+                        <small>میانگین ماه</small>
+                      </div>
                     </div>
-                    <p className="exam-single-hint">با ثبت آزمون‌های ماه‌های بعد، روند پیشرفت اینجا رسم می‌شود.</p>
+                    <div className="exam-single-info">
+                      <span className="exam-month-pill"><CalendarDays className="w-3.5 h-3.5" />{monthly[0].fullLabel}</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        <span className="exam-chip">{faNum(monthly[0].count)} آزمون ثبت‌شده</span>
+                        {range && <span className="exam-chip is-high">بیشترین {fmtPercent(monthly[0].max)}</span>}
+                        {range && <span className="exam-chip is-low">کمترین {fmtPercent(monthly[0].min)}</span>}
+                      </div>
+                      <p className="exam-single-hint">با ثبت آزمون‌های ماه‌های بعد، روند پیشرفت اینجا رسم می‌شود.</p>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <>
-                  <ChartViewport className="h-52">
-                    {visible => visible && <div dir="ltr" className="h-full">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <LineChart key={chartSubject} data={monthly} margin={{ right: 12, top: 12 }} aria-label="درصد آزمون‌ها به تفکیک ماه">
-                          <CartesianGrid stroke="var(--border-hairline)" strokeDasharray="3 3" vertical={false}/>
-                          <XAxis dataKey="month" padding={{left:24,right:24}} tickLine={false} tickFormatter={faNum} minTickGap={12} tick={{fontSize:12,fill:'var(--ink-secondary)'}}/>
-                          <YAxis width={42} axisLine={false} tickLine={false} domain={[ticks[0],ticks[ticks.length-1]]} ticks={ticks} tickFormatter={v=>`${faNum(v)}٪`} tick={{fontSize:12,fill:'var(--ink-secondary)'}}/>
-                          <Tooltip position={{y:4}} cursor={{stroke:'var(--border-strong)'}} isAnimationActive={false} labelFormatter={v=>faNum(String(v))}
-                            contentStyle={{background:'var(--bg-surface)',border:'1px solid var(--border-strong)',borderRadius:12,fontSize:12}}
-                            formatter={value=>fmtPercent(Number(value))}/>
-                          {range && <Line isAnimationActive={false} dot={{r:2}} activeDot={false} dataKey="min" stroke="var(--ink-muted)" strokeDasharray="3 4" name="کمترین"/>}
-                          {range && <Line isAnimationActive={false} dot={{r:2}} activeDot={false} dataKey="max" stroke="var(--success)" strokeDasharray="7 3" name="بیشترین"/>}
-                          <Line isAnimationActive={false} dataKey="average" dot={{r:monthly.length>12?2:4,fill:'var(--bg-surface)',strokeWidth:2}} activeDot={{r:5,stroke:'var(--bg-surface)',fill:'var(--accent)'}} stroke="var(--accent)" strokeWidth={2.5} name="میانگین"/>
-                        </LineChart>
-                      </ResponsiveContainer>
-                    </div>}
-                  </ChartViewport>
-                  <div className="exam-legend flex flex-wrap justify-center gap-3.5 text-[11px] font-bold">
-                    <span className="inline-flex items-center gap-1.5 text-[var(--accent-ink)]"><i className="exam-legend-dot is-avg" />میانگین ماهانه</span>
-                    {range && <>
-                      <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]"><i className="exam-legend-dot is-min" />کمترین</span>
-                      <span className="inline-flex items-center gap-1.5 text-[var(--success)]"><i className="exam-legend-dot is-max" />بیشترین</span>
-                    </>}
+                ) : (
+                  <>
+                    <ChartViewport className="h-56">
+                      {visible => visible && <div dir="ltr" className="h-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <LineChart
+                            key={chartSubject}
+                            data={monthly}
+                            margin={{ right: 14, top: 14, left: 2 }}
+                            aria-label="درصد آزمون‌ها به تفکیک ماه"
+                            style={{ cursor: 'pointer' }}
+                            onClick={(state: any) => {
+                              const label = state?.activeLabel ?? state?.activePayload?.[0]?.payload?.key;
+                              if (label && monthly.some(m => m.key === String(label))) setChartMonth(String(label));
+                            }}
+                          >
+                            <CartesianGrid stroke="var(--border-hairline)" strokeDasharray="3 3" vertical={false}/>
+                            <XAxis
+                              dataKey="key"
+                              padding={{ left: 18, right: 18 }}
+                              tickLine={false}
+                              axisLine={{ stroke: 'var(--border-hairline)' }}
+                              tickFormatter={axisLabel}
+                              minTickGap={12}
+                              interval="preserveStartEnd"
+                              tick={{ fontSize: 11, fill: 'var(--ink-secondary)' }}
+                            />
+                            <YAxis width={44} axisLine={false} tickLine={false} domain={[ticks[0], ticks[ticks.length - 1]]} ticks={ticks} tickFormatter={v => `${faNum(v)}٪`} tick={{ fontSize: 11, fill: 'var(--ink-secondary)' }}/>
+                            <Tooltip position={{ y: 4 }} cursor={{ stroke: 'var(--border-strong)', strokeDasharray: '4 4' }} isAnimationActive={false} content={<ExamChartTooltip range={range} />} />
+                            {range && <Line isAnimationActive={false} dot={{ r: 2 }} activeDot={false} dataKey="min" stroke="var(--ink-muted)" strokeDasharray="3 4" name="کمترین"/>}
+                            {range && <Line isAnimationActive={false} dot={{ r: 2 }} activeDot={false} dataKey="max" stroke="var(--success)" strokeDasharray="7 3" name="بیشترین"/>}
+                            <Line
+                              isAnimationActive={false}
+                              dataKey="average"
+                              stroke="var(--accent)"
+                              strokeWidth={2.6}
+                              name="میانگین"
+                              dot={(props: any) => {
+                                const isActiveDot = Boolean(activeMonth && props?.payload?.key === activeMonth.key);
+                                return <circle key={props?.payload?.key} cx={props?.cx} cy={props?.cy} r={isActiveDot ? 5.5 : 3.6} fill={isActiveDot ? 'var(--accent)' : 'var(--bg-surface)'} stroke="var(--accent)" strokeWidth={2.2} />;
+                              }}
+                              activeDot={{ r: 5, stroke: 'var(--bg-surface)', fill: 'var(--accent)' }}
+                            />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      </div>}
+                    </ChartViewport>
+                    <div className="exam-legend flex flex-wrap justify-center gap-3.5 text-[11px] font-bold">
+                      <span className="inline-flex items-center gap-1.5 text-[var(--accent-ink)]"><i className="exam-legend-dot is-avg" />میانگین ماهانه</span>
+                      {range && <>
+                        <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]"><i className="exam-legend-dot is-min" />کمترین</span>
+                        <span className="inline-flex items-center gap-1.5 text-[var(--success)]"><i className="exam-legend-dot is-max" />بیشترین</span>
+                      </>}
+                    </div>
+                    <div className="exam-month-tabs" role="tablist" aria-label="انتخاب ماه برای دیدن جزئیات">
+                      {[...monthly].reverse().map(m => {
+                        const active = activeMonth?.key === m.key;
+                        return (
+                          <button
+                            key={m.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={active}
+                            onClick={() => setChartMonth(m.key)}
+                            className={`exam-month-tab cursor-pointer ${active ? 'is-active' : ''}`}
+                          >
+                            <span>{sameYear ? m.monthName : m.shortLabel}</span>
+                            <bdi>{fmtPercent(m.average)}</bdi>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+
+                {activeMonth && monthly.length > 1 && (
+                  <div className="exam-month-detail" aria-live="polite">
+                    <div className="exam-month-detail-head">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="exam-month-detail-icon" aria-hidden="true"><CalendarDays className="w-4 h-4" /></span>
+                        <div className="min-w-0">
+                          <strong>{activeMonth.fullLabel}</strong>
+                          <span>
+                            {faNum(activeMonth.count)} آزمون
+                            {chartSubject === 'all' ? ' در همهٔ دروس' : ` در ${getSubject(chartSubject).name}`}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {activeMonth.delta !== null && (
+                          <span className={`exam-delta-chip ${deltaClass(activeMonth.delta)}`}>
+                            {deltaArrow(activeMonth.delta)} {fmtPercent(Math.abs(activeMonth.delta))} نسبت به ماه قبل
+                          </span>
+                        )}
+                        {range && <span className="exam-chip is-high">بیشترین {fmtPercent(activeMonth.max)}</span>}
+                        {range && <span className="exam-chip is-low">کمترین {fmtPercent(activeMonth.min)}</span>}
+                      </div>
+                    </div>
+                    <div className="exam-month-exam-list">
+                      {activeMonth.exams.map((exam) => {
+                        const subj = getSubject(exam.subject);
+                        return (
+                          <div key={exam.id} className="exam-month-exam" style={{ ['--exam-dot' as string]: subj.color } as React.CSSProperties}>
+                            <span className="exam-month-exam-dot" aria-hidden="true" />
+                            <span className="exam-month-exam-name">{subj.name}</span>
+                            <span className="exam-month-exam-date">{formatPersianDate(exam.day, 'short')}</span>
+                            <bdi className="exam-month-exam-percent">{fmtPercent(exam.percent)}</bdi>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
-                </>
-              )}
-              <details className="yar-details border-t border-[var(--border-hairline)] text-xs">
-                <summary className="pt-3 min-h-11 font-bold">
-                  <span className="yar-summary-main"><span>جزئیات ماه‌ها ({faNum(monthly.length)})</span></span>
-                  <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
-                </summary>
-                <p className="text-[var(--ink-secondary)] text-[11px] leading-6 pt-1">فقط ماه‌های دارای آزمون</p>
-                <div className="exam-months space-y-1.5 pt-1">
-                  {monthly.map(m=><div key={m.month} className="exam-month-row tabular-nums">
-                    <bdi dir="ltr" className="font-extrabold">{faNum(m.month)}</bdi>
-                    <span className="exam-month-row-val">{fmtPercent(m.average)}</span>
-                    <span className="exam-month-row-count">{faNum(m.count)} آزمون</span>
-                  </div>)}
+                )}
+
+                <details className="yar-details border-t border-[var(--border-hairline)] text-xs">
+                  <summary className="pt-3 min-h-11 font-bold">
+                    <span className="yar-summary-main"><span>جزئیات ماه‌ها ({faNum(monthly.length)})</span></span>
+                    <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+                  </summary>
+                  <p className="text-[var(--ink-secondary)] text-[11px] leading-6 pt-1">فقط ماه‌های دارای آزمون · برای انتخاب ماه روی هر ردیف بزن</p>
+                  <div className="exam-months space-y-1.5 pt-1">
+                    {monthly.map(m => (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onClick={() => setChartMonth(m.key)}
+                        className={`exam-month-row w-full text-right cursor-pointer ${activeMonth?.key === m.key ? 'is-active' : ''}`}
+                      >
+                        <bdi className="font-extrabold">{m.fullLabel}</bdi>
+                        <span className="exam-month-row-val">{fmtPercent(m.average)}</span>
+                        <span className="exam-month-row-count">{faNum(m.count)} آزمون</span>
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              </>
+            ) : (
+              <div className="exam-trend-empty">
+                <span className="exam-trend-empty-icon" aria-hidden="true"><TrendingUp className="w-5 h-5" /></span>
+                <p>برای این فیلتر هنوز آزمونی ثبت نشده است.</p>
+                <span>اولین کارنامه‌ات را ثبت کن تا روند پیشرفتت از همین‌جا رسم شود.</span>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button type="button" onClick={() => setActiveTab('add')} className="h-9 px-3.5 rounded-xl neu-btn-primary text-xs font-bold cursor-pointer">ثبت کارنامه</button>
+                  <button type="button" onClick={() => setActiveTab('ai')} className="h-9 px-3.5 rounded-xl neu-btn-secondary text-xs font-bold cursor-pointer">آزمون‌ساز AI</button>
                 </div>
-              </details>
-            </> : <p className="text-xs font-semibold text-[var(--ink-secondary)] py-4 text-center rounded-xl bg-[var(--bg-subtle)]">برای این فیلتر هنوز آزمونی ثبت نشده است.</p>}
+              </div>
+            )}
           </section>
           <div className="flex items-center justify-between gap-2 pt-1">
             <h2 className="font-extrabold text-sm text-[var(--ink-primary)]">کارنامه‌ها</h2>
