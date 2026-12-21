@@ -239,37 +239,37 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="relative overflow-hidden rounded-2xl bg-[linear-gradient(to_left,var(--accent-soft),color-mix(in_srgb,var(--accent-soft)_72%,var(--bg-surface)))] dark:bg-[linear-gradient(to_left,color-mix(in_srgb,var(--accent)_18%,var(--bg-surface)),color-mix(in_srgb,var(--accent)_26%,var(--bg-subtle)))] border border-[color-mix(in_srgb,var(--accent)_24%,var(--border-hairline))] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_6px_20px_-8px_var(--accent-shadow)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_24px_-8px_rgba(0,0,0,0.5)] p-4 flex items-center justify-between gap-3">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 yar-dot-texture opacity-90 [mask-image:linear-gradient(to_left,rgba(0,0,0,0.95),rgba(0,0,0,0.42))]"
+                className="pointer-events-none absolute inset-0 yar-dot-texture opacity-70 [mask-image:linear-gradient(to_left,rgba(0,0,0,0.85),rgba(0,0,0,0.18))]"
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 konkur-countdown-hatch"
+                className="pointer-events-none absolute -top-10 -left-8 w-36 h-36 rounded-full bg-white/45 dark:bg-[var(--accent)]/15 blur-2xl"
               />
               <svg
                 aria-hidden="true"
                 viewBox="0 0 220 120"
                 fill="none"
-                className="pointer-events-none absolute inset-0 w-full h-full opacity-60 dark:opacity-45"
+                className="pointer-events-none absolute inset-0 w-full h-full opacity-40 dark:opacity-25"
                 preserveAspectRatio="none"
               >
-                <defs>
-                  <pattern id="konkur-countdown-diag" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
-                    <line x1="0" y1="0" x2="0" y2="9" stroke="var(--accent)" strokeOpacity="0.22" strokeWidth="1" />
-                  </pattern>
-                </defs>
-                <rect x="0" y="40" width="126" height="80" fill="url(#konkur-countdown-diag)" />
-                <circle cx="36" cy="96" r="34" stroke="var(--accent)" strokeOpacity="0.34" strokeWidth="1" strokeDasharray="2 5" />
-                <circle cx="36" cy="96" r="72" stroke="#FFFFFF" strokeOpacity="0.65" strokeWidth="1" />
-                <circle cx="36" cy="96" r="104" stroke="var(--accent)" strokeOpacity="0.28" strokeWidth="1" strokeDasharray="4 4" />
-                <circle cx="182" cy="22" r="2.2" fill="var(--accent)" fillOpacity="0.42" />
-                <circle cx="198" cy="40" r="1.4" fill="var(--accent)" fillOpacity="0.35" />
-                <circle cx="160" cy="12" r="1.4" fill="#FFFFFF" fillOpacity="0.85" />
-                <path d="M150 84l2.2 4.6 4.8 2.2-4.8 2.2-2.2 4.6-2.2-4.6-4.8-2.2 4.8-2.2z" fill="var(--accent)" fillOpacity="0.3" />
+                <circle
+                  cx="36"
+                  cy="96"
+                  r="72"
+                  stroke="#FFFFFF"
+                  strokeOpacity="0.65"
+                  strokeWidth="1"
+                />
+                <circle
+                  cx="36"
+                  cy="96"
+                  r="104"
+                  stroke="var(--accent)"
+                  strokeOpacity="0.28"
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
+                />
               </svg>
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-10 -left-8 w-36 h-36 rounded-full bg-white/45 dark:bg-[var(--accent)]/15 blur-2xl"
-              />
 
               <div className="space-y-1.5 relative z-10 min-w-0">
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/75 dark:bg-[color-mix(in_srgb,var(--bg-surface)_82%,transparent)] border border-[var(--accent)]/18 text-[11px] font-bold text-[var(--ink-primary)] tabular-nums shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-w-full">

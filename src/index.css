@@ -6791,20 +6791,6 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   padding: 0.35rem 0;
 }
 
-/* ── Home countdown card: layered busy pattern behind the days-left counter ── */
-.konkur-countdown-hatch {
-  background-image:
-    repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, transparent) 0 1px, transparent 1px 10px),
-    repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 8%, transparent) 0 1px, transparent 1px 16px);
-  background-size: 100% 100%, 100% 100%;
-  opacity: 0.8;
-  -webkit-mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.85), transparent 72%);
-  mask-image: linear-gradient(to left, rgba(0, 0, 0, 0.85), transparent 72%);
-}
-.dark .konkur-countdown-hatch {
-  opacity: 0.55;
-}
-
 /* ── Settings accent theme + custom color studio ── */
 .settings-view .settings-accent-preset {
   display: flex;
