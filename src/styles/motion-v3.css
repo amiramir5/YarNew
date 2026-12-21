@@ -1,0 +1,186 @@
+/* ═══════════════════════════════════════════════════════════════
+   YarNew — lightweight app motion (v3.1)
+   CSS-only, transform/opacity, strong ease-out, short durations.
+   Respects prefers-reduced-motion; keeps content fully visible.
+   ═══════════════════════════════════════════════════════════════ */
+
+.rn-app{
+  --rn-ease-out:cubic-bezier(.23,1,.32,1);
+  --rn-ease-in-out:cubic-bezier(.77,0,.175,1);
+  --rn-ease-drawer:cubic-bezier(.32,.72,0,1);
+}
+
+/* ── Shell entrance (load only; backwards fill leaves no lingering transform) ── */
+@keyframes rn-header-in{
+  from{opacity:0;transform:translateY(-10px);}
+  to{opacity:1;transform:translateY(0);}
+}
+@keyframes rn-dock-in{
+  from{opacity:0;transform:translate(-50%,18px) scale(.96);}
+  to{opacity:1;transform:translate(-50%,0) scale(1);}
+}
+@keyframes rn-dock-in-mobile{
+  from{opacity:0;transform:translateY(20px);}
+  to{opacity:1;transform:translateY(0);}
+}
+.rn-header{animation:rn-header-in .42s var(--rn-ease-out) backwards;}
+.rn-dock{animation:rn-dock-in .5s var(--rn-ease-out) .08s backwards;}
+@media (max-width:620px){
+  .rn-dock{animation-name:rn-dock-in-mobile;}
+}
+
+/* ── Dock active icon pop + gentle hover lift ── */
+@keyframes rn-dock-pop{
+  0%{opacity:.35;transform:translateY(2px) scale(.78);}
+  60%{opacity:1;transform:translateY(-1px) scale(1.08);}
+  100%{opacity:1;transform:translateY(0) scale(1);}
+}
+.rn-dock-item.is-active .rn-dock-ico{animation:rn-dock-pop .34s var(--rn-ease-out) backwards;}
+.rn-dock-ico{transition:transform .18s var(--rn-ease-out);}
+
+/* ── Home hero: cap float + sparkle twinkle ── */
+@keyframes rn-cap-float{
+  0%,100%{transform:translateY(-50%) rotate(-4deg);}
+  50%{transform:translateY(calc(-50% - 5px)) rotate(-2deg);}
+}
+.home-v3 .hero-cap{animation:rn-cap-float 5.6s ease-in-out infinite;}
+
+@keyframes rn-twinkle{
+  0%,100%{opacity:1;transform:scale(1) rotate(0deg);}
+  50%{opacity:.35;transform:scale(.8) rotate(12deg);}
+}
+.home-v3 .hero-sparkles > *{
+  transform-box:fill-box;
+  transform-origin:center;
+  animation:rn-twinkle 4.2s ease-in-out infinite;
+}
+.home-v3 .hero-sparkles > :nth-child(2){animation-delay:.6s;}
+.home-v3 .hero-sparkles > :nth-child(3){animation-delay:1.3s;}
+.home-v3 .hero-sparkles > :nth-child(4){animation-delay:2.1s;}
+.home-v3 .hero-sparkles > :nth-child(5){animation-delay:2.8s;}
+
+/* ── Home: weekly bars grow in with stagger ── */
+@keyframes rn-bar-grow{
+  from{opacity:0;transform:scaleY(.15);}
+  to{opacity:1;transform:scaleY(1);}
+}
+.home-v3 .plot .bar{
+  transform-origin:bottom;
+  animation:rn-bar-grow .65s var(--rn-ease-out) backwards;
+}
+.home-v3 .plot .day:nth-child(2) .bar{animation-delay:.04s;}
+.home-v3 .plot .day:nth-child(3) .bar{animation-delay:.08s;}
+.home-v3 .plot .day:nth-child(4) .bar{animation-delay:.12s;}
+.home-v3 .plot .day:nth-child(5) .bar{animation-delay:.16s;}
+.home-v3 .plot .day:nth-child(6) .bar{animation-delay:.20s;}
+.home-v3 .plot .day:nth-child(7) .bar{animation-delay:.24s;}
+
+/* ── Home: checking a task gives the check a small pop ── */
+@keyframes rn-check-pop{
+  0%{transform:scale(.72);}
+  55%{transform:scale(1.1);}
+  100%{transform:scale(1);}
+}
+.home-v3 .task.is-done .task-check{animation:rn-check-pop .3s var(--rn-ease-out) backwards;}
+
+/* ── Home: review deck fan-out on hover ── */
+.home-v3 .deck-d1,
+.home-v3 .deck-d2,
+.home-v3 .deck-front{transition:transform .28s var(--rn-ease-out);}
+
+/* ── Home: quick tile icon nudge + brand mark tilt ── */
+.home-v3 .q-ico{transition:transform .2s var(--rn-ease-out);}
+.rn-brand-mark{transition:transform .25s var(--rn-ease-out);}
+
+/* ── Header: theme icon swap + hover tilt ── */
+@keyframes rn-theme-icon{
+  from{opacity:0;transform:rotate(-45deg) scale(.7);}
+  to{opacity:1;transform:rotate(0deg) scale(1);}
+}
+.rn-theme-btn svg{
+  animation:rn-theme-icon .34s var(--rn-ease-out) backwards;
+  transition:transform .2s var(--rn-ease-out);
+}
+
+/* Hover-only motion (fine pointers, no reduced-motion preference) */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .rn-dock-item:hover .rn-dock-ico{transform:translateY(-1px);}
+  .home-v3 .review-card:hover .deck-d1{transform:rotate(-18deg) translate(-9px,3px);}
+  .home-v3 .review-card:hover .deck-d2{transform:rotate(14deg) translate(10px,2px);}
+  .home-v3 .review-card:hover .deck-front{transform:translateY(-2px) rotate(-1deg);}
+  .home-v3 .q-tile:hover .q-ico{transform:translateY(-2px);}
+  .rn-brand-mark:hover{transform:rotate(-6deg) scale(1.04);}
+  .rn-theme-btn:hover svg{transform:rotate(-14deg);}
+}
+
+/* ── "More" bottom sheet: backdrop fade + staggered items ── */
+@keyframes rn-fade-in{
+  from{opacity:0;}
+  to{opacity:1;}
+}
+@keyframes rn-sheet-item{
+  from{opacity:0;transform:translateY(10px) scale(.97);}
+  to{opacity:1;transform:translateY(0) scale(1);}
+}
+dialog.nav-sheet[open]::backdrop{animation:rn-fade-in .22s var(--rn-ease-out) backwards;}
+.nav-sheet-item{
+  animation:rn-sheet-item .3s var(--rn-ease-out) backwards;
+  transform-origin:center bottom;
+}
+.nav-sheet-grid > .nav-sheet-item:nth-child(1){animation-delay:.03s;}
+.nav-sheet-grid > .nav-sheet-item:nth-child(2){animation-delay:.06s;}
+.nav-sheet-grid > .nav-sheet-item:nth-child(3){animation-delay:.09s;}
+.nav-sheet-grid > .nav-sheet-item:nth-child(4){animation-delay:.12s;}
+.nav-sheet-grid > .nav-sheet-item:nth-child(5){animation-delay:.15s;}
+.nav-sheet-grid > .nav-sheet-item:nth-child(6){animation-delay:.18s;}
+.nav-sheet-grid > .nav-sheet-item:nth-child(7){animation-delay:.21s;}
+.nav-sheet-grid > .nav-sheet-item:nth-child(8){animation-delay:.24s;}
+.nav-sheet-grid > .nav-sheet-item:nth-child(9){animation-delay:.27s;}
+
+/* ── Poofy: drawer & milestone toast settle in from the mascot's side ── */
+@keyframes rn-poofy-in{
+  from{opacity:0;transform:translateY(8px) scale(.96);}
+  to{opacity:1;transform:translateY(0) scale(1);}
+}
+.poofy-drawer,
+.poofy-toast{
+  transform-origin:bottom left;
+  animation:rn-poofy-in .24s var(--rn-ease-out) backwards;
+}
+.poofy-dock[data-poofy-side="right"] .poofy-drawer,
+.poofy-dock[data-poofy-side="right"] .poofy-toast{transform-origin:bottom right;}
+
+/* ── Global press feedback (individual `scale`; composes with transforms) ── */
+.rn-app :where(button:not(:disabled),[role="button"]:not([aria-disabled="true"]),summary){
+  transition:scale .12s var(--rn-ease-out);
+}
+.rn-app :where(button:not(:disabled),[role="button"]:not([aria-disabled="true"]),summary):active{
+  scale:.97;
+}
+
+/* ── Reduced motion: drop movement, keep gentle opacity feedback ── */
+@media (prefers-reduced-motion:reduce){
+  /* Stop looping / springy movement entirely */
+  .home-v3 .hero-cap,
+  .home-v3 .hero-sparkles > *,
+  .home-v3 .task.is-done .task-check,
+  .rn-dock-item.is-active .rn-dock-ico,
+  .rn-theme-btn svg{animation:none !important;}
+  /* Gentler opacity-only entrances */
+  .rn-header{animation:rn-fade-in .3s ease backwards !important;}
+  .rn-dock{animation:rn-fade-in .3s ease backwards !important;}
+  .home-v3 .plot .bar{animation:rn-fade-in .4s ease backwards !important;}
+  .nav-sheet-item{animation:rn-fade-in .25s ease backwards !important;}
+  .poofy-drawer,
+  .poofy-toast{animation:rn-fade-in .2s ease backwards !important;}
+  dialog.nav-sheet[open]::backdrop{animation:rn-fade-in .2s ease backwards !important;}
+  .home-v3 .deck-d1,
+  .home-v3 .deck-d2,
+  .home-v3 .deck-front,
+  .home-v3 .q-ico,
+  .rn-brand-mark,
+  .rn-dock-ico,
+  .rn-theme-btn svg,
+  .rn-app :where(button:not(:disabled),[role="button"]:not([aria-disabled="true"]),summary){transition:none !important;}
+  .rn-app :where(button:not(:disabled),[role="button"]:not([aria-disabled="true"]),summary):active{scale:1 !important;}
+}

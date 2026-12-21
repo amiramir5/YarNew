@@ -386,21 +386,21 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
   }
 
   // Positioning classes
+  const poofySide: 'left' | 'right' = poofyPosition === 'right' ? 'right' : 'left';
   const positionClass =
-    poofyPosition === 'right'
-      ? 'right-3 lg:right-5 items-end'
-      : 'left-3 lg:left-5 items-start';
+    poofySide === 'right' ? 'right-3 lg:right-5' : 'left-3 lg:left-5';
 
   // Floating Micro-Toast (Gentle auto-toast for milestones or user curiosity)
   const showToast = milestoneToast && !isDrawerOpen;
 
   return (
     <div
+      data-poofy-side={poofySide}
       className={`poofy-dock fixed lg:bottom-5 z-40 flex flex-col ${positionClass} select-none font-sans pointer-events-none`}
     >
       {/* 1. Milestone Gentle Toast (Auto-dismisses in 5s, non-intrusive) */}
       {showToast && (
-        <div className="mb-2 max-w-[260px] sm:max-w-xs p-3 rounded-2xl bg-[var(--bg-surface)]/95 backdrop-blur-md text-slate-800 dark:text-slate-100 border border-[var(--border-strong)] shadow-xl shadow-blue-500/10 text-right animate-in fade-in slide-in-from-bottom-2 duration-200 pointer-events-auto">
+        <div className="poofy-toast mb-2 max-w-[260px] sm:max-w-xs p-3 rounded-2xl bg-[var(--bg-surface)]/95 backdrop-blur-md text-slate-800 dark:text-slate-100 border border-[var(--border-strong)] shadow-xl shadow-blue-500/10 text-right pointer-events-auto">
           <div className="flex items-center justify-between pb-1 mb-1 border-b border-[var(--border-hairline)] text-[10px] text-slate-400">
             <span className="font-extrabold text-[var(--accent-ink)] flex items-center gap-1">
               <span>پوفی</span>
@@ -420,7 +420,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
 
       {/* 2. Interactive Companion Dialogue Card (Opens ONLY when user clicks Poofy) */}
       {isDrawerOpen && (
-        <div className="mb-2 w-76 sm:w-84 max-w-[92vw] max-h-[70dvh] overflow-y-auto overscroll-contain p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-xl space-y-3 text-right animate-in fade-in zoom-in-95 duration-200 pointer-events-auto">
+        <div className="poofy-drawer mb-2 w-76 sm:w-84 max-w-[92vw] max-h-[70dvh] overflow-y-auto overscroll-contain p-4 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-xl space-y-3 text-right pointer-events-auto">
           {/* Header */}
           <div className="flex items-center justify-between pb-2 border-b border-[var(--border-hairline)]">
             <div className="flex items-center gap-2">

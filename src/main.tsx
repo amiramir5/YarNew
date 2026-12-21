@@ -15,6 +15,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import '@fontsource/jetbrains-mono/800.css';
 import './index.css';
 import './styles/redesign-v3.css';
+import './styles/motion-v3.css';
 import App from './App.tsx';
 import { prepareCardImages } from './lib/storage';
 import { initAuthListener } from './lib/auth';
