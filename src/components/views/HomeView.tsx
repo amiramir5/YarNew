@@ -1,30 +1,26 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useLiveTimerSeconds } from '../../lib/liveTimer';
 import {
   BarChart3,
-  BookOpen,
-  BookOpenCheck,
-  Bot,
-  CalendarCheck2,
   CalendarDays,
-  ChevronDown,
+  Check,
   ChevronLeft,
-  ChevronUp,
   ClipboardCheck,
-  FileSpreadsheet,
+  Clock,
   Flame,
+  Pencil,
   Play,
   Plus,
-  Settings as SettingsIcon,
-  Trophy,
-  Users,
+  Sparkles,
+  Timer as TimerIcon,
+  TrendingDown,
+  TrendingUp,
 } from 'lucide-react';
 import { AppSettings, DailyPlan, Exam, MistakeCard, Session, ViewId } from '../../types';
 import {
+  addDays,
   calcDaysLeft,
-  faNum,
   fmtClock,
-  fmtHM,
   formatPersianDate,
   getWeekDays,
   normalizeStudyDay,
@@ -32,27 +28,19 @@ import {
 } from '../../lib/jalali';
 import { getCoupleSettings, getStoredPartnerState, CoupleMemberState } from '../../lib/coupleSync';
 import { mergePlansForDay } from '../../lib/planMerge';
-import { Card } from '../ui/Card';
-import { Button } from '../ui/Button';
-import { ProgressBar } from '../ui/ProgressBar';
+import { getSubject } from '../../lib/constants';
+import { companionCollection, companionStageAt } from '../../lib/studyCompanions';
+import { useCompanionProgress } from '../../hooks/useCompanionProgress';
 import { Avatar } from '../common/Avatar';
-import { CheckToggle } from '../common/CheckToggle';
-import {
-  AnimatedCollapse,
-  CountUpNumber,
-  StaggerGroup,
-  StaggerItem,
-} from '../motion/MotionPrimitives';
-const AnimatedStudyBarChart = React.lazy(() => import('../charts/AnimatedCharts').then(m=>({default:m.AnimatedStudyBarChart})));
+import { StudyBrief } from '../common/StudyBrief';
+import { DentalSprite } from '../companions/DentalSprite';
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
 import konkurCapImg from '../../assets/images/konkur_cap_books_3d_cutout_v2.png';
-import { CompanionHomeCard } from '../companions/CompanionHomeCard';
-import {StudyBrief} from '../common/StudyBrief';
 
 interface HomeViewProps {
-  checklist:Record<string,boolean>;
-  toggle:(key:string)=>void;
-  finish:()=>void;
+  checklist: Record<string, boolean>;
+  toggle: (key: string) => void;
+  finish: () => void;
   sessions: Session[];
   exams?: Exam[];
   mistakes?: MistakeCard[];
@@ -70,8 +58,31 @@ interface HomeViewProps {
   onSavePlan?: (plan: DailyPlan) => void;
 }
 
+const FULL_WEEKDAY: Record<string, string> = {
+  ش: 'شنبه',
+  ی: 'یکشنبه',
+  د: 'دوشنبه',
+  س: 'سه‌شنبه',
+  چ: 'چهارشنبه',
+  پ: 'پنجشنبه',
+  ج: 'جمعه',
+};
+
+function formatDayMinutes(minutes: number): string {
+  if (minutes <= 0) return '';
+  if (minutes < 60) return `${toPersianDigits(minutes)} دقیقه`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `${toPersianDigits(h)}:${toPersianDigits(String(m).padStart(2, '0'))}`;
+}
+
+const RING_RADIUS = 33;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
 export const HomeView: React.FC<HomeViewProps> = ({
-  checklist,toggle,finish,
+  checklist,
+  toggle,
+  finish,
   sessions,
   exams = [],
   mistakes = [],
@@ -87,18 +98,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onOpenQuickSessionModal,
   onSavePlan = () => {},
 }) => {
-  const [showUpcoming, setShowUpcoming] = useState(true);
-  const [showWeekly, setShowWeekly] = useState(true);
-
-  // Subscribe only this view to the per-second store so App never re-renders
-  // the whole tree (and charts) while the timer runs.
+  // Only this view subscribes to the per-second store so the rest of the app
+  // doesn't re-render while the timer is ticking.
   const storeLiveTimerSeconds = useLiveTimerSeconds();
   const liveTimerSeconds = isTimerRunning
     ? Math.max(committedLiveTimerSeconds || 0, storeLiveTimerSeconds)
     : committedLiveTimerSeconds || 0;
 
   const today = studyDayKey();
-  const daysLeft = calcDaysLeft(settings.examDate);
+  const daysLeft = Math.max(0, calcDaysLeft(settings.examDate));
   const coupleConfig = getCoupleSettings();
   const partnerLive = propPartnerState || getStoredPartnerState();
 
@@ -131,46 +139,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const targetMinutes = settings.dailyGoalMinutes || 360;
   const goalPercent = Math.min(100, Math.round((currentMinutes / Math.max(1, targetMinutes)) * 100));
 
-  const todayPlan = useMemo(
-    () => mergePlansForDay(plans, today),
-    [plans, today]
-  );
+  const todayPlan = useMemo(() => mergePlansForDay(plans, today), [plans, today]);
   const todayPlanItems = todayPlan?.items || [];
+  const visiblePlanItems = todayPlanItems.slice(0, 4);
   const completedTasksCount = todayPlanItems.filter((it) => it.done).length;
-  const planCompletionPct =
-    todayPlanItems.length > 0
-      ? Math.round((completedTasksCount / todayPlanItems.length) * 100)
-      : 0;
-
-  const dueMistakesCount = useMemo(
-    () => mistakes.filter((m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= today).length,
-    [mistakes, today]
-  );
-
-  const validExamsCount = useMemo(
-    () => exams.filter((e) => !e.deleted_at).length,
-    [exams]
-  );
-
-  // Last 7 days bar chart data ordered Saturday (شنبه) -> Friday (جمعه)
-  const weeklyChartData = useMemo(() => {
-    const weekDays = getWeekDays(today);
-    return weekDays.map((wd) => {
-      const mins = validSessions
-        .filter((s) => normalizeStudyDay(s.day) === wd.iso)
-        .reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
-      return {
-        label: wd.weekdayName,
-        hours: Math.round((mins / 60) * 10) / 10,
-      };
-    });
-  }, [validSessions, today]);
-
-  // Keep animationKey stable across live timer ticks so bars never replay/loop
-  const weeklyChartKey = useMemo(
-    () => `dash-${validSessions.length}-${todayStaticSeconds}`,
-    [validSessions.length, todayStaticSeconds]
-  );
+  const nextTaskIdx = todayPlanItems.findIndex((it) => !it.done);
 
   const handleTogglePlanItem = (idx: number) => {
     if (!todayPlan) return;
@@ -184,450 +157,559 @@ export const HomeView: React.FC<HomeViewProps> = ({
     });
   };
 
+  // ── Mistakes / Leitner due summary ────────────────────
+  const validMistakes = useMemo(
+    () => mistakes.filter((m) => !m.deleted_at),
+    [mistakes]
+  );
+  const dueMistakesCount = useMemo(
+    () => validMistakes.filter((m) => normalizeStudyDay(m.next_review) <= today).length,
+    [validMistakes, today]
+  );
+  const laterMistakesCount = Math.max(0, validMistakes.length - dueMistakesCount);
+  const dueSubjectChips = useMemo(() => {
+    const counts = new Map<string, number>();
+    validMistakes
+      .filter((m) => normalizeStudyDay(m.next_review) <= today)
+      .forEach((m) => {
+        const name = getSubject(m.subject)?.name || m.subject;
+        counts.set(name, (counts.get(name) || 0) + 1);
+      });
+    return Array.from(counts.entries())
+      .slice(0, 3)
+      .map(([name, count]) => ({ name, count }));
+  }, [validMistakes, today]);
+
+  // ── Weekly study summary (Saturday → Friday) ──────────
+  const week = useMemo(() => {
+    const days = getWeekDays(today);
+    let totalSeconds = 0;
+    let activeDays = 0;
+    const perDay = days.map((wd) => {
+      const seconds = validSessions
+        .filter((s) => normalizeStudyDay(s.day) === wd.iso)
+        .reduce((sum, s) => sum + (s.seconds || 0), 0);
+      totalSeconds += seconds;
+      if (seconds > 0) activeDays++;
+      return {
+        iso: wd.iso,
+        weekdayName: wd.weekdayName,
+        dayNum: wd.dayNum,
+        minutes: Math.round(seconds / 60),
+        isToday: wd.iso === today,
+        isFuture: wd.iso > today,
+      };
+    });
+    const maxMinutes = Math.max(1, ...perDay.map((d) => d.minutes));
+    const firstDay = days[0]?.iso ?? today;
+    const prevStart = addDays(firstDay, -7);
+    const prevEnd = addDays(firstDay, -1);
+    const prevSeconds = validSessions.reduce((sum, s) => {
+      const key = normalizeStudyDay(s.day);
+      return key >= prevStart && key <= prevEnd ? sum + (s.seconds || 0) : sum;
+    }, 0);
+    return {
+      perDay,
+      totalMinutes: Math.round(totalSeconds / 60),
+      activeDays,
+      maxMinutes,
+      prevMinutes: Math.round(prevSeconds / 60),
+    };
+  }, [validSessions, today]);
+
+  const weekDelta = week.totalMinutes - week.prevMinutes;
+
+  const plotAriaLabel = useMemo(
+    () =>
+      'نمودار مطالعهٔ هفته: ' +
+      week.perDay
+        .map(
+          (d) =>
+            `${d.isToday ? 'امروز' : FULL_WEEKDAY[d.weekdayName] || d.weekdayName} ${
+              d.minutes > 0 ? formatStudyDuration(d.minutes) : 'بدون مطالعه'
+            }`
+        )
+        .join('، '),
+    [week]
+  );
+
+  const validExamsCount = useMemo(
+    () => exams.filter((e) => !e.deleted_at).length,
+    [exams]
+  );
+
+  // ── Study companion state ─────────────────────────────
+  const companionProgress = useCompanionProgress(sessions);
+  const companionCol = companionCollection(settings.studyCompanionCollection);
+  const companionStage = isTimerRunning
+    ? companionStageAt(companionProgress.seconds + liveTimerSeconds).id
+    : 'start';
+  const restingNow = Boolean(!isTimerRunning && restStartedAt && restStartedAt > 0);
+  const buddyTitle = isTimerRunning
+    ? 'هم‌پای تو'
+    : restingNow
+      ? 'در حال استراحت'
+      : 'هنوز شروع نکردی';
+  const buddySub = isTimerRunning
+    ? 'داره با تو تمرکز می‌کنه'
+    : restingNow
+      ? 'با شروع تمرکز بیدار می‌شه'
+      : 'با شروع تمرکز همراهت می‌شه';
+
+  const roomSub = partnerLive.online
+    ? partnerLive.isStudying
+      ? 'پارتنر آنلاین و در حال تمرکز'
+      : 'پارتنر آنلاین است'
+    : 'پارتنر آفلاین است';
+
+  const todayFormatted = formatPersianDate(today, 'weekday');
+  const examDateFormatted = formatPersianDate(settings.examDate, 'long');
+  const ctaLabel = isTimerRunning
+    ? 'بازگشت به تایمر'
+    : liveTimerSeconds
+      ? 'ادامهٔ جلسه'
+      : 'شروع تمرکز';
+
+  const reviewTitle =
+    dueMistakesCount > 0
+      ? `${toPersianDigits(dueMistakesCount)} کارت آمادهٔ مرور`
+      : laterMistakesCount > 0
+        ? 'مرور امروز تمام شد'
+        : 'هنوز کارتی برای مرور نیست';
+  const reviewNote =
+    laterMistakesCount > 0 && dueMistakesCount > 0
+      ? `${toPersianDigits(laterMistakesCount)} کارت دیگر بعداً`
+      : laterMistakesCount > 0
+        ? `${toPersianDigits(laterMistakesCount)} کارت در انتظار مرور بعدی`
+        : dueMistakesCount > 0
+          ? 'همهٔ کارت‌های امروز'
+          : 'کارت‌ها را در لایتنر ثبت کن';
+  const reviewCta = dueMistakesCount > 0 ? 'شروع مرور' : 'رفتن به لایتنر';
+
   const quickLinks: Array<{
     id: ViewId;
     label: string;
     sub: string;
-    icon: React.FC<{ className?: string }>;
-    accent: string;
+    icon: React.FC<{ 'aria-hidden'?: boolean | 'true' | 'false' }>;
+    tone: string;
   }> = [
     {
       id: 'exams',
-      label: 'آزمون‌ها و نتایج',
-      sub: `${toPersianDigits(validExamsCount)} کارنامه`,
+      label: 'آزمون‌ها',
+      sub: validExamsCount > 0 ? `${toPersianDigits(validExamsCount)} کارنامه` : 'ثبت و کارنامه',
       icon: ClipboardCheck,
-      accent: 'text-[var(--accent-ink)] bg-[var(--accent-soft)]',
+      tone: 'q-blue',
     },
-    {
-      id: 'sim',
-      label: 'شبیه‌ساز آزمون',
-      sub: 'آزمون زمان‌دار',
-      icon: FileSpreadsheet,
-      accent:
-        'text-[var(--accent-ink)] bg-[color-mix(in_srgb,var(--accent-gradient-end)_15%,var(--bg-surface))] border border-[var(--accent)]/15',
-    },
-    {
-      id: 'stats',
-      label: 'آمار هفتگی',
-      sub: `${toPersianDigits(streak)} روز پیوسته`,
-      icon: BarChart3,
-      accent: 'text-[var(--accent-ink)] bg-[var(--accent-soft)]',
-    },
-    {
-      id: 'ai',
-      label: 'دستیار هوشمند',
-      sub: 'تحلیل و مشاوره',
-      icon: Bot,
-      accent:
-        'text-[var(--accent-ink)] bg-[color-mix(in_srgb,var(--accent-gradient-end)_15%,var(--bg-surface))] border border-[var(--accent)]/15',
-    },
+    { id: 'sim', label: 'شبیه‌ساز', sub: 'شرایط کنکور', icon: TimerIcon, tone: 'q-violet' },
+    { id: 'ai', label: 'دستیار', sub: 'تحلیل و مشاوره', icon: Sparkles, tone: 'q-warm' },
+    { id: 'stats', label: 'آمار', sub: 'روند مطالعه', icon: BarChart3, tone: 'q-teal' },
   ];
 
-  const todayFormatted = formatPersianDate(today, 'weekday');
-  const examDateFormatted = formatPersianDate(settings.examDate, 'long');
-  const sharedTodaySeconds = totalTodaySeconds + (partnerLive.todaySeconds || 0);
-
   return (
-    <StaggerGroup className="space-y-4 lg:space-y-5 pb-3 md:pb-2">
-      {/* Main Responsive Grid: Single compact flow on mobile, 12-col split on desktop */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
-        {/* Primary Column (8 cols on lg) */}
-        <div className="lg:col-span-8 space-y-4">
-          {/* Top Hero Row: Countdown + Today's Progress side-by-side on sm+ */}
-          <StaggerItem className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 scroll-mt-20">
-            {/* Konkur Countdown Card */}
-            <div className="relative overflow-hidden rounded-2xl bg-[linear-gradient(to_left,var(--accent-soft),color-mix(in_srgb,var(--accent-soft)_72%,var(--bg-surface)))] dark:bg-[linear-gradient(to_left,color-mix(in_srgb,var(--accent)_18%,var(--bg-surface)),color-mix(in_srgb,var(--accent)_26%,var(--bg-subtle)))] border border-[color-mix(in_srgb,var(--accent)_24%,var(--border-hairline))] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_6px_20px_-8px_var(--accent-shadow)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_10px_24px_-8px_rgba(0,0,0,0.5)] p-4 flex items-center justify-between gap-3">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 yar-dot-texture opacity-70 [mask-image:linear-gradient(to_left,rgba(0,0,0,0.85),rgba(0,0,0,0.18))]"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-10 -left-8 w-36 h-36 rounded-full bg-white/45 dark:bg-[var(--accent)]/15 blur-2xl"
-              />
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 220 120"
-                fill="none"
-                className="pointer-events-none absolute inset-0 w-full h-full opacity-40 dark:opacity-25"
-                preserveAspectRatio="none"
-              >
-                <circle
-                  cx="36"
-                  cy="96"
-                  r="72"
-                  stroke="#FFFFFF"
-                  strokeOpacity="0.65"
-                  strokeWidth="1"
-                />
-                <circle
-                  cx="36"
-                  cy="96"
-                  r="104"
-                  stroke="var(--accent)"
-                  strokeOpacity="0.28"
-                  strokeWidth="1"
-                  strokeDasharray="4 4"
-                />
-              </svg>
-
-              <div className="space-y-1.5 relative z-10 min-w-0">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/75 dark:bg-[color-mix(in_srgb,var(--bg-surface)_82%,transparent)] border border-[var(--accent)]/18 text-[11px] font-bold text-[var(--ink-primary)] tabular-nums shadow-[0_1px_3px_rgba(0,0,0,0.04)] max-w-full">
-                  <CalendarDays className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
-                  <span className="truncate">{todayFormatted}</span>
-                </div>
-                <div className="text-xs font-semibold text-[var(--ink-secondary)]">
-                  تا {settings.examTitle}
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <CountUpNumber
-                    value={daysLeft}
-                    tabular={false}
-                    className="text-3xl sm:text-[32px] font-extrabold tracking-[-0.04em] text-[var(--ink-primary)] leading-none"
-                  />
-                  <span className="text-sm font-bold text-[var(--accent-ink)]">روز</span>
-                </div>
-                <div className="flex items-center gap-2 text-[11px] text-[var(--ink-muted)]">
-                  <span>{examDateFormatted}</span>
-                  <button
-                    type="button"
-                    onClick={onEditExamDate}
-                    className="inline-flex items-center gap-0.5 font-bold text-[var(--accent-ink)] hover:underline cursor-pointer"
-                    title="تغییر تاریخ کنکور"
-                  >
-                    <SettingsIcon className="w-3 h-3" />
-                    <span>تغییر</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 3D Graduation Cap & Stacked Books Cutout */}
-              <div className="relative z-10 w-[86px] h-[78px] sm:w-[92px] sm:h-[84px] shrink-0 flex items-center justify-center">
-                <img
-                  src={konkurCapImg}
-                  alt=""
-                  className="w-full h-full object-contain drop-shadow-[0_10px_14px_rgba(15,20,42,0.22)] dark:drop-shadow-[0_10px_16px_rgba(0,0,0,0.5)] select-none"
-                />
-              </div>
+    <div className="home-v3">
+      {/* ── Hero: countdown (light) + today progress ─────── */}
+      <section className="hero" aria-label="کنکور و پیشرفت امروز">
+        <div className="hero-count">
+          <span className="hero-glow" aria-hidden="true"></span>
+          <span className="hero-dots" aria-hidden="true"></span>
+          <svg
+            className="hero-sparkles"
+            viewBox="0 0 260 252"
+            preserveAspectRatio="xMinYMid meet"
+            aria-hidden="true"
+          >
+            <path
+              d="M196 34l2.6 5.4 5.4 2.6-5.4 2.6-2.6 5.4-2.6-5.4-5.4-2.6 5.4-2.6z"
+              fill="var(--spark)"
+            />
+            <circle cx="224" cy="66" r="2" fill="var(--spark-soft)" />
+            <circle cx="186" cy="220" r="1.7" fill="var(--spark-soft)" />
+            <circle cx="22" cy="42" r="1.7" fill="var(--spark-soft)" />
+            <circle cx="34" cy="214" r="1.4" fill="var(--spark-soft)" />
+          </svg>
+          <img className="hero-cap" src={konkurCapImg} alt="" draggable={false} />
+          <div className="hero-content">
+            <span className="date-pill">
+              <CalendarDays aria-hidden="true" />
+              {todayFormatted}
+            </span>
+            <div className="count-label">تا {settings.examTitle}</div>
+            <div className="count-main">
+              <span className="count-num">{toPersianDigits(daysLeft)}</span>
+              <span className="count-unit">روز</span>
             </div>
-
-            {/* Today's Progress Card */}
-            <Card padding="sm" className="flex flex-col justify-between gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 space-y-1.5">
-                  <div className="text-xs font-bold text-[var(--ink-primary)]">
-                    پیشرفت امروز
-                  </div>
-                  <div className="text-[11px] text-[var(--ink-muted)] mt-0.5 tabular-nums">
-                    {formatStudyDuration(currentMinutes)} از {formatStudyDuration(targetMinutes, true)}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Flame className="w-4 h-4 text-[var(--warning)]" />
-                    <span className="text-xl font-extrabold text-[var(--ink-primary)] tabular-nums">
-                      <CountUpNumber value={goalPercent} />٪
-                    </span>
-                  </div>
-                </div>
-                <CompanionHomeCard sessions={sessions} settings={settings}
-                  liveTimerSeconds={liveTimerSeconds} isTimerRunning={isTimerRunning}
-                  restStartedAt={restStartedAt}
-                  onOpen={() => onNavigate('companions')} />
-              </div>
-
-              <div className="space-y-2">
-                <ProgressBar value={goalPercent} height="md" />
-                <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] tabular-nums">
-                  <span>{isTimerRunning ? `جلسهٔ فعال ${fmtClock(liveTimerSeconds)}` : restStartedAt ? 'در حال استراحت' : liveTimerSeconds ? 'جلسه متوقف است' : 'هنوز شروع نکردی'}</span>
-                  <span>پیوستگی: {toPersianDigits(streak)} روز</span>
-                </div>
-              </div>
-            </Card>
-          </StaggerItem>
-
-          {/* 3 Compact Stat Tiles */}
-          <StaggerItem className="grid grid-cols-3 gap-2.5 sm:gap-3">
-            <Card padding="sm" className="text-center flex flex-col items-center justify-center gap-1.5 py-3">
-              <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center">
-                <BookOpen className="w-4 h-4" />
-              </div>
-              <div className="text-sm sm:text-base font-extrabold text-[var(--ink-primary)] tabular-nums leading-none">
-                <CountUpNumber
-                  value={currentMinutes}
-                  formatter={(m) => formatStudyDuration(m, true)}
-                />
-              </div>
-              <div className="text-[11px] text-[var(--ink-muted)]">مطالعه امروز</div>
-            </Card>
-
-            <Card padding="sm" className="text-center flex flex-col items-center justify-center gap-1.5 py-3">
-              <div className="w-9 h-9 rounded-xl bg-[color-mix(in_srgb,var(--accent-gradient-end)_15%,var(--bg-surface))] text-[var(--accent-ink)] border border-[var(--accent)]/15 flex items-center justify-center">
-                <CalendarCheck2 className="w-4 h-4" />
-              </div>
-              <div className="text-sm sm:text-base font-extrabold text-[var(--ink-primary)] tabular-nums leading-none">
-                {todayPlanItems.length ? <><CountUpNumber value={planCompletionPct} />٪</> : '—'}
-              </div>
-              <div className="text-xs text-[var(--ink-muted)]">{todayPlanItems.length ? 'تکمیل برنامه' : 'بدون برنامه'}</div>
-            </Card>
-
-            <Card padding="sm" className="text-center flex flex-col items-center justify-center gap-1.5 py-3">
-              <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)] border border-[var(--accent)]/18 flex items-center justify-center">
-                <Trophy className="w-4 h-4" />
-              </div>
-              <div className="text-sm sm:text-base font-extrabold text-[var(--ink-primary)] tabular-nums leading-none">
-                <CountUpNumber value={todayTests} /> تست
-              </div>
-              <div className="text-[11px] text-[var(--ink-muted)]">تست امروز</div>
-            </Card>
-          </StaggerItem>
-
-          {/* Primary Study CTA + Quick Manual Session Link */}
-          <StaggerItem className="pt-0.5 pb-2 space-y-2">
-            <Button
-              variant="primary"
-              size="lg"
-              fullWidth
-              onClick={() => onNavigate('timer')}
-              className="h-12 text-[15px] shadow-[0_6px_16px_var(--accent-shadow)]"
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>{isTimerRunning ? 'بازگشت به تایمر' : liveTimerSeconds ? 'ادامهٔ جلسه' : 'شروع مطالعه'}</span>
-            </Button>
-            <div className="flex justify-center">
+            <div className="count-meta">
+              <span className="count-date">
+                <Clock aria-hidden="true" />
+                {examDateFormatted}
+              </span>
               <button
                 type="button"
-                onClick={onOpenQuickSessionModal}
-                className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--ink-muted)] hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
+                className="edit-btn"
+                onClick={onEditExamDate}
+                title="تغییر تاریخ کنکور"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>ثبت دستی مطالعه گذشته</span>
+                <Pencil aria-hidden="true" />
+                تغییر
               </button>
             </div>
-          </StaggerItem>
-
-          {/* Collapsible Upcoming Tasks Today */}
-          <StaggerItem className="space-y-2">
-            {!isTimerRunning&&liveTimerSeconds>0&&<div className="text-xs flex items-center justify-between yar-surface rounded-xl px-3">زمان ثبت‌نشده {fmtClock(liveTimerSeconds)}<button className="p-3 font-bold" onClick={finish}>ثبت کن</button></div>}
-            <StudyBrief sessions={validSessions} cards={mistakes} checklist={checklist} toggle={toggle} go={onNavigate} task={todayPlanItems.find(i=>!i.done)?.text} remaining={Math.max(0,targetMinutes-currentMinutes)}/>
-          </StaggerItem>
-          <StaggerItem className="scroll-mt-20">
-            <Card padding="none" className="overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setShowUpcoming((v) => !v)}
-                className="w-full px-4 py-3.5 flex items-center justify-between text-right cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-[var(--ink-primary)]">
-                    برنامه امروز
-                  </span>
-                  <span className="text-xs text-[var(--ink-muted)] tabular-nums">
-                    {todayPlanItems.length > 0 && `· ${toPersianDigits(completedTasksCount)} از ${toPersianDigits(todayPlanItems.length)} انجام‌شده`}
-                  </span>
-                </div>
-                {showUpcoming ? (
-                  <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />
-                )}
-              </button>
-
-              <AnimatedCollapse open={showUpcoming}>
-                <div className="px-4 pb-4 space-y-2 border-t border-[var(--border-hairline)] pt-3">
-                  {todayPlanItems.length > 0 ? (
-                    todayPlanItems.slice(0, 4).map((task, idx) => (
-                      <div
-                        key={task.id || idx}
-                        className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--accent)]/35 hover:bg-[var(--accent-soft)]/35 transition-colors"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <CheckToggle
-                            checked={!!task.done}
-                            onToggle={() => handleTogglePlanItem(idx)}
-                            label={task.done ? 'لغو تکمیل' : 'علامت تکمیل'}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleTogglePlanItem(idx)}
-                            className="min-w-0 flex-1 text-right cursor-pointer"
-                          >
-                            <div
-                              className={`text-[13px] font-semibold leading-snug break-words transition-colors ${
-                                task.done
-                                  ? 'line-through text-[var(--ink-muted)]'
-                                  : 'text-[var(--ink-primary)]'
-                              }`}
-                            >
-                              {task.text}
-                            </div>
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="py-3 text-center text-xs text-[var(--ink-muted)]">
-                      هنوز هدفی برای برنامه امروز ثبت نشده است.
-                    </div>
-                  )}
-
-                  <div className="pt-1 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('plan')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
-                    >
-                      <span>مشاهده برنامه کامل</span>
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              </AnimatedCollapse>
-            </Card>
-          </StaggerItem>
-
-          {/* Collapsible Weekly Study Mini Chart */}
-          <StaggerItem className="scroll-mt-20">
-            <Card padding="none" className="overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setShowWeekly((v) => !v)}
-                className="w-full px-4 py-3.5 flex items-center justify-between text-right cursor-pointer hover:bg-[var(--bg-subtle)] transition-colors"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-[var(--ink-primary)]">
-                    مطالعهٔ این هفته از شنبه تا جمعه
-                  </span>
-                  <span className="text-xs text-[var(--ink-muted)]">· ساعات مطالعه</span>
-                </div>
-                {showWeekly ? (
-                  <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />
-                )}
-              </button>
-
-              <AnimatedCollapse open={showWeekly}>
-                <div className="px-4 pb-4 pt-2 border-t border-[var(--border-hairline)]">
-                  <React.Suspense fallback={<p role="status">در حال رسم نمودار…</p>}><AnimatedStudyBarChart
-                    data={weeklyChartData}
-                    heightClass="h-44"
-                    showGrid={false}
-                    showYAxis={false}
-                    maxBarSize={32}
-                    tooltipLabel="مطالعه"
-                    animationKey={weeklyChartKey}
-                  /></React.Suspense>
-                </div>
-              </AnimatedCollapse>
-            </Card>
-          </StaggerItem>
+          </div>
         </div>
 
-        {/* Secondary Column (4 cols on lg) */}
-        <div className="lg:col-span-4 space-y-4">
-          {/* Shared Study Status Card */}
-          <StaggerItem>
-            <Card padding="md" className="space-y-3">
-              <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-hairline)]">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)] flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-none">
-                    <Users className="w-3.5 h-3.5" />
-                  </div>
-                  <span className="text-sm font-bold text-[var(--ink-primary)]">
-                    مطالعه اشتراکی
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--success)]">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      partnerLive.online ? 'bg-[var(--success)]' : 'bg-[var(--ink-muted)]'
-                    }`}
+        <div className="hero-today">
+          <div className="today-head">
+            <div>
+              <div className="eyebrow">هدف روزانه</div>
+              <h1 className="today-title">پیشرفت امروز</h1>
+            </div>
+            <span className="streak">
+              <Flame aria-hidden="true" />
+              {streak > 0 ? `${toPersianDigits(streak)} روز پیوسته` : 'شروع تازه'}
+            </span>
+          </div>
+
+          <div className="today-body">
+            <div className="today-stats">
+              <div className="tstat">
+                <b>{toPersianDigits(currentMinutes)}</b>
+                <span>از {toPersianDigits(targetMinutes)} دقیقه مطالعه</span>
+              </div>
+              <div className="tstat">
+                <b>{toPersianDigits(todayTests)}</b>
+                <span>تست امروز</span>
+              </div>
+            </div>
+            <div
+              className="goal-ring"
+              role="img"
+              aria-label={`پیشرفت امروز: ${toPersianDigits(goalPercent)} درصد از هدف`}
+            >
+              <svg viewBox="0 0 82 82" aria-hidden="true">
+                <circle className="goal-ring-track" cx="41" cy="41" r={RING_RADIUS} fill="none" strokeWidth="7" />
+                {goalPercent > 0 && (
+                  <circle
+                    className="goal-ring-progress"
+                    cx="41"
+                    cy="41"
+                    r={RING_RADIUS}
+                    fill="none"
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    strokeDasharray={RING_CIRCUMFERENCE}
+                    strokeDashoffset={RING_CIRCUMFERENCE * (1 - goalPercent / 100)}
                   />
-                  {partnerLive.online ? 'آنلاین' : 'آفلاین'}
+                )}
+              </svg>
+              <div className="goal-ring-center">
+                <b>{toPersianDigits(goalPercent)}٪</b>
+                <span>از هدف</span>
+              </div>
+            </div>
+          </div>
+
+          {!isTimerRunning && liveTimerSeconds > 0 && (
+            <div className="hv-notice">
+              <span>زمان ثبت‌نشده {fmtClock(liveTimerSeconds)}</span>
+              <button type="button" onClick={finish}>
+                ثبت کن
+              </button>
+            </div>
+          )}
+
+          <button type="button" className="cta" onClick={() => onNavigate('timer')}>
+            <Play aria-hidden="true" fill="currentColor" strokeWidth={0} />
+            {ctaLabel}
+          </button>
+          <button type="button" className="manual-btn" onClick={onOpenQuickSessionModal}>
+            <Plus aria-hidden="true" />
+            ثبت دستی مطالعهٔ گذشته
+          </button>
+        </div>
+      </section>
+
+      {/* ── Board: plan + weekly (main column) / review + companion (side) ── */}
+      <div className="board">
+        <div className="col col-main">
+          <section className="card plan-card" aria-label="برنامهٔ امروز">
+            <div className="card-head">
+              <div>
+                <h2 className="card-title">برنامهٔ امروز</h2>
+                <p className="card-sub">
+                  {todayPlanItems.length > 0
+                    ? `${toPersianDigits(completedTasksCount)} از ${toPersianDigits(todayPlanItems.length)} کار انجام شده`
+                    : 'هنوز کاری برای امروز ثبت نشده'}
+                </p>
+              </div>
+              <button type="button" className="card-link" onClick={() => onNavigate('plan')}>
+                برنامهٔ کامل
+                <ChevronLeft aria-hidden="true" />
+              </button>
+            </div>
+
+            {visiblePlanItems.length > 0 ? (
+              <ul className="tasks">
+                {visiblePlanItems.map((task, idx) => {
+                  const isDone = Boolean(task.done);
+                  const isNext = idx === nextTaskIdx;
+                  return (
+                    <li
+                      key={task.id || idx}
+                      className={`task${isDone ? ' is-done' : ''}${isNext ? ' is-next' : ''}`}
+                      onClick={() => handleTogglePlanItem(idx)}
+                    >
+                      <button
+                        type="button"
+                        className="task-check"
+                        aria-label={isDone ? 'لغو انجام' : 'انجام شد'}
+                        aria-pressed={isDone}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleTogglePlanItem(idx);
+                        }}
+                      >
+                        <Check aria-hidden="true" />
+                      </button>
+                      <span className="task-text">{task.text}</span>
+                      {isNext && <span className="task-next">بعدی</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="plan-empty">
+                <b>برنامهٔ امروز خالی است</b>
+                <span>از بخش برنامه، کارهای امروز را اضافه کن.</span>
+              </div>
+            )}
+
+            {todayPlanItems.length > visiblePlanItems.length && (
+              <p className="plan-more-note">
+                {`و ${toPersianDigits(todayPlanItems.length - visiblePlanItems.length)} کار دیگر در برنامهٔ کامل`}
+              </p>
+            )}
+
+            <button type="button" className="add-task" onClick={() => onNavigate('plan')}>
+              <Plus aria-hidden="true" />
+              افزودن کار به امروز
+            </button>
+          </section>
+
+          <section className="card week-card" aria-label="مطالعهٔ این هفته">
+            <div className="card-head">
+              <div>
+                <h2 className="card-title">مطالعهٔ این هفته</h2>
+                <p className="card-sub">
+                  {`شنبه تا جمعه · ${toPersianDigits(week.activeDays)} روز فعال`}
+                </p>
+              </div>
+              <button type="button" className="card-link" onClick={() => onNavigate('stats')}>
+                آمار هفتگی
+                <ChevronLeft aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="week-total-row">
+              <div className="week-total">
+                <b>{formatStudyDuration(week.totalMinutes)}</b>
+                <span>مجموع این هفته</span>
+              </div>
+              {weekDelta > 0 ? (
+                <span className="week-delta">
+                  <TrendingUp aria-hidden="true" />
+                  {`${formatStudyDuration(weekDelta)} بیشتر از هفتهٔ قبل`}
                 </span>
-              </div>
-
-              <div className="flex items-center gap-3 p-3 rounded-xl bg-[var(--accent-soft)]/50 dark:bg-[var(--bg-subtle)] border border-[var(--accent)]/18 dark:border-[var(--border-hairline)] shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-none">
-                <div className="flex -space-x-2.5 space-x-reverse shrink-0">
-                  <Avatar name={coupleConfig.myName} avatarId={settings.avatarId} size="md" className="relative z-20" />
-                  <Avatar name={coupleConfig.partnerName || 'پارتنر'} avatarId="glasses-fox" variant="partner" size="md" className="relative z-10" />
-                  <Avatar name="هم‌گروهی" avatarId="smart-owl" variant="partner" size="md" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-[var(--ink-primary)] truncate">
-                    {partnerLive.isStudying ? 'گروه مطالعه فعال' : 'اتاق مطالعه دونفره'}
-                  </div>
-                  <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
-                    {partnerLive.isStudying
-                      ? `${coupleConfig.partnerName || 'پارتنر'} در حال تمرکز هم‌زمان`
-                      : `پارتنر: ${faNum(Math.round((partnerLive.todaySeconds || 0) / 60))} دقیقه امروز`}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs px-1 pt-0.5">
-                <span className="text-[var(--ink-muted)]">مجموع مطالعهٔ دو نفر</span>
-                <span className="font-extrabold text-sm text-[var(--accent-ink)] tabular-nums" dir="ltr">
-                  {fmtClock(sharedTodaySeconds)}
+              ) : weekDelta < 0 ? (
+                <span className="week-delta is-down">
+                  <TrendingDown aria-hidden="true" />
+                  {`${formatStudyDuration(Math.abs(weekDelta))} کمتر از هفتهٔ قبل`}
                 </span>
+              ) : (
+                <span className="week-delta is-flat">مثل هفتهٔ قبل</span>
+              )}
+            </div>
+
+            <div className="plot" role="img" aria-label={plotAriaLabel}>
+              {week.perDay.map((day) => {
+                const heightPct =
+                  day.minutes > 0
+                    ? Math.max(10, Math.round((day.minutes / week.maxMinutes) * 100))
+                    : 0;
+                const value =
+                  day.minutes > 0
+                    ? formatDayMinutes(day.minutes)
+                    : day.isFuture && !day.isToday
+                      ? ''
+                      : '۰';
+                return (
+                  <div
+                    key={day.iso}
+                    className={`day${day.isToday ? ' is-today' : ''}`}
+                    title={`${day.isToday ? 'امروز' : FULL_WEEKDAY[day.weekdayName] || day.weekdayName} · ${
+                      day.minutes > 0 ? formatStudyDuration(day.minutes) : 'بدون مطالعه'
+                    }`}
+                  >
+                    <div className="track">
+                      {day.minutes > 0 ? (
+                        <span className="bar" style={{ height: `${heightPct}%` }} />
+                      ) : (
+                        <span className="bar-empty" />
+                      )}
+                    </div>
+                    <span className={`day-val${value === '' ? ' is-empty' : ''}`}>
+                      {value || '۰'}
+                    </span>
+                    <span className="day-name">{day.weekdayName}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+
+        <div className="col col-side">
+          <aside
+            className={`card review-card${dueMistakesCount === 0 ? ' is-quiet' : ''}`}
+            aria-label="مرور امروز"
+          >
+            <div className="review-top">
+              <div className="review-copy">
+                <div className="review-eyebrow">
+                  <span className="review-dot" aria-hidden="true"></span>
+                  لایتنر · مرور امروز
+                </div>
+                <h2 className="review-title">{reviewTitle}</h2>
+                {dueSubjectChips.length > 0 && (
+                  <div className="review-chips" aria-label="درس‌ها">
+                    {dueSubjectChips.map((chip) => (
+                      <span key={chip.name} className="chip">
+                        {chip.name} {toPersianDigits(chip.count)}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
+              <div className="deck" aria-hidden="true">
+                <span className="deck-d1"></span>
+                <span className="deck-d2"></span>
+                <span className="deck-front">؟</span>
+              </div>
+            </div>
+            <div className="review-foot">
+              <button type="button" className="btn-warm" onClick={() => onNavigate('mistakes')}>
+                {reviewCta}
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M19 12H5" />
+                  <path d="m12 19-7-7 7-7" />
+                </svg>
+              </button>
+              <span className="review-note">{reviewNote}</span>
+            </div>
+          </aside>
 
-              <Button
-                variant="soft"
-                size="sm"
-                fullWidth
-                onClick={() => onNavigate('couple')}
-                className="border border-[var(--accent)]/20"
-              >
-                ورود به اتاق اشتراکی
-              </Button>
-            </Card>
-          </StaggerItem>
-
-          {/* Quick Access Grid */}
-          <StaggerItem>
-            <Card padding="md" className="space-y-3">
-              <div className="flex items-center justify-between pb-2.5 border-b border-[var(--border-hairline)]">
-                <h3 className="text-base font-bold text-[var(--ink-primary)]">دسترسی سریع</h3>
+          <div className="side-stack">
+            <section className="card side-card" aria-label="همراه مطالعه و اتاق دونفره">
+              <div className="buddy">
+                <span className="buddy-art">
+                  <DentalSprite collection={companionCol} stage={companionStage} alt="" />
+                </span>
+                <div className="buddy-text">
+                  <div className="buddy-eyebrow">همراه مطالعه</div>
+                  <div className="buddy-title">{buddyTitle}</div>
+                  <div className="buddy-sub">{buddySub}</div>
+                </div>
                 <button
                   type="button"
-                  onClick={() => onNavigate('monthly')}
-                  className="text-xs font-semibold text-[var(--accent-ink)] hover:underline cursor-pointer"
+                  className="buddy-go"
+                  aria-label="اتاق دستاوردها"
+                  onClick={() => onNavigate('companions')}
                 >
-                  گزارش ماهانه
+                  <ChevronLeft aria-hidden="true" />
                 </button>
               </div>
+              <div className="side-div" aria-hidden="true"></div>
+              <div className="room">
+                <div className="avatars" aria-hidden="true">
+                  <span className="av">
+                    <Avatar
+                      name={coupleConfig.myName || 'من'}
+                      avatarId={settings.avatarId}
+                      size="sm"
+                      className="hv-av-img"
+                    />
+                  </span>
+                  <span className={`av av-partner${partnerLive.online ? ' is-online' : ''}`}>
+                    <Avatar
+                      name={coupleConfig.partnerName || 'پارتنر'}
+                      avatarId="glasses-fox"
+                      variant="partner"
+                      size="sm"
+                      className="hv-av-img"
+                    />
+                  </span>
+                </div>
+                <div className="room-text">
+                  <div className="room-title">اتاق مطالعهٔ دونفره</div>
+                  <div className="room-sub">
+                    <span
+                      className={`offline-dot${partnerLive.online ? ' is-online' : ''}`}
+                      aria-hidden="true"
+                    ></span>
+                    {roomSub}
+                  </div>
+                </div>
+                <button type="button" className="btn-soft" onClick={() => onNavigate('couple')}>
+                  اتاق مطالعه
+                </button>
+              </div>
+            </section>
 
-              <div className="grid sm:grid-cols-2 lg:grid-cols-1 gap-1">
+            <section className="card quick-card" aria-label="دسترسی سریع">
+              <div className="quick-grid">
                 {quickLinks.map((item) => {
                   const Icon = item.icon;
                   return (
                     <button
                       key={item.id}
                       type="button"
+                      className={`q-tile ${item.tone}`}
                       onClick={() => onNavigate(item.id)}
-                      className="flex items-center gap-3 p-2 rounded-xl hover:bg-[var(--bg-hover)] active:scale-[0.98] transition-colors text-right cursor-pointer"
                     >
-                      <div className={`size-9 shrink-0 rounded-lg grid place-items-center ${item.accent}`}>
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0 w-full">
-                        <div className="text-xs font-bold text-[var(--ink-primary)] truncate">
-                          {item.label}
-                        </div>
-                        <div className="text-[11px] text-[var(--ink-muted)] truncate mt-0.5">
-                          {item.sub}
-                        </div>
-                      </div>
-                      <ChevronLeft className="size-4 shrink-0 text-[var(--ink-muted)]" />
+                      <span className="q-ico">
+                        <Icon aria-hidden="true" />
+                      </span>
+                      <span className="q-text">
+                        <b>{item.label}</b>
+                        <small>{item.sub}</small>
+                      </span>
                     </button>
                   );
                 })}
               </div>
-            </Card>
-          </StaggerItem>
-
+            </section>
+          </div>
         </div>
       </div>
-    </StaggerGroup>
+
+      {/* Contextual "what should I do today?" guide */}
+      <div className="hv-brief">
+        <StudyBrief
+          sessions={validSessions}
+          cards={mistakes}
+          checklist={checklist}
+          toggle={toggle}
+          go={onNavigate}
+          task={todayPlanItems.find((i) => !i.done)?.text}
+          remaining={Math.max(0, targetMinutes - currentMinutes)}
+        />
+      </div>
+    </div>
   );
 };

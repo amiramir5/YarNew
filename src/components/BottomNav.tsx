@@ -40,11 +40,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     const dialog = sheet.current;
     if (!moreOpen || !dialog) return;
     dialog.showModal();
-    const desktop = matchMedia('(min-width: 64rem)');
-    const close = () => setMoreOpen(false);
-    desktop.addEventListener('change', close);
     return () => {
-      desktop.removeEventListener('change', close);
       dialog.close();
     };
   }, [moreOpen]);
@@ -55,11 +51,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     icon: React.FC<any>;
     badge?: number;
     liveDot?: boolean;
+    warmBadge?: boolean;
   }> = [
     { id: 'home', label: 'خانه', icon: Home },
     { id: 'timer', label: 'تمرکز', icon: Timer, liveDot: isTimerRunning },
     { id: 'plan', label: 'برنامه', icon: CalendarDays, badge: dueTasksCount },
-    { id: 'mistakes', label: 'لایتنر', icon: BookOpenCheck, badge: dueMistakesCount },
+    { id: 'mistakes', label: 'لایتنر', icon: BookOpenCheck, badge: dueMistakesCount, warmBadge: true },
   ];
 
   const secondaryViews: Array<{
@@ -69,7 +66,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     icon: React.FC<any>;
     accent?: boolean;
   }> = [
-    { id: 'companions', label:'دستاوردها', subtitle:'همراه مطالعه و مسیر پیشرفت', icon:HeartHandshake },
+    { id: 'companions', label: 'دستاوردها', subtitle: 'همراه مطالعه و مسیر پیشرفت', icon: HeartHandshake },
     { id: 'exams', label: 'آزمون‌ها و نتایج', subtitle: 'ثبت کارنامه و کوییز', icon: ClipboardCheck },
     { id: 'sim', label: 'شبیه‌ساز آزمون', subtitle: 'آزمون زمان‌دار کنکور', icon: FileSpreadsheet },
     { id: 'stats', label: 'آمار هفتگی', subtitle: 'نمودار و روند ۷ روزه', icon: BarChart3 },
@@ -89,9 +86,12 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   return (
     <>
-      {/* More Views Bottom Sheet Drawer (Mobile & Tablet) */}
+      {/* More Views Sheet */}
       {moreOpen && (
-        <dialog ref={sheet} aria-label="همه بخش‌های یارنو" onCancel={() => setMoreOpen(false)}
+        <dialog
+          ref={sheet}
+          aria-label="همه بخش‌های یارنو"
+          onCancel={() => setMoreOpen(false)}
           className="nav-sheet fixed inset-x-0 top-auto bottom-0 mx-auto w-full max-w-lg max-h-none bg-transparent text-[var(--ink-primary)] backdrop:bg-black/45"
           onClick={() => setMoreOpen(false)}
         >
@@ -156,56 +156,44 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         </dialog>
       )}
 
-      {/* Persistent Mobile Bottom Navigation Bar (4 Primary + More) */}
-      <nav aria-label="بخش‌های اصلی" className="app-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 pb-safe">
-        <div className="app-bottom-nav-inner grid grid-cols-5 items-center px-1.5 py-1.5 max-w-lg mx-auto">
-          {primaryItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeView === item.id;
-            return (
-              <button
-                key={item.id}
-                aria-current={isActive ? "page" : undefined}
-                type="button"
-                onClick={() => handleSelectView(item.id)}
-                className={`bn-item relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl cursor-pointer active:scale-95 ${
-                  isActive ? 'is-active' : ''
-                }`}
-              >
-                <div className="bn-icon relative p-1.5 rounded-xl">
-                  <Icon className="w-[19px] h-[19px]" strokeWidth={isActive ? 2.3 : 1.9} />
-                  {item.badge !== undefined && item.badge > 0 && (
-                    <span className="bn-badge absolute -top-1 -left-1.5 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums">
-                      {faNum(item.badge > 99 ? '99+' : item.badge)}
-                    </span>
-                  )}
-                  {item.liveDot && (
-                    <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--success)] animate-ping" />
-                  )}
-                </div>
-                <span className={`text-xs leading-none ${isActive ? 'font-bold' : 'font-medium'}`}>
-                  {item.label}
-                </span>
-              </button>
-            );
-          })}
+      {/* Floating dock (all viewports) */}
+      <nav aria-label="بخش‌های اصلی" className="rn-dock">
+        {primaryItems.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeView === item.id;
+          return (
+            <button
+              key={item.id}
+              aria-current={isActive ? 'page' : undefined}
+              type="button"
+              onClick={() => handleSelectView(item.id)}
+              className={`rn-dock-item${isActive ? ' is-active' : ''}`}
+            >
+              <span className="rn-dock-ico">
+                <Icon strokeWidth={isActive ? 2.3 : 1.9} aria-hidden="true" />
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className={`rn-dock-badge${item.warmBadge ? ' is-warm' : ''}`}>
+                    {faNum(item.badge > 99 ? '99+' : item.badge)}
+                  </span>
+                )}
+                {item.liveDot && <span className="rn-live-dot" aria-hidden="true" />}
+              </span>
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
 
-          <button
-            type="button"
-            aria-expanded={moreOpen}
-            onClick={() => setMoreOpen((v) => !v)}
-            className={`bn-item relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl cursor-pointer active:scale-95 ${
-              moreOpen || isSecondaryActive ? 'is-active' : ''
-            }`}
-          >
-            <div className="bn-icon p-1.5 rounded-xl">
-              <LayoutGrid className="w-[19px] h-[19px]" strokeWidth={moreOpen || isSecondaryActive ? 2.3 : 1.9} />
-            </div>
-            <span className={`text-xs leading-none ${moreOpen || isSecondaryActive ? 'font-bold' : 'font-medium'}`}>
-              بیشتر
-            </span>
-          </button>
-        </div>
+        <button
+          type="button"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((v) => !v)}
+          className={`rn-dock-item${moreOpen || isSecondaryActive ? ' is-active' : ''}`}
+        >
+          <span className="rn-dock-ico">
+            <LayoutGrid strokeWidth={moreOpen || isSecondaryActive ? 2.3 : 1.9} aria-hidden="true" />
+          </span>
+          <span>بیشتر</span>
+        </button>
       </nav>
     </>
   );

@@ -98,7 +98,6 @@ import {
 
 import { getSupabaseClient } from './lib/supabase';
 import { Header } from './components/Header';
-import { Sidebar } from './components/Sidebar';
 import { BottomNav } from './components/BottomNav';
 import { CommandPalette } from './components/CommandPalette';
 import { AuthModal } from './components/common/AuthModal';
@@ -1789,7 +1788,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="min-h-screen flex flex-col font-sans transition-colors duration-200 bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+    <div className="rn-app min-h-screen flex flex-col font-sans transition-colors duration-200 bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
       <ToastContainer
         toasts={toasts}
         onDismiss={(id) => setToasts((prev) => prev.filter((toast) => toast.id !== id))}
@@ -1830,17 +1829,9 @@ export default function App() {
       {/* PWA install banner removed (2026-10-22): noisy for users who already installed */}
 
 
-      <div className="flex-1 flex max-w-7xl w-full mx-auto">
-        {/* Desktop Sidebar */}
-        <Sidebar
-          activeView={activeView}
-          onNavigate={setActiveView}
-          dueMistakesCount={dueMistakesCount}
-          dueTasksCount={dueTasksCount}
-        />
-
+      <div className="rn-frame">
         {/* Main Content Area */}
-        <main data-view={activeView} className="flex-1 min-w-0 px-3.5 pt-4 pb-40 sm:p-6 sm:pb-40 lg:p-8 lg:pb-24 max-w-5xl">
+        <main data-view={activeView} className="rn-main">
           <PageTransition pageKey={activeView}>
           <Suspense fallback={
             <div className="min-h-[45vh] flex items-center justify-center">
