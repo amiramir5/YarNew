@@ -97,6 +97,8 @@ export interface PlanItem {
   done: boolean;
   /** Rich status set from the weekly sheet; older rows only have `done`. */
   status?: PlanTaskStatus;
+  /** On a day marked as off, only boxes explicitly opted in stay active. */
+  holidayStudy?: boolean;
 }
 
 export interface DailyPlan {

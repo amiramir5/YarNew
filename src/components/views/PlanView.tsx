@@ -370,7 +370,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
       )}
 
-      {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} onSave={onSavePlan} soundEnabled={soundEnabled}/>}
+      {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} daysOff={daysOff.map(normalizeStudyDay)} onSave={onSavePlan} soundEnabled={soundEnabled}/>}
 
       {isSelectedDayOff && (
         <div className="plan-dayoff-note rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
