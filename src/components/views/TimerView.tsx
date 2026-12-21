@@ -997,10 +997,11 @@ export const TimerView: React.FC<TimerViewProps> = ({
                         >
                           <strong className="text-sm text-[var(--ink-primary)]">{sub.name}</strong>
                           <bdi dir="ltr" className="text-end text-base font-bold tabular-nums text-[var(--accent-ink)]">{fmtClock(s.seconds)}</bdi>
-                          <div className="col-span-2 leading-6 [overflow-wrap:anywhere]">
-                            {[s.type || 'مطالعه', s.book !== 'all' && s.book, s.chapter, s.goftar, totalTests > 0 && `${faNum(totalTests)} تست`].filter(Boolean).join(' · ')}
-                            {s.note && <p dir="auto">{s.note}</p>}
-                          </div>
+                          {totalTests > 0 && (
+                            <div className="col-span-2 leading-6 [overflow-wrap:anywhere]">
+                              {faNum(totalTests)} تست
+                            </div>
+                          )}
                           <span className="self-center tabular-nums">
                             {historyLimit ? formatPersianDate(normalizeStudyDay(s.day),'short') : timeRange || 'امروز'}
                           </span>

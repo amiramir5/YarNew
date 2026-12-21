@@ -72,13 +72,6 @@ function StudyBlock({
   const sub = getSubject(s.subject);
   const totalTests = (s.correct || 0) + (s.wrong || 0) + (s.blank || 0);
   const timeRange = formatSessionTimeRange(s.created_at, s.seconds);
-  const meta = [
-    s.type || 'مطالعه',
-    s.book && s.book !== 'all' ? s.book : '',
-    s.chapter,
-    s.goftar,
-    totalTests > 0 ? `${faNum(totalTests)} تست` : '',
-  ].filter(Boolean);
 
   return (
     <div
@@ -98,9 +91,14 @@ function StudyBlock({
             <span className="size-2.5 shrink-0 rounded-full" style={{ background: subjectColor }} aria-hidden="true" />
             <span className="truncate">{sub.name}</span>
           </div>
-          {timeRange && (
-            <div className="mt-1 text-[11px] font-bold tabular-nums text-[var(--ink-secondary)]" dir="rtl">
-              {timeRange}
+          {(timeRange || totalTests > 0) && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-bold tabular-nums text-[var(--ink-secondary)]" dir="rtl">
+              {timeRange && <span>{timeRange}</span>}
+              {totalTests > 0 && (
+                <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-extrabold" style={{ background: rgba(subjectColor, 0.14), color: 'var(--ink-primary)' }}>
+                  {faNum(totalTests)} تست
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -136,12 +134,6 @@ function StudyBlock({
           )}
         </div>
       </div>
-      {(meta.length > 0 || s.note) && (
-        <div className="mt-1.5 text-[11px] leading-6 text-[var(--ink-secondary)] [overflow-wrap:anywhere]">
-          {meta.length > 0 && <span>{meta.join(' · ')}</span>}
-          {s.note && <p className="mt-0.5 text-[var(--ink-secondary)]" dir="auto">{s.note}</p>}
-        </div>
-      )}
     </div>
   );
 }
