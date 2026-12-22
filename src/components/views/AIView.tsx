@@ -1,5 +1,6 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
 import {rememberCoachFacts} from '../../lib/coachMemory';
+import '../../styles/coach.css';
 import { getLiveTimerSeconds } from '../../lib/liveTimer';
 import { ChevronDown } from 'lucide-react';
 import {chapterCoverage} from '../../lib/chapterCoverage';
@@ -117,6 +118,7 @@ export const AIView: React.FC<AIViewProps> = ({
   const [quickKeyInput, setQuickKeyInput] = useState('');
   const [quickProvider, setQuickProvider] = useState<'gemini' | 'openrouter'>('gemini');
   const [quickKeySaveSuccess, setQuickKeySaveSuccess] = useState(false);
+  const [keySaveFailed, setKeySaveFailed] = useState(false);
   const [showQuickKey, setShowQuickKey] = useState(false);
 
   // Study Resources State
@@ -141,22 +143,27 @@ export const AIView: React.FC<AIViewProps> = ({
       actionApplied?: boolean;
       actionRejected?: boolean;
     }>
-  >(() => [
-    {
-      role: 'assistant',
-      text:
-        coachMemory.trim() || coachGoal.trim()
-          ? 'سلام! هدف و ترجیحات ذخیره‌شده‌ات رو در نظر می‌گیرم. امروز روی چی کار کنیم؟'
-          : sessions.length === 0
-          ? 'سلام! من پوفی، مشاور هوشمند درسی تو هستم. برای اینکه دقیق‌ترین برنامه و راهنمایی رو بهت بدم، این ۳ مورد رو بگو تا وضعیتت رو بشناسم:\n۱) هدفت چیه (مثلاً رشته یا رتبه مورد نظر)؟\n۲) روزی واقعاً چند ساعت می‌تونی مطالعه کنی؟\n۳) الان کدوم درس یا مبحث بیشتر اذیتت می‌کنه؟'
-          : 'سلام! تمام آمار مطالعه، آزمون‌ها، برنامه روزانه و کارت‌های لایتنر تو رو رصد می‌کنم. سوالت رو بپرس یا بگو برنامه امروزت رو تحلیل کنم.',
-    },
-  ]);
+  >([]);
+  const [showPrompts, setShowPrompts] = useState(false);
+  const [memoryStatus, setMemoryStatus] = useState('');
+  const [coachError, setCoachError] = useState('');
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const keyPanel = useRef<HTMLDetailsElement>(null);
+  const hasChat = chatMessages.length > 0;
+  useEffect(() => {
+    const el = composer.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [chatInput, activeTab]);
   const [isCoachLoading, setIsCoachLoading] = useState(false);
 
   const coachSession = useRef(0);
   const resetChat = () => {
     coachSession.current++;
+    setCoachError('');
+    setShowPrompts(false);
+    setMemoryStatus('');
     setIsCoachLoading(false);
     setChatMessages([]);
     setChatInput('');
@@ -164,10 +171,12 @@ export const AIView: React.FC<AIViewProps> = ({
 
   const persistCoach = (memory: string) => {
     const current = loadSettings();
-    if (memory === (current.coachMemory || '') && coachGoal === (current.ai.coachPlanGoal || '')) return;
+    if (memory === (current.coachMemory || '') && coachGoal === (current.ai.coachPlanGoal || '')) return true;
     const updated = {...current, coachMemory: memory, ai: {...current.ai, coachPlanGoal:coachGoal}};
     if (onUpdateSettings) onUpdateSettings(updated);
     else saveSettings(updated);
+    const saved = loadSettings();
+    return saved.coachMemory === memory && (saved.ai.coachPlanGoal || '') === coachGoal;
   };
 
   // Auto-scroll ref
@@ -261,8 +270,17 @@ export const AIView: React.FC<AIViewProps> = ({
         openrouterKey: quickProvider === 'openrouter' ? quickKeyInput.trim() : current.ai.openrouterKey,
       },
     };
-    saveSettings(updated);
-    onUpdateSettings?.(updated);
+    if (onUpdateSettings) onUpdateSettings(updated);
+    else saveSettings(updated);
+    const stored = loadSettings().ai;
+    if (stored.provider !== quickProvider || (quickProvider === 'gemini' ? stored.geminiKey : stored.openrouterKey) !== quickKeyInput.trim()) {
+      setKeySaveFailed(true);
+      return;
+    }
+    setKeySaveFailed(false);
+    setQuickKeyInput('');
+    setCoachError('');
+    requestAnimationFrame(() => composer.current?.focus());
     setIsKeyConfigured(true);
     setQuickKeySaveSuccess(true);
     setTimeout(() => setQuickKeySaveSuccess(false), 3000);
@@ -443,14 +461,17 @@ export const AIView: React.FC<AIViewProps> = ({
 
     const newHistory = [...chatMessages, { role: 'user' as const, text: text || mode || '' }];
     const session = coachSession.current;
+    setCoachError('');
     const memory = mode ? coachMemory : rememberCoachFacts(coachMemory, text);
     setCoachMemory(memory);
-    persistCoach(memory);
+    const saved = persistCoach(memory);
+    setMemoryStatus(!saved ? 'حافظه ذخیره نشد' : memory !== coachMemory ? 'حافظه به‌روز شد' : '');
+    setShowPrompts(false);
     isNearBottomRef.current = true;
     setChatMessages(newHistory);
-    setChatInput('');
+    if (!mode) setChatInput('');
     setIsCoachLoading(true);
-    requestAnimationFrame(()=>document.querySelector('[data-coach-chat]')?.scrollIntoView({behavior:'smooth',block:'start'}));
+    requestAnimationFrame(() => composer.current?.scrollIntoView({block:'nearest'}));
 
     try {
       // A real snapshot of the student's data. Previously only session/mistake
@@ -523,17 +544,11 @@ export const AIView: React.FC<AIViewProps> = ({
       });
     } catch (err: any) {
       if (session !== coachSession.current) return;
-      const errMsg = `خطا در دریافت پاسخ: ${err.message || 'مشکلی رخ داد.'}`;
-      setChatMessages((prev) => {
-        const copy = [...prev];
-        // Replace the still-empty streaming draft with the error, else append
-        if (copy.length > 0 && copy[copy.length - 1].role === 'assistant' && !copy[copy.length - 1].text.trim()) {
-          copy[copy.length - 1] = { role: 'assistant', text: errMsg };
-        } else {
-          copy.push({ role: 'assistant', text: errMsg });
-        }
-        return copy;
-      });
+      setCoachError(!isKeyConfigured && /کلید|VITE_API_BASE_URL/.test(err?.message)
+        ? 'برای دریافت پاسخ، ابتدا کلید دسترسی پوفی را ثبت کن.'
+        : `پاسخ دریافت نشد. ${err?.message || 'اتصال را بررسی کن و دوباره بفرست.'}`);
+      setChatMessages(chatMessages);
+      setChatInput(draft => draft || text);
     } finally {
       if (session === coachSession.current) setIsCoachLoading(false);
     }
@@ -743,17 +758,17 @@ export const AIView: React.FC<AIViewProps> = ({
 
   const aiTabs = [
     { id: 'coach' as const, label: 'مشاور هوشمند', icon: MessageSquare },
-    { id: 'schedule' as const, label: 'جدول برنامه رنگی', icon: CalendarCheck },
-    { id: 'photo' as const, label: 'حل عکس و تست کتاب', icon: Camera },
-    { id: 'resources' as const, label: 'منابع درسی و جزوات', icon: FolderPlus },
-    { id: 'slides' as const, label: 'اسلایدساز کتاب', icon: Presentation },
+    { id: 'schedule' as const, label: 'جدول برنامه', icon: CalendarCheck },
+    { id: 'photo' as const, label: 'حل با عکس', icon: Camera },
+    { id: 'resources' as const, label: 'منابع', icon: FolderPlus },
+    { id: 'slides' as const, label: 'اسلایدساز', icon: Presentation },
     { id: 'explain' as const, label: 'آموزش مفهومی', icon: BookOpen },
     { id: 'mistakes' as const, label: 'تحلیل اشتباهات', icon: BrainCircuit },
   ];
 
   return (
-    <div className="ai-view space-y-4 sm:space-y-5 pb-12 animate-in fade-in duration-200">
-      <section className="ai-hero relative overflow-hidden rounded-[26px] border p-4 sm:p-5">
+    <div className={`ai-view space-y-4 sm:space-y-5 pb-12 animate-in fade-in duration-200 ${activeTab === 'coach' ? 'coach-page' : ''}`}>
+      {activeTab !== 'coach' && <section className="ai-hero relative overflow-hidden rounded-[26px] border p-4 sm:p-5">
         <div className="relative z-[1] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             <span className="ai-hero-mascot shrink-0" aria-hidden="true">
@@ -779,30 +794,14 @@ export const AIView: React.FC<AIViewProps> = ({
             </span>
           )}
         </div>
-      </section>
+      </section>}
 
       {/* Quick AI Key Activator (if no personal key registered) */}
       {!isKeyConfigured && (
-        <section className="ai-quickkey rounded-[22px] border p-4 space-y-3">
-          <div className="flex items-start justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2.5">
-              <span className="ai-quickkey-icon" aria-hidden="true">
-                <Key className="w-4 h-4" />
-              </span>
-              <div>
-                <h4 className="text-xs font-black text-[var(--ink-primary)] leading-relaxed">
-                  فعال‌سازی سریع موتور هوش مصنوعی برای پاسخ‌دهی آنی (زیر ۵ ثانیه)
-                </h4>
-                <p className="text-[11px] font-semibold text-[var(--ink-secondary)] leading-relaxed mt-0.5">
-                  برای فعال‌سازی پوفی، کلید دسترسی رایگان را در کادر زیر وارد کنید:
-                </p>
-              </div>
-            </div>
-            <span className="ai-status-chip">
-              <Sparkles className="w-3 h-3" />
-              اتصال مستقیم
-            </span>
-          </div>
+        <details ref={keyPanel} className="coach-key">
+          <summary><Key size={17} aria-hidden="true" />اتصال پوفی با کلید شخصی<ChevronDown size={16} aria-hidden="true" /></summary>
+          <p>سرویس را انتخاب کن و کلید دسترسی همان سرویس را وارد کن.</p>
+          {keySaveFailed && <p role="alert">کلید ذخیره نشد. فضای ذخیره‌سازی مرورگر را بررسی کن.</p>}
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <select
@@ -811,8 +810,8 @@ export const AIView: React.FC<AIViewProps> = ({
               onChange={(e) => setQuickProvider(e.target.value as any)}
               className="yar-select yar-input ai-quickkey-select"
             >
-              <option value="gemini">سرویس اصلی (رایگان و سریع)</option>
-              <option value="openrouter">سرویس پشتیبان</option>
+              <option value="gemini">Gemini</option>
+              <option value="openrouter">OpenRouter</option>
             </select>
 
             <div className="flex-1 relative min-w-0">
@@ -841,10 +840,10 @@ export const AIView: React.FC<AIViewProps> = ({
               disabled={!quickKeyInput.trim()}
               className="ai-quickkey-submit cursor-pointer disabled:opacity-50 shrink-0"
             >
-              {quickKeySaveSuccess ? 'فعال شد! ✓' : 'ثبت و فعال‌سازی فوری'}
+              ثبت کلید
             </button>
           </div>
-        </section>
+        </details>
       )}
 
       {/* Navigation Segmented Controls */}
@@ -857,6 +856,15 @@ export const AIView: React.FC<AIViewProps> = ({
               key={tab.id}
               type="button"
               role="tab"
+              tabIndex={active ? 0 : -1}
+              onKeyDown={event => {
+                const tabs = Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role=tab]'));
+                const index = tabs.indexOf(event.currentTarget);
+                const next = ({ArrowLeft:index+1,ArrowRight:index-1,Home:0,End:tabs.length-1} as Record<string,number>)[event.key];
+                if (next === undefined) return;
+                event.preventDefault();
+                tabs[(next + tabs.length) % tabs.length].focus();
+              }}
               aria-selected={active}
               onClick={() => {
                 if (activeTab === 'coach' && tab.id !== 'coach') resetChat();
@@ -896,35 +904,20 @@ export const AIView: React.FC<AIViewProps> = ({
 
       {/* Tab 1: AI Study Coach */}
       {activeTab === 'coach' && (
-        <div className="editorial-card ai-coach p-3.5 sm:p-5 space-y-3.5">
-          {/* Theme-aware AI Companion Strip */}
-          <div className="ai-companion-strip flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="ai-companion-mascot shrink-0" aria-hidden="true">
-                <PoofyMascot mood={isCoachLoading ? 'thinking' : 'idle'} size="sm" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs sm:text-sm font-black">دستیار هوشمند کنکوریار</span>
-                  <span className="ai-pro-pill">PRO</span>
-                </div>
-                <p className="text-[11px] font-semibold opacity-85 truncate mt-0.5">
-                  سلام! چطور می‌تونم در مطالعه امروز کمکت کنم؟
-                </p>
-              </div>
-            </div>
-            <Sparkles className="w-4 h-4 opacity-70 shrink-0" aria-hidden="true" />
+        <section className="coach-room" aria-label="مشاور هوشمند">
+          <div className="coach-head">
+            <h1>{hasChat ? 'پوفی' : 'پوفی، مشاور درسی'}</h1>
+            {hasChat && <button type="button" disabled={isCoachLoading} aria-label="پاک کردن گفت‌وگو و شروع دوباره" title="گفت‌وگوی تازه" onClick={() => { if (window.confirm('گفت‌وگو پاک شود؟ حافظه و ترجیحات حفظ می‌شوند.')) { resetChat(); composer.current?.focus(); } }}><RefreshCw size={17}/></button>}
           </div>
 
-          <details className="yar-details ai-prefs p-3 rounded-2xl editorial-card-subtle space-y-3">
-            <summary className="text-xs font-bold">
-              <span className="yar-summary-main"><span className="truncate">{coachGoal ? `هدف من: ${coachGoal}` : 'هدف، حافظه و ترجیحات من'}</span></span>
-              <span className="shrink-0 text-[var(--accent-ink)] text-[11px] font-extrabold">ویرایش</span>
-              <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+          <details className="coach-prefs" onChange={() => setMemoryStatus('')}>
+            <summary>
+              <BrainCircuit size={18} aria-hidden="true"/> حافظه و هدف <ChevronDown size={16} aria-hidden="true"/>
             </summary>
-            <p className="text-xs leading-6 text-[var(--ink-muted)]">با خروج از مشاور، چت پاک می‌شود. پوفی نکاتی مثل هدف، زمان مطالعه و درس‌های دشوار را از پیام‌هایت تشخیص می‌دهد و اینجا نگه می‌دارد. می‌توانی این موارد را ویرایش یا حذف کنی و ذخیره بزنی.</p>
+            <div className="coach-fields">
+            <p>پوفی نکاتی مثل زمان مطالعه و درس‌های دشوار را از پیام‌هایت اینجا نگه می‌دارد. هر موردی را که نمی‌خواهی پاک کن و ذخیره بزن.</p>
             <label className="block text-[11px] font-extrabold text-[var(--ink-primary)]">
-              هدف‌گذاری شما برای مشاور:
+              هدف من
               <input
                 type="text"
                 value={coachGoal}
@@ -945,45 +938,50 @@ export const AIView: React.FC<AIViewProps> = ({
               />
             </label>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="ai-prefs-save px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => persistCoach(coachMemory)}>
+              <button type="button" className="ai-prefs-save px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => setMemoryStatus(persistCoach(coachMemory) ? 'ذخیره شد' : 'ذخیره نشد؛ دوباره تلاش کن')}>
                 ذخیرهٔ ترجیحات و هدف
               </button>
-              <button type="button" disabled={isCoachLoading} className="ai-prefs-clear px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => { if (window.confirm('گفت‌وگو پاک شود؟ حافظه و ترجیحات حفظ می‌شوند.')) resetChat(); }}>
-                پاک‌کردن گفت‌وگو
-              </button>
+            </div>
             </div>
           </details>
 
+          <span className="coach-feedback" role="status">{quickKeySaveSuccess ? 'کلید ثبت شد' : memoryStatus}</span>
+
           {/* Quick Prompts */}
-          <div className="ai-prompts flex flex-wrap items-center gap-2 text-xs" role="group" aria-label="پرسش‌های سریع از مشاور">
+          {!hasChat && <div className="coach-welcome">
+            <span aria-hidden="true"><PoofyMascot mood="idle" size="lg" /></span>
+            <h2>امروز روی چی کار کنیم؟</h2>
+            <p>{coachMemory.trim() || coachGoal.trim() ? 'هدف و ترجیحاتت رو در نظر می‌گیرم. از کجا شروع کنیم؟' : sessions.length ? 'از روند مطالعه‌ات بپرس یا یکی از پیشنهادها رو انتخاب کن.' : 'از هدفت، وقت آزاد روزانه‌ات یا درسی که برات سخته بگو.'}</p>
+          </div>}
+          {(!hasChat || showPrompts) && <div className="coach-choices" id="coach-choices" role="group" aria-label="پرسش‌های سریع از مشاور">
             <button onClick={() => handleSendCoach(undefined, 'وضعیت من را تحلیل کن')} className="ai-prompt cursor-pointer">
               <BarChart2 className="w-3.5 h-3.5 shrink-0" />
-              <span>تحلیل جامع وضعیت امروز من</span>
+              <span>مطالعهٔ امروز</span>
             </button>
             <button onClick={() => handleSendCoach(undefined, 'برای فردا و این هفته برنامه عملی بده')} className="ai-prompt cursor-pointer">
               <Calendar className="w-3.5 h-3.5 shrink-0" />
-              <span>تدوین برنامه عملیاتی این هفته</span>
+              <span>برنامهٔ این هفته</span>
             </button>
             <button onClick={() => handleSendCoach(undefined, 'آزمون‌های من را به طور دقیق تحلیل کن و خطاهای بی‌دقتی یا کمبود زمان را تفکیک کن')} className="ai-prompt cursor-pointer">
               <Zap className="w-3.5 h-3.5 shrink-0" />
-              <span>تحلیل آزمون‌ها و تفکیک خطاها</span>
+              <span>تحلیل آزمون‌ها</span>
             </button>
             <button onClick={() => handleSendCoach(undefined, 'یک گزارش هفتگی جامع و مستند از مطالعه من ارائه کن')} className="ai-prompt cursor-pointer">
               <FileText className="w-3.5 h-3.5 shrink-0" />
-              <span>گزارش هفتگی عملکرد</span>
+              <span>گزارش هفتگی</span>
             </button>
             <button onClick={() => handleSendCoach(undefined, 'وضعیت جعبه لایتنر و کارت‌های قفل‌شده من را بررسی کن')} className="ai-prompt cursor-pointer">
               <BrainCircuit className="w-3.5 h-3.5 shrink-0" />
-              <span>بررسی جعبه لایتنر</span>
+              <span>مرور لایتنر</span>
             </button>
             <button onClick={() => handleSendCoach(undefined, 'کدام سرفصل‌ها بیش از دو هفته است رها شده‌اند؟')} className="ai-prompt cursor-pointer">
               <Compass className="w-3.5 h-3.5 shrink-0" />
-              <span>پایش سرفصل‌های رهاشده</span>
+              <span>درس‌های رهاشده</span>
             </button>
-          </div>
+          </div>}
 
           {/* Chat Logs */}
-          <div
+          {hasChat && <div
             ref={chatContainerRef}
             data-coach-chat
             onScroll={() => {
@@ -991,7 +989,9 @@ export const AIView: React.FC<AIViewProps> = ({
               if (!el) return;
               isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
             }}
-            className="ai-chat h-88 overflow-y-auto space-y-3 p-3 text-xs scroll-smooth"
+            className="coach-log"
+            tabIndex={0}
+            aria-busy={isCoachLoading}
             role="log"
             aria-live="polite"
             aria-label="گفت‌وگو با مشاور هوشمند"
@@ -1002,8 +1002,9 @@ export const AIView: React.FC<AIViewProps> = ({
               return (
               <div
                 key={idx}
-                className={`flex gap-2.5 items-end ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                className={`coach-line ${msg.role}`}
               >
+                <span className="coach-author">{msg.role === 'user' ? 'شما' : 'پوفی'}</span>
                 <div
                   className={`ai-bubble max-w-[88%] p-3.5 leading-relaxed text-right transition-all duration-200 ${
                     msg.role === 'user'
@@ -1073,22 +1074,38 @@ export const AIView: React.FC<AIViewProps> = ({
               </div>
             )}
             <div ref={chatBottomRef} />
-          </div>
+          </div>}
 
           {/* Chat Form */}
+          {coachError && <div className="coach-error" role="alert">
+            {coachError}
+            {!isKeyConfigured && <button type="button" onClick={() => {
+              if (!keyPanel.current) return;
+              keyPanel.current.open = true;
+              keyPanel.current.querySelector('input')?.focus();
+            }}>تنظیم کلید</button>}
+          </div>}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSendCoach();
             }}
-            className="ai-chat-form flex items-center gap-2"
+            className="ai-chat-form flex items-end gap-2"
           >
-            <input
-              type="text"
+            {hasChat && <button type="button" disabled={isCoachLoading} aria-expanded={showPrompts} aria-label="پرسش‌های سریع" title="پرسش‌های سریع" onClick={() => setShowPrompts(v => !v)}><Sparkles size={18}/></button>}
+            <textarea
+              ref={composer}
+              rows={1}
               value={chatInput}
               aria-label="متن پیام به مشاور"
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="از مشاور بپرسید… مثلاً: چطور تراز فیزیک را از ۵۰ به ۷۰ برسانم؟"
+              onKeyDown={event => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !window.matchMedia('(pointer: coarse)').matches) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+              onChange={(e) => { setChatInput(e.target.value); setCoachError(''); }}
+              placeholder="پیامت به پوفی…"
               className="ai-chat-input flex-1 min-w-0"
             />
             <VoiceMicButton
@@ -1099,14 +1116,16 @@ export const AIView: React.FC<AIViewProps> = ({
             />
             <button
               type="submit"
+              aria-label="ارسال پیام"
               disabled={isCoachLoading || !chatInput.trim()}
               className="ai-send-btn cursor-pointer disabled:opacity-50"
             >
-              <Send className="w-3.5 h-3.5" />
+              <Send className="w-5 h-5 -scale-x-100" aria-hidden="true" />
               <span>ارسال</span>
             </button>
           </form>
-        </div>
+          <p className="coach-caption">با خروج از مشاور، چت پاک می‌شود و حافظه می‌ماند.</p>
+        </section>
       )}
 
 {/* Tab: Colorful AI Study Schedule Table */}
