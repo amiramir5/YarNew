@@ -57,7 +57,13 @@
       "name": "جعبه لایتنر",
       "short_name": "لایتنر",
       "description": "مرور کارت‌های لایتنر امروز",
-      "url": "./?tab=leitner",
+      "url": "./?tab=mistakes",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "برنامهٔ امروز",
+      "short_name": "برنامه",
+      "url": "./?tab=plan",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
   ]

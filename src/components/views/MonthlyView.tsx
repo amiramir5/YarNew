@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { Exam, Session } from '../../types';
 import { monthlyPeriods } from '../../lib/monthlyPeriods';
+import {written} from '../../lib/assessment';
 import {
   AnimatedAreaTrendChart,
   AnimatedStudyBarChart,
@@ -83,7 +84,7 @@ const MonthlyViewComponent: React.FC<MonthlyViewProps> = ({ sessions, exams }) =
       (sum, s) => sum + s.correct + s.wrong + s.blank,
       0
     );
-    const monthExamsList = selectedBucket.exams;
+    const monthExamsList = selectedBucket.exams.filter(e=>!written(e));
     const avg =
       monthExamsList.length > 0
         ? monthExamsList.reduce((sum, e) => sum + e.percent, 0) / monthExamsList.length
@@ -92,7 +93,7 @@ const MonthlyViewComponent: React.FC<MonthlyViewProps> = ({ sessions, exams }) =
     return { monthMinutes: minutes, monthTests: tests, avgExamScore: avg, activeDays: active };
   }, [selectedBucket]);
 
-  const monthExams = selectedBucket.exams;
+  const monthExams = selectedBucket.exams.filter(e=>!written(e));
   const [mYear, mMonth] = selectedMonthKey.split('-').map(Number);
   const totalDaysInMonth = daysInJMonth(mYear, mMonth);
 

@@ -59,6 +59,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   const [wrong, setWrong] = useState<string>('0');
   const [blank, setBlank] = useState<string>('0');
   const [note, setNote] = useState('');
+  const [quality,setQuality]=useState({focus:'',energy:'',cause:'',resource:''});
   const [durationMinutes, setDurationMinutes] = useState<string>(() =>
     String(Math.max(1, Math.round(elapsedSeconds / 60)))
   );
@@ -76,6 +77,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       setWrong('0');
       setBlank('0');
       setNote('');
+      setQuality({focus:'',energy:'',cause:'',resource:''});
       setDurationMinutes(String(Math.max(1, Math.round(elapsedSeconds / 60))));
     }
   }, [isOpen, initialSubject, initialBook, initialChapter, initialGoftar, initialDay, elapsedSeconds]);
@@ -123,7 +125,9 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       correct: cNum,
       wrong: wNum,
       blank: bNum,
-      note: note.trim() || `پارت تمرکز زمان‌سنج — ${finalChapter || currentSubj.name}`,
+      note: [note.trim() || `پارت تمرکز زمان‌سنج — ${finalChapter || currentSubj.name}`,
+        quality.focus&&`تمرکز: ${quality.focus}/۵`,quality.energy&&`انرژی: ${quality.energy}/۵`,
+        quality.cause&&`حواس‌پرتی: ${quality.cause}`,quality.resource.trim()&&`منبع: ${quality.resource.trim()}`].filter(Boolean).join(' · '),
       day,
       type,
     };
@@ -454,6 +458,12 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
             />
           </div>
 
+          <details className="study-tools"><summary>کیفیت پارت و منبع · اختیاری</summary>
+            <div className="grid grid-cols-2 gap-2">{(['focus','energy'] as const).map(k=><label key={k}>{k==='focus'?'تمرکز':'انرژی'}<select className="w-full" value={quality[k]} onChange={e=>setQuality({...quality,[k]:e.target.value})}><option value="">ثبت نشده</option>{['۱','۲','۳','۴','۵'].map(n=><option key={n} value={n}>{n} از ۵</option>)}</select></label>)}
+            <label>حواس‌پرتی<select className="w-full" value={quality.cause} onChange={e=>setQuality({...quality,cause:e.target.value})}><option value="">ثبت نشده</option>{['گوشی','خستگی','محیط','فکرهای مزاحم','سختی مبحث'].map(c=><option key={c}>{c}</option>)}</select></label>
+            <label>منبع یا صفحه<input maxLength={80} className="w-full" value={quality.resource} onChange={e=>setQuality({...quality,resource:e.target.value})}/></label></div>
+            <p>این موارد به یادداشت پارت اضافه می‌شوند.</p>
+          </details>
           {/* Actions */}
           <div className="pt-2 flex items-center justify-end gap-2.5">
             <button

@@ -17,6 +17,7 @@ import {
   TrendingUp,
   CalendarRange,
 } from 'lucide-react';
+import {sectionsOf,written} from '../../lib/assessment';
 import { Exam, Session } from '../../types';
 import { SUBJECTS, getSubject } from '../../lib/constants';
 import {
@@ -51,6 +52,7 @@ interface StatsViewProps {
   onToggleDayOff?: (day: string) => void;
 }
 
+import {PeriodDetails} from '../common/PeriodDetails';
 interface InsightsData {
   status: string;
   strengths: string[];
@@ -142,8 +144,8 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
   const avgExamPercent = useMemo(() => {
     const list =
       subjectFilter === 'all'
-        ? validExams
-        : validExams.filter((e) => e.subject === subjectFilter);
+        ? validExams.filter(e=>!written(e))
+        : validExams.flatMap(sectionsOf).filter((e) => e.subject === subjectFilter);
     if (list.length === 0) return null;
     return Math.round(list.reduce((sum, e) => sum + e.percent, 0) / list.length);
   }, [validExams, subjectFilter]);
@@ -357,6 +359,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
         </div>
       </StaggerItem>
 
+      <StaggerItem><PeriodDetails sessions={sessions} exams={exams} subject={subjectFilter} end={anchorDay}/></StaggerItem>
       {/* Summary stat tiles */}
       <StaggerItem className="report-summary stats-summary grid grid-cols-2 lg:grid-cols-4">
         <Card padding="sm" className="stats-stat is-blue space-y-1.5">
@@ -388,7 +391,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
             <CountUpNumber value={totalTests} /> <span className="stats-stat-unit">تست</span>
           </div>
           <div className="stats-stat-sub is-positive tabular-nums">
-            دقت آزمون‌ها: {avgExamPercent !== null ? fmtPercent(avgExamPercent) : '—'}
+            میانگین درصد تستی: {avgExamPercent !== null ? fmtPercent(avgExamPercent) : '—'}
           </div>
         </Card>
 

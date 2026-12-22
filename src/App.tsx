@@ -55,6 +55,7 @@ import {
   fmtClock,
 } from './lib/jalali';
 import { SESSION_TYPES, getSubject } from './lib/constants';
+import {taskSubject} from './lib/rhythm';
 import { isArchivedCard, reviewCard, type Grade } from './lib/recall';
 import { loadSavedTimerMode, loadSavedTargetMinutes } from './lib/timerDisplay';
 import { playSound, triggerHaptic } from './lib/audio';
@@ -370,7 +371,7 @@ export default function App() {
   const [authModalMode, setAuthModalMode] = useState<'signin' | 'signup' | 'reset' | 'update_password'>('signin');
   const [authInitialError, setAuthInitialError] = useState('');
   const [timeWheelOpen, setTimeWheelOpen] = useState(false);
-  const [timeWheelCurrent, setTimeWheelCurrent] = useState('06:00');
+  const [timeWheelCurrent, setTimeWheelCurrent] = useState('05:00');
   const [timeWheelDay, setTimeWheelDay] = useState(studyDayKey);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [datePickerTarget, setDatePickerTarget] = useState<'exam' | 'session'>('exam');
@@ -1307,6 +1308,7 @@ export default function App() {
 
   const handleReviewResult = (cardId: string, remembered: Grade) => {
     const today = studyDayKey();
+    const ts=Date.now();
     let updatedCard: MistakeCard | null = null;
     const updated = mistakes.map((card) => {
       if (card.id !== cardId || card.deleted_at || isArchivedCard(card)) return card;
@@ -1317,10 +1319,10 @@ export default function App() {
         ...card,
         box: nextBox,
         next_review: nextReview,
-        updated_at: Date.now(),
+        updated_at: ts,
         history: [
           ...history,
-          { ts: Date.now(), right: !!remembered, hard: remembered === 'hard', box: nextBox, interval: intervalDays },
+          { ts, right: !!remembered, hard: remembered === 'hard', box: nextBox, interval: intervalDays },
         ],
       };
       return updatedCard;
@@ -1330,6 +1332,18 @@ export default function App() {
     setMistakes(updated);
     pushMistakeToCloud(updatedCard);
     idbPut(IDB_STORES.MISTAKES, updatedCard).catch(() => {});
+    return ts;
+  };
+
+  const undoReview = (previous:MistakeCard,ts:number) => {
+    const current=mistakes.find(c=>c.id===previous.id);
+    if(!current||current.deleted_at||current.updated_at!==ts||current.history?.at(-1)?.ts!==ts||current.history.length!==(previous.history?.length||0)+1)return false;
+    const restored={...current,box:previous.box,next_review:previous.next_review,history:current.history.slice(0,-1),updated_at:Math.max(Date.now(),ts+1)};
+    const updated=mistakes.map(c=>c.id===previous.id?restored:c);
+    if(!saveMistakes(updated).ok)return false;
+    setMistakes(updated);
+    pushMistakeToCloud(restored);
+    idbPut(IDB_STORES.MISTAKES,restored).catch(()=>{});
     return true;
   };
 
@@ -1434,10 +1448,11 @@ export default function App() {
     } else {
       updated = [toSave, ...plans.map((p) => tombstoneById.get(p.id) || p)];
     }
-    if (!savePlans(updated).ok) return;
+    if (!savePlans(updated).ok) return false;
     setPlans(updated);
     pushPlanToCloud(toSave);
     tombstones.forEach((t) => pushPlanToCloud(t));
+    return true;
   };
 
   const handleSavePlans = (incoming: DailyPlan[]) => {
@@ -1757,7 +1772,7 @@ export default function App() {
 
   const todayPlan = mergePlansForDay(plans, studyDayKey());
   useEffect(() => {
-    if (!recoverySettled || todayPlan?.wake_time || timeWheelOpen) return;
+    if (activeView!=='plan'||isTimerRunning||isTimerPaused||!recoverySettled || todayPlan?.wake_time || timeWheelOpen) return;
     const day=studyDayKey();
     const key=getUserScopedKey('yarnew_wake_prompt_day');
     try {
@@ -1765,9 +1780,9 @@ export default function App() {
       localStorage.setItem(key,day);
     } catch { return; }
     setTimeWheelDay(day);
-    setTimeWheelCurrent(new Date().toTimeString().slice(0,5));
+    setTimeWheelCurrent('05:00');
     setTimeWheelOpen(true);
-  },[recoverySettled,todayPlan?.wake_time]);
+  },[activeView,isTimerRunning,isTimerPaused,recoverySettled,todayPlan?.wake_time]);
   const dueTasksCount = todayPlan ? todayPlan.items.filter((it) => !it.done).length : 0;
 
   const isDark =
@@ -1931,6 +1946,7 @@ export default function App() {
               checklist={checklist}
               onAddMistake={handleAddMistake}
               onReviewResult={handleReviewResult}
+              onUndoReview={undoReview}
               onDeleteMistake={handleDeleteMistake}
               onUpdateMistake={handleUpdateMistake}
               onRestoreMistake={handleRestoreMistake}
@@ -1953,6 +1969,13 @@ export default function App() {
 
           {activeView === 'plan' && (
             <PlanView
+              onTask={text=>{
+                const subject=taskSubject(text);
+                if(subject&&!isTimerRunning&&!isTimerPaused&&!elapsedSeconds){
+                  setActiveSubject(subject); setActiveBook('all'); setActiveChapter(''); setActiveGoftar('');
+                }
+                setActiveView('timer');
+              }}
               plans={plans}
               progressList={progressList}
               notes={notes}
@@ -1969,7 +1992,7 @@ export default function App() {
               onDeleteNote={handleDeleteNote}
               onOpenTimeWheelModal={(cur, day) => {
                 setTimeWheelDay(day);
-                setTimeWheelCurrent(cur || '06:00');
+                setTimeWheelCurrent(cur || '05:00');
                 setTimeWheelOpen(true);
               }}
               onAiSuggestPlan={() => setActiveView('ai')}
@@ -2011,6 +2034,7 @@ export default function App() {
 
           {activeView === 'ai' && (
             <AIView
+              timerDetail={[activeChapter,activeGoftar].filter(Boolean).join('، ')}
               timerDay={timerDay}
               sessions={sessions}
               mistakes={mistakes}
@@ -2124,7 +2148,7 @@ export default function App() {
           const plan = mergePlansForDay(plans, today) || {
             id: uid(),
             day: today,
-            wake_time: '06:00',
+            wake_time: '05:00',
             items: [],
             created_at: Date.now(),
             updated_at: Date.now(),

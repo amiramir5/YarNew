@@ -8186,3 +8186,21 @@ main[data-view="exams"] .exam-month-row:focus-visible {
     transition: none !important;
   }
 }
+.home-v3.home-quiet .board,.home-v3.home-quiet .hv-brief {display:none}
+ .study-tools {
+   background:var(--bg-subtle);color:var(--ink-primary);border:1px solid var(--border-hairline);
+   padding: 4px 16px;border-radius:16px;font-size: .8125rem;line-height: 1.95;overflow-wrap:anywhere;min-width:0;
+ }
+ .study-tools[open]{padding-bottom:16px}
+ .study-tools[open] > * + * {margin-block-start:8px}
+ .study-tools summary {cursor:pointer;font-weight:800;min-height:44px;padding-block:10px}
+ .study-tools :is(input,select,button){min-width:0;min-height:44px;max-width:100%}
+ .study-tools :is(input,select){padding-inline:8px;border-radius:12px;border:1px solid var(--border-hairline);background:var(--surface-2);color:inherit}
+ .study-tools button:not(.neu-btn-primary){color:var(--accent-ink);cursor:pointer;font-weight:700}
+ .study-tools button:disabled{color:var(--ink-muted);cursor:default}
+ .study-tools :is(input,select,button,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ @media print {
+  body:has(.period-details[open]) *:not(:has(.period-details),.period-details,.period-details *) {display:none!important}
+  .period-details :is(button,select){display:none!important}
+  .period-details[open],.period-details[open] *{visibility:visible!important;background:white!important;color:black!important;overflow:visible!important}
+ }

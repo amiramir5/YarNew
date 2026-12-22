@@ -4,6 +4,7 @@
  * and validates bidirectional conversions between domain models and database records.
  */
 
+import {examWireNote,readExamNote} from './assessment';
 import { Session, Exam, MistakeCard, DailyPlan, QuickNote, ProgressEntry, AppSettings } from '../types';
 
 // Expected columns for each table in Supabase PostgreSQL schema
@@ -105,7 +106,7 @@ export function mapExamToDatabase(exam: Exam, userId: string, pairCode?: string 
     blank: exam.blank || 0,
     duration: exam.duration || 0,
     percent: exam.percent || 0,
-    note: exam.note || '',
+    note: examWireNote(exam),
     ...(exam.sheet ? {sheet:exam.sheet} : {}),
     // Compatibility fields
     title: exam.subject || 'آزمون',
@@ -129,7 +130,7 @@ export function mapDatabaseToExam(row: any): Exam {
     blank: Number(row.blank) || 0,
     duration: Number(row.duration ?? row.duration_minutes) || 0,
     percent: Number(row.percent ?? row.percentage) || 0,
-    note: row.note || '',
+    ...readExamNote(row.note),
     ...(Array.isArray(row.sheet?.answers) && typeof row.sheet.key === 'string' && Array.isArray(row.sheet.milliseconds) ? {sheet:row.sheet} : {}),
   };
 }

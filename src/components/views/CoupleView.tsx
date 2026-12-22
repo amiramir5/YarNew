@@ -52,7 +52,8 @@ import { getSubject } from '../../lib/constants';
 import { Avatar3DBadge } from '../common/Avatar3DBadge';
 import { CANONICAL_SUPABASE_SQL } from '../../lib/sqlSchema';
 import { ConfirmModal } from '../common/ConfirmModal';
-import { Avatar } from '../common/Avatar';
+import {DentalSprite} from '../companions/DentalSprite';
+import {companionCollection,companionStageAt} from '../../lib/studyCompanions';
 import { useAuth } from '../../hooks/useAuth';
 
 interface CoupleViewProps {
@@ -262,6 +263,10 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     partnerLoggedTodaySeconds
   );
   const partnerTodayMinutes = Math.round(partnerLiveTodaySeconds / 60);
+  const mine=companionCollection(settings.studyCompanionCollection);
+  const character=(partner:boolean,size:number)=><span className="inline-flex shrink-0 justify-center" style={{width:size,height:size}}>
+    <DentalSprite collection={partner?partnerState.companion??(mine==='girl'?'boy':'girl'):mine} stage={companionStageAt(partner?partnerLiveTodaySeconds:ownTodayTotalSeconds).id}/>
+  </span>;
   const partnerTodayTests = Math.max(
     partnerState.studyDay===today ? partnerState.todayTests || 0 : 0,
     partnerTodaySessionList.reduce((sum, s) => sum + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0), 0)
@@ -455,8 +460,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
         <div className="relative z-[1] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="couple-avatars flex shrink-0">
-              <Avatar name={displayMyName} avatarId={settings.avatarId} size="lg" className="relative z-10" />
-              <Avatar name={displayPartnerName} avatarId={partnerState.avatar as AppSettings['avatarId']} variant="partner" size="lg" />
+              {character(false,56)}{character(true,56)}
             </div>
             <div className="min-w-0 space-y-1">
               <span className="couple-eyebrow inline-flex items-center gap-1.5 text-[11px] font-extrabold">
@@ -593,7 +597,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             <div className="editorial-card couple-live-card is-me p-4 sm:p-5 space-y-4">
               <div className="couple-live-head flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Avatar name={displayMyName} avatarId={settings.avatarId} size="md" />
+                  {character(false,44)}
                   <div className="min-w-0">
                     <span className="font-extrabold text-sm text-[var(--ink-primary)] block truncate">
                       {displayMyName}
@@ -676,7 +680,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             <div className="editorial-card couple-live-card is-partner p-4 sm:p-5 space-y-4">
               <div className="couple-live-head flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Avatar name={displayPartnerName} avatarId={partnerState.avatar as AppSettings['avatarId']} variant="partner" size="md" />
+                  {character(true,44)}
                   <div className="min-w-0">
                     <span className="font-extrabold text-sm text-[var(--ink-primary)] block truncate">
                       {displayPartnerName}

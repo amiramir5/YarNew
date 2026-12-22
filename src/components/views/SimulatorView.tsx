@@ -517,6 +517,15 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                   {faNum(Math.floor((sheet.milliseconds[sheet.index] + Math.max(0, Math.min(Date.now(), deadlineRef.current) - sheet.since)) / 1000))} ثانیه
                 </span>
               </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" className="min-h-11 text-[var(--accent-ink)] font-bold" aria-pressed={!!sheet.flags?.includes(sheet.index)} onClick={()=>{
+                  if(completedRef.current||Date.now()>=deadlineRef.current)return;
+                  const flags=new Set(sheet.flags);if(flags.has(sheet.index))flags.delete(sheet.index);else flags.add(sheet.index);
+                  setSheet({...sheet,flags:[...flags]});
+                }}>{sheet.flags?.includes(sheet.index)?'برداشتن نشان':'نشان برای بازگشت'}</button>
+                {!!sheet.flags?.length&&<button className="min-h-11" onClick={()=>changeSheet(sheet.flags!.find(i=>i>sheet.index)??sheet.flags![0])}>نشان بعدی ({faNum(sheet.flags.length)})</button>}
+                {sheet.milliseconds[sheet.index]+Math.max(0,Date.now()-sheet.since)>allocatedMinutes*60000/questionCount&&<span>بیشتر از سهم زمانی این سؤال</span>}
+              </div>
               <div className="sim-options grid grid-cols-5 gap-1.5" role="group" aria-label="گزینه‌های پاسخ">
                 {[1, 2, 3, 4, 0].map((a) => (
                   <button
@@ -538,7 +547,7 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                     onClick={() => changeSheet(i)}
                     className={`sim-bubble cursor-pointer ${sheet.index === i ? 'is-current' : a ? 'is-answered' : ''}`}
                   >
-                    <span className="sim-bubble-num">س {faNum(i + 1)}</span>
+                    <span className="sim-bubble-num">{sheet.flags?.includes(i)?'★':'س'} {faNum(i + 1)}</span>
                     <span className="sim-bubble-ans">{a ? faNum(a) : 'ـ'}</span>
                   </button>
                 ))}

@@ -159,7 +159,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
   const [internalBook, setInternalBook] = useState<string>(activeBook);
   const selectedBook = activeBook || internalBook;
   const [wakeLockActive, setWakeLockActive] = useState(false);
-  const [categoryFilter, setCategoryFilter] = useState<'konkoor' | 'final' | 'all'>('konkoor');
+  const [categoryFilter, setCategoryFilter] = useState<'konkoor' | 'final' | 'all'>(()=>getSubject(activeSubject).category==='final'?'final':'konkoor');
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const resetPanelRef = useModalA11y<HTMLDivElement>(confirmResetOpen, () => setConfirmResetOpen(false));
   const [targetReached, setTargetReached] = useState(false);
@@ -318,6 +318,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
   }, [elapsedSeconds, targetSeconds, timerMode, targetMinutes, isRunning, soundEnabled, vibrationEnabled, onPause]);
 
   const todayKey = studyDayKey();
+  const latest=useMemo(()=>sessions.filter(s=>!s.deleted_at&&s.day<=todayKey&&s.seconds>0).sort((a,b)=>b.day.localeCompare(a.day)||b.created_at-a.created_at)[0],[sessions,todayKey]);
   const todaySessions = useMemo(
     () => sessions.filter((s) => !s.deleted_at && normalizeStudyDay(s.day) === todayKey),
     [sessions, todayKey]
@@ -787,6 +788,12 @@ export const TimerView: React.FC<TimerViewProps> = ({
                 </button>
               </div>
 
+              {latest&&!isRunning&&!isPaused&&<button type="button" className="text-start min-h-11 text-xs text-[var(--accent-ink)]" onClick={()=>{
+                const topic=latest.goftar||'', chapter=latest.chapter||'';
+                setCategoryFilter('all');onSelectSubject(latest.subject);onSelectBook?.(latest.book||'all');
+                onSelectChapter?.(chapter===topic?'':topic&&chapter.endsWith(`(${topic})`)?chapter.slice(0,-topic.length-2).trim():chapter);
+                onSelectGoftar?.(topic);
+              }}>انتخاب آخرین پارت · {getSubject(latest.subject).short} {latest.chapter}</button>}
               {/* Subject Segmented Pills with spring selection */}
               <div className="flex flex-wrap gap-1.5">
                 {displayedSubjects.map((sub) => {
@@ -856,6 +863,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                           setInternalBook(e.target.value);
                           onSelectBook?.(e.target.value);
                           onSelectChapter?.('');
+                          onSelectGoftar?.('');
                         }}
                         className="w-full h-10 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)] transition-colors appearance-none px-3"
                       >

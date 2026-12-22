@@ -7,6 +7,7 @@ export interface CoupleMemberState {
   role: 'husband' | 'wife';
   name: string;
   avatar: string;
+  companion?: 'boy'|'girl';
   isStudying: boolean;
   online: boolean;
   subject: string;
@@ -434,6 +435,7 @@ export function computePartnerLive(
     role: partnerRole,
     name: partnerName,
     avatar: getStoredPartnerState().avatar || 'scholar-boy',
+    companion: getStoredPartnerState().companion,
     isStudying,
     online,
     subject: row?.subject || (partnerRole === 'wife' ? 'bio' : 'chem'),
@@ -520,6 +522,7 @@ export function getOrCreatePairChannel(pairCode: string): any {
           role: partnerRole,
           name: payload.name || settings.partnerName,
           avatar: typeof payload.avatar==='string' ? payload.avatar : 'scholar-boy',
+          companion: payload.companion==='girl'||payload.companion==='boy'?payload.companion:undefined,
           isStudying: Boolean(payload.isStudying),
           online: Boolean(payload.online !== false),
           subject: payload.subject || (partnerRole === 'wife' ? 'bio' : 'chem'),
@@ -634,6 +637,7 @@ export async function broadcastMyState(
     role: settings.myRole,
     name: settings.myName,
     avatar: state.avatar || loadSettings().avatarId || 'scholar-boy',
+    companion: loadSettings().studyCompanionCollection || 'boy',
     isStudying: state.isStudying !== undefined ? Boolean(state.isStudying) : prev.isStudying,
     online: state.online !== undefined ? Boolean(state.online) : prev.online,
     subject: state.subject !== undefined ? state.subject : prev.subject,

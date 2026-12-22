@@ -14,7 +14,14 @@ export interface SimulatorPersistedState {
   wrong: number;
 }
 
-export interface Sheet { key: string; answers: number[]; milliseconds: number[]; index: number; since: number }
+export interface Sheet { flags?: number[]; key: string; answers: number[]; milliseconds: number[]; index: number; since: number }
+
+export function sheetBreakdown(sheet:Sheet){
+  return [0,1,2].map(i=>{
+    const start=Math.floor(i*sheet.key.length/3),end=Math.floor((i+1)*sheet.key.length/3);
+    return {...scoreSheet({...sheet,key:sheet.key.slice(start,end),answers:sheet.answers.slice(start,end)}),seconds:Math.round(sheet.milliseconds.slice(start,end).reduce((a,b)=>a+b,0)/1000)};
+  });
+}
 
 export function createSheet(key: string, since: number): Sheet {
   return {key, answers:Array(key.length).fill(0), milliseconds:Array(key.length).fill(0), index:0, since};
@@ -92,6 +99,7 @@ export function sanitizeSimulatorState(raw: unknown): SimulatorPersistedState | 
     ...(typeof ids?.exam === 'string' && ids.exam && typeof ids.session === 'string' && ids.session ? {ids} : {}),
     ...(sheet ? {sheet:{key:sheet.key, since:clampInt(sheet.since,startedAt,deadlineAt), index:clampInt(sheet.index,0,questionCount-1),
       answers:Array.from(sheet.key,(_,i)=>clampInt(sheet.answers[i],0,4)),
+      ...(Array.isArray(sheet.flags)?{flags:[...new Set(sheet.flags.filter(n=>Number.isInteger(n)&&n>=0&&n<questionCount))]}:{}),
       milliseconds:Array.from(sheet.key,(_,i)=>clampInt(sheet.milliseconds[i],0,deadlineAt-startedAt))}} : {}),
     subject,
     questionCount,

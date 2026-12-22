@@ -159,7 +159,7 @@ export function sessionReview(session: Session, plans: DailyPlan[], now = Date.n
   return {
     id: `review-day-${reviewDay}`,
     day: reviewDay,
-    wake_time: '06:00',
+    wake_time: '05:00',
     items: result.items,
     created_at: now,
     updated_at: now,

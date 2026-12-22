@@ -1,5 +1,9 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
 import {rememberCoachFacts} from '../../lib/coachMemory';
+import {coachBrief,localAnswer,clockMinutes,localSchedule,validSchedule} from '../../lib/rhythm';
+import {readDays,shareRhythm,setShareRhythm} from '../../lib/checkins';
+import {mergePlansForDay} from '../../lib/planMerge';
+import {todayIso,addDays,formatPersianDate} from '../../lib/jalali';
 import '../../styles/coach.css';
 import { getLiveTimerSeconds } from '../../lib/liveTimer';
 import { ChevronDown } from 'lucide-react';
@@ -92,7 +96,8 @@ interface AIViewProps {
   timerDay: string;
   isTimerRunning?: boolean;
   activeTimerSubject?: string;
-  onSavePlan?: (plan: DailyPlan) => void;
+  timerDetail?:string;
+  onSavePlan?: (plan: DailyPlan) => boolean;
   onUpdateSettings?: (settings: AppSettings) => void;
 }
 
@@ -108,6 +113,7 @@ export const AIView: React.FC<AIViewProps> = ({
   timerDay,
   isTimerRunning,
   activeTimerSubject,
+  timerDetail='',
   onSavePlan,
   onUpdateSettings,
 }) => {
@@ -135,6 +141,8 @@ export const AIView: React.FC<AIViewProps> = ({
   const [coachGoal, setCoachGoal] = useState(() => settings?.ai?.coachPlanGoal || '');
   const [chatInput, setChatInput] = useState('');
   const [coachMemory, setCoachMemory] = useState(() => settings?.coachMemory || '');
+  const [useRhythm,setUseRhythm]=useState(shareRhythm);
+  const [localOnly,setLocalOnly]=useState(false);
   const [chatMessages, setChatMessages] = useState<
     Array<{
       role: 'user' | 'assistant';
@@ -240,7 +248,7 @@ export const AIView: React.FC<AIViewProps> = ({
   // Schedule Generator & Diagnostic Assessment State
   const [scheduleGoalHours, setScheduleGoalHours] = useState<number>((settings?.dailyGoalMinutes || 240) / 60);
   const [scheduleGradeFocus, setScheduleGradeFocus] = useState('ترکیب دوازدهم و پایه (پیشنهادی)');
-  const [scheduleWakeTime, setScheduleWakeTime] = useState('06:00');
+  const [scheduleWakeTime, setScheduleWakeTime] = useState('05:00');
   const [scheduleWeakSubjects, setScheduleWeakSubjects] = useState<string[]>([]);
   const [scheduleSchoolStatus, setScheduleSchoolStatus] = useState('فارغ‌التحصیل و پشت کنکور (تمام‌وقت در خانه)');
   const [scheduleTargetExam, setScheduleTargetExam] = useState(settings?.ai.coachPlanGoal || '');
@@ -286,7 +294,13 @@ export const AIView: React.FC<AIViewProps> = ({
     setTimeout(() => setQuickKeySaveSuccess(false), 3000);
   };
 
-  const handleGenerateScheduleTab = async () => {
+  const handleGenerateScheduleTab = async (offline=false) => {
+    const day=addDays(studyDayKey(),1);
+    const limit=Math.round(scheduleGoalHours*60);
+    setScheduleResult(null);
+    setScheduleSavedSuccess(false);
+    if(settings?.daysOff?.includes(day))return setScheduleError('فردا روز استراحت است. برنامه‌ای اضافه نشد.');
+    if(!Number.isFinite(clockMinutes(scheduleWakeTime))||clockMinutes(scheduleWakeTime)>1220||!(limit>=10&&limit<=960))return setScheduleError('ساعت بیداری و هدف مطالعه را بررسی کن.');
     setIsScheduleLoading(true);
     setScheduleError('');
     setScheduleSavedSuccess(false);
@@ -300,43 +314,34 @@ export const AIView: React.FC<AIViewProps> = ({
         progressList,
         settings,
       });
+      if(offline||localOnly||!navigator.onLine)throw new Error('local');
       const proposal = await generateProactiveSchedule({
-        goalMinutes: scheduleGoalHours * 60,
-        weakSubjects: scheduleWeakSubjects.length ? scheduleWeakSubjects : ['زیست', 'شیمی'],
-        dayName: 'برنامه اختصاصی شخصی',
+        goalMinutes: limit,
+        weakSubjects: scheduleWeakSubjects,
+        dayName: `فردا ${day}`,
         gradeFocus: scheduleGradeFocus,
         wakeTime: scheduleWakeTime,
         schoolStatus: scheduleSchoolStatus,
         targetExam: scheduleTargetExam,
         currentLevelAndPosition: scheduleCurrentPosition,
         studyStyle: scheduleStudyStyle,
-        studyContext,
+        studyContext:studyContext+'\n'+coachBrief(buildStudySnapshot({sessions,mistakes,exams,plans,settings}),sessions,exams||[],'').facts.slice(0,8).join('\n'),
       });
-      setScheduleResult(proposal);
-    } catch (err: any) {
-      console.warn('Schedule generation error, using balanced fallback:', err);
-      setScheduleResult({
-        title: 'برنامه متوازن و هدفمند روزانه',
-        day: 'فردا',
-        wake_time: scheduleWakeTime,
-        description: 'این برنامه با رعایت ریتم زیستی، پارت‌های ۹۰ دقیقه‌ای و تفکیک مباحث پایه و دوازدهم چیده شده است.',
-        blocks: [
-          { time: `${scheduleWakeTime} - 08:00`, subject: 'زیست‌شناسی', topic: 'مطالعه مفهومی گفتار ۱ و ۲ دوازدهم + ۴۰ تست', type: 'study', color: 'blue' },
-          { time: '08:15 - 09:45', subject: 'شیمی', topic: 'تست‌های زمان‌دار استوکیومتری و محلول‌ها', type: 'test', color: 'purple' },
-          { time: '10:00 - 11:30', subject: 'فیزیک', topic: 'حرکت‌شناسی و دینامیک + تحلیل غلط‌ها', type: 'test', color: 'emerald' },
-          { time: '12:00 - 13:00', subject: 'عمومی/نهایی', topic: 'امتحان نهایی ادبیات فارسی / زبان انگلیسی', type: 'study', color: 'amber' },
-          { time: '16:00 - 17:30', subject: 'ریاضی', topic: 'حل تست‌های مبحثی تابع و مثلثات پایه', type: 'study', color: 'cyan' },
-          { time: '21:00 - 22:00', subject: 'مرور شبانه', topic: 'مرور فلش‌کارت‌های جعبه لایتنر', type: 'review', color: 'rose' },
-        ],
-      });
+      if(!validSchedule(proposal,scheduleWakeTime,limit))throw new Error('invalid schedule');
+      setScheduleResult({...proposal,day,wake_time:scheduleWakeTime});
+    } catch {
+      const draft=localSchedule(day,scheduleWakeTime,limit,scheduleWeakSubjects,sessions,plans||[],mistakes||[],exams||[]);
+      if(draft.blocks.length)setScheduleResult(draft);
+      else setScheduleError('برای پیش‌نویس محلی، یک درس اولویت‌دار انتخاب کن یا پارت مطالعه ثبت کن.');
     } finally {
       setIsScheduleLoading(false);
     }
   };
 
   const handleApplyScheduleToPlan = () => {
-    if (!scheduleResult || !onSavePlan) return;
-    const today = studyDayKey();
+    if (!scheduleResult || !onSavePlan || scheduleSavedSuccess) return;
+    const today = scheduleResult.day;
+    if(today!==addDays(studyDayKey(),1)||settings?.daysOff?.includes(today))return setScheduleError('روز تغییر کرده؛ برنامه را دوباره بساز.');
     const planItems = scheduleResult.blocks.map((b) => ({
       text: `${b.time} | ${b.subject}: ${b.topic} (${b.type === 'test' ? 'تست‌زنی' : b.type === 'review' ? 'مرور' : 'مطالعه'})`,
       done: false,
@@ -353,9 +358,14 @@ export const AIView: React.FC<AIViewProps> = ({
       deleted_at: null,
     };
 
-    onSavePlan(newPlan);
+    const existing=mergePlansForDay(plans||[],today);
+    const seen=new Set(existing?.items.map(item=>item.text.trim()));
+    const additions=planItems.filter(item=>!seen.has(item.text.trim()));
+    if(additions.length && !onSavePlan(existing ? {...existing,items:[...existing.items,...additions],wake_time:existing.wake_time||newPlan.wake_time} : newPlan)) {
+      return setScheduleError('برنامه روی دستگاه ذخیره نشد. فضای ذخیره‌سازی را بررسی کن.');
+    }
+    setScheduleError('');
     setScheduleSavedSuccess(true);
-    setTimeout(() => setScheduleSavedSuccess(false), 3000);
   };
 
   const activeResource = resources.find((r) => r.id === activeResourceId);
@@ -462,9 +472,9 @@ export const AIView: React.FC<AIViewProps> = ({
     const newHistory = [...chatMessages, { role: 'user' as const, text: text || mode || '' }];
     const session = coachSession.current;
     setCoachError('');
-    const memory = mode ? coachMemory : rememberCoachFacts(coachMemory, text);
+    const memory = mode||localOnly ? coachMemory : rememberCoachFacts(coachMemory, text);
     setCoachMemory(memory);
-    const saved = persistCoach(memory);
+    const saved = localOnly||persistCoach(memory);
     setMemoryStatus(!saved ? 'حافظه ذخیره نشد' : memory !== coachMemory ? 'حافظه به‌روز شد' : '');
     setShowPrompts(false);
     isNearBottomRef.current = true;
@@ -473,6 +483,7 @@ export const AIView: React.FC<AIViewProps> = ({
     setIsCoachLoading(true);
     requestAnimationFrame(() => composer.current?.scrollIntoView({block:'nearest'}));
 
+    let fallback='';
     try {
       // A real snapshot of the student's data. Previously only session/mistake
       // *counts* were sent, so the coach could not reason about hours, subjects,
@@ -490,7 +501,14 @@ export const AIView: React.FC<AIViewProps> = ({
         activeTimerSubject,
       });
 
+      const brief=coachBrief(snapshot,sessions,exams||[],timerDetail,useRhythm?readDays()[todayIso()]:undefined);
+      fallback=localAnswer(text,snapshot,brief);
+      if(localOnly||!navigator.onLine||/^(الان چی بخونم|پارت بعدی|امروز چقدر خوندم)[؟?]*$/.test(text)){
+        setChatMessages([...newHistory,{role:'assistant',text:fallback||'در حالت محلی می‌توانم گزارش امروز، هفته، آزمون‌ها و لایتنر را از ثبت‌هایت بخوانم. برای گفت‌وگوی آزاد حالت محلی را خاموش کن و اتصال را بررسی کن.'}]);
+        return;
+      }
       const context = {
+        focusBrief:brief.summary,
         goal: coachGoal,
         coachMemory: memory,
         snapshot,
@@ -509,7 +527,7 @@ export const AIView: React.FC<AIViewProps> = ({
         message: text,
         context,
         mode: mode || 'عمومی',
-        history: chatMessages.slice(-24).map(({role,text}) => ({role,text})),
+        history: chatMessages.slice(-8).map(({role,text}) => ({role,text:text.slice(0,800)})),
         model: undefined,
         sourceText: activeResource?.extracted_text,
         onChunk: (partial) => {
@@ -544,6 +562,10 @@ export const AIView: React.FC<AIViewProps> = ({
       });
     } catch (err: any) {
       if (session !== coachSession.current) return;
+      if(fallback){
+        setCoachError('پاسخ آنلاین نرسید. گزارش محلی نمایش داده شد.');
+        setChatMessages([...newHistory,{role:'assistant',text:fallback}]);return;
+      }
       setCoachError(!isKeyConfigured && /کلید|VITE_API_BASE_URL/.test(err?.message)
         ? 'برای دریافت پاسخ، ابتدا کلید دسترسی پوفی را ثبت کن.'
         : `پاسخ دریافت نشد. ${err?.message || 'اتصال را بررسی کن و دوباره بفرست.'}`);
@@ -937,6 +959,8 @@ export const AIView: React.FC<AIViewProps> = ({
                 placeholder="مثلاً: مطالعهٔ صبح زود را پیشنهاد نده؛ عصرها بهتر تمرکز می‌کنم."
               />
             </label>
+            <label className="flex gap-2"><input type="checkbox" checked={localOnly} disabled={isCoachLoading} onChange={e=>{resetChat();setLocalOnly(e.target.checked)}}/>فقط گزارش محلی در این صفحه (با تغییر حالت، گفت‌وگو پاک می‌شود)</label>
+            <label className="flex gap-2"><input type="checkbox" checked={useRhythm} disabled={isCoachLoading} onChange={e=>{if(setShareRhythm(e.target.checked)){resetChat();setUseRhythm(e.target.checked)}}}/>استفاده از خواب، انرژی و تمرکز امروز در مشاوره (گفت‌وگوی تازه)</label>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="ai-prefs-save px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => setMemoryStatus(persistCoach(coachMemory) ? 'ذخیره شد' : 'ذخیره نشد؛ دوباره تلاش کن')}>
                 ذخیرهٔ ترجیحات و هدف
@@ -950,7 +974,8 @@ export const AIView: React.FC<AIViewProps> = ({
           {/* Quick Prompts */}
           {!hasChat && <div className="coach-welcome">
             <span aria-hidden="true"><PoofyMascot mood="idle" size="lg" /></span>
-            <h2>امروز روی چی کار کنیم؟</h2>
+            <h2>{localOnly?'گزارش محلی':'امروز روی چی کار کنیم؟'}</h2>
+            <button className="text-xs min-h-11 font-bold text-[var(--accent-ink)]" onClick={()=>handleSendCoach('پارت بعدی')}>الان چی بخونم؟ · بدون مصرف کلید</button>
             <p>{coachMemory.trim() || coachGoal.trim() ? 'هدف و ترجیحاتت رو در نظر می‌گیرم. از کجا شروع کنیم؟' : sessions.length ? 'از روند مطالعه‌ات بپرس یا یکی از پیشنهادها رو انتخاب کن.' : 'از هدفت، وقت آزاد روزانه‌ات یا درسی که برات سخته بگو.'}</p>
           </div>}
           {(!hasChat || showPrompts) && <div className="coach-choices" id="coach-choices" role="group" aria-label="پرسش‌های سریع از مشاور">
@@ -1032,6 +1057,10 @@ export const AIView: React.FC<AIViewProps> = ({
                                 <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                                 <span>پیشنهاد تغییر: {msg.pendingAction.description}</span>
                               </div>
+                              {msg.pendingAction.toolName==='suggestStudyPlan'&&Array.isArray(msg.pendingAction.arguments.items)&&<div className="leading-6">
+                                <b>افزودن به {formatPersianDate(String(msg.pendingAction.arguments.day),'short')} با حفظ کارهای قبلی</b>
+                                <ul>{msg.pendingAction.arguments.items.map((item:{text:string},i:number)=><li key={i}>{item.text}</li>)}</ul>
+                              </div>}
                               <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
                                  این تغییر فقط با تأیید شما ثبت می‌شود. آیا مایل به ثبت هستید؟
                               </p>
@@ -1158,7 +1187,7 @@ export const AIView: React.FC<AIViewProps> = ({
               </label>
               <input
                 type="number"
-                min="4"
+                min="0.5" step="0.5"
                 max="16"
                 value={scheduleGoalHours}
                 onChange={(e) => setScheduleGoalHours(Number(e.target.value))}
@@ -1171,10 +1200,10 @@ export const AIView: React.FC<AIViewProps> = ({
                 ساعت بیداری پیشنهادی
               </label>
               <input
-                type="text"
+                type="time"
                 value={scheduleWakeTime}
                 onChange={(e) => setScheduleWakeTime(e.target.value)}
-                placeholder="06:00"
+                placeholder="05:00"
                 className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-mono text-center font-bold"
                 dir="ltr"
               />
@@ -1202,7 +1231,7 @@ export const AIView: React.FC<AIViewProps> = ({
               دروس با اولویت ویژه برای پوشش بیشتر در برنامه:
             </label>
             <div className="flex flex-wrap gap-2">
-              {['زیست', 'شیمی', 'فیزیک', 'ریاضی', 'زمین‌شناسی', 'عمومی/نهایی'].map((subj) => {
+              {SUBJECTS.map(s=>s.short).map((subj) => {
                 const isSelected = scheduleWeakSubjects.includes(subj);
                 return (
                   <button
@@ -1246,13 +1275,13 @@ export const AIView: React.FC<AIViewProps> = ({
 
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  آزمون آزمایشی و تراز هدف
+                  هدف امتحان یا آزمون (اختیاری)
                 </label>
                 <input
                   type="text"
                   value={scheduleTargetExam}
                   onChange={(e) => setScheduleTargetExam(e.target.value)}
-                  placeholder="مثلاً: کانون قلم‌چی - تراز ۶۵۰۰"
+                  placeholder="مثلاً: نهایی زیست، هدف ۱۹ از ۲۰"
                   className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)]"
                 />
               </div>
@@ -1293,7 +1322,7 @@ export const AIView: React.FC<AIViewProps> = ({
           <div className="pt-2">
             <button
               type="button"
-              onClick={handleGenerateScheduleTab}
+              onClick={()=>handleGenerateScheduleTab()}
               disabled={isScheduleLoading}
               className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-on-solid)] font-extrabold text-xs shadow-md shadow-blue-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
@@ -1303,6 +1332,8 @@ export const AIView: React.FC<AIViewProps> = ({
           </div>
 
           {/* Result: Colorful Schedule Table */}
+          <button type="button" className="min-h-11 text-sm font-bold" disabled={isScheduleLoading} onClick={()=>handleGenerateScheduleTab(true)}>پیش‌نویس فردا بدون مصرف کلید</button>
+          {scheduleError&&<p role="alert">{scheduleError}</p>}
           {scheduleResult && (
             <div className="mt-4 space-y-4 animate-in fade-in">
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850/80 border border-[var(--border-hairline)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -1324,6 +1355,7 @@ export const AIView: React.FC<AIViewProps> = ({
                   <button
                     type="button"
                     onClick={handleApplyScheduleToPlan}
+                    disabled={scheduleSavedSuccess}
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
                     {scheduleSavedSuccess ? (
@@ -1334,7 +1366,7 @@ export const AIView: React.FC<AIViewProps> = ({
                     ) : (
                       <>
                         <CalendarCheck className="w-4 h-4" />
-                        <span>افزودن به برنامه‌ریزی روزانه من</span>
+                        <span>افزودن به برنامهٔ فردا · {formatPersianDate(scheduleResult.day,'short')}</span>
                       </>
                     )}
                   </button>

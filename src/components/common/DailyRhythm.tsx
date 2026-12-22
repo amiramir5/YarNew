@@ -1,0 +1,126 @@
+import React,{useState,useMemo} from 'react';
+import type {Session,Exam,MistakeCard,DailyPlan,ViewId} from '../../types';
+import {addDays,faNum,formatPersianDate,studyDayKey,todayIso,toEnNum} from '../../lib/jalali';
+import {getSubject,SUBJECTS} from '../../lib/constants';
+import {readDays,saveDay} from '../../lib/checkins';
+import {clockMinutes,sleepMinutes,normalizeText,type Checkin} from '../../lib/rhythm';
+import {getStored,getUserScopedKey,setStored} from '../../lib/storage';
+import {written} from '../../lib/assessment';
+
+function Journal({day}:{day:string}){
+  const [days,setDays]=useState(readDays);
+  const [entry,setEntry]=useState<Checkin>(days[day]||{});
+  const [status,setStatus]=useState('');
+  const edit=(patch:Checkin)=>{setEntry({...entry,...patch});setStatus('')};
+  const minutes=sleepMinutes(entry);
+  const delta=clockMinutes(entry.wake)-300;
+  const week=Array.from({length:7},(_,i)=>addDays(day,-i)).filter(d=>days[d]);
+  const lengths=week.map(d=>sleepMinutes(days[d])).filter((v):v is number=>v!==null);
+  const wakeDays=week.filter(d=>days[d].wake);
+  return <div className="space-y-3 py-2">
+    <p>هدف بیداری ۵ صبح · برای ۸ ساعت خواب، ساعت ۲۱ و برای ۹ ساعت، ۲۰ بخواب. اگر دیر خوابیدی، خواب کافی را در اولویت بگذار.</p>
+    <div className="grid grid-cols-2 gap-2">
+      {(['bed','wake'] as const).map(k=><label key={k}>{k==='bed'?'خواب دیشب':'بیداری امروز'}<input type="time" dir="ltr" className="yar-input min-w-0 w-full h-11 rounded-xl" value={entry[k]||''} onChange={e=>edit({[k]:e.target.value})}/></label>)}
+      {(['energy','focus'] as const).map(k=><label key={k}>{k==='focus'?'تمرکز':'انرژی'}<select className="yar-input w-full rounded-xl h-11" value={entry[k]||''} onChange={e=>edit({[k]:e.target.value})}><option value="">ثبت نشده</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{faNum(n)} از ۵</option>)}</select></label>)}
+    </div>
+    {minutes!==null&&<p>از خواب تا بیداری: {faNum(Math.floor(minutes/60))} ساعت و {faNum(minutes%60)} دقیقه · {delta===0?'دقیقاً ساعت ۵':`${faNum(Math.abs(delta))} دقیقه ${delta>0?'دیرتر':'زودتر'} از هدف`}</p>}
+    {(entry.energy==='1'||entry.focus==='1')&&<p>پیش از پارت بعدی کمی استراحت کن. برای شروع فقط یک کار ۱۰ دقیقه‌ای انتخاب کن.</p>}
+    <label className="block">جمع‌بندی امروز و اولین کار فردا<input className="yar-input w-full h-11 rounded-xl" value={entry.reflection||''} maxLength={240} onChange={e=>edit({reflection:e.target.value})}/></label>
+    {days[addDays(day,-1)]?.reflection&&<p>یادداشت دیروز: {days[addDays(day,-1)].reflection}</p>}
+    <p>این ثبت‌ها فقط روی همین مرورگر می‌مانند. استفاده در مشاور اختیاری است.</p>
+    <button className="neu-btn-primary rounded-xl px-4 min-h-11" onClick={()=>{if(entry.bed&&entry.wake&&!minutes){setStatus('ساعت خواب و بیداری یکسان است.');return;}if(saveDay(day,entry)){setDays(readDays());setStatus('ذخیره شد')}else setStatus('ذخیره نشد')}}>ذخیرهٔ امروز</button> <span role="status">{status}</span>
+    {!!week.length&&<details><summary>۷ روز اخیر · {faNum(week.length)} ثبت</summary>
+      {!!lengths.length&&<p>میانگین فاصلهٔ خواب تا بیداری {faNum((lengths.reduce((a,b)=>a+b,0)/lengths.length/60).toFixed(1))} ساعت</p>}
+      {!!wakeDays.length&&<p>بیداری در فاصلهٔ ۳۰ دقیقه از هدف: {faNum(wakeDays.filter(d=>Math.abs(clockMinutes(days[d].wake)-300)<=30).length)} از {faNum(wakeDays.length)} روز</p>}
+      {week.map(d=><p key={d}>{formatPersianDate(d,'short')} · {days[d].bed||'—'} تا {days[d].wake||'—'} · تمرکز {faNum(days[d].focus||'—')} · انرژی {faNum(days[d].energy||'—')} {days[d].reflection}</p>)}
+    </details>}
+  </div>;
+}
+
+type Props={sessions:Session[];exams:Exam[];cards:MistakeCard[];plans:DailyPlan[];go:(view:ViewId)=>void};
+function Targets({sessions,day}:{sessions:Session[];day:string}){
+  const key=getUserScopedKey('yar_subject_targets');
+  type Goals=Record<string,{minutes:number;tests:number}>;
+  const [goals,setGoals]=useState<Goals>(()=>getStored(key,{}));
+  const [subject,select]=useState('bio');
+  const [status,setStatus]=useState('');
+  const rows=sessions.filter(s=>!s.deleted_at&&s.day===day);
+  return <details className="study-tools"><summary>هدف روزانهٔ هر درس · اختیاری</summary>
+    {Object.entries(goals).map(([id,g])=>{
+      const parts=rows.filter(s=>s.subject===id);
+      const time=Math.round(parts.reduce((n,s)=>n+s.seconds,0)/60);
+      const tests=parts.reduce((n,s)=>n+(s.correct||0)+(s.wrong||0)+(s.blank||0),0);
+      return <p key={id}>{getSubject(id).name} · باقی‌مانده: {[g.minutes?`${faNum(Math.max(0,g.minutes-time))} دقیقه`:'',g.tests?`${faNum(Math.max(0,g.tests-tests))} تست`:''].filter(Boolean).join(' و ')}</p>;
+    })}
+    <form className="grid grid-cols-2 gap-2" key={subject} onSubmit={e=>{
+      e.preventDefault();const data=new FormData(e.currentTarget);
+      const [minutes,tests]=['minutes','tests'].map(k=>{const value=toEnNum(String(data.get(k)||'').trim());return /^\d{0,4}$/.test(value)?Number(value):NaN});
+      if(!(minutes<=1440&&tests<=9999))return setStatus('مقدار صحیح وارد کن؛ حداکثر ۱۴۴۰ دقیقه.');
+      const next={...goals};if(minutes||tests)next[subject]={minutes,tests};else delete next[subject];
+      if(!setStored(key,next).ok)return setStatus('ذخیره نشد.');setGoals(next);setStatus(minutes||tests?'ذخیره شد.':'هدف حذف شد.');
+    }}>
+      <select aria-label="درس هدف" className="col-span-2" value={subject} onChange={e=>{select(e.target.value);setStatus('')}}>{SUBJECTS.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+      <label>دقیقه<input className="w-full" name="minutes" inputMode="numeric" defaultValue={goals[subject]?.minutes||''}/></label>
+      <label>تست<input className="w-full" name="tests" inputMode="numeric" defaultValue={goals[subject]?.tests||''}/></label>
+      <button type="submit">ذخیرهٔ هدف</button><span role="status">{status}</span>
+    </form><p>بر اساس پارت‌های ذخیره‌شده · فقط روی این دستگاه. برای حذف هر دو کادر را خالی کن.</p>
+  </details>;
+}
+function Finder({sessions,exams,cards,plans,go}:Props){
+  const [query,setQuery]=useState('');
+  const q=normalizeText(query);
+  const matches=useMemo(()=>{
+    if(!q)return [];
+    const rows:{view:ViewId;label:string;day:string}[]=[];
+    function add(view:ViewId,day:string,...text:(string|undefined)[]){const label=text.filter(Boolean).join(' · ');if(normalizeText(label).includes(q))rows.push({view,label,day})}
+    for(const s of sessions)if(!s.deleted_at)add('timer',s.day,'پارت',getSubject(s.subject).name,s.chapter,s.goftar,s.note);
+    for(const e of exams)if(!e.deleted_at)add('exams',e.day,written(e)?'تشریحی':'آزمون',getSubject(e.subject).name,e.note);
+    for(const m of cards)if(!m.deleted_at)add('mistakes',studyDayKey(new Date(m.created_at)),'لایتنر',getSubject(m.subject).name,m.chapter,m.source,m.question);
+    for(const p of plans)if(!p.deleted_at)for(const i of p.items)add('plan',p.day,'برنامه',i.text);
+    return rows.sort((a,b)=>b.day.localeCompare(a.day)).slice(0,20);
+  },[q,sessions,exams,cards,plans]);
+  return <><input type="search" aria-label="جست‌وجو در ثبت‌ها" placeholder="نام درس، فصل یا بخشی از متن" className="yar-input w-full rounded-xl h-11" value={query} onChange={e=>setQuery(e.target.value)}/>
+    {q&&!matches.length&&<p>موردی پیدا نشد.</p>}{matches.map((m,i)=><button key={i} className="block w-full text-start border-b border-[var(--border-hairline)] py-2" onClick={()=>go(m.view)}>{formatPersianDate(m.day,'short')} · {m.label.slice(0,140)}</button>)}</>;
+}
+export function useQuietHome(){
+  const key=getUserScopedKey('yar_quiet_home');
+  const [quiet,set]=useState(()=>getStored(key,false));
+  return [quiet,()=>{setStored(key,!quiet);set(!quiet)}] as const;
+}
+export function DailyRhythm(props:Props&{minutes:number;tests:number;target:number;testGoal:number;quiet:boolean;toggle:()=>void;task?:string;running:boolean}){
+  const {minutes,tests,target,testGoal,quiet,toggle,task,running,sessions}=props;
+  const [find,setFind]=useState(false);
+  const [journal,setJournal]=useState(false);
+  const today=studyDayKey(), date=todayIso();
+  const minute=new Date().getHours()*60+new Date().getMinutes();
+  const {yesterday,mean,days,trend}=useMemo(()=>{
+    const days=Array.from({length:7},(_,i)=>addDays(today,-i-1));
+    const trend=days.map(()=>0);
+    let yesterday=0,matched=0;
+    const offset=(minute+1140)%1440;
+    for(const s of sessions){
+      if(s.deleted_at||!days.includes(s.day))continue;
+      if(s.day===days[0])yesterday+=s.seconds;
+      trend[days.indexOf(s.day)]+=s.seconds;
+      const d=new Date(s.created_at);
+      if(studyDayKey(d)===s.day&&(d.getHours()*60+d.getMinutes()+1140)%1440<=offset)matched+=s.seconds;
+    }
+    return {yesterday:Math.round(yesterday/60),mean:Math.round(matched/420),days:trend.filter(Boolean).length,trend:trend.reverse()};
+  },[sessions,today,minute]);
+  const left=Math.max(0,target-minutes);
+  return <section className="yar-surface p-3 sm:p-4 rounded-2xl text-xs leading-6 min-w-0 [overflow-wrap:anywhere]">
+    <div className="flex items-center gap-2 justify-between"><strong className="line-clamp-2">{running?'پارت در حال اجراست':task?`بعدی: ${task}`:left?`${faNum(left)} دقیقه تا هدف امروز`:'هدف زمانی امروز کامل شد'}</strong>
+      <button className="shrink-0 text-[var(--accent-ink)] min-h-11 font-bold" aria-pressed={quiet} onClick={toggle}>{quiet?'نمای کامل':'نمای خلوت'}</button></div>
+    <div className="flex flex-wrap gap-x-4 items-start">
+      <details className="open:w-full"><summary className="min-h-11 py-2 cursor-pointer">روند امروز</summary>
+        <p>{faNum(left)} دقیقه و {faNum(Math.max(0,(testGoal||0)-tests))} تست تا هدف روزانه · دیروز {faNum(yesterday)} دقیقه</p>
+        {!!days&&<div className="flex items-end gap-1 mt-2" aria-label="دقیقه‌های روزانه از هفت روز قبل تا دیروز">{trend.map((v,i)=><div className="flex-1 text-center" key={i}>{faNum(Math.round(v/60))}<div className="rounded bg-[var(--accent)]" style={{height:Math.max(1,32*v/Math.max(...trend))}}/>{faNum(7-i)} روز قبل</div>)}</div>}
+        {!!days&&<p>میانگین پارت‌های ثبت‌شده تا این ساعت در ۷ روز گذشته: {faNum(mean)} دقیقه ({faNum(days)} روز فعال). {faNum(Math.abs(minutes-mean))} دقیقه {minutes>=mean?'بیشتر':'کمتر'} از میانگین.</p>}
+        {left>0&&<p>{minute>=1260||minute<300?'برای جبران از خوابت نزن. کار ناتمام را برای فردا بگذار.':`پیشنهاد: ${faNum(Math.min(left,25,1260-minute))} دقیقه برای ${task||'یک مبحث کوتاه'}؛ بعد ۵ دقیقه استراحت.`}</p>}
+        <Targets sessions={sessions} day={today}/>
+      </details>
+      <details className="open:w-full" onToggle={e=>setJournal(e.currentTarget.open)}><summary className="min-h-11 py-2 cursor-pointer">خواب و تمرکز</summary>{journal&&<Journal day={date} key={date}/>}</details>
+      <details className="open:w-full" onToggle={e=>setFind(e.currentTarget.open)}><summary className="min-h-11 py-2 cursor-pointer">جست‌وجو</summary>{find&&<Finder {...props}/>}</details>
+    </div>
+  </section>;
+}

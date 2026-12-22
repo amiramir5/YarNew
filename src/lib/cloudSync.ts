@@ -529,7 +529,7 @@ export async function pushPlanToCloud(
       user_email: myEmail || null,
       pair_code: pairCode || null,
       day: plan.day,
-      wake_time: plan.wake_time || '06:00',
+      wake_time: plan.wake_time || '05:00',
       items: plan.items || [],
     });
 

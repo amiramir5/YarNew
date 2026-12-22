@@ -408,7 +408,7 @@ export async function executeAiToolCall(
       // --- MUTATIONS (Executed only after user approval) ---
       case 'suggestStudyPlan': {
         const day = normalizeStudyDay(String(request.arguments.day || studyDayKey())) || studyDayKey();
-        const wakeTime = String(request.arguments.wake_time || '06:30');
+        const wakeTime = String(request.arguments.wake_time || '05:00');
         let parsedItems: Array<{ text: string; done?: boolean }> = [];
         try {
           parsedItems = typeof request.arguments.items === 'string'
@@ -426,12 +426,20 @@ export async function executeAiToolCall(
         const existingPlans = loadPlans();
         const prevIdx = existingPlans.findIndex((p) => !p.deleted_at && normalizeStudyDay(p.day) === day);
         const previousSnapshot = prevIdx !== -1 ? existingPlans[prevIdx] : null;
+        const existing=existingPlans.filter(p=>!p.deleted_at&&normalizeStudyDay(p.day)===day).flatMap(p=>p.items);
+        const seen=new Set(existing.map(i=>i.text.trim()));
+        const additions=planItems.filter(i=>{
+          const text=i.text.trim();
+          if(!text||seen.has(text))return false;
+          seen.add(text);return true;
+        });
+        if(!additions.length)throw new Error('کار تازه‌ای برای افزودن وجود ندارد.');
 
         const newPlan: DailyPlan = {
           id: previousSnapshot?.id || 'plan-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
           day,
-          wake_time: wakeTime,
-          items: planItems,
+          wake_time: previousSnapshot?.wake_time||wakeTime,
+          items: [...existing,...additions],
           created_at: previousSnapshot?.created_at || Date.now(),
           updated_at: Date.now(),
           device_id: 'local_ai',
@@ -443,7 +451,7 @@ export async function executeAiToolCall(
         } else {
           existingPlans.push(newPlan);
         }
-        savePlans(existingPlans);
+        if(!savePlans(existingPlans).ok)throw new Error('ذخیرهٔ برنامه انجام نشد.');
 
         if (auditRecordId) {
           updateAiAuditRecord(auditRecordId, {

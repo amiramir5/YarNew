@@ -31,9 +31,9 @@ import { mergePlansForDay } from '../../lib/planMerge';
 import { getSubject } from '../../lib/constants';
 import { isArchivedCard } from '../../lib/recall';
 import { companionCollection, companionStageAt } from '../../lib/studyCompanions';
-import { useCompanionProgress } from '../../hooks/useCompanionProgress';
 import { Avatar } from '../common/Avatar';
 import { StudyBrief } from '../common/StudyBrief';
+import {DailyRhythm,useQuietHome} from '../common/DailyRhythm';
 import { DentalSprite } from '../companions/DentalSprite';
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
 import konkurCapImg from '../../assets/images/konkur_cap_books_3d_cutout_v2.png';
@@ -104,6 +104,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   // Only this view subscribes to the per-second store so the rest of the app
   // doesn't re-render while the timer is ticking.
   const storeLiveTimerSeconds = useLiveTimerSeconds();
+  const [quiet,toggleQuiet]=useQuietHome();
   const liveTimerSeconds = isTimerRunning
     ? Math.max(committedLiveTimerSeconds || 0, storeLiveTimerSeconds)
     : committedLiveTimerSeconds || 0;
@@ -242,11 +243,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   );
 
   // ── Study companion state ─────────────────────────────
-  const companionProgress = useCompanionProgress(sessions);
   const companionCol = companionCollection(settings.studyCompanionCollection);
-  const companionStage = isTimerRunning
-    ? companionStageAt(companionProgress.seconds + liveTimerSeconds).id
-    : 'start';
+  const companionStage = companionStageAt(totalTodaySeconds).id;
   const restingNow = Boolean(!isTimerRunning && restStartedAt && restStartedAt > 0);
   const buddyTitle = isTimerRunning
     ? 'هم‌پای تو'
@@ -309,7 +307,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   ];
 
   return (
-    <div className="home-v3">
+    <div className={quiet?'home-v3 home-quiet':'home-v3'}>
       {/* ── Hero: countdown (light) + today progress ─────── */}
       <section className="hero" aria-label="کنکور و پیشرفت امروز">
         <div className="hero-count">
@@ -431,6 +429,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       </section>
 
       {/* ── Board: plan + weekly (main column) / review + companion (side) ── */}
+      <DailyRhythm sessions={validSessions} exams={exams} cards={mistakes} plans={plans} go={onNavigate} minutes={currentMinutes} tests={todayTests} target={targetMinutes} testGoal={settings.dailyGoalTests} quiet={quiet} toggle={toggleQuiet} task={todayPlanItems[nextTaskIdx]?.text} running={isTimerRunning}/>
       <div className="board">
         <div className="col col-main">
           <section className="card plan-card" aria-label="برنامهٔ امروز">
@@ -641,21 +640,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="room">
                 <div className="avatars" aria-hidden="true">
                   <span className="av">
-                    <Avatar
-                      name={coupleConfig.myName || 'من'}
-                      avatarId={settings.avatarId}
-                      size="sm"
-                      className="hv-av-img"
-                    />
+                    <DentalSprite collection={companionCol} stage={companionStage}/>
                   </span>
                   <span className={`av av-partner${partnerLive.online ? ' is-online' : ''}`}>
-                    <Avatar
-                      name={coupleConfig.partnerName || 'پارتنر'}
-                      avatarId="glasses-fox"
-                      variant="partner"
-                      size="sm"
-                      className="hv-av-img"
-                    />
+                    <DentalSprite collection={propPartnerState?.companion??(companionCol==='girl'?'boy':'girl')} stage={companionStageAt(propPartnerState?.studyDay===today?propPartnerState.todaySeconds:0).id}/>
                   </span>
                 </div>
                 <div className="room-text">

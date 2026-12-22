@@ -49,6 +49,35 @@ import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { VoiceMicButton } from '../common/VoiceMicButton';
 import { NoteEditor } from '../common/NoteEditor';
 import { FormattedNote } from '../common/FormattedNote';
+import {normalizeText} from '../../lib/rhythm';
+
+function Practice({active,archive,open}:{active:MistakeCard[];archive:MistakeCard[];open:(src:string)=>void}){
+  const [mode,setMode]=useState('active');
+  const [query,setQuery]=useState('');
+  const [index,setIndex]=useState(0);
+  const [revealed,reveal]=useState(false);
+  const today=studyDayKey();
+  const deck=(mode==='archive'?archive:active).filter(c=>(mode!=='hard'||(c.history||[]).filter(h=>!h.right||h.hard).length>=2)&&normalizeText([getSubject(c.subject).name,c.chapter,c.source,c.question].join(' ')).includes(normalizeText(query)));
+  const card=deck[index], history=card?.history||[];
+  const go=(i:number)=>{setIndex(i);reveal(false)};
+  return <>
+    <p>تعداد مرورها در ۷ روز آینده، بدون احتساب مرورهای تازه</p>
+    <div className="grid grid-cols-4 sm:grid-cols-7 gap-1">{Array.from({length:7},(_,i)=>{
+      const day=addDays(today,i+1);
+      return <div key={day} className="text-center bg-[var(--bg-subtle)] rounded-xl py-2">{formatPersianDate(day,'short')}<strong className="block">{faNum(active.filter(c=>normalizeStudyDay(c.next_review)===day).length)}</strong></div>;
+    })}</div>
+    <p>تمرین آزاد، بدون تغییر زمان مرور و مرحله</p>
+    <div className="grid grid-cols-2 gap-2"><select aria-label="گروه تمرین" value={mode} onChange={e=>{setMode(e.target.value);go(0)}}><option value="active">فعال</option><option value="hard">حداقل دو بار سخت یا غلط</option><option value="archive">آرشیو</option></select>
+    <input type="search" placeholder="درس، فصل یا متن" aria-label="جست‌وجوی تمرین" value={query} onChange={e=>{setQuery(e.target.value);go(0)}}/></div>
+    {!card?<p>کارتی در این گروه پیدا نشد.</p>:<><strong>{getSubject(card.subject).name} · {card.chapter} · {faNum(index+1)} از {faNum(deck.length)}</strong>
+    <FormattedNote text={recallSides(card.question,card.source||'نکته را به خاطر بیاور').front}/>
+    {card.image_data&&<MistakeImageThumbnail imageData={card.image_data} onOpenLightbox={open}/>}
+    {revealed&&<><FormattedNote text={recallSides(card.question,'').back}/>
+      {!!history.length&&<p>موفقیت بدون کمک: {faNum(history.filter(h=>h.right&&!h.hard).length)} از {faNum(history.length)} · آخرین مرورها: {history.slice(-5).map(h=>`${formatPersianDate(studyDayKey(new Date(h.ts)),'short')} ${h.hard?'سخت':h.right?'درست':'غلط'}`).join('، ')}</p>}</>}
+    <div className="flex gap-4"><button onClick={()=>reveal(!revealed)}>{revealed?'پنهان کردن':'دیدن پاسخ'}</button>
+    {deck.length>1&&<><button onClick={()=>go((index+1)%deck.length)}>بعدی</button><button onClick={()=>go((index+1+Math.floor(Math.random()*(deck.length-1)))%deck.length)}>تصادفی</button></>}</div></>}
+  </>;
+}
 import { similarNotes } from '../../lib/noteFormatting';
 import {
   answerMarker,
@@ -68,7 +97,8 @@ interface MistakesViewProps {
   mistakes: MistakeCard[];
   checklist: Record<string, boolean>;
   onAddMistake: (card: MistakeCard) => boolean;
-  onReviewResult: (cardId: string, remembered: Grade) => boolean;
+  onReviewResult: (cardId: string, remembered: Grade) => boolean|number;
+  onUndoReview?: (prev:MistakeCard,ts:number)=>boolean;
   onDeleteMistake: (cardId: string) => void;
   onToggleChecklistItem: (key: string) => void;
   onOpenLightbox: (src: string) => void;
@@ -144,6 +174,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   checklist,
   onAddMistake,
   onReviewResult,
+  onUndoReview,
   onDeleteMistake,
   onToggleChecklistItem,
   onOpenLightbox,
@@ -178,8 +209,12 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     []
   );
 
+  const [practiceOpen,setPracticeOpen]=useState(false);
+  const [lastReview,setLastReview]=useState<{card:MistakeCard;ts:number}|null>(null);
   const commitReview = (card: MistakeCard, remembered: Grade) => {
-    if (!onReviewResult(card.id, remembered)) return;
+    const ts=onReviewResult(card.id, remembered);
+    if(!ts)return;
+    setLastReview(typeof ts==='number'?{card,ts}:null);
     const result = reviewCard(card.box, remembered, today);
     setReviewed((n) => n + 1);
     setRevealedCardIds((prev) => {
@@ -337,7 +372,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       (!filters.chapter || filters.chapter === c.chapter) &&
       (!filters.box || filters.box === String(c.box)) &&
       [c.question, c.source, c.chapter, getSubject(c.subject).name].some((field) =>
-        field?.includes(filters.query.trim())
+        normalizeText(field||'').includes(normalizeText(filters.query))
       )
   );
   const archiveMatches = archivedMistakes
@@ -345,7 +380,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       (c) =>
         (!archiveFilters.subject || archiveFilters.subject === c.subject) &&
         [c.question, c.source, c.chapter, getSubject(c.subject).name].some((field) =>
-          field?.includes(archiveFilters.query.trim())
+          normalizeText(field||'').includes(normalizeText(archiveFilters.query))
         )
     )
     .sort((a, b) => archiveTimestamp(b) - archiveTimestamp(a));
@@ -493,6 +528,12 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       {/* TAB: Review Due Cards */}
       {activeTab === 'review' && (
         <div className="space-y-3.5">
+          {lastReview&&onUndoReview&&mistakes.some(c=>c.id===lastReview.card.id&&!c.deleted_at&&c.updated_at===lastReview.ts)&&<button type="button" className="min-h-11 text-xs font-bold" disabled={!!exiting} onClick={()=>{
+            if(onUndoReview(lastReview.card,lastReview.ts)){setLastReview(null);setReviewed(n=>Math.max(0,n-1));setFeedback(null)}
+          }}>لغو آخرین پاسخ · {getSubject(lastReview.card.subject).name}</button>}
+          {!!(activeMistakes.length+archivedMistakes.length)&&<details className="study-tools" onToggle={e=>setPracticeOpen(e.currentTarget.open)}><summary>هفتهٔ پیش رو و تمرین آزاد</summary>
+            {practiceOpen&&<Practice active={activeMistakes} archive={archivedMistakes} open={onOpenLightbox}/>}
+          </details>}
           {dueTodayCards.length === 0 ? (
             <div className="leitner-done relative overflow-hidden rounded-[26px] border p-5 sm:p-6">
               <div className="leitner-done-glow" aria-hidden="true" />

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import {sheetBreakdown} from '../../lib/simulator';
+import {type Assessment, written,scoreNumber,validPercent,pasokhResults,sectionsOf} from '../../lib/assessment';
 import { ChevronDown } from 'lucide-react';
 import { examTicks } from '../../lib/examDisplay';
 import {
@@ -84,17 +86,28 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
   const [chartMonth,setChartMonth]=useState('');
 
   const [subject, setSubject] = useState('bio');
-  const [correct, setCorrect] = useState('20');
-  const [wrong, setWrong] = useState('5');
-  const [blank, setBlank] = useState('5');
-  const [duration, setDuration] = useState('30');
+  const [correct, setCorrect] = useState('');
+  const [wrong, setWrong] = useState('');
+  const [blank, setBlank] = useState('');
+  const [duration, setDuration] = useState('');
+  const [kind,setKind]=useState<Assessment['kind']|'counts'>('counts');
+  const [mark,setMark]=useState('');
+  const [parts,setParts]=useState<Record<string,string>>({});
+  const [papers,setPapers]=useState<ReturnType<typeof pasokhResults>>([]);
+  const [formError,setFormError]=useState('');
+  const [examFilter,setExamFilter]=useState('all');
+  const changeKind=(k:typeof kind)=>{
+    setKind(k);setMark('');setFormError('');
+    if(k==='sections')setSubject(COMPREHENSIVE_EXAM_SUBJECT_ID);
+    if(k==='written'&&isComprehensiveExamSubject(subject))setSubject('bio');
+  };
   const [note, setNote] = useState('');
   const [editing,setEditing]=useState<Exam>();
   const [date,setDate]=useState('');
   const [picker,setPicker]=useState(false);
   const [selected,setSelected]=useState<string[]>([]);
   const [weights,setWeights]=useState<Record<string,string>>({});
-  const score=weightedScore(exams.filter(e=>!e.deleted_at && selected.includes(e.id)),weights);
+  const score=weightedScore(exams.filter(e=>!e.deleted_at && !written(e) && selected.includes(e.id)),weights);
 
   const [aiSourceMode, setAiSourceMode] = useState<'textbook' | 'custom_source'>('textbook');
   const [aiSubject, setAiSubject] = useState('bio');
@@ -108,18 +121,30 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
 
-  const previewCorrect = toInt(correct, 0);
-  const previewWrong = toInt(wrong, 0);
-  const previewBlank = toInt(blank, 0);
+  const counted=kind==='counts'||kind==='raw';
+  const previewCorrect = counted?toInt(correct, 0):0;
+  const previewWrong = counted?toInt(wrong, 0):0;
+  const previewBlank = counted?toInt(blank, 0):0;
   const previewTotal = previewCorrect + previewWrong + previewBlank;
-  const previewPercent = calcKonkoorPercent(previewCorrect, previewWrong, previewBlank);
+  const scores=Object.fromEntries(Object.entries(parts).filter(([,v])=>v.trim()).map(([s,v])=>[s,scoreNumber(v)]));
+  const values=Object.values(scores);
+  const previewPercent = kind==='sections'?values.reduce((a,b)=>a+b,0)/values.length:
+    kind==='written'?scoreNumber(mark)*5:kind==='percent'?scoreNumber(mark):kind==='raw'?100*previewCorrect/previewTotal:
+    calcKonkoorPercent(previewCorrect, previewWrong, previewBlank);
+  const ready=counted?previewTotal>0&&Math.min(previewBlank,previewCorrect,previewWrong)>=0:kind==='sections'?values.length>=2&&values.every(validPercent):
+    kind==='written'?previewPercent>=0&&previewPercent<=100:validPercent(previewPercent);
+  const resetExam=()=>{
+    setEditing(undefined);setDate('');setNote('');setDuration('');setKind('counts');setMark('');setParts({});
+    setCorrect('');setWrong('');setBlank('');setFormError('');setPapers([]);setSubject('bio');
+  };
 
   const handleManualSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (previewTotal === 0) return;
+    if (!ready) return;
 
     if(!onAddExam({
       ...editing,
+      assessment:kind==='counts'?undefined:kind==='sections'?{kind,scores}:{kind},
       id: editing?.id || uid(),
       created_at: editing?.created_at || Date.now(),
       updated_at: Date.now(),
@@ -134,9 +159,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
       duration: toInt(duration, 0),
       percent: previewPercent,
       note: note.trim(),
-    })) return;
-    setEditing(undefined); setDate('');
-    setNote('');
+    })) {setFormError('ذخیره نشد؛ فضای دستگاه را بررسی کن.');return;}
+    resetExam();setExamFilter('all');setSelected([]);
     setActiveTab('list');
   };
 
@@ -197,7 +221,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
     .sort((a, b) => b.created_at - a.created_at), [exams]);
   const monthly = React.useMemo(() => {
     const monthMap = new Map<string, { year: number; month: number; values: number[]; exams: Exam[] }>();
-    for (const exam of sortedExams) {
+    const series=chartSubject==='all'||isComprehensiveExamSubject(chartSubject)?sortedExams.filter(e=>!written(e)):sortedExams.flatMap(sectionsOf);
+    for (const exam of series) {
       if ((chartSubject !== 'all' && exam.subject !== chartSubject) || !Number.isFinite(Number(exam.percent))) continue;
       const examDate = new Date(`${exam.day}T12:00:00`);
       if (!Number.isFinite(examDate.getTime())) continue;
@@ -275,7 +300,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               aria-pressed={activeTab === t.id}
               type="button"
               role="tab"
-              onClick={() => {if(t.id==='add' && editing){setEditing(undefined);setDate('');setNote('')} setActiveTab(t.id)}}
+              onClick={() => {if(t.id==='add' && editing && activeTab!=='add')resetExam(); setActiveTab(t.id)}}
               className={`exam-tab px-3 py-2 rounded-xl transition-all cursor-pointer truncate ${
                 activeTab === t.id ? 'is-active' : ''
               }`}
@@ -519,7 +544,11 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               کارنامهٔ چنددرسی · {score===null?'نتایج را انتخاب و ضریب هر درس را وارد کن.':<span className="font-extrabold text-[var(--accent-ink)]">امتیاز وزنی {fmtPercent(score)}</span>}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              {sortedExams.map((exam) => {
+              <select className="yar-input w-full h-11 rounded-xl text-xs" aria-label="نوع کارنامه" value={examFilter} onChange={e=>setExamFilter(e.target.value)}>
+                <option value="all">همهٔ کارنامه‌ها</option><option value="test">تستی</option><option value="written">تشریحی و نهایی</option>
+              </select>
+              {sortedExams.some(written)&&examFilter!=='test'&&<div className="text-xs font-bold">میانگین تشریحی: {faNum((sortedExams.filter(written).reduce((a,e)=>a+e.percent/5,0)/sortedExams.filter(written).length).toFixed(2))} از ۲۰</div>}
+              {sortedExams.filter(e=>examFilter==='all'||written(e)===(examFilter==='written')).map((exam) => {
                 const subj = getSubject(exam.subject);
                 const isPassing = exam.percent >= 50;
                 const total = exam.correct + exam.wrong + exam.blank;
@@ -543,12 +572,20 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        <span className={`exam-percent-badge ${isPassing ? 'is-pass' : 'is-warn'}`}>{fmtPercent(exam.percent)}</span>
+                        <span className={`exam-percent-badge ${isPassing ? 'is-pass' : 'is-warn'}`}>{written(exam)?`${faNum(+(exam.percent/5).toFixed(2))} از ۲۰`:fmtPercent(exam.percent)}</span>
                         <AnimatedDeleteButton onDelete={() => onDeleteExam(exam.id)} confirmRequired={true} title="حذف آزمون" />
                       </div>
                     </div>
 
-                    <div className="exam-breakdown space-y-2">
+                    {exam.note&&<p className="text-xs break-words">{exam.note}</p>}
+                    {written(exam)&&<span className="text-xs">تشریحی · جدا از درصدهای تستی</span>}
+                    {exam.sheet?.milliseconds&&<details className="study-tools"><summary>زمان و عملکرد در سه بخش پاسخ‌برگ</summary>
+                      {sheetBreakdown(exam.sheet).map((part,i)=><p key={i}>بخش {faNum(i+1)} · {faNum(part.correct)} درست، {faNum(part.wrong)} غلط، {faNum(part.blank)} نزده · {faNum(part.seconds)} ثانیه</p>)}
+                      {!!exam.sheet.flags?.length&&<p>سؤال‌های نشان‌دار: {exam.sheet.flags.map(i=>faNum(i+1)).join('، ')}</p>}
+                    </details>}
+                    {exam.assessment?.kind==='raw'&&<span className="text-xs">بدون نمرهٔ منفی</span>}
+                    {exam.assessment?.kind==='sections'&&<div className="flex flex-wrap gap-2 text-xs">{sectionsOf(exam).map(p=><span className="rounded-lg bg-[var(--surface-2)] p-2" key={p.subject}>{getSubject(p.subject).short} {fmtPercent(p.percent)}</span>)}</div>}
+                    {total>0&&<div className="exam-breakdown space-y-2">
                       <div className="exam-bar" aria-hidden="true">
                         {total > 0 && <>
                           <span className="is-correct" style={{ width: pct(exam.correct) }} />
@@ -561,22 +598,22 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                         <span className="exam-stat-cell is-wrong"><i />غلط {faNum(exam.wrong)}</span>
                         <span className="exam-stat-cell is-blank"><i />نزده {faNum(exam.blank)}</span>
                       </div>
-                    </div>
+                    </div>}
 
-                    {!isComprehensiveExamSubject(exam.subject) && (
+                    {!written(exam)&&!isComprehensiveExamSubject(exam.subject) && (
                       <ExamRecall exam={exam} cards={cards} save={saveCards}/>
                     )}
 
                     <div className="exam-card-foot">
-                      <label className="exam-compare">
+                      {!written(exam)&&<label className="exam-compare">
                         <input
                           type="checkbox"
                           checked={selected.includes(exam.id)}
                           onChange={e=>setSelected(e.target.checked?[...selected,exam.id]:selected.filter(id=>id!==exam.id))}
                         />
                         <span>مقایسه</span>
-                        <span className="exam-count">{faNum(total)} سؤال</span>
-                      </label>
+                        {total>0&&<span className="exam-count">{faNum(total)} سؤال</span>}
+                      </label>}
                       {selected.includes(exam.id) && (
                         <input
                           type="number"
@@ -592,7 +629,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                       <button
                         type="button"
                         className="exam-edit-btn inline-flex items-center gap-1 cursor-pointer"
-                        onClick={()=>{setEditing(exam);setSubject(exam.subject);setCorrect(String(exam.correct));setWrong(String(exam.wrong));setBlank(String(exam.blank));setDate(exam.day);setDuration(String(exam.duration||0));setNote(exam.note||'');setActiveTab('add')}}
+                        onClick={()=>{resetExam();setKind(exam.assessment?.kind||'counts');setMark(String(written(exam)?exam.percent/5:exam.percent));setParts(Object.fromEntries(Object.entries(exam.assessment?.scores||{}).map(([s,v])=>[s,String(v)])));setEditing(exam);setSubject(exam.subject);setCorrect(String(exam.correct));setWrong(String(exam.wrong));setBlank(String(exam.blank));setDate(exam.day);setDuration(String(exam.duration||0));setNote(exam.note||'');setActiveTab('add')}}
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                         ویرایش
@@ -618,15 +655,32 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           </div>
 
           <form onSubmit={handleManualSubmit} className="space-y-3 text-xs">
+            {!editing&&<details className="leading-6"><summary className="cursor-pointer text-[var(--accent-ink)]">ورود از پاسخنامه</summary>
+              فایل پشتیبان JSON پاسخنامه را روی همین دستگاه انتخاب کن. فقط نتایج کامل با درس و کلید معتبر خوانده می‌شوند. فایل را برای کسی نفرست.
+              <input type="file" accept=".json" className="block w-full py-2" onChange={async e=>{
+                const file=e.target.files?.[0];if(!file)return;e.target.value='';setPapers([]);setFormError('');
+                if(file.size>40*1024*1024){setFormError('فایل بزرگ‌تر از ۴۰ مگابایت است. درصدها را دستی وارد کن.');return;}
+                try{const rows=pasokhResults(JSON.parse(await file.text()));setPapers(rows);if(!rows.length)setFormError('کارنامهٔ کامل با درس شناخته‌شده پیدا نشد.');}catch{setFormError('فایل قابل خواندن نیست.');}
+              }}/>
+              {papers.map((p,i)=><button type="button" key={i} className="block min-h-11 text-start" onClick={()=>{
+                resetExam();setNote(p.title);setDuration(String(p.duration));setDate(p.day<=studyDayKey()?p.day:'');
+                if(Object.keys(p.scores).length>1){changeKind('sections');setParts(p.scores);}
+                else{const [id,row]=p.first;setSubject(id);setCorrect(String(row.correct));setWrong(String(row.wrong));setBlank(String(row.blank));}
+              }}>{p.title} · {p.day&&formatPersianDate(p.day,'short')} · بررسی و ثبت</button>)}
+            </details>}
+            <select aria-label="روش ثبت کارنامه" className="yar-input w-full h-11 rounded-xl font-bold" value={kind} onChange={e=>changeKind(e.target.value as typeof kind)}>
+              <option value="counts">تستی با نمرهٔ منفی</option><option value="raw">تستی بدون نمرهٔ منفی</option><option value="percent">فقط درصد</option><option value="written">تشریحی / نهایی از ۲۰</option><option value="sections">جامع با درصد هر درس</option>
+            </select>
             <button type="button" className="exam-date-btn inline-flex items-center gap-2 w-full p-3 min-h-11 rounded-xl cursor-pointer" onClick={()=>setPicker(true)}>{editing?'ویرایش آزمون':'تاریخ آزمون'} · {formatPersianDate(date||studyDayKey(),'short')}</button>
             {picker&&<JalaliDatePickerModal isOpen initialIso={date||studyDayKey()} title="تاریخ آزمون" onClose={()=>setPicker(false)} onSelect={iso=>{setDate(iso>studyDayKey()?studyDayKey():iso);setPicker(false)}}/>}
             <div className="grid grid-cols-2 gap-2.5">
               <select
                 value={subject}
+                disabled={kind==='sections'} aria-label="درس آزمون"
                 onChange={(e) => setSubject(e.target.value)}
                 className="yar-select yar-input w-full h-11 rounded-xl font-bold"
               >
-                <optgroup label="آزمون جامع">
+                <optgroup label="آزمون جامع" disabled={kind==='written'}>
                   <option value={COMPREHENSIVE_EXAM_SUBJECT_ID}>{COMPREHENSIVE_EXAM_SUBJECT.name} (چنددرس)</option>
                 </optgroup>
                 <optgroup label="دروس اختصاصی">
@@ -648,13 +702,15 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               />
             </div>
 
-            {isComprehensiveExamSubject(subject) && (
+            {kind!=='sections'&&isComprehensiveExamSubject(subject) && (
               <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--accent)]/5 px-3 py-2 text-[10.5px] leading-5 font-semibold text-[var(--ink-secondary)]">
                 آزمون جامع بدون انتخاب درس خاص ثبت می‌شود؛ درصد کل در میانگین و روند ماهانه لحاظ می‌شود و در تحلیل ضعیف‌ترین درس‌ها قرار نمی‌گیرد.
               </p>
             )}
 
-            <div className="grid grid-cols-3 gap-2 text-center">
+            {kind==='sections'&&<><p>درصد حداقل دو درس را وارد کن. میانگین سادهٔ درس‌ها نمایش داده می‌شود.</p><div className="grid grid-cols-2 gap-2">{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><label key={s.id}>{s.name}<input className="yar-input w-full h-11 rounded-xl" dir="ltr" placeholder="%" value={parts[s.id]||''} onChange={e=>setParts({...parts,[s.id]:e.target.value})}/></label>)}</div></>}
+            {(kind==='written'||kind==='percent')&&<label className="block">{kind==='written'?'نمره از ۲۰':'درصد آزمون'}<input className="yar-input w-full h-11 rounded-xl" inputMode={kind==='written'?'decimal':'text'} dir="ltr" value={mark} onChange={e=>setMark(e.target.value)} placeholder={kind==='written'?'18.75':'72.5'}/></label>}
+            {counted&&<div className="grid grid-cols-3 gap-2 text-center">
               <div className="p-2 rounded-xl border border-[#2557D6]/25 bg-[var(--accent)]/6">
                 <span className="block text-[10px] font-bold text-[var(--accent-ink)] mb-0.5">درست</span>
                 <input type="number" min="0" value={correct} onChange={(e) => setCorrect(e.target.value)} className="w-full bg-transparent font-mono font-black text-base text-center focus:outline-none" dir="ltr" />
@@ -667,12 +723,12 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 <span className="block text-[10px] font-bold text-[#767C86] mb-0.5">نزده</span>
                 <input type="number" min="0" value={blank} onChange={(e) => setBlank(e.target.value)} className="w-full bg-transparent font-mono font-bold text-base text-center focus:outline-none" dir="ltr" />
               </div>
-            </div>
+            </div>}
 
             <div className="p-3 rounded-xl editorial-card-subtle flex items-center justify-between">
-              <span className="text-[11px] font-bold">درصد ({faNum(previewTotal)} سوال):</span>
+              <span className="text-[11px] font-bold">{counted?`درصد (${faNum(previewTotal)} سؤال)`:kind==='sections'?'میانگین ساده':'نتیجه'}</span>
               <span className="text-lg font-black font-mono text-[var(--accent-ink)] tabular-nums">
-                {previewTotal > 0 ? fmtPercent(previewPercent) : '—'}
+                {ready ? kind==='written'?`${faNum(scoreNumber(mark))} از ۲۰`:fmtPercent(previewPercent) : '—'}
               </span>
             </div>
 
@@ -684,9 +740,11 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               className="yar-input w-full h-11 rounded-xl font-semibold"
             />
 
+            {formError&&<p role="alert">{formError}</p>}
+            {!ready&&mark&&<p role="alert">{kind==='written'?'نمره باید بین صفر و ۲۰ باشد.':'درصد معتبر وارد کن.'}</p>}
             <button
               type="submit"
-              disabled={previewTotal === 0}
+              disabled={!ready}
               className="w-full h-10 rounded-xl neu-btn-primary font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
             >
               <Plus className="w-4 h-4" />

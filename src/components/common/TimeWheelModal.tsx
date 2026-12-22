@@ -12,18 +12,14 @@ interface TimeWheelModalProps {
 
 export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
   isOpen,
-  initialTime = '06:00',
+  initialTime = '05:00',
   onClose,
   onSave,
 }) => {
-  const [hour, setHour] = useState(() => {
-    const parts = (initialTime || '06:00').split(':');
-    return parseInt(parts[0], 10) || 6;
-  });
-  const [minute, setMinute] = useState(() => {
-    const parts = (initialTime || '06:00').split(':');
-    return parseInt(parts[1], 10) || 0;
-  });
+  const [h,m]=(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(initialTime)?initialTime:'05:00').split(':').map(Number);
+  const [hour,setHour]=useState(h);
+  const [minute,setMinute]=useState(m);
+  React.useEffect(()=>{if(isOpen){setHour(h);setMinute(m)}},[isOpen,h,m]);
 
   const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
@@ -76,7 +72,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
           <span className="text-3xl font-black tracking-wider font-mono text-[var(--accent-ink)]" dir="ltr">
             {faNum(String(hour).padStart(2, '0'))}:{faNum(String(minute).padStart(2, '0'))}
           </span>
-          <span className="block text-xs text-[var(--ink-muted)] mt-1">صبحگاهی</span>
+          <span className="block text-xs text-[var(--ink-muted)] mt-1">ساعت هدف در برنامه · بدون تنظیم زنگ گوشی</span>
         </div>
 
         {/* Quick Stepper Wheels */}

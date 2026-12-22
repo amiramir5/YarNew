@@ -157,9 +157,10 @@ function evaluateTrend(percentages: number[]): 'improving' | 'declining' | 'stab
 /**
  * Comprehensive analysis of all stored exams.
  */
+import {sectionsOf,written} from './assessment';
 export function analyzeExams(exams: Exam[]): ComprehensiveExamReport {
   const activeExams = exams
-    .filter((e) => !e.deleted_at)
+    .filter((e) => !e.deleted_at && !written(e))
     .sort((a, b) => normalizeStudyDay(a.day).localeCompare(normalizeStudyDay(b.day)));
 
   const subjectMap = new Map<string, ExamAnalysisItem[]>();
@@ -183,7 +184,7 @@ export function analyzeExams(exams: Exam[]): ComprehensiveExamReport {
     const attemptRate = totalQ > 0 ? Math.round((attempted / totalQ) * 100) : 0;
 
     const { classification, reason } = classifyExamErrors(e.correct || 0, e.wrong || 0, e.blank || 0);
-    errorCounts[classification]++;
+    if(totalQ>0) errorCounts[classification]++;
 
     const item: ExamAnalysisItem = {
       examId: e.id,
@@ -195,23 +196,23 @@ export function analyzeExams(exams: Exam[]): ComprehensiveExamReport {
       blank: e.blank || 0,
       totalQuestions: totalQ,
       durationMinutes: e.duration || 0,
-      calculatedPercent: calculatedP,
+      calculatedPercent: e.assessment?.kind==='raw'&&totalQ?100*e.correct/totalQ:totalQ?calculatedP:recordedP,
       recordedPercent: recordedP,
       accuracyRate: accuracy,
       attemptRate,
       classification,
-      classificationReason: reason,
+      classificationReason: totalQ?reason:'فقط درصد ثبت شده است.',
       note: e.note,
     };
 
     // Comprehensive exams count toward overall totals and error patterns, but
     // they are not a single subject: keep them out of per-subject trends and
     // strongest/weakest subject analysis.
-    if (!isComprehensiveExamSubject(e.subject)) {
-      if (!subjectMap.has(e.subject)) {
-        subjectMap.set(e.subject, []);
-      }
-      subjectMap.get(e.subject)!.push(item);
+    for(const part of sectionsOf(e)) {
+      const rows=subjectMap.get(part.subject)||[];
+      rows.push(part===e ? item : {...item,subject:part.subject,subjectName:getSubject(part.subject).name,
+        calculatedPercent:part.percent,recordedPercent:part.percent,classificationReason:'فقط درصد ثبت شده است.'});
+      subjectMap.set(part.subject,rows);
     }
   }
 
@@ -234,7 +235,7 @@ export function analyzeExams(exams: Exam[]): ComprehensiveExamReport {
       time_management: 0,
       balanced: 0,
     };
-    list.forEach((i) => issueFreq[i.classification]++);
+    list.filter(i=>i.totalQuestions>0).forEach((i) => issueFreq[i.classification]++);
     let primaryIssue: ErrorClassification = 'balanced';
     let maxFreq = 0;
     for (const [iss, count] of Object.entries(issueFreq)) {
@@ -273,7 +274,7 @@ export function analyzeExams(exams: Exam[]): ComprehensiveExamReport {
   const recommendations: string[] = [];
   if (weakestSubj) {
     recommendations.push(
-      `درس ${weakestSubj.subjectName} با میانگین تراز ${weakestSubj.avgPercent}٪ ضعیف‌ترین عملکرد را دارد؛ اولویت اول رفع اشکال و تمرین تشریحی باید این درس باشد.`
+      `کمترین میانگین درصد تستی مربوط به ${weakestSubj.subjectName} با ${weakestSubj.avgPercent}٪ است. پیش از انتخاب مبحث، سؤال‌های غلط را بررسی کن.`
     );
   }
   if (errorCounts.careless_mistake >= 2) {

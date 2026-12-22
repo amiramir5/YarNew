@@ -9,6 +9,7 @@ import {
   StickyNote,
   Camera,
 } from 'lucide-react';
+import {copySchedule} from '../../lib/rhythm';
 import { DailyPlan, ImportedPlanDay, PlanItem, PlanTaskStatus, ProgressEntry, QuickNote, Session } from '../../types';
 import {
   calcKonkoorPercent,
@@ -47,6 +48,7 @@ interface PlanViewProps {
   daysOff?: string[];
   skippedChapters?: string[];
   onSavePlan: (plan: DailyPlan) => void;
+  onTask?: (text:string)=>void;
   onSavePlans?: (plans: DailyPlan[]) => void;
   onToggleDayOff?: (day: string) => void;
   onToggleSkippedChapter?: (chapter: string) => void;
@@ -68,6 +70,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
   skippedChapters = [],
   onSavePlan,
   onSavePlans,
+  onTask,
   onToggleDayOff,
   onToggleSkippedChapter,
   onAddProgress,
@@ -120,6 +123,9 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
   const [mobileTab, setMobileTab] = useState<'tasks' | 'progress' | 'notes'>('tasks');
   const [newTaskText, setNewTaskText] = useState('');
+  const [copyMode,setCopyMode]=useState('next');
+  const [toolsOpen,setToolsOpen]=useState(false);
+  const preview=toolsOpen?copySchedule(todayPlan,plans,daysOff,copyMode):[];
   const [progSubject, setProgSubject] = useState('bio');
   const [progBook, setProgBook] = useState(() => defaultBookFor('bio'));
   const [progChapter, setProgChapter] = useState('');
@@ -309,7 +315,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               type="button"
               onClick={() => {
                 playTap();
-                onOpenTimeWheelModal(todayPlan.wake_time || '06:00', selectedDay);
+                onOpenTimeWheelModal(todayPlan.wake_time || '05:00', selectedDay);
               }}
               className="plan-banner-action"
               title={todayPlan.wake_time ? `بیدارباش: ${faNum(todayPlan.wake_time)}` : 'ثبت ساعت بیدارباش'}
@@ -370,6 +376,15 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
       )}
 
+      {totalCount>completedCount&&<details className="study-tools" onToggle={e=>setToolsOpen(e.currentTarget.open)}>
+        <summary>اولویت و کپی کارهای ناتمام</summary>
+        {toolsOpen&&<><p>اولین کار ناتمام، پیشنهاد بعدی خانه است. برای روز کم‌انرژی فقط ۱۰ دقیقه از همان کار را شروع کن.</p>
+        {todayPlan.items.map((item,i)=>!item.done&&<button key={item.id} className="block text-start" disabled={i===0} onClick={()=>onSavePlan({...todayPlan,updated_at:Date.now(),items:[item,...todayPlan.items.filter((_,j)=>j!==i)]})}>{i===0?'اولویت اول':'انتقال به اول فهرست'} · {item.text}</button>)}
+        <select aria-label="شیوهٔ کپی" value={copyMode} onChange={e=>setCopyMode(e.target.value)}><option value="next">کپی در روز بعد</option><option value="split">تقسیم بین سه روز</option><option value="repeat">تکرار در سه روز</option></select>
+        <p>پیش‌نمایش از روز بعدِ تاریخ انتخابی، بدون تعطیلی‌ها و موارد تکراری. فهرست فعلی حفظ می‌شود.</p>
+        {preview.map(p=><p key={p.day}>{formatPersianDate(p.day,'short')} · {p.items.join('، ')}</p>)}
+        {preview.length?<button className="neu-btn-primary px-4 rounded-xl" onClick={()=>handleImportPlan(preview)}>تأیید و کپی</button>:<p>کاری برای افزودن باقی نمانده.</p>}</>}
+      </details>}
       {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} daysOff={daysOff.map(normalizeStudyDay)} onSave={onSavePlan} soundEnabled={soundEnabled}/>}
 
       {isSelectedDayOff && (
@@ -479,6 +494,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                       </span>
                     </button>
                   </div>
+                  {!item.done&&onTask&&<button type="button" className="text-xs min-h-11 font-bold text-[var(--accent-ink)]" onClick={()=>onTask(item.text)}>تایمر</button>}
                   <AnimatedDeleteButton onDelete={() => handleDeleteItem(idx)} size="sm" title="حذف هدف" />
                 </div>
               ))

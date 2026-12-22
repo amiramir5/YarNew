@@ -46,6 +46,7 @@ export interface Session {
 }
 
 export interface Exam {
+  assessment?: import('../lib/assessment').Assessment;
   sheet?: import('../lib/simulator').Sheet;
   id: string;
   created_at: number;

@@ -43,6 +43,7 @@ export interface StudySnapshotInput {
   isTimerRunning?: boolean;
 }
 
+import {sectionsOf,written} from './assessment';
 export interface SubjectStat {
   subject: string;
   subjectName: string;
@@ -151,7 +152,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
 
   const liveSessions = (input.sessions || []).filter((s) => s && !s.deleted_at);
   const liveMistakes = (input.mistakes || []).filter((m) => m && !m.deleted_at && !isArchivedCard(m));
-  const liveExams = (input.exams || []).filter((e) => e && !e.deleted_at);
+  const liveExams = (input.exams || []).filter((e) => e && !e.deleted_at && !written(e));
 
   // ── Today ────────────────────────────────────────────────────────────────
   const todaySessions = liveSessions.filter((s) => normalizeStudyDay(s.day) === today);
@@ -231,7 +232,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
     .map((e) => ({ subject: e.subject, day: e.day, percent: e.percent }));
 
   const examBySubject: Record<string, number[]> = {};
-  liveExams.forEach((e) => {
+  liveExams.flatMap(sectionsOf).forEach((e) => {
     // Comprehensive exams are not a weak "subject"; keep them in recent/total
     // exam counts only.
     if (Number.isFinite(e.percent) && !isComprehensiveExamSubject(e.subject)) {

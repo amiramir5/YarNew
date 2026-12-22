@@ -1227,7 +1227,7 @@ export function exportSessionsCsv(sessions: Session[]): void {
 }
 
 export function exportExamsCsv(exams: Exam[]): void {
-  const headers = ['تاریخ', 'درس', 'درست', 'غلط', 'نزده', 'زمان (دقیقه)', 'درصد نهایی', 'توضیحات'];
+  const headers = ['تاریخ', 'درس', 'درست', 'غلط', 'نزده', 'زمان (دقیقه)', 'درصد نهایی', 'توضیحات','نمره از ۲۰','درصد درس‌ها','روش'];
   const rows = exams.map((e) => [
     e.day,
     e.subject,
@@ -1235,8 +1235,11 @@ export function exportExamsCsv(exams: Exam[]): void {
     e.wrong,
     e.blank,
     e.duration,
-    e.percent.toFixed(1) + '٪',
+    e.assessment?.kind==='written'?'':e.percent.toFixed(2) + '٪',
     e.note || '',
+    e.assessment?.kind==='written'?e.percent/5:'',
+    Object.entries(e.assessment?.scores||{}).map(([subject,n])=>`${subject}: ${n}%`).join(' | '),
+    e.assessment?.kind||'konkoor',
   ]);
   downloadCsv(`konkoor-exams-${studyDayKey()}.csv`, headers, rows);
 }
