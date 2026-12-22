@@ -1338,7 +1338,7 @@ export const AIView: React.FC<AIViewProps> = ({
           <button type="button" className="study-action w-full" disabled={isScheduleLoading} onClick={()=>handleGenerateScheduleTab(true)}>پیش‌نویس فردا بدون مصرف کلید</button>
           {scheduleError&&<p role="alert">{scheduleError}</p>}
           {scheduleResult && (
-            <div className="mt-4 space-y-4 animate-in fade-in">
+            <div className="schedule-preview mt-4 space-y-4 animate-in fade-in">
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-850/80 border border-[var(--border-hairline)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                 <div>
                   <h4 className="text-sm font-black text-[var(--ink-primary)] flex items-center gap-2">

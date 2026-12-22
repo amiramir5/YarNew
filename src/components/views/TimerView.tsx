@@ -793,7 +793,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                 setCategoryFilter('all');onSelectSubject(latest.subject);onSelectBook?.(latest.book||'all');
                 onSelectChapter?.(chapter===topic?'':topic&&chapter.endsWith(`(${topic})`)?chapter.slice(0,-topic.length-2).trim():chapter);
                 onSelectGoftar?.(topic);
-              }}><b>آخرین پارت</b><span className="truncate">{getSubject(latest.subject).short} {latest.chapter}</span></button>}
+              }}><RotateCcw size={17} aria-hidden/><b>آخرین پارت</b><span className="truncate">{getSubject(latest.subject).short} {latest.chapter}</span></button>}
               {/* Subject Segmented Pills with spring selection */}
               <div className="flex flex-wrap gap-1.5">
                 {displayedSubjects.map((sub) => {

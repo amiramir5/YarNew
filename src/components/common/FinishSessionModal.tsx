@@ -458,7 +458,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
             />
           </div>
 
-          <details className="study-tools"><summary>کیفیت پارت و منبع <small>اختیاری</small></summary>
+          <details className="study-tools session-quality"><summary><Target aria-hidden/>کیفیت پارت و منبع <small>اختیاری</small></summary>
             <div className="grid grid-cols-2 gap-2">{(['focus','energy'] as const).map(k=><label key={k}>{k==='focus'?'تمرکز':'انرژی'}<select className="w-full" value={quality[k]} onChange={e=>setQuality({...quality,[k]:e.target.value})}><option value="">ثبت نشده</option>{['۱','۲','۳','۴','۵'].map(n=><option key={n} value={n}>{n} از ۵</option>)}</select></label>)}
             <label>حواس‌پرتی<select className="w-full" value={quality.cause} onChange={e=>setQuality({...quality,cause:e.target.value})}><option value="">ثبت نشده</option>{['گوشی','خستگی','محیط','فکرهای مزاحم','سختی مبحث'].map(c=><option key={c}>{c}</option>)}</select></label>
             <label>منبع یا صفحه<input maxLength={80} className="w-full" value={quality.resource} onChange={e=>setQuality({...quality,resource:e.target.value})}/></label></div>

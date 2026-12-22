@@ -30,10 +30,11 @@ function Journal({day}:{day:string}){
     {days[addDays(day,-1)]?.reflection&&<p>یادداشت دیروز: {days[addDays(day,-1)].reflection}</p>}
     <p className="rhythm-caption">ذخیره روی همین دستگاه · اشتراک با مشاور اختیاری است.</p>
     <button className="neu-btn-primary rounded-xl px-4 min-h-11" onClick={()=>{if(entry.bed&&entry.wake&&!minutes){setStatus('ساعت خواب و بیداری یکسان است.');return;}if(saveDay(day,entry)){setDays(readDays());setStatus('ذخیره شد')}else setStatus('ذخیره نشد')}}>ذخیرهٔ امروز</button> <span role="status">{status}</span>
-    {!!week.length&&<details><summary>۷ روز اخیر · {faNum(week.length)} ثبت</summary>
+    {!!week.length&&<details className="study-tools sleep-log"><summary><MoonStar aria-hidden/>۷ روز اخیر · {faNum(week.length)} ثبت</summary>
       {!!lengths.length&&<p>میانگین فاصلهٔ خواب تا بیداری {faNum((lengths.reduce((a,b)=>a+b,0)/lengths.length/60).toFixed(1))} ساعت</p>}
       {!!wakeDays.length&&<p>بیداری در فاصلهٔ ۳۰ دقیقه از هدف: {faNum(wakeDays.filter(d=>Math.abs(clockMinutes(days[d].wake)-300)<=30).length)} از {faNum(wakeDays.length)} روز</p>}
-      {week.map(d=><p key={d}>{formatPersianDate(d,'short')} · {days[d].bed||'—'} تا {days[d].wake||'—'} · تمرکز {faNum(days[d].focus||'—')} · انرژی {faNum(days[d].energy||'—')} {days[d].reflection}</p>)}
+      {week.map(d=><article key={d}><header><bdi>{formatPersianDate(d,'short')}</bdi><span>{faNum(days[d].bed||'—')} تا {faNum(days[d].wake||'—')}</span></header>
+        <p>تمرکز {faNum(days[d].focus||'—')} · انرژی {faNum(days[d].energy||'—')}</p>{days[d].reflection&&<p>{days[d].reflection}</p>}</article>)}
     </details>}
   </div>;
 }
@@ -51,7 +52,7 @@ function Targets({sessions,day}:{sessions:Session[];day:string}){
       const parts=rows.filter(s=>s.subject===id);
       const time=Math.round(parts.reduce((n,s)=>n+s.seconds,0)/60);
       const tests=parts.reduce((n,s)=>n+(s.correct||0)+(s.wrong||0)+(s.blank||0),0);
-      return <p key={id}>{getSubject(id).name} · باقی‌مانده: {[g.minutes?`${faNum(Math.max(0,g.minutes-time))} دقیقه`:'',g.tests?`${faNum(Math.max(0,g.tests-tests))} تست`:''].filter(Boolean).join(' و ')}</p>;
+      return <div key={id} className="target-row"><strong>{getSubject(id).name}</strong><span>مانده: {[g.minutes?`${faNum(Math.max(0,g.minutes-time))} دقیقه`:'',g.tests?`${faNum(Math.max(0,g.tests-tests))} تست`:''].filter(Boolean).join(' و ')}</span></div>;
     })}
     <form className="grid grid-cols-2 gap-2" key={subject} onSubmit={e=>{
       e.preventDefault();const data=new FormData(e.currentTarget);
@@ -63,7 +64,7 @@ function Targets({sessions,day}:{sessions:Session[];day:string}){
       <select aria-label="درس هدف" className="col-span-2" value={subject} onChange={e=>{select(e.target.value);setStatus('')}}>{SUBJECTS.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
       <label>دقیقه<input className="w-full" name="minutes" inputMode="numeric" defaultValue={goals[subject]?.minutes||''}/></label>
       <label>تست<input className="w-full" name="tests" inputMode="numeric" defaultValue={goals[subject]?.tests||''}/></label>
-      <button type="submit">ذخیرهٔ هدف</button><span role="status">{status}</span>
+      <button className="neu-btn-primary col-span-2 rounded-xl" type="submit">ذخیرهٔ هدف</button><span className="col-span-2" role="status">{status}</span>
     </form><p>بر اساس پارت‌های ذخیره‌شده · فقط روی این دستگاه. برای حذف هر دو کادر را خالی کن.</p>
   </details>;
 }
@@ -81,7 +82,7 @@ function Finder({sessions,exams,cards,plans,go}:Props){
     return rows.sort((a,b)=>b.day.localeCompare(a.day)).slice(0,20);
   },[q,sessions,exams,cards,plans]);
   return <><input type="search" aria-label="جست‌وجو در ثبت‌ها" placeholder="نام درس، فصل یا بخشی از متن" className="yar-input w-full rounded-xl h-11" value={query} onChange={e=>setQuery(e.target.value)}/>
-    {q&&!matches.length&&<p>موردی پیدا نشد.</p>}{matches.map((m,i)=><button key={i} className="block w-full text-start border-b border-[var(--border-hairline)] py-2" onClick={()=>go(m.view)}>{formatPersianDate(m.day,'short')} · {m.label.slice(0,140)}</button>)}</>;
+    {q&&!matches.length&&<p>موردی پیدا نشد.</p>}{matches.map((m,i)=><button key={i} className="rhythm-hit" onClick={()=>go(m.view)}><strong>{m.label.split(' · ')[0]}</strong><bdi>{formatPersianDate(m.day,'short')}</bdi><span>{m.label.split(' · ').slice(1).join(' · ').slice(0,140)}</span></button>)}</>;
 }
 export function useQuietHome(){
   const key=getUserScopedKey('yar_quiet_home');

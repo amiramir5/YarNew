@@ -8,6 +8,7 @@ import {
   X,
   Sparkles,
   Clock,
+  Flag,
   ListChecks,
   Gauge,
   KeyRound,
@@ -517,12 +518,12 @@ export const SimulatorView: React.FC<SimulatorViewProps> = ({
                   {faNum(Math.floor((sheet.milliseconds[sheet.index] + Math.max(0, Math.min(Date.now(), deadlineRef.current) - sheet.since)) / 1000))} ثانیه
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="sim-flags">
                 <button type="button" className="study-action" aria-pressed={!!sheet.flags?.includes(sheet.index)} onClick={()=>{
                   if(completedRef.current||Date.now()>=deadlineRef.current)return;
                   const flags=new Set(sheet.flags);if(flags.has(sheet.index))flags.delete(sheet.index);else flags.add(sheet.index);
                   setSheet({...sheet,flags:[...flags]});
-                }}>{sheet.flags?.includes(sheet.index)?'برداشتن نشان':'نشان برای بازگشت'}</button>
+                }}><Flag size={16} aria-hidden/>{sheet.flags?.includes(sheet.index)?'برداشتن نشان':'نشان برای بازگشت'}</button>
                 {!!sheet.flags?.length&&<button className="study-action" onClick={()=>changeSheet(sheet.flags!.find(i=>i>sheet.index)??sheet.flags![0])}>نشان بعدی ({faNum(sheet.flags.length)})</button>}
                 {sheet.milliseconds[sheet.index]+Math.max(0,Date.now()-sheet.since)>allocatedMinutes*60000/questionCount&&<span>بیشتر از سهم زمانی این سؤال</span>}
               </div>

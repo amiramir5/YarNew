@@ -62,20 +62,21 @@ function Practice({active,archive,open}:{active:MistakeCard[];archive:MistakeCar
   const go=(i:number)=>{setIndex(i);reveal(false)};
   return <>
     <p>تعداد مرورها در ۷ روز آینده، بدون احتساب مرورهای تازه</p>
-    <div className="grid grid-cols-4 sm:grid-cols-7 gap-1">{Array.from({length:7},(_,i)=>{
+    <div className="practice-week">{Array.from({length:7},(_,i)=>{
       const day=addDays(today,i+1);
-      return <div key={day} className="text-center bg-[var(--bg-subtle)] rounded-xl py-2">{formatPersianDate(day,'short')}<strong className="block">{faNum(active.filter(c=>normalizeStudyDay(c.next_review)===day).length)}</strong></div>;
+      const count=active.filter(c=>normalizeStudyDay(c.next_review)===day).length;
+      return <div key={day} className={count?'has-cards':''}><bdi dir="ltr">{formatPersianDate(day,'short').split('/').slice(-2).join('/')}</bdi><strong>{faNum(count)}</strong></div>;
     })}</div>
-    <p>تمرین آزاد، بدون تغییر زمان مرور و مرحله</p>
-    <div className="grid grid-cols-2 gap-2"><select aria-label="گروه تمرین" value={mode} onChange={e=>{setMode(e.target.value);go(0)}}><option value="active">فعال</option><option value="hard">حداقل دو بار سخت یا غلط</option><option value="archive">آرشیو</option></select>
+    <p><strong>تمرین آزاد</strong> · زمان مرور و مرحله تغییر نمی‌کند.</p>
+    <div className="grid sm:grid-cols-2 gap-2"><select aria-label="گروه تمرین" value={mode} onChange={e=>{setMode(e.target.value);go(0)}}><option value="active">فعال</option><option value="hard">حداقل دو بار سخت یا غلط</option><option value="archive">آرشیو</option></select>
     <input type="search" placeholder="درس، فصل یا متن" aria-label="جست‌وجوی تمرین" value={query} onChange={e=>{setQuery(e.target.value);go(0)}}/></div>
-    {!card?<p>کارتی در این گروه پیدا نشد.</p>:<><strong>{getSubject(card.subject).name} · {card.chapter} · {faNum(index+1)} از {faNum(deck.length)}</strong>
+    {!card?<p>کارتی در این گروه پیدا نشد.</p>:<article className="practice-page"><header><strong>{getSubject(card.subject).name}{card.chapter&&` · ${card.chapter}`}</strong><span>{faNum(index+1)} از {faNum(deck.length)}</span></header>
     <FormattedNote text={recallSides(card.question,card.source||'نکته را به خاطر بیاور').front}/>
     {card.image_data&&<MistakeImageThumbnail imageData={card.image_data} onOpenLightbox={open}/>}
-    {revealed&&<><FormattedNote text={recallSides(card.question,'').back}/>
+    {revealed&&<><div className="practice-answer"><FormattedNote text={recallSides(card.question,'').back}/></div>
       {!!history.length&&<p>موفقیت بدون کمک: {faNum(history.filter(h=>h.right&&!h.hard).length)} از {faNum(history.length)} · آخرین مرورها: {history.slice(-5).map(h=>`${formatPersianDate(studyDayKey(new Date(h.ts)),'short')} ${h.hard?'سخت':h.right?'درست':'غلط'}`).join('، ')}</p>}</>}
-    <div className="flex gap-4"><button onClick={()=>reveal(!revealed)}>{revealed?'پنهان کردن':'دیدن پاسخ'}</button>
-    {deck.length>1&&<><button onClick={()=>go((index+1)%deck.length)}>بعدی</button><button onClick={()=>go((index+1+Math.floor(Math.random()*(deck.length-1)))%deck.length)}>تصادفی</button></>}</div></>}
+    <div className="practice-actions"><button className="neu-btn-primary rounded-xl" aria-expanded={revealed} onClick={()=>reveal(!revealed)}>{revealed?'پنهان کردن':'دیدن پاسخ'}</button>
+    {deck.length>1&&<><button onClick={()=>go((index+1)%deck.length)}>بعدی</button><button onClick={()=>go((index+1+Math.floor(Math.random()*(deck.length-1)))%deck.length)}>تصادفی</button></>}</div></article>}
   </>;
 }
 import { similarNotes } from '../../lib/noteFormatting';

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   CalendarCheck,
+  ArrowUpToLine, Copy, ChevronDown,
   Play,
   CalendarDays,
   Plus,
@@ -377,15 +378,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
       )}
 
-      {totalCount>completedCount&&<details className="study-tools" onToggle={e=>setToolsOpen(e.currentTarget.open)}>
-        <summary><CalendarCheck aria-hidden/>اولویت و کپی کارهای ناتمام</summary>
-        {toolsOpen&&<><p>برای تغییر اولویت، کاری را به ابتدای فهرست ببر.</p>
-        {todayPlan.items.map((item,i)=>!item.done&&<button key={item.id} className="block text-start" disabled={i===0} onClick={()=>onSavePlan({...todayPlan,updated_at:Date.now(),items:[item,...todayPlan.items.filter((_,j)=>j!==i)]})}>{i===0?'اولویت اول':'انتقال به اول فهرست'} · {item.text}</button>)}
-        <select aria-label="شیوهٔ کپی" value={copyMode} onChange={e=>setCopyMode(e.target.value)}><option value="next">کپی در روز بعد</option><option value="split">تقسیم بین سه روز</option><option value="repeat">تکرار در سه روز</option></select>
-        <p>پیش‌نمایش از روز بعدِ تاریخ انتخابی، بدون تعطیلی‌ها و موارد تکراری. فهرست فعلی حفظ می‌شود.</p>
-        {preview.map(p=><p key={p.day}>{formatPersianDate(p.day,'short')} · {p.items.join('، ')}</p>)}
-        {preview.length?<button className="neu-btn-primary px-4 rounded-xl" onClick={()=>handleImportPlan(preview)}>تأیید و کپی</button>:<p>کاری برای افزودن باقی نمانده.</p>}</>}
-      </details>}
       {weekOpen && <WeeklyPlanSheet day={selectedDay} plans={plans} sessions={sessions} daysOff={daysOff.map(normalizeStudyDay)} onSave={onSavePlan} soundEnabled={soundEnabled}/>}
 
       {isSelectedDayOff && (
@@ -404,6 +396,31 @@ export const PlanView: React.FC<PlanViewProps> = ({
           soundEnabled={soundEnabled}
         />
       </div>
+
+      {totalCount>completedCount&&<details className="editorial-card plan-transfer" onToggle={e=>setToolsOpen(e.currentTarget.open)}>
+        <summary><Copy aria-hidden/><span>اولویت و کپی کارهای ناتمام</span><b>{faNum(totalCount-completedCount)}</b><ChevronDown aria-hidden/></summary>
+        {toolsOpen&&<div className="transfer-pages">
+          <section>
+            <h3>اولویت‌های {formatPersianDate(selectedDay,'short')}</h3>
+            <p>با پیکان، کار دلخواهت را به اول فهرست ببر.</p>
+            <ol>{todayPlan.items.map((item,i)=>!item.done&&<li key={item.id}>
+              <span>{item.text}</span>
+              {i===0?<strong>اولویت اول</strong>:<button type="button" aria-label={`انتقال ${item.text} به اول فهرست`} onClick={()=>onSavePlan({...todayPlan,updated_at:Date.now(),items:[item,...todayPlan.items.filter((_,j)=>j!==i)]})}><ArrowUpToLine size={18} aria-hidden/></button>}
+            </li>)}</ol>
+          </section>
+          <section>
+            <h3>کپی برای روزهای بعد</h3>
+            <p>برنامهٔ اصلی حفظ می‌شود. روزهای تعطیل و کارهای تکراری رد می‌شوند.</p>
+            <div role="group" aria-label="شیوهٔ کپی" className="transfer-modes">
+              {[['next','روز بعد'],['split','تقسیم در ۳ روز'],['repeat','تکرار در ۳ روز']].map(([mode,title])=><button type="button" key={mode} aria-pressed={copyMode===mode} onClick={()=>setCopyMode(mode)}>{title}</button>)}
+            </div>
+            <div aria-live="polite" className="transfer-preview">
+              {preview.length?preview.map(p=><div key={p.day}><bdi dir="ltr">{formatPersianDate(p.day,'short')}</bdi><span>{p.items.join('، ')}</span></div>):'کاری برای افزودن باقی نمانده.'}
+            </div>
+            {!!preview.length&&<button type="button" className="transfer-confirm" onClick={()=>handleImportPlan(preview)}><Copy size={17} aria-hidden/>تأیید و کپی</button>}
+          </section>
+        </div>}
+      </details>}
 
       {/* Mobile Compact Segmented Tabs */}
       <div className="plan-tabs lg:hidden grid grid-cols-3 gap-1 rounded-2xl p-1.5 text-[11px] font-bold">

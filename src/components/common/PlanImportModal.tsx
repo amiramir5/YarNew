@@ -179,7 +179,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="rn-modal-panel relative z-10 w-full max-w-2xl bg-white dark:bg-[#191B1F] rounded-3xl p-4 sm:p-6 shadow-2xl border border-[var(--border-hairline)] outline-none max-h-[90vh] overflow-y-auto"
+        className="rn-modal-panel planner-dialog import-dialog relative z-10 w-full max-w-2xl p-4 sm:p-6 outline-none max-h-[90dvh] overflow-y-auto"
       >
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">

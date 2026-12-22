@@ -580,7 +580,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                     {exam.note&&<p className="text-xs break-words">{exam.note}</p>}
                     {written(exam)&&<span className="text-xs">تشریحی · جدا از درصدهای تستی</span>}
                     {exam.sheet?.milliseconds&&<details className="study-tools"><summary><TimerIcon aria-hidden/>عملکرد در سه بخش پاسخ‌برگ</summary>
-                      {sheetBreakdown(exam.sheet).map((part,i)=><p key={i}>بخش {faNum(i+1)} · {faNum(part.correct)} درست، {faNum(part.wrong)} غلط، {faNum(part.blank)} نزده · {faNum(part.seconds)} ثانیه</p>)}
+                      <table className="sheet-parts"><thead><tr>{['بخش','درست','غلط','نزده','ثانیه'].map(t=><th key={t}>{t}</th>)}</tr></thead>
+                        <tbody>{sheetBreakdown(exam.sheet).map((part,i)=><tr key={i}><th scope="row">{faNum(i+1)}</th>{[part.correct,part.wrong,part.blank,part.seconds].map((n,j)=><td key={j}>{faNum(n)}</td>)}</tr>)}</tbody></table>
                       {!!exam.sheet.flags?.length&&<p>سؤال‌های نشان‌دار: {exam.sheet.flags.map(i=>faNum(i+1)).join('، ')}</p>}
                     </details>}
                     {exam.assessment?.kind==='raw'&&<span className="text-xs">بدون نمرهٔ منفی</span>}
@@ -674,7 +675,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
             <button type="button" className="exam-date-btn inline-flex items-center gap-2 w-full p-3 min-h-11 rounded-xl cursor-pointer" onClick={()=>setPicker(true)}><CalendarDays size={16} aria-hidden/>تاریخ آزمون · {formatPersianDate(date||studyDayKey(),'short')}</button>
             {picker&&<JalaliDatePickerModal isOpen initialIso={date||studyDayKey()} title="تاریخ آزمون" onClose={()=>setPicker(false)} onSelect={iso=>{setDate(iso>studyDayKey()?studyDayKey():iso);setPicker(false)}}/>}
             <div className="grid grid-cols-2 gap-2.5">
-              <select
+              <label>درس آزمون<select
                 value={subject}
                 disabled={kind==='sections'} aria-label="درس آزمون"
                 onChange={(e) => setSubject(e.target.value)}
@@ -689,17 +690,17 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 <optgroup label="دروس عمومی">
                   {FINAL_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </optgroup>
-              </select>
+              </select></label>
 
-              <input
+              <label>مدت (دقیقه)<input
                 type="number"
                 min="0"
                 value={duration}
                 onChange={(e) => setDuration(e.target.value)}
-                placeholder="مدت (دقیقه)"
+                placeholder="—"
                 className="yar-input w-full h-11 rounded-xl font-mono text-center font-bold"
                 dir="ltr"
-              />
+              /></label>
             </div>
 
             {kind!=='sections'&&isComprehensiveExamSubject(subject) && (
@@ -708,7 +709,11 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
               </p>
             )}
 
-            {kind==='sections'&&<><p>درصد حداقل دو درس را وارد کن. میانگین سادهٔ درس‌ها نمایش داده می‌شود.</p><div className="grid grid-cols-2 gap-2">{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><label key={s.id}>{s.name}<input className="yar-input w-full h-11 rounded-xl" dir="ltr" placeholder="%" value={parts[s.id]||''} onChange={e=>setParts({...parts,[s.id]:e.target.value})}/></label>)}</div></>}
+            {kind==='sections'&&<div className="section-marks"><p>درصد حداقل دو درس را وارد کن. میانگین سادهٔ درس‌ها نمایش داده می‌شود.</p>
+              {[KONKOOR_SUBJECTS,FINAL_SUBJECTS].map((group,i)=><fieldset key={i}><legend>{i?'دروس عمومی':'دروس اختصاصی'}</legend>
+                {group.map(s=><label key={s.id}><i style={{background:s.color}}/>{s.name}<input className="yar-input h-11 rounded-xl" dir="ltr" placeholder="٪" value={parts[s.id]||''} onChange={e=>setParts({...parts,[s.id]:e.target.value})}/></label>)}
+              </fieldset>)}
+            </div>}
             {(kind==='written'||kind==='percent')&&<label className="block">{kind==='written'?'نمره از ۲۰':'درصد آزمون'}<input className="yar-input w-full h-11 rounded-xl" inputMode={kind==='written'?'decimal':'text'} dir="ltr" value={mark} onChange={e=>setMark(e.target.value)} placeholder={kind==='written'?'18.75':'72.5'}/></label>}
             {counted&&<div className="grid grid-cols-3 gap-2 text-center">
               <div className="p-2 rounded-xl border border-[#2557D6]/25 bg-[var(--accent)]/6">

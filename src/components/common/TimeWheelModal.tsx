@@ -19,9 +19,17 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
   const [h,m]=(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(initialTime)?initialTime:'05:00').split(':').map(Number);
   const [hour,setHour]=useState(h);
   const [minute,setMinute]=useState(m);
-  React.useEffect(()=>{if(isOpen){setHour(h);setMinute(m)}},[isOpen,h,m]);
+  React.useLayoutEffect(()=>{if(isOpen){setHour(h);setMinute(m)}},[isOpen,h,m]);
 
   const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
+  React.useLayoutEffect(()=>{
+    if(!isOpen)return;
+    panelRef.current?.querySelectorAll<HTMLElement>('.max-h-48').forEach((list,i)=>{
+      const item=list.children[i===0?h:Math.floor(m/5)] as HTMLElement;
+      if (!item) return;
+      list.scrollTop=item.offsetTop-(list.clientHeight-item.offsetHeight)/2;
+    });
+  },[isOpen,h,m,panelRef]);
 
   if (!isOpen) return null;
 
@@ -46,7 +54,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="rn-modal-panel relative z-10 w-full max-w-sm bg-[var(--bg-surface)] rounded-3xl p-6 shadow-2xl border border-[var(--border-hairline)] outline-none max-h-[90dvh] overflow-y-auto"
+        className="rn-modal-panel planner-dialog wake-dialog relative z-10 w-full max-w-sm p-4 sm:p-6 outline-none max-h-[90dvh] overflow-y-auto"
       >
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2">
@@ -86,6 +94,8 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
               {hours.map((h) => (
                 <button
                   key={h}
+                  aria-pressed={hour===h}
+                  aria-label={`ساعت ${faNum(h)}`}
                   type="button"
                   onClick={() => setHour(h)}
                   className={`w-full py-1.5 rounded-lg text-xs font-mono font-bold transition-colors ${
@@ -109,6 +119,8 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
               {minutes.map((m) => (
                 <button
                   key={m}
+                  aria-pressed={minute===m}
+                  aria-label={`${faNum(m)} دقیقه`}
                   type="button"
                   onClick={() => setMinute(m)}
                   className={`w-full py-1.5 rounded-lg text-xs font-mono font-bold transition-colors ${

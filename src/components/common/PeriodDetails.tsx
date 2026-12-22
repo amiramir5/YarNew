@@ -32,11 +32,11 @@ export function PeriodDetails({sessions,exams,subject,end}:{sessions:Session[];e
       ['درصد تستی',...reports.map(r=>r.score===null?'—':`${faNum(r.score.toFixed(1))}٪`)],
     ].map(([name,a,b])=><tr key={name}><th scope="row">{name}</th><td>{a}</td><td>{b}</td></tr>)}</tbody></table>
     {now.seconds!==prev.seconds&&<p>{mins(Math.abs(now.seconds-prev.seconds))} دقیقه {now.seconds>prev.seconds?'بیشتر':'کمتر'} از دورهٔ قبل</p>}
-    {!!now.types.length&&<p>{now.types.map(([type,t])=>`${type}: ${mins(t)} دقیقه`).join('، ')}</p>}
+    {!!now.types.length&&<div className="period-types">{now.types.map(([type,t])=><div key={type}><strong>{type}</strong><span>{mins(t)} دقیقه</span><progress aria-label={type} max={now.seconds||1} value={t}/></div>)}</div>}
     {now.peak!=null&&<p>بیشترین زمان مطالعه بر اساس ساعت ثبت پارت: {faNum(now.peak)} تا {faNum(now.peak+1)}</p>}
     {!!now.distractions.length&&<p>حواس‌پرتی در پارت‌ها: {now.distractions.map(([cause,n])=>`${cause} (${faNum(n)} بار)`).join('، ')}</p>}
     {now.focus.every(g=>g.count>=3)&&<p>میانگین تمرکز روزانه از ۵، مستقل از درس: {now.focus.map((g,i)=>`${i?'۸ ساعت خواب یا بیشتر':'کمتر از ۸ ساعت خواب'}: ${faNum(g.mean!.toFixed(1))} (${faNum(g.count)} روز)`).join('، ')}. این مقایسه علت را مشخص نمی‌کند.</p>}
-    {now.groups.slice(0,all?undefined:6).map(([label,g])=><div key={label} className="border-t border-[var(--border-hairline)] py-2"><strong>{label}</strong><p>{mins(g.seconds)} دقیقه · {faNum(g.tests)} تست {g.tests>0&&`· ${faNum(Math.round(g.correct*100/g.tests))}٪ درست`} · آخرین ثبت {formatPersianDate(g.last,'short')} {g.last<=addDays(end,-14)&&'· بیش از دو هفته از آخرین ثبت گذشته'}</p></div>)}
+    {!!now.groups.length&&<section className="period-chapters"><h3>جزئیات فصل‌ها</h3>{now.groups.slice(0,all?undefined:6).map(([label,g])=><article key={label}><strong>{label}</strong><p>{mins(g.seconds)} دقیقه · {faNum(g.tests)} تست {g.tests>0&&`· ${faNum(Math.round(g.correct*100/g.tests))}٪ درست`}</p><small>آخرین ثبت {formatPersianDate(g.last,'short')} {g.last<=addDays(end,-14)&&'· ۱۴ روز یا بیشتر از آخرین ثبت گذشته'}</small></article>)}</section>}
     {now.groups.length>6&&<button onClick={()=>setAll(!all)}>{all?'نمایش کمتر':'نمایش همهٔ فصل‌ها'}</button>}</>}
   </details>;
 }

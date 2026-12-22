@@ -650,7 +650,7 @@ button:disabled { cursor: not-allowed; opacity: .62; }
 /* ── Planner notebook: cartoon banners, spiral paper calendar, tabs ──
    Flat bright fills + thick ink borders + hard offset shadows (no blur),
    sitting on a warm ruled-paper notebook with punched holes and metal rings. */
-.plan-view {
+.plan-view, .planner-dialog {
   --plan-ink: var(--accent-ink);
   --plan-accent: var(--accent);
   --plan-on-accent: var(--accent-on-solid);
@@ -671,7 +671,7 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   --plan-ring-3: #626b78;
   --plan-ring-4: #262c35;
 }
-.dark .plan-view {
+.dark .plan-view, .dark .planner-dialog {
   --plan-ink: var(--accent-ink);
   --plan-accent: var(--accent);
   --plan-on-accent: var(--accent-on-solid);
@@ -1280,7 +1280,7 @@ button.plan-banner:active {
 }
 
 /* ── Planner tab: every section dressed as a paper sheet ── */
-.plan-view .editorial-card {
+.plan-view .editorial-card, .rn-modal-panel.planner-dialog {
   border-radius: 20px;
   border: 2.5px solid var(--plan-border);
   background-color: var(--plan-paper);
@@ -1290,7 +1290,7 @@ button.plan-banner:active {
   background-size: 12px 12px, 19px 19px;
   box-shadow: 4px 4px 0 var(--plan-shadow);
 }
-.dark .plan-view .editorial-card {
+.dark .plan-view .editorial-card, .dark .rn-modal-panel.planner-dialog {
   background-image:
     radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.04) 0 0.5px, transparent 0.9px),
     radial-gradient(circle at 70% 45%, rgba(255, 255, 255, 0.035) 0 0.6px, transparent 1px);
@@ -1307,7 +1307,7 @@ button.plan-banner:active {
 
 /* Card titles get a highlighter swipe behind their own text only. */
 .plan-view .editorial-card h2,
-.plan-view .editorial-card h3 {
+.plan-view .editorial-card h3, .planner-dialog :is(h2,h3) {
   border-radius: 3px;
   padding-inline: 2px;
   background-image: linear-gradient(
@@ -1321,7 +1321,7 @@ button.plan-banner:active {
   background-position: 0 84%;
 }
 .dark .plan-view .editorial-card h2,
-.dark .plan-view .editorial-card h3 {
+.dark .plan-view .editorial-card h3, .dark .planner-dialog :is(h2,h3) {
   background-image: linear-gradient(
     100deg,
     transparent 0 1%,

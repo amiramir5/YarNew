@@ -60,7 +60,31 @@
 }
 .study-tools > button:not(.neu-btn-primary),.last-session,.exam-form-card label.study-action { width:100%; justify-content:start; text-align:start }
 .last-session b { flex:none }
-.plan-task-timer { flex:none; width:44px; border-radius:50% }
+.plan-view .plan-transfer { padding:0 14px; color:var(--ink-primary); font-size:13px; line-height:1.9; overflow-wrap:anywhere }
+.plan-transfer summary,.plan-transfer li,.transfer-preview > div { display:flex; align-items:center; gap:10px }
+.plan-transfer summary { cursor:pointer; min-height:58px; font-weight:900; list-style:none }
+.plan-transfer summary::-webkit-details-marker { display:none }
+.plan-transfer summary svg { width:19px; flex:none }
+.plan-transfer[open] summary svg:last-child { transform:rotate(180deg) }
+.plan-transfer summary b,.plan-transfer li strong { margin-inline-start:auto; flex:none; background:var(--plan-yellow); color:#17191f; padding:0 9px; border:2px solid var(--plan-border); border-radius:10px; font-size:12px; transform:rotate(-3deg) }
+.transfer-pages { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; padding:16px 0; border-top:2px dashed var(--plan-rule) }
+.transfer-pages h3 { display:inline; font-size:14px; font-weight:900 }
+.transfer-pages p { margin-block:6px 12px; font-size:12px; color:var(--ink-secondary) }
+.transfer-pages ol { max-height:264px; overflow:auto; padding-inline:2px 5px }
+.plan-transfer li,.transfer-preview > div { min-height:54px; padding-block:4px; border-bottom:1px solid var(--plan-rule); font-weight:700 }
+.plan-transfer button,.plan-view .plan-task-timer { display:flex; align-items:center; justify-content:center; gap:6px; background:var(--plan-cell); color:var(--ink-primary); border:2px solid var(--plan-border); border-radius:12px; min-height:44px; font-weight:800; font-size:12px; cursor:pointer; box-shadow:2px 2px 0 var(--plan-shadow) }
+.plan-transfer li button,.plan-view .plan-task-timer { flex:none; width:44px; margin-inline-start:auto; background:var(--plan-sky); color:#17191f }
+.transfer-modes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.transfer-modes button { padding:4px; line-height:1.65 }
+.transfer-modes button[aria-pressed=true],.plan-transfer .transfer-confirm { background:var(--plan-yellow); color:#17191f }
+.plan-transfer .transfer-confirm { width:100%; font-size:14px }
+.transfer-preview { margin-block:14px; padding:4px 10px; background:var(--plan-cell); border:1px dashed var(--plan-line); border-radius:12px; font-size:12px }
+.transfer-preview > div:last-child { border:0 }
+.transfer-preview bdi { flex:none; color:var(--plan-ink) }
+.plan-transfer :is(button,summary):focus-visible { outline:3px solid var(--plan-line); outline-offset:2px }
+@media (hover:hover) { .plan-transfer button:hover,.plan-view .plan-task-timer:hover { outline:2px solid var(--plan-line); outline-offset:1px } }
+.plan-transfer button:active,.plan-view .plan-task-timer:active { box-shadow:none; transform:translate(2px,2px) }
+@media(min-width:720px) { .transfer-pages { grid-template-columns:repeat(2,minmax(0,1fr)) } .transfer-pages section+section { border-inline-start:2px dashed var(--plan-rule); padding-inline-start:16px } }
 .study-tools button:disabled,.study-action:disabled { color:var(--ink-2); background:var(--surface-2); cursor:default }
 .study-tools .period-tabs { background:var(--surface-2); border-radius:16px; gap:4px; padding:4px }
 .study-tools .period-tabs button:not(.neu-btn-primary) { color:var(--ink-2); flex:1; padding:0; background:transparent; font-size:12px }
@@ -77,6 +101,77 @@
 .coach-options input[type=checkbox] { accent-color:var(--accent); width:20px; height:20px; flex:none }
 .ai-view .coach-choices .ai-prompt.coach-next { grid-column:1/-1; color:var(--accent-ink); background:var(--accent-soft); justify-content:space-between; padding-inline:16px }
 .coach-next small { font-weight:500; font-size:12px }
+.planner-dialog :is(input,textarea,button),.planner-dialog [aria-label="بستن"] { min-height:44px }
+.planner-dialog [aria-label="بستن"] { min-width:44px }
+.planner-dialog .max-h-48,.planner-dialog > .rounded-2xl,.planner-dialog :is(input,textarea),.plan-view #plan-chapter-coverage article,.plan-view .weekly-plan-print header button {
+  background:var(--plan-cell); border:2px solid var(--plan-border); color:var(--ink-primary); box-shadow:2px 2px 0 var(--plan-shadow);
+}
+.wake-dialog .max-h-48 { position:relative; overscroll-behavior:contain; scrollbar-width:thin }
+.wake-dialog > .rounded-2xl { background:var(--plan-sky) }
+.wake-dialog > .rounded-2xl span { color:#17191f }
+.wake-dialog [aria-pressed=true],.wake-dialog > div:last-child button:last-child,.import-dialog button.neu-btn-primary {
+  color:#17191f; background:var(--plan-yellow); border:2px solid var(--plan-border); box-shadow:2px 2px 0 var(--plan-shadow);
+}
+.wake-dialog > div:last-child button:first-child { border:2px solid var(--plan-border); background:var(--plan-cell) }
+.wake-dialog [aria-pressed] { font-size:15px; cursor:pointer }
+.planner-dialog :is(input,textarea,button):focus-visible { outline:2px solid var(--plan-ink); outline-offset:1px }
+.sleep-log article,.period-chapters article,.rhythm-hit,.target-row { border-block-start:1px solid var(--line); padding-block:10px; font-size:13px }
+.sleep-log header,.target-row,.practice-page header,.period-types > div,.rhythm-hit { display:flex; align-items:center; justify-content:space-between; gap:4px 8px; flex-wrap:wrap }
+.sleep-log header,.period-chapters h3,.practice-page header,.target-row strong,.rhythm-hit strong { color:var(--accent-ink); font-weight:800 }
+.rhythm-hit { cursor:pointer; text-align:start; width:100%; min-height:48px }
+.rhythm-hit span { flex-basis:100%; color:var(--ink) }
+.rhythm-hit bdi,.period-chapters small { font-size:12px; color:var(--ink-2) }
+.rhythm-hit:hover strong { text-decoration:underline }
+.practice-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); background:var(--surface-2); border-radius:14px; padding:8px 0; text-align:center; font-size:11px }
+.practice-week bdi { white-space:nowrap; font-variant-numeric:tabular-nums }
+.practice-week strong { display:block; font-size:16px; line-height:2; margin:4px auto 0; max-width:36px; border-radius:10px }
+.practice-week .has-cards strong,.practice-answer { background:var(--accent-soft); color:var(--accent-ink) }
+.practice-page { background:var(--surface-2); border-radius:16px; padding:12px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.practice-page header { padding-bottom:8px; border-bottom:1px solid var(--line) }
+.practice-answer { border-inline-start:3px solid var(--accent); border-radius:10px; padding:10px }
+.practice-actions,.sim-flags { display:flex; gap:8px; flex-wrap:wrap }
+.practice-actions button,.sim-flags button { flex:1 0 auto; font-size:12px; padding-inline:10px }
+.sim-flags span { flex-basis:100%; font-size:12px; color:var(--ink-secondary) }
+.session-quality summary small { font-size:12px; font-weight:500; color:var(--ink-secondary) }
+.session-quality .grid { gap:12px }
+.session-quality :is(input,select) { width:100%; font-size:14px }
+.last-session svg { flex:none }
+.last-session span { color:var(--ink-secondary); font-weight:500; margin-inline-start:auto }
+.sheet-parts { width:100%; text-align:center; font-variant-numeric:tabular-nums; font-size:12px }
+.sheet-parts :is(th,td) { padding-block:8px; border-bottom:1px solid var(--line) }
+.sheet-parts thead { background:var(--surface-2); color:var(--accent-ink) }
+.section-marks,.period-types { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,254px),1fr)); gap:12px; align-items:start }
+.section-marks p { grid-column:1/-1; color:var(--ink-secondary); font-size:12px; line-height:2 }
+.section-marks fieldset,.period-types > div,.coach-options { background:var(--surface-2); border:1px solid var(--line); border-radius:16px; padding:12px; min-width:0 }
+.section-marks legend { font-size:13px; color:var(--accent-ink); font-weight:800; padding-inline:6px }
+.exam-form-card form .section-marks label { grid-template-columns:8px 1fr minmax(72px,32%); align-items:center; gap:8px }
+.section-marks i { width:8px; height:8px; border-radius:50% }
+.section-marks input { width:100%; min-width:0 }
+.section-marks label+label { margin-top:8px }
+.period-types progress { width:100%; height:8px; accent-color:var(--accent); border-radius:8px; overflow:hidden }
+.period-chapters h3 { margin-bottom:8px }
+.period-chapters article { break-inside:avoid }
+.coach-options label:last-child { border:0 }
+.coach-fields .coach-options input[type=checkbox] { min-height:0; margin:0; cursor:pointer }
+.coach-options label { cursor:pointer; padding-block:8px }
+.ai-view .coach-options p { font-size:12px; padding-bottom:8px; border-bottom:1px solid var(--line) }
+.ai-view .schedule-preview h4 { flex-wrap:wrap }
+.ai-view .schedule-preview > div:first-child { background:var(--surface-2); color:var(--ink-primary) }
+.ai-view .schedule-preview > div:first-child button { min-height:44px; background:var(--cta-grad); color:var(--accent-on-solid) }
+.ai-view .schedule-preview > div:first-child button:disabled { background:var(--accent-soft); color:var(--accent-ink) }
+/* Keep the floating companion clear of open form controls on narrow screens. */
+@media(max-width:1023px) {
+  .rn-app:has(.plan-transfer[open], .study-tools[open], .section-marks, .rhythm-panel:not([hidden]), .coach-prefs[open], .schedule-preview, .sim-flags) {
+    &:has(.poofy-dock[data-poofy-side=left]) .rn-header-inner { padding-left:58px }
+    &:has(.poofy-dock[data-poofy-side=right]) .rn-header-inner { padding-right:58px }
+    & .poofy-dock[data-poofy-side] { top:calc(env(safe-area-inset-top,0px) + 5px) !important; bottom:auto !important; flex-direction:column-reverse }
+    & .poofy-dock[data-poofy-side=left] { left:6px !important }
+    & .poofy-dock[data-poofy-side=right] { right:6px !important }
+    & .poofy-dock > .relative .poofy-soft { display:flex; width:44px; height:44px }
+    & .poofy-dock > .mb-2 { margin-top:10px }
+    @media(max-width:385px) { &:has(.poofy-dock) .rn-brand-text { display:none } }
+  }
+}
 :is(.study-tools,.rhythm) :is(input,select,button,summary):focus-visible,.study-action:focus-within,.plan-task-timer:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
 @media (hover:hover) {
   :is(.rhythm-nav,.study-tools) button:enabled:hover,.study-action:hover,.plan-task-timer:hover { box-shadow:inset 0 0 0 1px var(--accent-line) }
