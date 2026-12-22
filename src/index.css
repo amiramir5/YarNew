@@ -5256,13 +5256,20 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   font-weight: 800;
   color: var(--ink-muted);
 }
+.couple-view .couple-clock,.couple-view .couple-big-time {
+  font-family: var(--font-sans);
+  font-size: 1.125rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  display:block;
+}
 .couple-view .couple-big-time {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 1.95rem;
   font-weight: 900;
   line-height: 1.25;
-  letter-spacing: -0.01em;
-  font-variant-numeric: tabular-nums;
 }
 .couple-view .couple-big-time.is-me {
   color: var(--accent-ink);

@@ -513,32 +513,15 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
             ) : (
               <div className="exam-trend-empty">
                 <span className="exam-trend-empty-icon" aria-hidden="true"><TrendingUp className="w-5 h-5" /></span>
-                <p>برای این فیلتر هنوز آزمونی ثبت نشده است.</p>
-                <span>اولین کارنامه‌ات را ثبت کن تا روند پیشرفتت از همین‌جا رسم شود.</span>
-                <div className="flex flex-wrap justify-center gap-2">
-                  <button type="button" onClick={() => setActiveTab('add')} className="h-9 px-3.5 rounded-xl neu-btn-primary text-xs font-bold cursor-pointer">ثبت کارنامه</button>
-                  <button type="button" onClick={() => setActiveTab('ai')} className="h-9 px-3.5 rounded-xl neu-btn-secondary text-xs font-bold cursor-pointer">آزمون‌ساز AI</button>
-                </div>
+                <p>{sortedExams.length?'برای این فیلتر هنوز آزمون تستی ثبت نشده است.':'با ثبت اولین آزمون تستی، روند درصدها اینجا نمایش داده می‌شود.'}</p>
               </div>
             )}
           </section>
-          <div className="flex items-center justify-between gap-2 pt-1">
+          {sortedExams.length > 0 && <div className="flex items-center justify-between gap-2 pt-1">
             <h2 className="font-extrabold text-sm text-[var(--ink-primary)]">کارنامه‌ها</h2>
-            {sortedExams.length > 0 && <span className="exam-count-pill">{faNum(sortedExams.length)} کارنامه</span>}
-          </div>
-          {sortedExams.length === 0 ? (
-            <div className="text-center py-8 text-xs text-[#767C86] editorial-card-subtle space-y-2.5">
-              <p>هنوز آزمونی ثبت نشده است.</p>
-              <div className="flex items-center justify-center gap-2">
-                <button type="button" onClick={() => setActiveTab('add')} className="h-9 px-3.5 rounded-xl neu-btn-primary text-xs font-bold cursor-pointer">
-                  ثبت کارنامه
-                </button>
-                <button type="button" onClick={() => setActiveTab('ai')} className="h-9 px-3.5 rounded-xl neu-btn-secondary text-xs font-bold cursor-pointer">
-                  آزمون‌ساز AI
-                </button>
-              </div>
-            </div>
-          ) : (
+            <span className="exam-count-pill">{faNum(sortedExams.length)}</span>
+          </div>}
+          {sortedExams.length > 0 && (
             <>
             <div className="editorial-card-subtle rounded-2xl p-3 text-[11px] leading-6 text-[var(--ink-secondary)]">
               کارنامهٔ چنددرسی · {score===null?'نتایج را انتخاب و ضریب هر درس را وارد کن.':<span className="font-extrabold text-[var(--accent-ink)]">امتیاز وزنی {fmtPercent(score)}</span>}

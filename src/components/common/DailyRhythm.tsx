@@ -7,6 +7,7 @@ import {readDays,saveDay} from '../../lib/checkins';
 import {clockMinutes,sleepMinutes,normalizeText,type Checkin} from '../../lib/rhythm';
 import {getStored,getUserScopedKey,setStored} from '../../lib/storage';
 import {written} from '../../lib/assessment';
+import {TimeField} from './TimeWheelModal';
 
 function Journal({day}:{day:string}){
   const [days,setDays]=useState(readDays);
@@ -19,12 +20,12 @@ function Journal({day}:{day:string}){
   const lengths=week.map(d=>sleepMinutes(days[d])).filter((v):v is number=>v!==null);
   const wakeDays=week.filter(d=>days[d].wake);
   return <div className="space-y-3 py-2">
-    <div className="rhythm-wake"><AlarmClock size={18} aria-hidden/>بیداری ساعت ۵ صبح<span>۸ ساعت خواب از ۲۱</span></div>
-    <div className="grid grid-cols-2 gap-2">
-      {(['bed','wake'] as const).map(k=><label key={k}>{k==='bed'?'خواب دیشب':'بیداری امروز'}<input type="time" dir="ltr" className="yar-input min-w-0 w-full h-11 rounded-xl" value={entry[k]||''} onChange={e=>edit({[k]:e.target.value})}/></label>)}
-      {(['energy','focus'] as const).map(k=><label key={k}>{k==='focus'?'تمرکز':'انرژی'}<select className="yar-input w-full rounded-xl h-11" value={entry[k]||''} onChange={e=>edit({[k]:e.target.value})}><option value="">ثبت نشده</option>{[1,2,3,4,5].map(n=><option key={n} value={n}>{faNum(n)} از ۵</option>)}</select></label>)}
+    <div className="journal-times">
+      <TimeField label="خواب دیشب" value={entry.bed} initial="21:00" hint="دیشب چه ساعتی خوابیدی؟" onChange={bed=>edit({bed})}><MoonStar size={17} aria-hidden/></TimeField>
+      <TimeField label="بیداری امروز" value={entry.wake} initial="05:00" hint="امروز چه ساعتی بیدار شدی؟" onChange={wake=>edit({wake})}><AlarmClock size={17} aria-hidden/></TimeField>
     </div>
-    {minutes!==null&&<p>از خواب تا بیداری: {faNum(Math.floor(minutes/60))} ساعت و {faNum(minutes%60)} دقیقه · {delta===0?'دقیقاً ساعت ۵':`${faNum(Math.abs(delta))} دقیقه ${delta>0?'دیرتر':'زودتر'} از هدف`}</p>}
+    <p className="rhythm-caption">{minutes!==null?`${faNum(Math.floor(minutes/60))} ساعت و ${faNum(minutes%60)} دقیقه خواب · ${delta===0?'بیداری سر وقت':`${faNum(Math.abs(delta))} دقیقه ${delta>0?'دیرتر':'زودتر'} از هدف ۵ صبح`}`:'برای ۸ ساعت خواب و بیداری ساعت ۵، ساعت ۲۱ بخواب.'}</p>
+    {(['energy','focus'] as const).map(k=><div key={k} className="journal-scale" role="group" aria-label={k==='focus'?'تمرکز':'انرژی'}><strong>{k==='focus'?'تمرکز':'انرژی'}</strong>{['1','2','3','4','5'].map(n=><button type="button" key={n} aria-pressed={entry[k]===n} onClick={()=>edit({[k]:entry[k]===n?'':n})}>{faNum(n)}</button>)}</div>)}
     {(entry.energy==='1'||entry.focus==='1')&&<p>پیش از پارت بعدی کمی استراحت کن. برای شروع فقط یک کار ۱۰ دقیقه‌ای انتخاب کن.</p>}
     <label className="block">جمع‌بندی امروز و اولین کار فردا<input className="yar-input w-full h-11 rounded-xl" value={entry.reflection||''} maxLength={240} onChange={e=>edit({reflection:e.target.value})}/></label>
     {days[addDays(day,-1)]?.reflection&&<p>یادداشت دیروز: {days[addDays(day,-1)].reflection}</p>}

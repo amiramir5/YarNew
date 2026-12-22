@@ -20,3 +20,14 @@ export function restoreParkedItems(outbox: OutboxItem[], dead: OutboxItem[]): Ou
   }
   return merged;
 }
+
+// A retry must not clear work parked by another tab during the request.
+export function remainingParkedItems(current: OutboxItem[], attempted: OutboxItem[],
+  sent: Map<string,OutboxItem>, queued: OutboxItem[]) {
+  const queuedKeys=new Set(queued.map(queueItemKey));
+  return current.filter(item=>{
+    if(!attempted.some(old=>sameQueueRevision(old,item)))return true;
+    const key=queueItemKey(item);
+    return !sent.has(key)&&!queuedKeys.has(key);
+  });
+}

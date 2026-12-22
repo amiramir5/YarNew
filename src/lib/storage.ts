@@ -38,6 +38,7 @@ export function reportStorageError(detail: {
   message?: string;
   isQuota?: boolean;
   isBackup?: boolean;
+  isQueue?: boolean;
   isIndexedDb?: boolean;
 }): void {
   try {
@@ -783,9 +784,9 @@ export function buildBackupPayload(stripImages = false, stripHistory = false) {
   };
 }
 
-export function exportAllDataJson(): void {
+export function exportAllDataJson(): boolean {
   const payload = buildBackupPayload();
-  if (!payload) return;
+  if (!payload) return false;
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: 'application/json;charset=utf-8',
@@ -798,6 +799,31 @@ export function exportAllDataJson(): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
+
+// Only current-profile nightly slots. Never touch study records, the outbox,
+// manual snapshots, unknown formats or the most recent valid recovery point.
+export function olderNightlyCopies(owner: string) {
+  const slots = Array.from({length:7}, (_,i)=>getUserScopedKey(`ky_auto_backup_v1__${i}__imgstrip`,owner));
+  return autoBackupEntries().filter(row=>{
+    if(!slots.includes(row.key)||!row.exportedAt)return false;
+    try {
+      const copy=JSON.parse(localStorage.getItem(row.key)||'null');
+      return copy?.app==='konkoor-yar-2.0' && copy.version===2 && Array.isArray(copy.data?.sessions);
+    } catch {return false;}
+  }).slice(0,-1);
+}
+
+export function removeOlderNightlyCopies(owner:string, preview:ReturnType<typeof olderNightlyCopies>) {
+  if(owner!==getActiveUserEmail())return 0;
+  let removed=0;
+  for(const row of olderNightlyCopies(owner)) {
+    if(!preview.some(old=>old.key===row.key&&old.size===row.size&&old.exportedAt===row.exportedAt))continue;
+    localStorage.removeItem(row.key);
+    removed++;
+  }
+  return removed;
 }
 
 // ---------------------------------------------------------------------------
@@ -888,9 +914,6 @@ export function runNightlyAutoBackup(customEmail?: string): AutoBackupMeta | nul
     if (json.length > AUTO_BACKUP_BUDGET) continue;
     const slot = autoBackupSlotKey(dayKey, '__imgstrip');
     const scopedSlot = getUserScopedKey(slot, customEmail);
-    try {
-      localStorage.removeItem(scopedSlot);
-    } catch {}
     pruneAutoBackupStorage(json.length, scopedSlot);
     const result = setStored(scopedSlot, payload);
     if (!result.ok) continue;

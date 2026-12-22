@@ -113,7 +113,37 @@
   color:#17191f; background:var(--plan-yellow); border:2px solid var(--plan-border); box-shadow:2px 2px 0 var(--plan-shadow);
 }
 .wake-dialog > div:last-child button:first-child { border:2px solid var(--plan-border); background:var(--plan-cell) }
-.wake-dialog [aria-pressed] { font-size:15px; cursor:pointer }
+.wake-dialog [aria-pressed] { font-size:16px; cursor:pointer }
+.wake-dialog .font-mono { font-family:var(--font-sans); font-variant-numeric:tabular-nums; letter-spacing:normal }
+.wake-dialog .max-h-48 { max-height:min(32dvh,14rem) }
+.journal-times { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+.day-time-field { display:grid; gap:6px; width:100%; padding:12px 4px; background:var(--accent-soft); color:var(--accent-ink); border-radius:16px; border:1px solid var(--accent-line); text-align:center; cursor:pointer }
+.day-time-field span { display:flex; align-items:center; gap:6px; justify-content:center; font-size:13px; font-weight:700 }
+.day-time-field bdi { font:900 24px/1.3 var(--font-sans); font-variant-numeric:tabular-nums }
+.journal-times .day-time-field:last-child { background:var(--warm-soft); color:var(--warm-ink); border-color:var(--warm-line) }
+.journal-scale { display:grid; grid-template-columns:minmax(48px,1fr) repeat(5,minmax(0,1fr)); align-items:center; gap:4px }
+.journal-scale button { background:var(--surface-2); border:1px solid var(--line); border-radius:12px; min-height:44px; font-size:16px; font-weight:700; cursor:pointer }
+.journal-scale button[aria-pressed=true] { background:var(--accent); color:var(--accent-on-solid) }
+.hv-brief:empty { display:none }
+.plan-view .plan-task .plan-task-timer { isolation:isolate; position:relative; width:44px; height:44px; padding:0; background:transparent; box-shadow:none; border:none; outline-offset:0; border-radius:50%; color:#17191f }
+.plan-view .plan-task .plan-task-timer::before { content:''; position:absolute; inset:6px; z-index:-1; border:2px solid var(--plan-border); background:var(--plan-yellow); border-radius:50%; box-shadow:2px 2px 0 var(--plan-shadow) }
+.plan-task-timer svg { margin-left:2px }
+.plan-view .plan-task .plan-task-timer:active::before { box-shadow:none }
+.rn-header button.rn-sync-chip { cursor:pointer; position:relative }
+.rn-header button.rn-sync-chip::after { content:''; position:absolute; inset:-6px -4px }
+.rn-modal-panel.data-help { position:relative; width:min(100%,27rem); max-height:88dvh; overflow:auto; overscroll-behavior:contain; background:var(--bg-surface); color:var(--ink-primary); border-radius:24px; padding:20px; font-size:14px; line-height:1.9; display:grid; gap:10px }
+.data-help header,.data-help button,.data-help label { display:flex; align-items:center; gap:8px }
+.data-help h2 { font-size:18px; font-weight:900 }
+.data-help h3 { font-size:16px; font-weight:800; margin-top:6px }
+.data-help p { color:var(--ink-secondary) }
+.data-help section { background:var(--bg-subtle); padding:12px; border-radius:16px; display:grid; gap:8px }
+.data-help button { min-height:44px; padding:6px 12px; justify-content:center; border-radius:12px; background:var(--accent-soft); color:var(--accent-ink); font-weight:800; cursor:pointer }
+.data-help header button { margin-inline-start:auto; background:transparent; color:inherit }
+.data-help input { width:20px; height:20px; flex:none; accent-color:var(--accent) }
+.data-help button.download-copy { background:var(--accent); color:var(--accent-on-solid) }
+.data-help button:disabled { opacity:.55; cursor:default }
+:is(.data-help,.journal-scale,.wake-dialog) button:focus-visible,.day-time-field:focus-visible,button.rn-sync-chip:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+@media(hover:hover) { .day-time-field:hover,.journal-scale button:hover,.data-help button:enabled:hover { box-shadow:inset 0 0 0 2px var(--accent) } .plan-view .plan-task .plan-task-timer:hover::before { background:var(--plan-sky) } }
 .planner-dialog :is(input,textarea,button):focus-visible { outline:2px solid var(--plan-ink); outline-offset:1px }
 .sleep-log article,.period-chapters article,.rhythm-hit,.target-row { border-block-start:1px solid var(--line); padding-block:10px; font-size:13px }
 .sleep-log header,.target-row,.practice-page header,.period-types > div,.rhythm-hit { display:flex; align-items:center; justify-content:space-between; gap:4px 8px; flex-wrap:wrap }

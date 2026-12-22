@@ -128,6 +128,7 @@ const DiagView = lazy(() => import('./components/views/DiagView').then((m) => ({
 
 // Modals
 import { TimeWheelModal } from './components/common/TimeWheelModal';
+import {StorageHelp} from './components/common/StorageHelp';
 import { JalaliDatePickerModal } from './components/common/JalaliDatePickerModal';
 import { ImageLightbox } from './components/common/ImageLightbox';
 import { StaleTimerModal } from './components/common/StaleTimerModal';
@@ -192,6 +193,7 @@ export default function App() {
   const skippedChapters = useMemo(() => settings.skippedChapters || [], [settings.skippedChapters]);
   const [recoverySettled, setRecoverySettled] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [storageHelp,setStorageHelp]=useState(false);
   const lastStorageErrorRef = useRef<{ message: string; at: number }>({ message: '', at: 0 });
 
   // Startup IndexedDB reconciliation runs in the background. The UI renders
@@ -236,19 +238,19 @@ export default function App() {
   // honest message without each caller having to duplicate quota handling.
   useEffect(() => {
     const handleStorageError = (event: Event) => {
-      const detail = (event as CustomEvent<{ isQuota?: boolean; isBackup?: boolean }>).detail || {};
-      const message = detail.isQuota
-        ? 'حافظهٔ مرورگر پر شده است؛ این تغییر ذخیره نشد. یک نسخه پشتیبان بگیر و فضا را آزاد کن.'
-        : detail.isBackup
-          ? 'نسخهٔ پشتیبان محلی ذخیره نشد؛ اطلاعات اصلی تغییر نکرد.'
-          : 'ذخیره‌سازی این تغییر ناموفق بود. لطفاً دوباره تلاش کن یا از اطلاعات نسخه پشتیبان بگیر.';
+      const detail = (event as CustomEvent<{ isQuota?: boolean; isBackup?: boolean; isIndexedDb?:boolean; isQueue?:boolean }>).detail || {};
+      const message = (detail.isQuota?'فضای ذخیرهٔ مرورگر کافی نیست. ':'') + (detail.isBackup
+        ? 'پشتیبان محلی ساخته نشد. این هشدار مربوط به نسخهٔ پشتیبان است.'
+        : detail.isQueue?'صف ارسال به ابر ذخیره نشد. از اطلاعاتت فایل بگیر.'
+        : detail.isIndexedDb?'ذخیره در پایگاه محلی مرورگر ناموفق بود. اطلاعاتت را بررسی کن.'
+        :'این تغییر ذخیره نشد. بعد از بررسی فضا، دوباره ثبتش کن.');
       const now = Date.now();
-      if (now - lastStorageErrorRef.current.at < 4000 && lastStorageErrorRef.current.message === message) {
+      if (now - lastStorageErrorRef.current.at < (detail.isBackup?3600000:4000) && lastStorageErrorRef.current.message === message) {
         return;
       }
       lastStorageErrorRef.current = { message, at: now };
       const id = `storage-${now}-${Math.random().toString(36).slice(2, 7)}`;
-      setToasts((prev) => [...prev.slice(-2), { id, message, type: detail.isBackup ? 'warning' : 'error' }]);
+      setToasts((prev) => [...prev.filter(t=>t.message!==message).slice(-2), { id, message, type: detail.isBackup ? 'warning' : 'error', onHelp:()=>setStorageHelp(true) }]);
       window.setTimeout(() => {
         setToasts((prev) => prev.filter((toast) => toast.id !== id));
       }, 7000);
@@ -611,9 +613,11 @@ export default function App() {
       if (busy) return;
       busy = true;
       try {
-        const meta = runNightlyAutoBackup();
+        const owner=getActiveUserEmail();
+        const meta = runNightlyAutoBackup(owner);
         if (meta) {
           await createLocalSnapshot('nightly').catch(() => {});
+          if(!owner||owner!==getActiveUserEmail())return;
           // Re-build the payload (keys stripped) and ship it via the outbox
           const payload = buildBackupPayload(true, false);
           if (payload) {
@@ -1801,6 +1805,7 @@ export default function App() {
       />
       {/* Top Header */}
       <Header
+        onStorage={()=>setStorageHelp(true)}
         settings={settings}
         onSelectTheme={theme => handleUpdateSettings({...settings,theme})}
         streak={streak}
@@ -1832,7 +1837,7 @@ export default function App() {
         }}
       />
 
-      {/* PWA install banner removed (2026-10-22): noisy for users who already installed */}
+      {storageHelp&&<StorageHelp key={getActiveUserEmail()} onClose={()=>setStorageHelp(false)} onRefresh={()=>handleRefreshData()} onSignIn={()=>{setStorageHelp(false);setAuthModalMode('signin');setAuthInitialError('');setAuthModalOpen(true)}}/>}
 
 
       <div className="rn-frame">
@@ -2053,6 +2058,8 @@ export default function App() {
 
           {activeView === 'settings' && (
             <SettingsView
+              storageHelpOpen={storageHelp}
+              onStorage={()=>setStorageHelp(true)}
               settings={settings}
               sessions={sessions}
               exams={exams}

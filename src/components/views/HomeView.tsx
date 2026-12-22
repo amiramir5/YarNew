@@ -360,7 +360,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
         <div className="hero-today">
           <div className="today-head">
             <div>
-              <div className="eyebrow">هدف روزانه</div>
               <h1 className="today-title">پیشرفت امروز</h1>
             </div>
             <span className="streak">
@@ -436,16 +435,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="card-head">
               <div>
                 <h2 className="card-title">برنامهٔ امروز</h2>
-                <p className="card-sub">
-                  {todayPlanItems.length > 0
-                    ? `${toPersianDigits(completedTasksCount)} از ${toPersianDigits(todayPlanItems.length)} کار انجام شده`
-                    : 'هنوز کاری برای امروز ثبت نشده'}
-                </p>
+                {todayPlanItems.length > 0 && <p className="card-sub">{toPersianDigits(completedTasksCount)} از {toPersianDigits(todayPlanItems.length)} کار انجام شده</p>}
               </div>
-              <button type="button" className="card-link" onClick={() => onNavigate('plan')}>
+              {todayPlanItems.length>0&&<button type="button" className="card-link" onClick={() => onNavigate('plan')}>
                 برنامهٔ کامل
                 <ChevronLeft aria-hidden="true" />
-              </button>
+              </button>}
             </div>
 
             {visiblePlanItems.length > 0 ? (
@@ -480,7 +475,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
             ) : (
               <div className="plan-empty">
                 <b>برنامهٔ امروز خالی است</b>
-                <span>از بخش برنامه، کارهای امروز را اضافه کن.</span>
               </div>
             )}
 
@@ -698,7 +692,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
           toggle={toggle}
           go={onNavigate}
           task={todayPlanItems.find((i) => !i.done)?.text}
-          remaining={Math.max(0, targetMinutes - currentMinutes)}
         />
       </div>
     </div>

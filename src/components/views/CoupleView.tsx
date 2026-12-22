@@ -625,7 +625,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                     <span className="text-[10px] font-bold text-[var(--ink-muted)] block truncate">
                       {isTimerRunning ? `تایمر زنده (${getSubject(activeTimerSubject).name})` : isTimerPaused ? 'تایمر متوقف‌شده' : 'زمان‌سنج زنده'}
                     </span>
-                    <span className="font-mono font-black text-sm text-[var(--ink-primary)] tabular-nums" dir="ltr">
+                    <span className="couple-clock text-[var(--ink-primary)]" dir="ltr">
                       {fmtClock(liveTimerSeconds)}
                     </span>
                   </div>
@@ -709,7 +709,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                   <span className="font-semibold text-[var(--ink-muted)] truncate">
                     {partnerState.isStudying ? `در حال مطالعه ${partnerState.subjectName}` : 'زمان‌سنج پارتنر'}
                   </span>
-                  <span className="font-mono font-black text-sm couple-partner-ink tabular-nums shrink-0" dir="ltr">
+                  <span className="couple-clock couple-partner-ink shrink-0" dir="ltr">
                     {partnerState.isStudying ? fmtClock(partnerState.sessionElapsedSeconds) : '۰۰:۰۰:۰۰'}
                   </span>
                 </div>

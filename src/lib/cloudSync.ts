@@ -9,9 +9,10 @@ import {
   AppSettings,
 } from '../types';
 import { getSupabaseClient } from './supabase';
+import { isQuotaError } from './indexedDb';
 import { getCoupleSettings } from './coupleSync';
 import { studyDayKey } from './jalali';
-import { queueItemKey, sameQueueRevision, restoreParkedItems } from './syncQueue';
+import { queueItemKey, sameQueueRevision, restoreParkedItems, remainingParkedItems } from './syncQueue';
 import {
   loadSessions,
   loadExams,
@@ -25,6 +26,7 @@ import {
   loadSettingsUpdatedAt,
   getUserScopedKey,
   getActiveUserEmail,
+  reportStorageError,
   setStored,
   sanitizeRestReasons,
 } from './storage';
@@ -89,7 +91,7 @@ export function hasPendingCloudWork(customEmail?: string): boolean {
  * next pull succeeds; parked/queued work keeps its pending/error state.
  */
 export function reconcileSyncStatus(owner?: string): void {
-  if (currentSyncStatus === 'syncing') return;
+  if (activeFlushes.has(owner || getActiveUserEmail())) return;
   if (hasPendingCloudWork(owner)) {
     if (currentSyncStatus !== 'error') setSyncStatus('pending');
   } else {
@@ -198,7 +200,10 @@ export function saveOutbox(items: OutboxItem[], customEmail?: string) {
     const key = getUserScopedKey(OUTBOX_KEY, customEmail);
     localStorage.setItem(key, JSON.stringify(items));
     return true;
-  } catch { return false; }
+  } catch (error) {
+    reportStorageError({isQueue:true,isQuota:isQuotaError(error)});
+    return false;
+  }
 }
 
 export function clearAccountOutbox(customEmail?: string) {
@@ -231,8 +236,7 @@ export function queueForSync(type: OutboxItem['type'], payload: any, customEmail
       addedAt: Date.now(),
     });
   }
-  saveOutbox(outbox, customEmail);
-  setSyncStatus('pending');
+  setSyncStatus(saveOutbox(outbox, customEmail)?'pending':'error');
 }
 
 export async function getAuthUserId(): Promise<string | null> {
@@ -1499,9 +1503,10 @@ async function flushAccountOutbox(email: string): Promise<void> {
   }
 
   setSyncStatus('syncing');
-  // Give parked dead-letter items another chance while we are online
-  retryDeadLetterQueue();
-  currentOutbox = loadOutbox();
+  // Retry parked data in memory. A full localStorage cannot fit a second copy
+  // of large backups while moving them from the parked queue to the outbox.
+  const parked = loadDeadLetter(email);
+  currentOutbox = restoreParkedItems(loadOutbox(email),parked);
   if (currentOutbox.length === 0) {
     setSyncStatus('synced');
     return;
@@ -1554,7 +1559,7 @@ async function flushAccountOutbox(email: string): Promise<void> {
   // Atomically update outbox queue from fresh storage
   if (getActiveUserEmail() !== email) return;
   const freshOutbox = loadOutbox(email);
-  const deadLetters = loadDeadLetter(email);
+  const deadLetters = remainingParkedItems(loadDeadLetter(email),parked,succeeded,freshOutbox);
   const newlyDead: OutboxItem[] = [];
 
   const updatedOutbox = freshOutbox
@@ -1578,12 +1583,17 @@ async function flushAccountOutbox(email: string): Promise<void> {
       return true;
     });
 
+  if (newlyDead.length > 0 || parked.length > 0) {
+    if (!saveDeadLetter([...deadLetters, ...newlyDead], email)) {
+      setSyncStatus('error');
+      return;
+    }
+  }
   if (newlyDead.length > 0) {
-    if (!saveDeadLetter([...deadLetters, ...newlyDead], email)) return;
     console.warn(`[Sync] Moved ${newlyDead.length} failed item(s) to dead-letter queue for recovery.`);
   }
 
-  const saved = saveOutbox(updatedOutbox, email);
+  const saved = !freshOutbox.length || saveOutbox(updatedOutbox, email);
   if (!saved) {
     setSyncStatus('error');
   } else if (loadDeadLetter(email).length > 0) {

@@ -1,4 +1,5 @@
 ﻿import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Clock } from 'lucide-react';
 import { faNum } from '../../lib/jalali';
 import { useModalA11y } from '../../hooks/useModalA11y';
@@ -6,6 +7,9 @@ import { useModalA11y } from '../../hooks/useModalA11y';
 interface TimeWheelModalProps {
   isOpen: boolean;
   initialTime?: string; // HH:mm
+  title?: string;
+  hint?: string;
+  allowClear?: boolean;
   onClose: () => void;
   onSave: (timeStr: string) => void;
 }
@@ -13,6 +17,9 @@ interface TimeWheelModalProps {
 export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
   isOpen,
   initialTime = '05:00',
+  title = 'انتخاب ساعت بیدارباش',
+  hint = 'ساعت هدف در برنامه · بدون تنظیم زنگ گوشی',
+  allowClear = false,
   onClose,
   onSave,
 }) => {
@@ -25,7 +32,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
   React.useLayoutEffect(()=>{
     if(!isOpen)return;
     panelRef.current?.querySelectorAll<HTMLElement>('.max-h-48').forEach((list,i)=>{
-      const item=list.children[i===0?h:Math.floor(m/5)] as HTMLElement;
+      const item=list.children[i===0?h:m] as HTMLElement;
       if (!item) return;
       list.scrollTop=item.offsetTop-(list.clientHeight-item.offsetHeight)/2;
     });
@@ -40,9 +47,9 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
   };
 
   const hours = Array.from({ length: 24 }, (_, i) => i);
-  const minutes = Array.from({ length: 12 }, (_, i) => i * 5); // 5 min steps
+  const minutes = Array.from({ length: 60 }, (_, i) => i);
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -62,7 +69,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
               <Clock className="w-5 h-5" />
             </div>
             <h3 id="time-wheel-title" className="font-bold text-sm text-[var(--ink-primary)]">
-              انتخاب ساعت بیدارباش
+              {title}
             </h3>
           </div>
           <button
@@ -80,15 +87,15 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
           <span className="text-3xl font-black tracking-wider font-mono text-[var(--accent-ink)]" dir="ltr">
             {faNum(String(hour).padStart(2, '0'))}:{faNum(String(minute).padStart(2, '0'))}
           </span>
-          <span className="block text-xs text-[var(--ink-muted)] mt-1">ساعت هدف در برنامه · بدون تنظیم زنگ گوشی</span>
+          <span className="block text-xs text-[var(--ink-muted)] mt-1">{hint}</span>
         </div>
 
         {/* Quick Stepper Wheels */}
-        <div className="grid grid-cols-2 gap-4 mb-6">
+        <div dir="ltr" className="grid grid-cols-2 gap-4 mb-6">
           {/* Hour Selector */}
           <div>
             <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-2 text-center">
-              ساعت (۰ تا ۲۳)
+              ساعت
             </label>
             <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border-hairline)] p-1 space-y-1">
               {hours.map((h) => (
@@ -136,6 +143,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
           </div>
         </div>
 
+        {allowClear && <button type="button" className="mb-2 w-full min-h-11 text-sm" onClick={()=>{onSave('');onClose()}}>پاک کردن ساعت</button>}
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -153,6 +161,17 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>, document.body
   );
 };
+
+export function TimeField({label,value,initial,onChange,hint,children}:{label:string;value?:string;initial:string;onChange:(time:string)=>void;hint:string;children?:React.ReactNode}) {
+  const [open,setOpen]=useState(false);
+  return <>
+    <button type="button" className="day-time-field" aria-haspopup="dialog" onClick={()=>setOpen(true)}>
+      <span>{children || <Clock aria-hidden size={17}/>} {label}</span>
+      <bdi dir="ltr">{value?faNum(value):'––:––'}</bdi>
+    </button>
+    <TimeWheelModal isOpen={open} title={label} hint={hint} initialTime={value||initial} allowClear={!!value} onClose={()=>setOpen(false)} onSave={onChange}/>
+  </>;
+}

@@ -1,6 +1,6 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { setStored, pruneAutoBackupStorage } from '../src/lib/storage';
+import { setStored, pruneAutoBackupStorage, olderNightlyCopies, removeOlderNightlyCopies, getUserScopedKey } from '../src/lib/storage';
 
 const primaryKey = 'ky_sessions_v2';
 
@@ -90,6 +90,28 @@ describe('Quota-safe persistence', () => {
     assert.equal(result.ok, false);
     assert.equal(result.error?.isQuota, true);
     assert.equal(store[primaryKey], undefined);
+  });
+
+  it('manual cleanup is scoped, preserves the newest copy and ignores changes since preview',()=>{
+    const owner='learner@example.org';
+    store.ky_couple_my_email_v4=owner;
+    const key=(n:number,account=owner)=>getUserScopedKey(`ky_auto_backup_v1__${n}__imgstrip`,account);
+    const copy=(day:number)=>JSON.stringify({app:'konkoor-yar-2.0',version:2,exported_at:`2026-12-0${day}T12:00:00Z`,data:{sessions:[]}});
+    const other=key(1,'other@example.org');
+    store[other]=copy(1);
+    store[primaryKey]='study';
+    store.ky_sync_outbox_v2='queued';
+    store[key(1)]=copy(1);store[key(2)]=copy(2);store[key(3)]=copy(3);
+    const preview=olderNightlyCopies(owner);
+    assert.equal(preview.length,2);
+    store.ky_couple_my_email_v4='other@example.org';
+    assert.equal(removeOlderNightlyCopies(owner,preview),0);
+    store.ky_couple_my_email_v4=owner;
+    store[key(2)]=copy(4);
+    assert.equal(removeOlderNightlyCopies(owner,preview),1);
+    assert.equal(store[key(1)],undefined);
+    assert.equal(store[key(2)],copy(4));assert.equal(store[key(3)],copy(3));
+    assert.equal(store[other],copy(1));assert.equal(store[primaryKey],'study');assert.equal(store.ky_sync_outbox_v2,'queued');
   });
 
   it('does not leave a partial snapshot when a backup write fails', () => {

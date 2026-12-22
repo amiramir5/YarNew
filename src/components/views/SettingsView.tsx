@@ -77,6 +77,8 @@ import {
 } from '../../lib/aiDiagnostics';
 
 interface SettingsViewProps {
+  storageHelpOpen:boolean;
+  onStorage:()=>void;
   settings: AppSettings;
   sessions: Session[];
   exams: Exam[];
@@ -88,6 +90,8 @@ interface SettingsViewProps {
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
+  storageHelpOpen,
+  onStorage,
   settings,
   sessions,
   exams,
@@ -249,7 +253,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     onConfirm: () => {},
   });
 
-  const [backupInfo] = useState(() => getAutoBackupInfo());
+  const backupInfo = React.useMemo(() => getAutoBackupInfo(),[storageHelpOpen]);
   const [operation, setOperation] = useState('');
   const lock = React.useRef(false);
   const closeDialog = () => setDialogConfig(prev => ({...prev, isOpen:false}));
@@ -1529,6 +1533,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <Download className="w-4 h-4" />
             <span>دریافت فایل پشتیبان کامل (JSON)</span>
           </button>
+          <button type="button" className="study-action" onClick={onStorage}>مدیریت فضا و وضعیت ابر</button>
 
           <label className="cursor-pointer px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold transition-colors flex items-center gap-2">
             <Upload className="w-4 h-4" />

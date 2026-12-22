@@ -60,6 +60,7 @@ import {
   getGoftarsForChapter,
 } from '../../lib/constants';
 import { isArchivedCard } from '../../lib/recall';
+import {TimeField} from '../common/TimeWheelModal';
 import { PoofyMascot } from '../common/PoofyMascot';
 import { VoiceMicButton } from '../common/VoiceMicButton';
 import {
@@ -1199,17 +1200,7 @@ export const AIView: React.FC<AIViewProps> = ({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1">
-                ساعت بیداری پیشنهادی
-              </label>
-              <input
-                type="time"
-                value={scheduleWakeTime}
-                onChange={(e) => setScheduleWakeTime(e.target.value)}
-                placeholder="05:00"
-                className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-mono text-center font-bold"
-                dir="ltr"
-              />
+              <TimeField label="ساعت بیداری پیشنهادی" hint="برای تنظیم برنامهٔ فردا" value={scheduleWakeTime} initial="05:00" onChange={setScheduleWakeTime}/>
             </div>
 
             <div>

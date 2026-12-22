@@ -487,17 +487,6 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             </button>
           ))}
         </div>
-        {archivedMistakes.length > 0 && (
-          <button
-            type="button"
-            onClick={() => switchTab('archive')}
-            className="leitner-archive-link relative z-[1] mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-extrabold cursor-pointer"
-          >
-            <Archive className="w-3.5 h-3.5" />
-            <span>آرشیو مرورشده‌ها</span>
-            <span className="leitner-archive-link-count">{faNum(archivedMistakes.length)}</span>
-          </button>
-        )}
       </div>
 
       {/* Segmented Sub-Tabs */}

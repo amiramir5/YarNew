@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { queueItemKey, sameQueueRevision, restoreParkedItems } from '../src/lib/syncQueue';
+import { queueItemKey, sameQueueRevision, restoreParkedItems, remainingParkedItems } from '../src/lib/syncQueue';
 import { loadOutbox, saveOutbox, saveDeadLetter, loadDeadLetter, retryDeadLetterQueue, type OutboxItem } from '../src/lib/cloudSync';
 import { installLocalStorage, installMockIdb } from './idbMockHarness';
 import { saveTimerState, loadTimerState, getUserScopedKey, STORAGE_KEYS } from '../src/lib/storage';
@@ -17,6 +17,14 @@ test('queue revisions distinguish collections and edits made in the same millise
   assert.equal(sameQueueRevision(item('session'), item('session', 2)), false);
   assert.equal(sameQueueRevision(item('session'), structuredClone(item('session'))), true);
   assert.equal(restoreParkedItems([item('session', 2)], [item('session')])[0].payload.value, 2);
+});
+
+test('retry retires sent parked work, preserving failures and concurrent edits without copying to localStorage',()=>{
+  const first=item('session'), other=item('exam'), changed=item('session',2);
+  const sent=new Map([[queueItemKey(first),first]]);
+  assert.deepEqual(remainingParkedItems([first,other],[first,other],sent,[]),[other]);
+  assert.deepEqual(remainingParkedItems([changed,other],[first,other],sent,[]),[changed,other]);
+  assert.deepEqual(remainingParkedItems([first],[first],new Map(),[changed]),[]);
 });
 
 test('a signed-in account cannot adopt the unscoped guest outbox implicitly', () => {

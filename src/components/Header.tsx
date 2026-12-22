@@ -27,6 +27,7 @@ interface HeaderProps {
   onToggleSound: () => void;
   onOpenCommandPalette: () => void;
   onOpenAuth?: () => void;
+  onStorage: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -36,6 +37,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleSound,
   onOpenCommandPalette,
   onOpenAuth,
+  onStorage,
 }) => {
   const isDark =
     settings.theme === 'dark' ||
@@ -56,10 +58,10 @@ export const Header: React.FC<HeaderProps> = ({
     error: 'خطای همگام‌سازی',
   };
   const syncTitle: Record<SyncStatus, string> = {
-    synced: 'همه تغییرات با فضای ابری همگام است',
+    synced: 'صف ارسال خالی است؛ بررسی وضعیت و پشتیبان‌گیری',
     syncing: 'در حال ارسال و دریافت تغییرات از فضای ابری',
     pending: 'تغییرات محلی در صف همگام‌سازی هستند و پس از اتصال ارسال می‌شوند',
-    error: 'همگام‌سازی با خطا مواجه شد؛ تغییرات در صف تلاش مجدد باقی مانده‌اند',
+    error: 'همگام‌سازی با خطا مواجه شد؛ بررسی وضعیت',
   };
   const syncToneClass =
     syncStatus === 'synced'
@@ -111,9 +113,10 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {displayEmail && (
-            <div
-              role="status"
-              aria-live="polite"
+            <button
+              type="button"
+              onClick={onStorage}
+              aria-label={`وضعیت ذخیره‌سازی و پشتیبان‌گیری؛ ${syncLabel[syncStatus]}`}
               title={syncTitle[syncStatus]}
               className={`rn-sync-chip ${syncToneClass}`}
             >
@@ -126,8 +129,8 @@ export const Header: React.FC<HeaderProps> = ({
               ) : (
                 <CloudOff aria-hidden="true" />
               )}
-              <span>{syncLabel[syncStatus]}</span>
-            </div>
+              <span role="status" aria-live="polite">{syncLabel[syncStatus]}</span>
+            </button>
           )}
 
           <button

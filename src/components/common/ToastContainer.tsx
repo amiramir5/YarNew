@@ -6,6 +6,7 @@ import { EASE_SMOOTH } from '../motion/MotionPrimitives';
 export interface ToastItem {
   id: string;
   message: string;
+  onHelp?: () => void;
   type: 'success' | 'info' | 'warning' | 'error';
 }
 
@@ -51,7 +52,9 @@ export const ToastContainer: React.FC<{
               className="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/98 dark:bg-[color-mix(in_srgb,var(--bg-surface)_96%,transparent)] backdrop-blur-md border border-[#E6E8F2] dark:border-[var(--border-strong)] shadow-lg text-sm text-[#171B36] dark:text-[#F3F4FC]"
             >
               <Icon className={`w-4 h-4 shrink-0 ${iconColor}`} />
-              <span className="flex-1 leading-relaxed text-[13px] font-medium">{toast.message}</span>
+              <span className="flex-1 leading-relaxed text-[13px] font-medium">{toast.message}
+                {toast.onHelp&&<button className="block min-h-11 font-bold underline" onClick={()=>{dismissToast(toast.id);toast.onHelp?.()}}>بررسی فضا و پشتیبان‌گیری</button>}
+              </span>
               <button
                 type="button"
                 onClick={() => dismissToast(toast.id)}
