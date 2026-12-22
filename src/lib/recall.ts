@@ -2,11 +2,34 @@ import { LEITNER_DAYS } from './constants';
 import { addDays } from './jalali';
 
 export type Grade = boolean | 'hard';
+
+/** Sentinel box stored on cards whose 5th review was completed successfully. */
+export const LEITNER_ARCHIVE_BOX = 6;
+export function isArchivedBox(box: number | null | undefined) {
+  return Number(box) === LEITNER_ARCHIVE_BOX;
+}
+export function isArchivedCard(card: { box?: number | null } | null | undefined) {
+  return Boolean(card) && isArchivedBox(card?.box);
+}
+
 export function gradeCard(box: number, grade: Grade, today: string) {
   const current = Math.min(5, Math.max(1, Number.isFinite(box) ? Math.floor(box) : 1));
   const next = grade === 'hard' ? current : grade ? Math.min(5, current + 1) : 1;
   const interval = grade === 'hard' ? 1 : LEITNER_DAYS[next - 1];
   return {box: next, interval, day: addDays(today, interval)};
+}
+
+/**
+ * Applies a review result. Succeeding on the 5th review archives the card
+ * instead of keeping it due forever; all other outcomes keep the classic
+ * spaced-repetition behaviour.
+ */
+export function reviewCard(box: number, grade: Grade, today: string) {
+  const current = Math.min(5, Math.max(1, Number.isFinite(box) ? Math.floor(box) : 1));
+  if (current === 5 && grade === true) {
+    return {box: LEITNER_ARCHIVE_BOX, interval: 0, day: '', archived: true as const};
+  }
+  return {...gradeCard(current, grade, today), archived: false as const};
 }
 
 // Plain text keeps both sides readable in older clients, exports and editors.

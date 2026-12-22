@@ -7,6 +7,7 @@ import {
   Session,
 } from '../types';
 import { getSubject, isComprehensiveExamSubject, KONKOOR_SUBJECTS } from './constants';
+import { isArchivedCard } from './recall';
 import { mergePlansForDay, planItemStatus } from './planMerge';
 import {
   addDays,
@@ -147,7 +148,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
   );
 
   const liveSessions = (input.sessions || []).filter((s) => s && !s.deleted_at);
-  const liveMistakes = (input.mistakes || []).filter((m) => m && !m.deleted_at);
+  const liveMistakes = (input.mistakes || []).filter((m) => m && !m.deleted_at && !isArchivedCard(m));
   const liveExams = (input.exams || []).filter((e) => e && !e.deleted_at);
 
   // ── Today ────────────────────────────────────────────────────────────────

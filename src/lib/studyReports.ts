@@ -12,6 +12,7 @@ import { studyDayKey, addDays, normalizeStudyDay } from './jalali';
 import { countPlanStatuses, mergePlansForDay } from './planMerge';
 import { analyzeExams } from './examAnalysis';
 import { analyzeMistakesAndLeitner } from './mistakeIntelligence';
+import { isArchivedCard } from './recall';
 import { computeTopicIntelligence } from './topicIntelligence';
 
 export interface SubjectShare {
@@ -154,7 +155,7 @@ export function generateDailyReport(params: {
 
   // Leitner status
   const dueCount = params.mistakes.filter(
-    (m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= day
+    (m) => !m.deleted_at && !isArchivedCard(m) && normalizeStudyDay(m.next_review) <= day
   ).length;
 
   let topAchievement = `ثبت ${Math.round(totalMinutes / 60)} ساعت و ${totalMinutes % 60} دقیقه مطالعه مفید`;
@@ -334,7 +335,7 @@ export function generateWeeklyReport(params: {
     },
     mistakePatterns: {
       newMistakesLogged: params.mistakes.filter((m) => {
-        if (!m || m.deleted_at) return false;
+        if (!m || m.deleted_at || isArchivedCard(m)) return false;
         const reviewDay = normalizeStudyDay(m.next_review);
         return Boolean(reviewDay) && reviewDay >= startDay && reviewDay <= endDay;
       }).length,

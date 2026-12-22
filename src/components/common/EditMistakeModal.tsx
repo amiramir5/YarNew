@@ -5,7 +5,7 @@ import { MISTAKE_CAUSES, getSubject } from '../../lib/constants';
 import { Subject3DIcon } from './Subject3DIcon';
 import { faNum } from '../../lib/jalali';
 import {NoteEditor} from './NoteEditor';
-import {answerMarker} from '../../lib/recall';
+import {answerMarker, isArchivedBox} from '../../lib/recall';
 import { similarNotes } from '../../lib/noteFormatting';
 import { useModalA11y } from '../../hooks/useModalA11y';
 
@@ -105,7 +105,8 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
                 ویرایش کارت لایتنر
               </h3>
               <p className="text-[11px] font-semibold text-[var(--ink-muted)] mt-0.5">
-                تغییر متن و علت اشتباه بدون تغییر جایگاه در جعبه (مرحله {faNum(card.box)})
+                تغییر متن و علت اشتباه بدون تغییر جایگاه در جعبه (
+                {isArchivedBox(card.box) ? 'آرشیو' : `مرحله ${faNum(card.box)}`})
               </p>
             </div>
           </div>
@@ -140,7 +141,7 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
               </div>
             </div>
             <span className="leitner-inspect-pill shrink-0">
-              مرحله {faNum(card.box)} از ۵
+              {isArchivedBox(card.box) ? 'آرشیو — پایان مرور' : `مرحله ${faNum(card.box)} از ۵`}
             </span>
           </div>
 

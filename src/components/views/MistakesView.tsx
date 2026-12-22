@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   BookOpen,
   BookOpenCheck,
   CalendarDays,
@@ -49,7 +50,18 @@ import { VoiceMicButton } from '../common/VoiceMicButton';
 import { NoteEditor } from '../common/NoteEditor';
 import { FormattedNote } from '../common/FormattedNote';
 import { similarNotes } from '../../lib/noteFormatting';
-import { answerMarker, gradeCard, needsAnswer, recallSides, type Grade } from '../../lib/recall';
+import {
+  answerMarker,
+  gradeCard,
+  isArchivedBox,
+  isArchivedCard,
+  needsAnswer,
+  recallSides,
+  reviewCard,
+  type Grade,
+} from '../../lib/recall';
+
+type MistakesTab = 'review' | 'add' | 'checklist' | 'archive' | 'trash';
 
 interface MistakesViewProps {
   mistakes: MistakeCard[];
@@ -61,6 +73,7 @@ interface MistakesViewProps {
   onOpenLightbox: (src: string) => void;
   onUpdateMistake?: (card: MistakeCard) => void;
   onRestoreMistake?: (cardId: string) => void;
+  onRestoreArchivedMistake?: (cardId: string) => void;
   onPermanentDeleteMistake?: (cardId: string) => void;
 }
 
@@ -135,11 +148,12 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   onOpenLightbox,
   onUpdateMistake,
   onRestoreMistake,
+  onRestoreArchivedMistake,
   onPermanentDeleteMistake,
 }) => {
   const today = studyDayKey();
 
-  const [activeTab, setActiveTab] = useState<'review' | 'add' | 'checklist' | 'trash'>('review');
+  const [activeTab, setActiveTab] = useState<MistakesTab>('review');
   const [editingCard, setEditingCard] = useState<MistakeCard | null>(null);
   const [revealedCardIds, setRevealedCardIds] = useState<Set<string>>(() => new Set());
   const handleRevealCard = (cardId: string) => {
@@ -148,6 +162,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   const [answer, setAnswer] = useState('');
   const [reviewed, setReviewed] = useState(0);
   const [filters, setFilters] = useState({ subject: '', chapter: '', box: '', query: '' });
+  const [archiveFilters, setArchiveFilters] = useState({ subject: '', query: '' });
   const [exiting, setExiting] = useState<{ id: string; grade: Grade } | null>(null);
   const [feedback, setFeedback] = useState<{ grade: 'good' | 'hard' | 'forgot'; text: string } | null>(null);
   const exitTimer = useRef<number | null>(null);
@@ -164,7 +179,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
   const commitReview = (card: MistakeCard, remembered: Grade) => {
     if (!onReviewResult(card.id, remembered)) return;
-    const result = gradeCard(card.box, remembered, today);
+    const result = reviewCard(card.box, remembered, today);
     setReviewed((n) => n + 1);
     setRevealedCardIds((prev) => {
       const next = new Set(prev);
@@ -174,7 +189,9 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     const kind: 'good' | 'hard' | 'forgot' = remembered === 'hard' ? 'hard' : remembered ? 'good' : 'forgot';
     const text =
       kind === 'good'
-        ? `آفرین! کارت به مرحلهٔ ${faNum(result.box)} رفت · مرور بعدی ${intervalLabel(result.interval)}`
+        ? result.archived
+          ? 'آفرین! مرور این کارت کامل شد و به آرشیو رفت.'
+          : `آفرین! کارت به مرحلهٔ ${faNum(result.box)} رفت · مرور بعدی ${intervalLabel(result.interval)}`
         : kind === 'hard'
           ? `ثبت شد؛ فردا دوباره در مرحلهٔ ${faNum(result.box)} مرور می‌شود`
           : 'اشکالی ندارد؛ فردا از مرحلهٔ ۱ دوباره می‌بینیش';
@@ -197,7 +214,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     }, 190);
   };
 
-  const switchTab = (tab: 'review' | 'add' | 'checklist' | 'trash') => {
+  const switchTab = (tab: MistakesTab) => {
     if (exitTimer.current) {
       window.clearTimeout(exitTimer.current);
       exitTimer.current = null;
@@ -310,8 +327,9 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     setActiveTab('review');
   };
 
-  const dueTodayCards = mistakes.filter((m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= today);
-  const activeMistakes = mistakes.filter((m) => !m.deleted_at);
+  const archivedMistakes = mistakes.filter((m) => !m.deleted_at && isArchivedCard(m));
+  const activeMistakes = mistakes.filter((m) => !m.deleted_at && !isArchivedCard(m));
+  const dueTodayCards = activeMistakes.filter((m) => normalizeStudyDay(m.next_review) <= today);
   const matches = activeMistakes.filter(
     (c) =>
       (!filters.subject || filters.subject === c.subject) &&
@@ -321,6 +339,15 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
         field?.includes(filters.query.trim())
       )
   );
+  const archiveMatches = archivedMistakes
+    .filter(
+      (c) =>
+        (!archiveFilters.subject || archiveFilters.subject === c.subject) &&
+        [c.question, c.source, c.chapter, getSubject(c.subject).name].some((field) =>
+          field?.includes(archiveFilters.query.trim())
+        )
+    )
+    .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
   const deletedMistakes = mistakes.filter((m) => m.deleted_at);
   const boxCounts = [1, 2, 3, 4, 5].map((b) => activeMistakes.filter((m) => m.box === b).length);
 
@@ -353,6 +380,13 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     { id: 'review' as const, label: 'مرور', icon: BookOpenCheck, count: dueTodayCards.length, showCount: true },
     { id: 'add' as const, label: 'ثبت جدید', icon: SquarePen, count: 0, showCount: false },
     { id: 'checklist' as const, label: 'فصول', icon: BookOpen, count: 0, showCount: false },
+    {
+      id: 'archive' as const,
+      label: 'آرشیو',
+      icon: Archive,
+      count: archivedMistakes.length,
+      showCount: archivedMistakes.length > 0,
+    },
     { id: 'trash' as const, label: 'بازیافت', icon: Trash2, count: deletedMistakes.length, showCount: deletedMistakes.length > 0 },
   ];
 
@@ -370,7 +404,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               دفترچه غلط و لایتنر
             </h1>
             <p className="text-[11px] text-[var(--ink-secondary)] font-semibold">
-              مرور فاصله‌دار ۵ مرحله‌ای و چک‌لیست فصول
+              مرور فاصله‌دار ۵ مرحله‌ای · آرشیو کارت‌های کامل‌شده · چک‌لیست فصول
             </p>
           </div>
           <div
@@ -416,10 +450,21 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
             </button>
           ))}
         </div>
+        {archivedMistakes.length > 0 && (
+          <button
+            type="button"
+            onClick={() => switchTab('archive')}
+            className="leitner-archive-link relative z-[1] mt-2.5 inline-flex items-center gap-1.5 text-[11px] font-extrabold cursor-pointer"
+          >
+            <Archive className="w-3.5 h-3.5" />
+            <span>آرشیو مرورشده‌ها</span>
+            <span className="leitner-archive-link-count">{faNum(archivedMistakes.length)}</span>
+          </button>
+        )}
       </div>
 
       {/* Segmented Sub-Tabs */}
-      <div className="leitner-tabs grid grid-cols-4 gap-1.5" role="tablist" aria-label="بخش‌های لایتنر">
+      <div className="leitner-tabs grid grid-cols-5 gap-1 sm:gap-1.5" role="tablist" aria-label="بخش‌های لایتنر">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -452,20 +497,38 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
               <div className="leitner-done-glow" aria-hidden="true" />
               <div className="relative z-[1] text-center space-y-4">
                 <div className="leitner-trophy-ring mx-auto">
-                  {activeMistakes.length === 0 ? (
+                  {activeMistakes.length === 0 && archivedMistakes.length === 0 ? (
                     <BookOpenCheck className="w-8 h-8" />
+                  ) : activeMistakes.length === 0 ? (
+                    <Archive className="w-8 h-8" />
                   ) : (
                     <Trophy className="w-8 h-8" />
                   )}
                 </div>
-                {activeMistakes.length === 0 ? (
+                {activeMistakes.length === 0 && archivedMistakes.length === 0 ? (
                   <>
                     <h2 className="text-base sm:text-lg font-black text-[var(--ink-primary)]">
                       دفترچه‌ات هنوز خالی است
                     </h2>
                     <p className="text-xs font-semibold text-[var(--ink-secondary)] leading-6 max-w-sm mx-auto">
-                      اولین سؤال یا نکته را ثبت کن؛ لایتنر در روزهای ۱، ۳، ۷، ۱۴ و ۳۰ سر وقت برمی‌گرداندش.
+                      اولین سؤال یا نکته را ثبت کن؛ لایتنر در روزهای ۱، ۳، ۷، ۱۴ و ۳۰ سر وقت برمی‌گرداندش و بعد از مرور
+                      پنجم به آرشیو می‌رود.
                     </p>
+                  </>
+                ) : activeMistakes.length === 0 ? (
+                  <>
+                    <h2 className="text-base sm:text-lg font-black text-[var(--ink-primary)]">
+                      همهٔ کارت‌هایت به آرشیو رفتند
+                    </h2>
+                    <p className="text-xs font-semibold text-[var(--ink-secondary)] leading-6">
+                      مرور همهٔ کارت‌ها کامل شده؛ می‌توانی هر وقت خواستی در آرشیو ببینی‌شان یا دوباره به مرور برگردانی.
+                    </p>
+                    <div className="leitner-done-stats flex flex-wrap justify-center gap-2">
+                      <span className="leitner-done-stat">
+                        <Archive className="w-3.5 h-3.5" />
+                        آرشیو: {faNum(archivedMistakes.length)} کارت
+                      </span>
+                    </div>
                   </>
                 ) : (
                   <>
@@ -485,10 +548,16 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                         <CalendarDays className="w-3.5 h-3.5" />
                         فردا: {faNum(nextDueTomorrow)} کارت
                       </span>
+                      {archivedMistakes.length > 0 && (
+                        <span className="leitner-done-stat">
+                          <Archive className="w-3.5 h-3.5" />
+                          آرشیو: {faNum(archivedMistakes.length)} کارت
+                        </span>
+                      )}
                     </div>
                   </>
                 )}
-                <div className="pt-1">
+                <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
                     onClick={() => switchTab('add')}
@@ -497,6 +566,16 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     <Plus className="w-4 h-4" />
                     <span>ثبت یادداشت یا سؤال</span>
                   </button>
+                  {archivedMistakes.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => switchTab('archive')}
+                      className="leitner-done-secondary inline-flex items-center justify-center gap-1.5 min-h-11 px-5 rounded-2xl text-xs font-extrabold cursor-pointer"
+                    >
+                      <Archive className="w-4 h-4" />
+                      <span>دیدن آرشیو</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -532,7 +611,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                 const isRevealed = note || revealedCardIds.has(card.id);
                 const gForgot = gradeCard(card.box, false, today);
                 const gHard = gradeCard(card.box, 'hard', today);
-                const gGood = gradeCard(card.box, true, today);
+                const gGood = reviewCard(card.box, true, today);
                 const isExiting = exiting?.id === card.id;
                 const exitKind = isExiting
                   ? exiting!.grade === 'hard'
@@ -703,7 +782,9 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                                 <span>بلد بودم</span>
                               </span>
                               <span className="rate-sub">
-                                {intervalLabel(gGood.interval)} · م{faNum(gGood.box)}
+                                {gGood.archived
+                                  ? 'پایان مرور · می‌رود به آرشیو'
+                                  : `${intervalLabel(gGood.interval)} · م${faNum(gGood.box)}`}
                               </span>
                             </button>
                             <button
@@ -1247,6 +1328,187 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
         </div>
       )}
 
+      {/* TAB: Archived (completed 5th review) */}
+      {activeTab === 'archive' && (
+        <div className="leitner-archive-card rounded-[26px] border bg-[var(--bg-surface)] p-4 sm:p-5">
+          {archivedMistakes.length === 0 ? (
+            <div className="leitner-archive-empty text-center py-8 px-4 space-y-2.5">
+              <span className="leitner-archive-icon mx-auto">
+                <Archive className="w-6 h-6" />
+              </span>
+              <p className="text-sm font-extrabold text-[var(--ink-primary)]">آرشیو خالی است.</p>
+              <p className="text-[11px] font-medium text-[var(--ink-muted)] leading-6 max-w-xs mx-auto">
+                هر کارتی که مرور پنجمش را با «بلد بودم» تمام کند، اینجا می‌ماند تا هر وقت خواستی دوباره ببینیش یا به
+                مرور برگردانی.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="leitner-archive-badge shrink-0">
+                    <Archive className="w-4 h-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-black text-[var(--ink-primary)]">آرشیو لایتنر</h2>
+                    <p className="text-[10.5px] font-semibold text-[var(--ink-muted)]">
+                      کارت‌هایی که مرور ۵ مرحله‌ای‌شان کامل شده
+                    </p>
+                  </div>
+                </div>
+                <span className="leitner-archive-total">{faNum(archivedMistakes.length)} کارت آرشیوی</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
+                <div className="relative">
+                  <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none" />
+                  <input
+                    type="search"
+                    aria-label="جست‌وجو در آرشیو"
+                    placeholder="جست‌وجو در آرشیو"
+                    className="leitner-search w-full min-h-11 rounded-xl pr-9 pl-3 text-sm font-semibold"
+                    value={archiveFilters.query}
+                    onChange={(e) => setArchiveFilters({ ...archiveFilters, query: e.target.value })}
+                  />
+                </div>
+                <select
+                  aria-label="درس در آرشیو"
+                  className="yar-select yar-select-compact leitner-select min-w-0 sm:min-w-36 h-11 rounded-xl font-bold"
+                  value={archiveFilters.subject}
+                  onChange={(e) => setArchiveFilters({ ...archiveFilters, subject: e.target.value })}
+                >
+                  <option value="">همهٔ دروس</option>
+                  {[...new Set(archivedMistakes.map((c) => c.subject))]
+                    .sort()
+                    .map((v) => (
+                      <option key={v} value={v}>
+                        {getSubject(v).name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {!archiveMatches.length && (
+                <p role="status" className="leitner-empty-search text-center text-[11px] font-bold py-4 rounded-xl">
+                  کارتی در آرشیو پیدا نشد.
+                </p>
+              )}
+
+              <div className="space-y-2.5">
+                {archiveMatches.map((card) => {
+                  const subj = getSubject(card.subject);
+                  const sides = recallSides(card.question, card.question);
+                  const note = !needsAnswer(card.question);
+                  return (
+                    <article key={card.id} className="leitner-archive-row rounded-2xl border p-3 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="leitner-subject-mini"
+                            style={{
+                              backgroundColor: `color-mix(in srgb, ${subj.color} 14%, var(--bg-surface))`,
+                              color: subj.color,
+                            }}
+                          >
+                            <Subject3DIcon subject={subj} size="xs" />
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-xs font-extrabold block truncate">
+                              {subj.name}
+                              {card.chapter ? ` · ${card.chapter}` : ''}
+                            </span>
+                            <span className="text-[10px] font-semibold text-[var(--ink-muted)] block">
+                              پایان مرور ۵ مرحله‌ای
+                              {card.updated_at
+                                ? ` · ${formatPersianDate(studyDayKey(new Date(card.updated_at)), 'short')}`
+                                : ''}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {onRestoreArchivedMistake && (
+                            <button
+                              type="button"
+                              onClick={() => onRestoreArchivedMistake(card.id)}
+                              className="leitner-restore-btn inline-flex items-center gap-1 h-9 px-3 rounded-xl text-[11px] font-extrabold cursor-pointer"
+                              title="برگرداندن کارت به مرحله ۱ و مرور امروز"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              بازگرداندن به مرور
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setEditingCard(card)}
+                            className="leitner-archive-edit inline-flex items-center gap-1 h-9 px-3 rounded-xl text-[11px] font-extrabold cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            ویرایش
+                          </button>
+                          <AnimatedDeleteButton
+                            onDelete={() => onDeleteMistake(card.id)}
+                            confirmRequired={true}
+                            title="انتقال به بازیافت"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        {note ? (
+                          <div className="leitner-archive-text">
+                            <FormattedNote text={card.question} />
+                          </div>
+                        ) : (
+                          <>
+                            <div className="leitner-archive-text">
+                              <FormattedNote text={sides.front} />
+                            </div>
+                            {sides.back && (
+                              <div className="leitner-archive-answer">
+                                <span className="leitner-archive-answer-label">
+                                  <Lightbulb className="w-3.5 h-3.5" />
+                                  پاسخ
+                                </span>
+                                <div className="leitner-archive-text">
+                                  <FormattedNote text={sides.back} />
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="leitner-chip leitner-chip-stage">
+                          <AlertTriangle className="w-3 h-3" />
+                          {card.cause}
+                        </span>
+                        {card.source && (
+                          <span className="leitner-chip">
+                            <BookOpen className="w-3 h-3" />
+                            {card.source}
+                          </span>
+                        )}
+                        {card.importance >= 4 && (
+                          <span className="leitner-chip">
+                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                            مهم
+                          </span>
+                        )}
+                      </div>
+
+                      {card.image_data && (
+                        <MistakeImageThumbnail imageData={card.image_data} onOpenLightbox={onOpenLightbox} />
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TAB: Recycle Bin */}
       {activeTab === 'trash' && (
         <div className="leitner-trash-card rounded-[26px] border bg-[var(--bg-surface)] p-4 sm:p-5">
@@ -1279,7 +1541,9 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                         </span>
                         <span className="text-xs font-extrabold">
                           {subj.name}{' '}
-                          <span className="text-[var(--ink-muted)] font-bold">· مرحله {faNum(card.box)}</span>
+                          <span className="text-[var(--ink-muted)] font-bold">
+                            · {isArchivedBox(card.box) ? 'آرشیو' : `مرحله ${faNum(card.box)}`}
+                          </span>
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">

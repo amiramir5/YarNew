@@ -55,7 +55,7 @@ import {
   fmtClock,
 } from './lib/jalali';
 import { SESSION_TYPES, getSubject } from './lib/constants';
-import { gradeCard, type Grade } from './lib/recall';
+import { isArchivedCard, reviewCard, type Grade } from './lib/recall';
 import { loadSavedTimerMode, loadSavedTargetMinutes } from './lib/timerDisplay';
 import { playSound, triggerHaptic } from './lib/audio';
 import {
@@ -1338,7 +1338,7 @@ export default function App() {
     let updatedCard: MistakeCard | null = null;
     const updated = mistakes.map((card) => {
       if (card.id !== cardId) return card;
-      const {box: nextBox, interval: intervalDays, day: nextReview} = gradeCard(card.box, remembered, today);
+      const {box: nextBox, interval: intervalDays, day: nextReview} = reviewCard(card.box, remembered, today);
 
       const history = card.history || [];
       updatedCard = {
@@ -1358,8 +1358,25 @@ export default function App() {
     setMistakes(updated);
     if (updatedCard) {
       pushMistakeToCloud(updatedCard);
+      idbPut(IDB_STORES.MISTAKES, updatedCard).catch(() => {});
     }
     return true;
+  };
+
+  const handleRestoreArchivedMistake = (cardId: string) => {
+    const today = studyDayKey();
+    const now = Date.now();
+    let restoredCard: MistakeCard | null = null;
+    const updated = mistakes.map((card) => {
+      if (card.id !== cardId || card.deleted_at || !isArchivedCard(card)) return card;
+      restoredCard = { ...card, box: 1, next_review: today, updated_at: now };
+      return restoredCard;
+    });
+    if (!restoredCard) return;
+    if (!saveMistakes(updated).ok) return;
+    setMistakes(updated);
+    pushMistakeToCloud(restoredCard);
+    idbPut(IDB_STORES.MISTAKES, restoredCard).catch(() => {});
   };
 
   const handleDeleteMistake = (cardId: string) => {
@@ -1762,7 +1779,7 @@ export default function App() {
   // Streak calculation
   const streak = computeStreak(sessions, daysOff);
   const dueMistakesCount = mistakes.filter(
-    (m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= studyDayKey()
+    (m) => !m.deleted_at && !isArchivedCard(m) && normalizeStudyDay(m.next_review) <= studyDayKey()
   ).length;
 
   const todayPlan = mergePlansForDay(plans, studyDayKey());
@@ -1942,6 +1959,7 @@ export default function App() {
               onDeleteMistake={handleDeleteMistake}
               onUpdateMistake={handleUpdateMistake}
               onRestoreMistake={handleRestoreMistake}
+              onRestoreArchivedMistake={handleRestoreArchivedMistake}
               onPermanentDeleteMistake={handlePermanentDeleteMistake}
               onToggleChecklistItem={handleToggleChecklistItem}
               onOpenLightbox={setLightboxSrc}

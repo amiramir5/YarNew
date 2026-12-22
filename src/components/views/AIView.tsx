@@ -53,6 +53,7 @@ import {
   FINAL_SUBJECTS,
   getGoftarsForChapter,
 } from '../../lib/constants';
+import { isArchivedCard } from '../../lib/recall';
 import { PoofyMascot } from '../common/PoofyMascot';
 import { VoiceMicButton } from '../common/VoiceMicButton';
 import {
@@ -698,7 +699,9 @@ export const AIView: React.FC<AIViewProps> = ({
     setMistakesError('');
     setMistakesResult(null);
 
-    const validItems = mistakes.filter((m) => !m.deleted_at).slice(0, 20);
+    const validItems = mistakes
+      .filter((m) => !m.deleted_at && !isArchivedCard(m))
+      .slice(0, 20);
     if (validItems.length < 2) {
       setMistakesError('حداقل ۲ اشتباه ثبت‌شده در دفترچه نیاز است.');
       setIsMistakesLoading(false);

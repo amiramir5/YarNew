@@ -4,13 +4,14 @@ import {addDays,faNum,fmtClock,getWeekDays,normalizeStudyDay,studyDayKey} from '
 import {weekSummary} from '../../lib/studyReport';
 import {getAutoBackupInfo,getStored,getUserScopedKey,setStored} from '../../lib/storage';
 import {listLocalSnapshots} from '../../lib/autoBackup';
+import {isArchivedCard} from '../../lib/recall';
 import type {Session,MistakeCard,ViewId} from '../../types';
 
 type Props={sessions:Session[];cards:MistakeCard[];task?:string;remaining:number;checklist:Record<string,boolean>;toggle:(key:string)=>void;go:(view:ViewId)=>void};
 export function StudyBrief({sessions,cards,task,remaining,checklist,toggle,go}:Props){
   const today=studyDayKey();
-  const due=cards.filter(m=>!m.deleted_at && normalizeStudyDay(m.next_review)<=today);
-  const weak=cards.filter(m=>!m.deleted_at && m.chapter).sort((a,b)=>a.box-b.box)[0];
+  const due=cards.filter(m=>!m.deleted_at && !isArchivedCard(m) && normalizeStudyDay(m.next_review)<=today);
+  const weak=cards.filter(m=>!m.deleted_at && !isArchivedCard(m) && m.chapter).sort((a,b)=>a.box-b.box)[0];
   const week=getWeekDays(today);
   const summary=week[6].iso===today ? weekSummary(sessions,week[0].iso):null;
   const [backupDue,setBackupDue]=useState(false);

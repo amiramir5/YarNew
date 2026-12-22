@@ -2899,6 +2899,163 @@ button.plan-banner:active {
   color: #fda4af;
 }
 
+/* Archive (cards completed after review 5) */
+.mistakes-view .leitner-archive-link {
+  color: var(--ink-secondary);
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--bg-surface) 78%, transparent);
+  border: 1px solid color-mix(in srgb, #7c3aed 20%, var(--border-hairline));
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease;
+}
+.mistakes-view .leitner-archive-link:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, #7c3aed 45%, var(--border-hairline));
+}
+.mistakes-view .leitner-archive-link-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding-inline: 0.3rem;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  background-color: color-mix(in srgb, #7c3aed 14%, var(--bg-surface));
+  color: #6d28d9;
+}
+.dark .mistakes-view .leitner-archive-link-count {
+  color: #c4b5fd;
+}
+.mistakes-view .leitner-done-secondary {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-xs);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease;
+}
+.mistakes-view .leitner-done-secondary:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-hairline));
+}
+.mistakes-view .leitner-done-secondary:active {
+  transform: scale(0.98);
+}
+.mistakes-view .leitner-archive-card {
+  border-color: var(--border-hairline);
+  box-shadow: var(--surface-highlight), var(--shadow-sm);
+}
+.mistakes-view .leitner-archive-icon {
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6d28d9;
+  background-color: color-mix(in srgb, #7c3aed 10%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, #7c3aed 22%, var(--border-hairline));
+}
+.dark .mistakes-view .leitner-archive-icon {
+  color: #c4b5fd;
+}
+.mistakes-view .leitner-archive-badge {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #6d28d9;
+  background-color: color-mix(in srgb, #7c3aed 11%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, #7c3aed 20%, var(--border-hairline));
+}
+.dark .mistakes-view .leitner-archive-badge {
+  color: #c4b5fd;
+}
+.mistakes-view .leitner-archive-total {
+  flex-shrink: 0;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  color: #6d28d9;
+  background-color: color-mix(in srgb, #7c3aed 9%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, #7c3aed 20%, var(--border-hairline));
+}
+.dark .mistakes-view .leitner-archive-total {
+  color: #c4b5fd;
+}
+.mistakes-view .leitner-archive-row {
+  border-color: color-mix(in srgb, #7c3aed 18%, var(--border-hairline));
+  background-color: color-mix(in srgb, #7c3aed 4%, var(--bg-surface));
+  box-shadow: var(--shadow-xs);
+}
+.mistakes-view .leitner-archive-edit {
+  color: var(--ink-secondary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.mistakes-view .leitner-archive-edit:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border-hairline));
+  background-color: var(--bg-subtle);
+}
+.mistakes-view .leitner-archive-text {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.95;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.mistakes-view .leitner-archive-answer {
+  padding: 0.65rem 0.8rem;
+  border-radius: 14px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+.mistakes-view .leitner-archive-answer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.2rem;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+
+/* 5-tab compact fit on narrow screens */
+.mistakes-view .leitner-tabs {
+  gap: 0.3rem;
+}
+@media (max-width: 420px) {
+  .mistakes-view .leitner-tabs {
+    padding: 0.25rem;
+  }
+  .mistakes-view .leitner-tab {
+    padding: 0.4rem 0.1rem;
+    min-height: 3.5rem;
+    gap: 0.18rem;
+  }
+  .mistakes-view .leitner-tab-label {
+    gap: 0.15rem;
+    font-size: 10px;
+  }
+  .mistakes-view .leitner-tab-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+  .mistakes-view .leitner-tab-count {
+    min-width: 0.95rem;
+    height: 0.95rem;
+    padding-inline: 0.2rem;
+    font-size: 9px;
+  }
+}
+
 /* Responsive refinements */
 @media (min-width: 640px) {
   .mistakes-view .leitner-question {

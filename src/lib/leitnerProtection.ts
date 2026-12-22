@@ -11,6 +11,7 @@
 import { MistakeCard } from '../types';
 import { uid } from './storage';
 import { studyDayKey } from './jalali';
+import { isArchivedBox, LEITNER_ARCHIVE_BOX } from './recall';
 
 export interface LeitnerExportEnvelope {
   app: 'YarNew';
@@ -105,6 +106,8 @@ export function importLeitnerCardsJson(
           }
         }
       } else {
+        const rawBox = Number(raw.box);
+        const archived = isArchivedBox(rawBox);
         const newCard: MistakeCard = {
           id: cardId,
           created_at: raw.created_at || Date.now(),
@@ -118,8 +121,8 @@ export function importLeitnerCardsJson(
           source: raw.source || '',
           importance: Math.min(5, Math.max(1, Number(raw.importance) || 3)),
           image_data: raw.image_data || null,
-          box: Math.min(5, Math.max(1, Number(raw.box) || 1)),
-          next_review: raw.next_review || studyDayKey(),
+          box: archived ? LEITNER_ARCHIVE_BOX : Math.min(5, Math.max(1, rawBox || 1)),
+          next_review: archived ? '' : raw.next_review || studyDayKey(),
           history: Array.isArray(raw.history) ? raw.history : [],
         };
         mergedList.push(newCard);

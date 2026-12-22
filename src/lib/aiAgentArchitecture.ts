@@ -28,6 +28,7 @@ import { buildStudySnapshot, formatSnapshotForPrompt } from './studySnapshot';
 import { computeTopicIntelligence } from './topicIntelligence';
 import { analyzeExams } from './examAnalysis';
 import { analyzeMistakesAndLeitner } from './mistakeIntelligence';
+import { isArchivedCard } from './recall';
 import { generateDailyReport, generateWeeklyReport } from './studyReports';
 import { generateIntelligentDailyPlan, proposalToPlanItems } from './studyPlanning';
 import { logAiActionProposed, updateAiAuditRecord } from './aiAuditLog';
@@ -325,7 +326,8 @@ export async function executeAiToolCall(
       }
 
       case 'getLeitnerStatistics': {
-        const mistakes = loadMistakes().filter((m) => !m.deleted_at);
+        const liveMistakes = loadMistakes().filter((m) => !m.deleted_at);
+        const mistakes = liveMistakes.filter((m) => !isArchivedCard(m));
         const today = studyDayKey();
         const due = mistakes.filter((m) => {
           const reviewDay = normalizeStudyDay(m.next_review);
@@ -340,6 +342,7 @@ export async function executeAiToolCall(
           success: true,
           data: {
             totalCards: mistakes.length,
+            archivedCount: liveMistakes.length - mistakes.length,
             dueCount: due.length,
             overdueCount: overdue.length,
             boxDistribution: [1, 2, 3, 4, 5].map((b) => ({

@@ -12,6 +12,7 @@ import { calcDaysLeft, studyDayKey, addDays, normalizeStudyDay } from './jalali'
 import { getSubject, KONKOOR_SUBJECTS } from './constants';
 import { computeTopicIntelligence } from './topicIntelligence';
 import { analyzeExams } from './examAnalysis';
+import { isArchivedCard } from './recall';
 
 export interface PlannedStudyBlock {
   subject: string;
@@ -101,7 +102,7 @@ export function generateIntelligentDailyPlan(params: {
   const examIntel = analyzeExams(exams);
   const dueMistakes = mistakes.filter((m) => {
     const reviewDay = normalizeStudyDay(m.next_review);
-    return !m.deleted_at && reviewDay && reviewDay <= normalizedTargetDay;
+    return !m.deleted_at && !isArchivedCard(m) && reviewDay && reviewDay <= normalizedTargetDay;
   });
 
   const blocks: PlannedStudyBlock[] = [];

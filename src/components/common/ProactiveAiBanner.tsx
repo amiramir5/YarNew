@@ -16,6 +16,7 @@ import {
 import { DailyPlan, Exam, MistakeCard, Session, ScheduleProposal, AppSettings, ViewId } from '../../types';
 import { studyDayKey, faNum, normalizeStudyDay } from '../../lib/jalali';
 import { getSubject } from '../../lib/constants';
+import { isArchivedCard } from '../../lib/recall';
 import { generateProactiveSchedule } from '../../lib/ai';
 import { buildScheduleStudyContext } from '../../lib/studySnapshot';
 import { PoofyMascot, PoofyMood } from './PoofyMascot';
@@ -90,7 +91,9 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
 
   // 2. Due Leitner cards
   const dueCardsCount = useMemo(() => {
-    return mistakes.filter((m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= today).length;
+    return mistakes.filter(
+      (m) => !m.deleted_at && !isArchivedCard(m) && normalizeStudyDay(m.next_review) <= today
+    ).length;
   }, [mistakes, today]);
 
   // 3. Days to exam

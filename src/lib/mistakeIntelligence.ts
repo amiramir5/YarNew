@@ -8,6 +8,7 @@
 import { MistakeCard } from '../types';
 import { getSubject } from './constants';
 import { studyDayKey, normalizeStudyDay } from './jalali';
+import { isArchivedCard } from './recall';
 
 export interface MistakePatternSummary {
   cause: string;
@@ -50,7 +51,7 @@ export function analyzeMistakesAndLeitner(
   mistakes: MistakeCard[],
   currentDay = studyDayKey()
 ): LeitnerIntelligenceReport {
-  const activeCards = mistakes.filter((m) => !m.deleted_at);
+  const activeCards = mistakes.filter((m) => !m.deleted_at && !isArchivedCard(m));
   const total = activeCards.length;
 
   // Box distribution

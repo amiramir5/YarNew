@@ -29,6 +29,7 @@ import {
 import { getCoupleSettings, getStoredPartnerState, CoupleMemberState } from '../../lib/coupleSync';
 import { mergePlansForDay } from '../../lib/planMerge';
 import { getSubject } from '../../lib/constants';
+import { isArchivedCard } from '../../lib/recall';
 import { companionCollection, companionStageAt } from '../../lib/studyCompanions';
 import { useCompanionProgress } from '../../hooks/useCompanionProgress';
 import { Avatar } from '../common/Avatar';
@@ -159,7 +160,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   // ── Mistakes / Leitner due summary ────────────────────
   const validMistakes = useMemo(
-    () => mistakes.filter((m) => !m.deleted_at),
+    () => mistakes.filter((m) => !m.deleted_at && !isArchivedCard(m)),
     [mistakes]
   );
   const dueMistakesCount = useMemo(

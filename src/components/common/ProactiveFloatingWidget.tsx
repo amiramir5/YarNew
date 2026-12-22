@@ -17,6 +17,7 @@ import {
 import { Session, AppSettings, MistakeCard, ViewId } from '../../types';
 import { studyDayKey, faNum, calcKonkoorPercent, normalizeStudyDay } from '../../lib/jalali';
 import { getSubject } from '../../lib/constants';
+import { isArchivedCard } from '../../lib/recall';
 import { consultPoofyLive } from '../../lib/ai';
 import { buildScheduleStudyContext } from '../../lib/studySnapshot';
 import { PoofyMascot, PoofyMood } from './PoofyMascot';
@@ -71,7 +72,10 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
 
   // Due mistakes count
   const dueMistakesCount = useMemo(
-    () => mistakes.filter((m) => !m.deleted_at && normalizeStudyDay(m.next_review) <= today).length,
+    () =>
+      mistakes.filter(
+        (m) => !m.deleted_at && !isArchivedCard(m) && normalizeStudyDay(m.next_review) <= today
+      ).length,
     [mistakes, today]
   );
 
