@@ -21,15 +21,16 @@ test('auto routing uses recent successful models and requires a successful image
   assert.deepEqual(modelCandidates(configured,true).slice(0,2),[{provider:'custom',model:'faster-custom'},{provider:'groq',model:'slow-vision'}]);
 });
 
-test('persistent preferences and conversation survive settings and backup without retaining action approvals',()=>{
+test('preferences survive settings and backup without retaining the chat transcript',()=>{
   installLocalStorage();
-  const settings={...getDefaultSettings(),coachMemory:'صبح زود را پیشنهاد نده',coachConversation:[{role:'user' as const,text:'صبح زود را پیشنهاد نده'}]};
+  const settings={...getDefaultSettings(),coachMemory:'صبح زود را پیشنهاد نده',coachConversation:[{role:'user' as const,text:'این مسئله را حل کن'}]};
   saveSettings(settings);
   assert.equal(loadSettings().coachMemory,settings.coachMemory);
-  assert.equal(loadSettings().coachConversation?.[0].text,settings.coachMemory);
+  assert.equal(loadSettings().coachConversation, undefined);
   const backup=buildBackupPayload();
   assert.ok(backup);
   assert.equal((backup.data.settings as any).coachMemory,settings.coachMemory);
+  assert.equal((backup.data.settings as any).coachConversation,undefined);
   const prompt=planImagePrompt('2026-12-12','شنبه=2026-12-12');
   assert.match(prompt,/تنها منبع محتوا پیکسل‌های عکس/);
   assert.match(prompt,/evidence/);

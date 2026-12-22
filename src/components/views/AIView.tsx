@@ -1,4 +1,5 @@
 ﻿import React, { useState, useRef, useEffect } from 'react';
+import {rememberCoachFacts} from '../../lib/coachMemory';
 import { getLiveTimerSeconds } from '../../lib/liveTimer';
 import { ChevronDown } from 'lucide-react';
 import {chapterCoverage} from '../../lib/chapterCoverage';
@@ -140,22 +141,33 @@ export const AIView: React.FC<AIViewProps> = ({
       actionApplied?: boolean;
       actionRejected?: boolean;
     }>
-  >(() => settings?.coachConversation?.length ? settings.coachConversation : [
+  >(() => [
     {
       role: 'assistant',
       text:
-        sessions.length === 0
+        coachMemory.trim() || coachGoal.trim()
+          ? 'سلام! هدف و ترجیحات ذخیره‌شده‌ات رو در نظر می‌گیرم. امروز روی چی کار کنیم؟'
+          : sessions.length === 0
           ? 'سلام! من پوفی، مشاور هوشمند درسی تو هستم. برای اینکه دقیق‌ترین برنامه و راهنمایی رو بهت بدم، این ۳ مورد رو بگو تا وضعیتت رو بشناسم:\n۱) هدفت چیه (مثلاً رشته یا رتبه مورد نظر)؟\n۲) روزی واقعاً چند ساعت می‌تونی مطالعه کنی؟\n۳) الان کدوم درس یا مبحث بیشتر اذیتت می‌کنه؟'
           : 'سلام! تمام آمار مطالعه، آزمون‌ها، برنامه روزانه و کارت‌های لایتنر تو رو رصد می‌کنم. سوالت رو بپرس یا بگو برنامه امروزت رو تحلیل کنم.',
     },
   ]);
   const [isCoachLoading, setIsCoachLoading] = useState(false);
 
-  const persistCoach = (messages: Array<{role:'user'|'assistant';text:string}>, memory: string, goal = coachGoal) => {
+  const coachSession = useRef(0);
+  const resetChat = () => {
+    coachSession.current++;
+    setIsCoachLoading(false);
+    setChatMessages([]);
+    setChatInput('');
+  };
+
+  const persistCoach = (memory: string) => {
     const current = loadSettings();
-    const updated = {...current, coachMemory: memory.slice(-6000), coachConversation: messages.filter(m => m.text.trim()).slice(-80).map(({role,text}) => ({role,text: text.slice(0, 12000)})), ai: {...current.ai, coachPlanGoal:goal}};
-    saveSettings(updated);
-    onUpdateSettings?.(updated);
+    if (memory === (current.coachMemory || '') && coachGoal === (current.ai.coachPlanGoal || '')) return;
+    const updated = {...current, coachMemory: memory, ai: {...current.ai, coachPlanGoal:coachGoal}};
+    if (onUpdateSettings) onUpdateSettings(updated);
+    else saveSettings(updated);
   };
 
   // Auto-scroll ref
@@ -430,10 +442,10 @@ export const AIView: React.FC<AIViewProps> = ({
     if (!text && !mode) return;
 
     const newHistory = [...chatMessages, { role: 'user' as const, text: text || mode || '' }];
-    const memory = /نمی[‌ ]?خوام|نمی[‌ ]?خواهم|پیشنهاد نده|تکرار نکن|دوست ندارم|ترجیح می/i.test(text)
-      ? `${coachMemory}\n${text}`.trim().slice(-6000) : coachMemory;
+    const session = coachSession.current;
+    const memory = mode ? coachMemory : rememberCoachFacts(coachMemory, text);
     setCoachMemory(memory);
-    persistCoach(newHistory, memory);
+    persistCoach(memory);
     isNearBottomRef.current = true;
     setChatMessages(newHistory);
     setChatInput('');
@@ -476,10 +488,11 @@ export const AIView: React.FC<AIViewProps> = ({
         message: text,
         context,
         mode: mode || 'عمومی',
-        history: chatMessages,
+        history: chatMessages.slice(-24).map(({role,text}) => ({role,text})),
         model: undefined,
         sourceText: activeResource?.extracted_text,
         onChunk: (partial) => {
+          if (session !== coachSession.current) return;
           setChatMessages((prev) => {
             if (prev.length === 0) return prev;
             const copy = [...prev];
@@ -489,7 +502,7 @@ export const AIView: React.FC<AIViewProps> = ({
         },
       });
 
-      persistCoach([...newHistory, {role:'assistant',text:agentResult.text}], memory);
+      if (session !== coachSession.current) return;
 
       setChatMessages((prev) => {
         const copy = [...prev];
@@ -509,6 +522,7 @@ export const AIView: React.FC<AIViewProps> = ({
         return copy;
       });
     } catch (err: any) {
+      if (session !== coachSession.current) return;
       const errMsg = `خطا در دریافت پاسخ: ${err.message || 'مشکلی رخ داد.'}`;
       setChatMessages((prev) => {
         const copy = [...prev];
@@ -521,7 +535,7 @@ export const AIView: React.FC<AIViewProps> = ({
         return copy;
       });
     } finally {
-      setIsCoachLoading(false);
+      if (session === coachSession.current) setIsCoachLoading(false);
     }
   };
 
@@ -844,7 +858,10 @@ export const AIView: React.FC<AIViewProps> = ({
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                if (activeTab === 'coach' && tab.id !== 'coach') resetChat();
+                setActiveTab(tab.id);
+              }}
               className={`ai-tab cursor-pointer ${active ? 'is-active' : ''}`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -905,7 +922,7 @@ export const AIView: React.FC<AIViewProps> = ({
               <span className="shrink-0 text-[var(--accent-ink)] text-[11px] font-extrabold">ویرایش</span>
               <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
             </summary>
-            <p className="text-xs leading-6 text-[var(--ink-muted)]">گفت‌وگوها ذخیره می‌شوند؛ ۲۴ پیام اخیر به همراه ترجیحات زیر برای مشاور ارسال می‌شود. درخواست‌های صریح «پیشنهاد نده» هم اینجا نگه داشته می‌شوند.</p>
+            <p className="text-xs leading-6 text-[var(--ink-muted)]">با خروج از مشاور، چت پاک می‌شود. پوفی نکاتی مثل هدف، زمان مطالعه و درس‌های دشوار را از پیام‌هایت تشخیص می‌دهد و اینجا نگه می‌دارد. می‌توانی این موارد را ویرایش یا حذف کنی و ذخیره بزنی.</p>
             <label className="block text-[11px] font-extrabold text-[var(--ink-primary)]">
               هدف‌گذاری شما برای مشاور:
               <input
@@ -928,10 +945,10 @@ export const AIView: React.FC<AIViewProps> = ({
               />
             </label>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="ai-prefs-save px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => persistCoach(chatMessages, coachMemory)}>
+              <button type="button" className="ai-prefs-save px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => persistCoach(coachMemory)}>
                 ذخیرهٔ ترجیحات و هدف
               </button>
-              <button type="button" disabled={isCoachLoading} className="ai-prefs-clear px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => { if (window.confirm('تاریخچهٔ گفت‌وگو پاک شود؟ ترجیحات حفظ می‌شوند.')) { setChatMessages([]); persistCoach([], coachMemory); } }}>
+              <button type="button" disabled={isCoachLoading} className="ai-prefs-clear px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => { if (window.confirm('گفت‌وگو پاک شود؟ حافظه و ترجیحات حفظ می‌شوند.')) resetChat(); }}>
                 پاک‌کردن گفت‌وگو
               </button>
             </div>
@@ -1015,7 +1032,7 @@ export const AIView: React.FC<AIViewProps> = ({
                                 <span>پیشنهاد تغییر: {msg.pendingAction.description}</span>
                               </div>
                               <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
-                                هوش مصنوعی بدون تأیید صریح شما داده‌ای ذخیره نمی‌کند. آیا مایل به ثبت هستید؟
+                                 این تغییر فقط با تأیید شما ثبت می‌شود. آیا مایل به ثبت هستید؟
                               </p>
                               <div className="flex items-center gap-2 pt-1">
                                 <button

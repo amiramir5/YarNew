@@ -1,3 +1,4 @@
+import {withoutCoachHistory} from './coachMemory';
 import {
   AppSettings,
   DailyPlan,
@@ -514,8 +515,18 @@ export function saveProgress(progress: ProgressEntry[], customEmail?: string): P
 export function loadSettings(customEmail?: string): AppSettings {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.SETTINGS, customEmail);
   let current = getStored<any>(scopedKey, null);
+  let sourceKey = scopedKey;
   if (!current && scopedKey !== STORAGE_KEYS.SETTINGS) {
+    sourceKey = STORAGE_KEYS.SETTINGS;
     current = getStored<any>(STORAGE_KEYS.SETTINGS, null);
+  }
+  if (current && typeof current === 'object' && 'coachConversation' in current) {
+    current = withoutCoachHistory(current);
+    setStored(sourceKey, current);
+    observeIdbWrite(idbSetVal(sourceKey, current), sourceKey, 'coach history migration');
+  }
+  if (current && sourceKey !== scopedKey) {
+    current = {...current, coachMemory:'', ai:{...current.ai, coachPlanGoal:''}};
   }
   const defaults = getDefaultSettings();
   if (!current) {
@@ -582,6 +593,7 @@ export function loadChecklistUpdatedAt(customEmail?: string): number {
 }
 
 export function saveSettings(settings: AppSettings, customEmail?: string, updatedAt?: number): PersistenceResult {
+  settings = withoutCoachHistory(settings);
   const scopedKey = getUserScopedKey(STORAGE_KEYS.SETTINGS, customEmail);
   let result = setStored(scopedKey, settings);
   observeIdbWrite(idbSetVal(scopedKey, settings), scopedKey, 'settings');
@@ -1042,7 +1054,7 @@ export async function importAllDataJson(jsonText: string): Promise<ImportDataRes
     const cur = loadSettings(email || undefined);
     const merged = {
       ...cur,
-      ...d.settings,
+      ...withoutCoachHistory(d.settings),
       // Preserve local API keys safely
       ai: {
         ...cur.ai,

@@ -231,6 +231,7 @@ export interface AppSettings {
   /** Configurable reasons shown when resuming study after a rest. */
   restReasons?: string[];
   coachMemory?: string;
+  /** Legacy backups only. A live coach conversation stays in React state. */
   coachConversation?: Array<{ role: 'user' | 'assistant'; text: string }>;
   ai: {
     geminiKey: string;

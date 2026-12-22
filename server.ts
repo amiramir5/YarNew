@@ -798,7 +798,7 @@ app.post('/api/ai/coach', async (req: Request, res: Response) => {
 
     const promptText = `هدف اعلام‌شدهٔ داوطلب:
 ${(context && context.goal) || '—'}
-ترجیحات و محدودیت‌های کاربر؛ پیشنهاد ردشده را بدون درخواست دوباره تکرار نکن:
+اطلاعات و ترجیحات دانش‌آموز را در نظر بگیر و موارد معلوم را دوباره نپرس. در صورت تفاوت، گفتهٔ تازه را ملاک قرار بده. پیشنهاد ردشده را بدون درخواست دوباره تکرار نکن:
 ${String(context?.coachMemory || '').slice(0, 6000)}
 ${snapshotClause}
 ${sourceClause}

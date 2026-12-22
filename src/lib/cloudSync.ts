@@ -1,4 +1,5 @@
-﻿import {
+﻿import {withoutCoachHistory} from './coachMemory';
+import {
   Session,
   Exam,
   MistakeCard,
@@ -985,7 +986,7 @@ export async function pushSettingsToCloud(
   // A queued offline row is still sync staging data; keep the same secret
   // boundary as the immediate cloud payload so API keys never enter the outbox.
   const sanitizedSettings: AppSettings = {
-    ...settings,
+    ...withoutCoachHistory(settings),
     restReasons: sanitizeRestReasons(settings.restReasons),
     ai: {
       ...settings.ai,
@@ -1059,7 +1060,7 @@ export async function fetchCloudSettingsWithMeta(): Promise<{
     if (!data?.settings) return null;
     const rawTs = Number((data as any).updated_at);
     return {
-      settings: data.settings as AppSettings,
+      settings: withoutCoachHistory(data.settings as AppSettings),
       updatedAt: Number.isFinite(rawTs) ? rawTs : 0,
     };
   } catch (err) {
