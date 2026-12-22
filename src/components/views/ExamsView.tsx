@@ -17,7 +17,15 @@ import { Exam, QuizQuestion, MistakeCard } from '../../types';
 import {ExamRecall} from '../common/ExamRecall';
 import {weightedScore} from '../../lib/studyReport';
 import {JalaliDatePickerModal} from '../common/JalaliDatePickerModal';
-import { SUBJECT_CHAPTERS, getSubject, KONKOOR_SUBJECTS, FINAL_SUBJECTS } from '../../lib/constants';
+import {
+  SUBJECT_CHAPTERS,
+  getSubject,
+  KONKOOR_SUBJECTS,
+  FINAL_SUBJECTS,
+  COMPREHENSIVE_EXAM_SUBJECT_ID,
+  COMPREHENSIVE_EXAM_SUBJECT,
+  isComprehensiveExamSubject,
+} from '../../lib/constants';
 import { calcKonkoorPercent, faNum, formatPersianDate, fmtPercent, studyDayKey, toEnNum, toInt } from '../../lib/jalali';
 import { uid } from '../../lib/storage';
 import { generateQuiz, extractDocumentText } from '../../lib/ai';
@@ -290,7 +298,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                   <p className="text-[10.5px] font-semibold text-[var(--ink-muted)] leading-tight mt-0.5">میانگین درصد آزمون‌ها به تفکیک ماه</p>
                 </div>
               </div>
-              <select aria-label="درس نمودار آزمون" value={chartSubject} onChange={e=>{setChartSubject(e.target.value);setChartMonth('');}} className="yar-select yar-select-compact yar-input h-10 rounded-xl text-xs font-bold max-w-[9.5rem]"><option value="all">همهٔ دروس</option>{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
+              <select aria-label="درس نمودار آزمون" value={chartSubject} onChange={e=>{setChartSubject(e.target.value);setChartMonth('');}} className="yar-select yar-select-compact yar-input h-10 rounded-xl text-xs font-bold max-w-[9.5rem]"><option value="all">همهٔ دروس</option><option value={COMPREHENSIVE_EXAM_SUBJECT_ID}>{COMPREHENSIVE_EXAM_SUBJECT.name}</option>{[...KONKOOR_SUBJECTS,...FINAL_SUBJECTS].map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
             </div>
                         {monthly.length ? (
               <>
@@ -555,7 +563,9 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                       </div>
                     </div>
 
-                    <ExamRecall exam={exam} cards={cards} save={saveCards}/>
+                    {!isComprehensiveExamSubject(exam.subject) && (
+                      <ExamRecall exam={exam} cards={cards} save={saveCards}/>
+                    )}
 
                     <div className="exam-card-foot">
                       <label className="exam-compare">
@@ -616,6 +626,9 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 onChange={(e) => setSubject(e.target.value)}
                 className="yar-select yar-input w-full h-11 rounded-xl font-bold"
               >
+                <optgroup label="آزمون جامع">
+                  <option value={COMPREHENSIVE_EXAM_SUBJECT_ID}>{COMPREHENSIVE_EXAM_SUBJECT.name} (چنددرس)</option>
+                </optgroup>
                 <optgroup label="دروس اختصاصی">
                   {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </optgroup>
@@ -634,6 +647,12 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 dir="ltr"
               />
             </div>
+
+            {isComprehensiveExamSubject(subject) && (
+              <p className="rounded-xl border border-[var(--border-hairline)] bg-[var(--accent)]/5 px-3 py-2 text-[10.5px] leading-5 font-semibold text-[var(--ink-secondary)]">
+                آزمون جامع بدون انتخاب درس خاص ثبت می‌شود؛ درصد کل در میانگین و روند ماهانه لحاظ می‌شود و در تحلیل ضعیف‌ترین درس‌ها قرار نمی‌گیرد.
+              </p>
+            )}
 
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="p-2 rounded-xl border border-[#2557D6]/25 bg-[var(--accent)]/6">

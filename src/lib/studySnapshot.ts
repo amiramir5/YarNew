@@ -6,7 +6,7 @@ import {
   ProgressEntry,
   Session,
 } from '../types';
-import { getSubject, KONKOOR_SUBJECTS } from './constants';
+import { getSubject, isComprehensiveExamSubject, KONKOOR_SUBJECTS } from './constants';
 import { mergePlansForDay, planItemStatus } from './planMerge';
 import {
   addDays,
@@ -228,7 +228,9 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
 
   const examBySubject: Record<string, number[]> = {};
   liveExams.forEach((e) => {
-    if (Number.isFinite(e.percent)) {
+    // Comprehensive exams are not a weak "subject"; keep them in recent/total
+    // exam counts only.
+    if (Number.isFinite(e.percent) && !isComprehensiveExamSubject(e.subject)) {
       (examBySubject[e.subject] ||= []).push(e.percent);
     }
   });

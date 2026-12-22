@@ -7,7 +7,7 @@
  */
 
 import { Exam } from '../types';
-import { getSubject } from './constants';
+import { getSubject, isComprehensiveExamSubject } from './constants';
 import { calcKonkoorPercent, normalizeStudyDay } from './jalali';
 
 export type ErrorClassification =
@@ -204,10 +204,15 @@ export function analyzeExams(exams: Exam[]): ComprehensiveExamReport {
       note: e.note,
     };
 
-    if (!subjectMap.has(e.subject)) {
-      subjectMap.set(e.subject, []);
+    // Comprehensive exams count toward overall totals and error patterns, but
+    // they are not a single subject: keep them out of per-subject trends and
+    // strongest/weakest subject analysis.
+    if (!isComprehensiveExamSubject(e.subject)) {
+      if (!subjectMap.has(e.subject)) {
+        subjectMap.set(e.subject, []);
+      }
+      subjectMap.get(e.subject)!.push(item);
     }
-    subjectMap.get(e.subject)!.push(item);
   }
 
   const subjectTrends: Record<string, SubjectExamTrend> = {};

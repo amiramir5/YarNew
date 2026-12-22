@@ -895,14 +895,14 @@ export const TimerView: React.FC<TimerViewProps> = ({
                   {subjectTopics.length > 0 && (
                     <div className="space-y-1">
                       <label className="text-[11px] font-semibold text-[var(--ink-muted)] block">
-                        مبحث / گفتار
+                        مبحث / گفتار (اختیاری)
                       </label>
                       <select
                         value={activeGoftar}
                         onChange={(e) => onSelectGoftar?.(e.target.value)}
                         className="w-full h-10 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)] transition-colors appearance-none px-3"
                       >
-                        <option value="">انتخاب گفتار (اختیاری)</option>
+                        <option value="">کل فصل — بدون گفتار / مبحث</option>
                         {subjectTopics.map((t) => (
                           <option key={t} value={t}>
                             {t}

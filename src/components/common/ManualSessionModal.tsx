@@ -275,7 +275,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
 
               <div>
                 <label className="block font-bold text-slate-600 dark:text-slate-400 mb-1.5">
-                  {subject === 'bio' ? 'گفتار زیست‌شناسی' : 'مبحث موضوعی'}
+                  {subject === 'bio' ? 'گفتار زیست‌شناسی (اختیاری)' : 'مبحث موضوعی (اختیاری)'}
                 </label>
                 {availableTopics.length > 0 ? (
                   <select
@@ -283,7 +283,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                     onChange={(e) => setGoftar(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
                   >
-                    <option value="">— انتخاب گفتار / مبحث —</option>
+                    <option value="">کل فصل — بدون گفتار / مبحث</option>
                     {availableTopics.map((g, idx) => (
                       <option key={idx} value={g}>
                         {g}
@@ -295,11 +295,14 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                     type="text"
                     value={goftar}
                     onChange={(e) => setGoftar(e.target.value)}
-                    placeholder="گفتار یا موضوع اختیاری"
+                    placeholder="اختیاری — گفتار یا موضوع"
                     className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
                   />
                 )}
               </div>
+              <p className="sm:col-span-2 text-[10.5px] leading-5 font-medium text-slate-500 dark:text-slate-400">
+                اگر فقط کل فصل را خوانده‌ای، گفتار/مبحث را خالی بگذار؛ فصل به‌تنهایی ثبت می‌شود.
+              </p>
             </div>
           )}
 

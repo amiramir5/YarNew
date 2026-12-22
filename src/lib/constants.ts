@@ -130,11 +130,35 @@ export const SUBJECTS: SubjectInfo[] = [
 export const KONKOOR_SUBJECTS = SUBJECTS.filter((s) => s.category === 'konkoor');
 export const FINAL_SUBJECTS = SUBJECTS.filter((s) => s.category === 'final');
 
+/**
+ * Sentinel "subject" for comprehensive (multi-subject) exams. It is stored in
+ * Exam.subject so existing persistence, cloud sync, and schema contracts need
+ * no migration, but it is intentionally NOT part of SUBJECTS / KONKOOR_SUBJECTS
+ * / FINAL_SUBJECTS so it never shows up as a regular subject in pickers,
+ * study-session forms, or per-subject analytics.
+ */
+export const COMPREHENSIVE_EXAM_SUBJECT_ID = 'comprehensive';
+export const COMPREHENSIVE_EXAM_SUBJECT: SubjectInfo = {
+  id: COMPREHENSIVE_EXAM_SUBJECT_ID,
+  name: 'آزمون جامع',
+  short: 'جامع',
+  color: '#7c3aed',
+  c1: '#a78bfa',
+  c2: '#5b21b6',
+  categoryLabel: 'آزمون جامع',
+  icon3d: '🎯',
+};
+
+export function isComprehensiveExamSubject(subjectId?: string | null): boolean {
+  return subjectId === COMPREHENSIVE_EXAM_SUBJECT_ID;
+}
+
 export const SUBJ_MAP: Record<string, SubjectInfo> = Object.fromEntries(
   SUBJECTS.map((s) => [s.id, s])
 );
 
 export function getSubject(id: string): SubjectInfo {
+  if (isComprehensiveExamSubject(id)) return COMPREHENSIVE_EXAM_SUBJECT;
   return (
     SUBJ_MAP[id] || {
       id: id || 'unknown',

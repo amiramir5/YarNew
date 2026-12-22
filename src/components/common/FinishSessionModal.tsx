@@ -313,17 +313,17 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 <Layers className="w-3.5 h-3.5" />
                 <span>
                   {subject === 'bio'
-                    ? 'گفتار رسمی زیست‌شناسی:'
+                    ? 'گفتار رسمی زیست‌شناسی (اختیاری):'
                     : subject === 'chem'
-                    ? 'مبحث موضوعی شیمی:'
+                    ? 'مبحث موضوعی شیمی (اختیاری):'
                     : subject === 'phy'
-                    ? 'مبحث موضوعی فیزیک:'
+                    ? 'مبحث موضوعی فیزیک (اختیاری):'
                     : subject === 'math'
-                    ? 'درس موضوعی ریاضی:'
-                    : 'گفتار یا زیرمبحث موضوعی:'}
+                    ? 'درس موضوعی ریاضی (اختیاری):'
+                    : 'گفتار یا زیرمبحث موضوعی (اختیاری):'}
                 </span>
               </div>
-              <span className="text-[10px] text-slate-400 font-normal">اختیاری / دسته‌بندی موضوعی</span>
+              <span className="text-[10px] text-slate-400 font-normal">اختیاری</span>
             </div>
             {availableTopics.length > 0 ? (
               <select
@@ -333,8 +333,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
               >
                 <option value="">
                   {subject === 'bio'
-                    ? '— انتخاب گفتار کتاب زیست‌شناسی —'
-                    : '— انتخاب مبحث موضوعی —'}
+                    ? 'کل فصل — بدون گفتار'
+                    : 'کل فصل — بدون مبحث'}
                 </option>
                 {availableTopics.map((g, idx) => (
                   <option key={idx} value={g}>
@@ -347,10 +347,17 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 type="text"
                 value={goftar}
                 onChange={(e) => setGoftar(e.target.value)}
-                placeholder="مثلاً: گفتار ۱، استوکیومتری یا نکته‌نویسی تستی"
+                placeholder="اختیاری — مثلاً گفتار ۱، استوکیومتری یا نکته‌نویسی تستی"
                 className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
               />
             )}
+            <p className="text-[10.5px] leading-5 text-[var(--ink-muted)] font-medium">
+              {goftar.trim()
+                ? 'فصل و گفتار انتخاب‌شده با هم ثبت می‌شوند.'
+                : chapter.trim()
+                ? 'بدون گفتار ثبت می‌شود؛ کل فصل به‌عنوان پارت مطالعه ذخیره می‌شود.'
+                : 'اگر فقط کل فصل را خوانده‌ای، این قسمت را خالی بگذار؛ انتخاب گفتار اجباری نیست.'}
+            </p>
           </div>
 
           {/* Study Type */}
