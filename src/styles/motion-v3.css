@@ -24,19 +24,22 @@
   to{opacity:1;transform:translateY(0);}
 }
 .rn-header{animation:rn-header-in .42s var(--rn-ease-out) backwards;}
-.rn-dock{animation:rn-dock-in .5s var(--rn-ease-out) .08s backwards;}
+.rn-dock{animation:rn-dock-in .2s var(--rn-ease-out) backwards;}
 @media (max-width:620px){
   .rn-dock{animation-name:rn-dock-in-mobile;}
 }
 
-/* ── Dock active icon pop + gentle hover lift ── */
-@keyframes rn-dock-pop{
-  0%{opacity:.35;transform:translateY(2px) scale(.78);}
-  60%{opacity:1;transform:translateY(-1px) scale(1.08);}
-  100%{opacity:1;transform:translateY(0) scale(1);}
+/* Keep the hit areas stationary, including during rapid tab changes. */
+@media (prefers-reduced-motion:no-preference){
+  .rn-dock-item::before{
+    transform:scale(.92);
+    transition:opacity .15s ease,transform .18s var(--rn-ease-out);
+  }
+  .rn-dock-item.is-active::before{transform:scale(1);}
+  .rn-dock-item:active{transform:scale(.97);}
+  .rn-dock-ico svg{transition:transform .16s var(--rn-ease-out);}
+  .rn-dock-item.is-active .rn-dock-ico svg{transform:translateY(-1px) scale(1.06);}
 }
-.rn-dock-item.is-active .rn-dock-ico{animation:rn-dock-pop .34s var(--rn-ease-out) backwards;}
-.rn-dock-ico{transition:transform .18s var(--rn-ease-out);}
 
 /* ── Home hero: cap float + sparkle twinkle ── */
 @keyframes rn-cap-float{
@@ -104,7 +107,7 @@
 
 /* Hover-only motion (fine pointers, no reduced-motion preference) */
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
-  .rn-dock-item:hover .rn-dock-ico{transform:translateY(-1px);}
+  .rn-dock-item:not(.is-active):hover .rn-dock-ico svg{transform:translateY(-1px);}
   .home-v3 .review-card:hover .deck-d1{transform:rotate(-18deg) translate(-9px,3px);}
   .home-v3 .review-card:hover .deck-d2{transform:rotate(14deg) translate(10px,2px);}
   .home-v3 .review-card:hover .deck-front{transform:translateY(-2px) rotate(-1deg);}

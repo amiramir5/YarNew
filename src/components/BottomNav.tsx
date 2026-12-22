@@ -160,11 +160,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       <nav aria-label="بخش‌های اصلی" className="rn-dock">
         {primaryItems.map((item) => {
           const Icon = item.icon;
-          const isActive = activeView === item.id;
+          const isActive = !moreOpen && activeView === item.id;
           return (
             <button
               key={item.id}
-              aria-current={isActive ? 'page' : undefined}
+              aria-current={activeView === item.id ? 'page' : undefined}
               type="button"
               onClick={() => handleSelectView(item.id)}
               className={`rn-dock-item${isActive ? ' is-active' : ''}`}
