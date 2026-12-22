@@ -13,7 +13,7 @@ interface EditMistakeModalProps {
   card: MistakeCard | null;
   isOpen: boolean;
   onClose: () => void;
-  onSave: (updated: MistakeCard) => void;
+  onSave: (updated: MistakeCard) => boolean;
   cards?: MistakeCard[];
 }
 
@@ -78,8 +78,8 @@ export const EditMistakeModal: React.FC<EditMistakeModalProps> = ({
       updated_at: Date.now(),
     };
 
-    onSave(updated);
-    onClose();
+    if (onSave(updated)) onClose();
+    else setError('تغییرات ذخیره نشد. وضعیت کارت و فضای ذخیره‌سازی را بررسی کن.');
   };
 
   return (

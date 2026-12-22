@@ -94,6 +94,23 @@ export interface WeeklyStudyReport {
   recommendedStrategyForNextWeek: string[];
 }
 
+function subjectShares(rows: Session[], totalSeconds: number): SubjectShare[] {
+  const totals = new Map<string, {seconds: number; tests: number}>();
+  for (const row of rows) {
+    const entry = totals.get(row.subject) ?? {seconds: 0, tests: 0};
+    entry.seconds += row.seconds || 0;
+    entry.tests += (row.correct || 0) + (row.wrong || 0) + (row.blank || 0);
+    totals.set(row.subject, entry);
+  }
+  return Array.from(totals, ([subject, {seconds, tests}]) => ({
+    subject,
+    subjectName: getSubject(subject).name || subject,
+    minutes: Math.round(seconds / 60),
+    tests,
+    sharePercentage: totalSeconds > 0 ? Math.round(seconds * 100 / totalSeconds) : 0,
+  })).sort((a, b) => b.minutes - a.minutes);
+}
+
 /**
  * Generates an intelligent, factual Daily Study Report.
  */
@@ -110,7 +127,8 @@ export function generateDailyReport(params: {
   );
   const todayPlan = mergePlansForDay(params.plans, day);
 
-  const totalMinutes = Math.round(todaySessions.reduce((acc, s) => acc + s.seconds, 0) / 60);
+  const totalSeconds = todaySessions.reduce((acc, s) => acc + s.seconds, 0);
+  const totalMinutes = Math.round(totalSeconds / 60);
   const correct = todaySessions.reduce((acc, s) => acc + (s.correct || 0), 0);
   const wrong = todaySessions.reduce((acc, s) => acc + (s.wrong || 0), 0);
   const blank = todaySessions.reduce((acc, s) => acc + (s.blank || 0), 0);
@@ -122,28 +140,7 @@ export function generateDailyReport(params: {
   const goalCompletionPercent = Math.min(100, Math.round((totalMinutes / goalMinutes) * 100));
 
   // Subject distribution
-  const subMap = new Map<string, { minutes: number; tests: number }>();
-  for (const s of todaySessions) {
-    if (!subMap.has(s.subject)) {
-      subMap.set(s.subject, { minutes: 0, tests: 0 });
-    }
-    const entry = subMap.get(s.subject)!;
-    entry.minutes += Math.round(s.seconds / 60);
-    entry.tests += (s.correct || 0) + (s.wrong || 0) + (s.blank || 0);
-  }
-
-  const subjectDistribution: SubjectShare[] = [];
-  for (const [subj, data] of subMap.entries()) {
-    const share = totalMinutes > 0 ? Math.round((data.minutes / totalMinutes) * 100) : 0;
-    subjectDistribution.push({
-      subject: subj,
-      subjectName: getSubject(subj).name || subj,
-      minutes: data.minutes,
-      tests: data.tests,
-      sharePercentage: share,
-    });
-  }
-  subjectDistribution.sort((a, b) => b.minutes - a.minutes);
+  const subjectDistribution = subjectShares(todaySessions, totalSeconds);
 
   // Plan execution
   const plannedItems = todayPlan?.items || [];
@@ -229,7 +226,8 @@ export function generateWeeklyReport(params: {
     return Boolean(sessionDay) && sessionDay >= startDay && sessionDay <= endDay;
   });
 
-  const totalMinutes = Math.round(weekSessions.reduce((acc, s) => acc + s.seconds, 0) / 60);
+  const totalSeconds = weekSessions.reduce((acc, s) => acc + s.seconds, 0);
+  const totalMinutes = Math.round(totalSeconds / 60);
   const activeDays = new Set(weekSessions.map((s) => normalizeStudyDay(s.day))).size;
   const dailyAverageMinutes = Math.round(totalMinutes / 7);
 
@@ -240,28 +238,7 @@ export function generateWeeklyReport(params: {
   const accuracyPercent = attempted > 0 ? Math.round((correct / attempted) * 100) : null;
 
   // Subject distribution
-  const subMap = new Map<string, { minutes: number; tests: number }>();
-  for (const s of weekSessions) {
-    if (!subMap.has(s.subject)) {
-      subMap.set(s.subject, { minutes: 0, tests: 0 });
-    }
-    const entry = subMap.get(s.subject)!;
-    entry.minutes += Math.round(s.seconds / 60);
-    entry.tests += (s.correct || 0) + (s.wrong || 0) + (s.blank || 0);
-  }
-
-  const subjectDistribution: SubjectShare[] = [];
-  for (const [subj, data] of subMap.entries()) {
-    const share = totalMinutes > 0 ? Math.round((data.minutes / totalMinutes) * 100) : 0;
-    subjectDistribution.push({
-      subject: subj,
-      subjectName: getSubject(subj).name || subj,
-      minutes: data.minutes,
-      tests: data.tests,
-      sharePercentage: share,
-    });
-  }
-  subjectDistribution.sort((a, b) => b.minutes - a.minutes);
+  const subjectDistribution = subjectShares(weekSessions, totalSeconds);
 
   // Exam analysis for the week
   const weekExams = params.exams.filter((e) => {
@@ -336,8 +313,10 @@ export function generateWeeklyReport(params: {
     mistakePatterns: {
       newMistakesLogged: params.mistakes.filter((m) => {
         if (!m || m.deleted_at || isArchivedCard(m)) return false;
-        const reviewDay = normalizeStudyDay(m.next_review);
-        return Boolean(reviewDay) && reviewDay >= startDay && reviewDay <= endDay;
+        const created = new Date(m.created_at);
+        if (!Number.isFinite(created.getTime())) return false;
+        const loggedDay = studyDayKey(created);
+        return loggedDay >= startDay && loggedDay <= endDay;
       }).length,
       dominantCause: mistakeIntel.dominantCause,
       leitnerDuePending: mistakeIntel.dueCardsCount,

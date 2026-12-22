@@ -58,6 +58,7 @@ import { useAuth } from '../../hooks/useAuth';
 interface CoupleViewProps {
   sessions: Session[];
   liveTimerSeconds: number;
+  timerDay: string;
   settings: AppSettings;
   onUpdateSettings: (settings: AppSettings) => void;
   activeTimerSubject?: string;
@@ -72,6 +73,7 @@ interface CoupleViewProps {
 export const CoupleView: React.FC<CoupleViewProps> = ({
   sessions,
   liveTimerSeconds: committedLiveTimerSeconds,
+  timerDay,
   settings,
   activeTimerSubject = 'bio',
   isTimerRunning = false,
@@ -170,7 +172,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
 
   const todaySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === today);
   const ownTodaySessionSeconds = todaySessions.reduce((sum, s) => sum + (s.seconds || 0), 0);
-  const ownTodayTotalSeconds = ownTodaySessionSeconds + (liveTimerSeconds || 0);
+  const ownTodayTotalSeconds = ownTodaySessionSeconds + (timerDay === today ? liveTimerSeconds : 0);
   const ownTodayMinutes = Math.round(ownTodayTotalSeconds / 60);
   const ownTodayTests = todaySessions.reduce(
     (sum, s) => sum + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
@@ -213,7 +215,8 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
         return {
           ...prev,
           sessionElapsedSeconds: prev.sessionElapsedSeconds + 1,
-          todaySeconds: prev.todaySeconds + 1,
+          todaySeconds: prev.timerStartedAt && studyDayKey(new Date(prev.timerStartedAt)) !== studyDayKey()
+            ? prev.todaySeconds : prev.todaySeconds + 1,
         };
       });
     }, 1000);
@@ -256,7 +259,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   const partnerLoggedTodaySeconds = partnerTodaySessionList.reduce((sum, s) => sum + (s.seconds || 0), 0);
   const partnerLiveTodaySeconds = Math.max(
     partnerState.studyDay===today ? partnerState.todaySeconds || 0 : 0,
-    partnerLoggedTodaySeconds + (partnerState.studyDay===today && partnerState.isStudying ? partnerState.sessionElapsedSeconds || 0 : 0)
+    partnerLoggedTodaySeconds
   );
   const partnerTodayMinutes = Math.round(partnerLiveTodaySeconds / 60);
   const partnerTodayTests = Math.max(
@@ -409,7 +412,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     const daySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === wd.iso);
     const daySecs = daySessions.reduce((sum, s) => sum + (s.seconds || 0), 0);
     const isToday = wd.iso === today;
-    const myMins = Math.round((daySecs + (isToday ? liveTimerSeconds : 0)) / 60);
+    const myMins = Math.round((daySecs + (wd.iso === timerDay ? liveTimerSeconds : 0)) / 60);
 
     const pDaySessions = (partnerSessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === wd.iso);
     const pDaySecs = pDaySessions.reduce((sum, s) => sum + (s.seconds || 0), 0);
@@ -435,7 +438,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     ((sessions || [])
       .filter((s) => !s.deleted_at && jalaliMonthKey(normalizeStudyDay(s.day)) === curJalaliMonthKey)
       .reduce((sum, s) => sum + (s.seconds || 0), 0) +
-      liveTimerSeconds) /
+      (jalaliMonthKey(timerDay) === curJalaliMonthKey ? liveTimerSeconds : 0)) /
       60
   );
   const partnerMonthTotalMinutes =

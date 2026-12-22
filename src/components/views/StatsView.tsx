@@ -43,6 +43,7 @@ import {
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
 
 interface StatsViewProps {
+  dailyGoalMinutes: number;
   sessions: Session[];
   exams: Exam[];
   streak: number;
@@ -59,6 +60,7 @@ interface InsightsData {
 }
 
 const StatsViewComponent: React.FC<StatsViewProps> = ({
+  dailyGoalMinutes,
   sessions,
   exams,
   streak,
@@ -113,7 +115,6 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
     [filteredSessions]
   );
 
-  const dailyGoalMinutes = 360;
   const goalCompletionPct = Math.min(
     100,
     Math.round((totalMinutes / Math.max(1, dailyGoalMinutes * daysCount)) * 100)
@@ -171,15 +172,13 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
   }, [range, anchorWeekDays, dateWindow, filteredSessions]);
 
   const subjectBreakdown = useMemo(() => {
-    const set = new Set(dateWindow);
-    const inWin = validSessions.filter((s) => set.has(normalizeStudyDay(s.day)));
-    const totalAll = inWin.reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
-    return SUBJECTS.filter((s) => s.category === 'konkoor')
+    const inWin = filteredSessions;
+    const totalAll = inWin.reduce((sum, s) => sum + (s.seconds || 0), 0);
+    return SUBJECTS.filter((s) => s.category === 'konkoor' || inWin.some(row => row.subject === s.id))
       .map((sub) => {
-        const mins = Math.round(
-          inWin.filter((s) => s.subject === sub.id).reduce((sum, s) => sum + (s.seconds || 0) / 60, 0)
-        );
-        const share = totalAll > 0 ? Math.round((mins / totalAll) * 100) : 0;
+        const seconds = inWin.filter(s => s.subject === sub.id).reduce((sum, s) => sum + (s.seconds || 0), 0);
+        const mins = Math.round(seconds / 60);
+        const share = totalAll > 0 ? Math.round((seconds / totalAll) * 100) : 0;
         return {
           id: sub.id,
           name: sub.name,
@@ -190,7 +189,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
         };
       })
       .sort((a, b) => b.minutes - a.minutes);
-  }, [validSessions, dateWindow]);
+  }, [filteredSessions]);
 
   const donutChartData = useMemo(
     () =>
@@ -225,7 +224,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
         weekMinutes: totalMinutes,
         totalMinutes: Math.round(validSessions.reduce((a, b) => a + (b.seconds || 0), 0) / 60),
         streak,
-        testsCount: totalTests + validExams.length,
+        testsCount: totalTests,
         avgExamPercent,
         subjectMinutes: subjectMinutesMap,
       });
@@ -243,15 +242,18 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
   // The analysis is about a specific week/range/subject, so switching any of
   // them must refresh it instead of showing a stale verdict.
   useEffect(() => {
-    if (validSessions.length > 0 || validExams.length > 0) {
+    setInsights(null);
+    setInsightsError('');
+    if (filteredSessions.length > 0 || avgExamPercent !== null) {
       fetchInsights();
     } else {
-      setInsights(null);
+      setIsInsightsLoading(false);
     }
+    return () => { insightsRequestRef.current++; };
     // Only the window/filter drive a refetch; fetchInsights closes over the
     // freshly computed values of the render that triggered it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weekOffset, range, subjectFilter]);
+  }, [weekOffset, range, subjectFilter, anchorDay, totalMinutes, totalTests, avgExamPercent, filteredSessions.length]);
 
   return (
     <StaggerGroup className="stats-view space-y-4 lg:space-y-5">
@@ -298,7 +300,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
               className="yar-select yar-select-compact yar-input stats-filter min-h-11 rounded-2xl text-xs font-bold"
             >
               <option value="all">همه دروس</option>
-              {SUBJECTS.filter((s) => s.category === 'konkoor').map((sub) => (
+              {SUBJECTS.map((sub) => (
                 <option key={sub.id} value={sub.id}>
                   {sub.name}
                 </option>

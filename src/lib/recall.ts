@@ -1,5 +1,6 @@
 import { LEITNER_DAYS } from './constants';
 import { addDays } from './jalali';
+import type { MistakeCard } from '../types';
 
 export type Grade = boolean | 'hard';
 
@@ -10,6 +11,14 @@ export function isArchivedBox(box: number | null | undefined) {
 }
 export function isArchivedCard(card: { box?: number | null } | null | undefined) {
   return Boolean(card) && isArchivedBox(card?.box);
+}
+
+export function archiveTimestamp(card: MistakeCard) {
+  const history = card.history || [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    if (isArchivedBox(history[i]?.box) && history[i]?.ts) return history[i].ts;
+  }
+  return card.updated_at || card.created_at;
 }
 
 export function gradeCard(box: number, grade: Grade, today: string) {

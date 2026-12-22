@@ -68,7 +68,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
       setChapter(
         rawGoftar && rawChapter.endsWith(`(${rawGoftar})`)
           ? rawChapter.slice(0, -(`(${rawGoftar})`).length).trim()
-          : rawChapter
+          : rawChapter === rawGoftar ? '' : rawChapter
       );
       setGoftar(rawGoftar);
       setType(editingSession.type || SESSION_TYPES[0]);

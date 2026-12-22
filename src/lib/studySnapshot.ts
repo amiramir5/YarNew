@@ -38,6 +38,7 @@ export interface StudySnapshotInput {
   progressList?: ProgressEntry[];
   settings?: AppSettings;
   liveTimerSeconds?: number;
+  timerDay?: string;
   activeTimerSubject?: string;
   isTimerRunning?: boolean;
 }
@@ -129,8 +130,9 @@ function groupMinutes(
   const map: Record<string, number> = {};
   sessions.forEach((s) => {
     const key = subjectGetter(s);
-    map[key] = (map[key] || 0) + minutesOf(s.seconds);
+    map[key] = (map[key] || 0) + (s.seconds || 0);
   });
+  for (const key of Object.keys(map)) map[key] = minutesOf(map[key]);
   return map;
 }
 
@@ -155,7 +157,8 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
   const todaySessions = liveSessions.filter((s) => normalizeStudyDay(s.day) === today);
   const startTimes=todaySessions.filter(s=>Number.isFinite(s.created_at)&&Number.isFinite(s.seconds)&&s.seconds>0).map(s=>s.created_at-s.seconds*1000);
   const todayStaticSeconds = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
-  const liveSeconds = input.isTimerRunning ? Math.max(0, input.liveTimerSeconds || 0) : 0;
+  const liveSeconds = input.isTimerRunning && (!input.timerDay || input.timerDay === today)
+    ? Math.max(0, input.liveTimerSeconds || 0) : 0;
   const todayMinutes = Math.round((todayStaticSeconds + liveSeconds) / 60);
 
   const todayCorrect = todaySessions.reduce((acc, s) => acc + (s.correct || 0), 0);
@@ -185,16 +188,16 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
   const days: Array<{ day: string; minutes: number }> = [];
   for (let i = 6; i >= 0; i--) {
     const day = addDays(today, -i);
-    const minutes = liveSessions
+    const seconds = liveSessions
       .filter((s) => normalizeStudyDay(s.day) === day)
-      .reduce((acc, s) => acc + minutesOf(s.seconds), 0);
-    days.push({ day, minutes: i === 0 ? Math.max(minutes, todayMinutes) : minutes });
+      .reduce((acc, s) => acc + (s.seconds || 0), 0);
+    days.push({ day, minutes: i === 0 ? todayMinutes : minutesOf(seconds) });
   }
   const weekMinutes = days.reduce((acc, d) => acc + d.minutes, 0);
   const activeDays = days.filter((d) => d.minutes > 0).length;
 
   // ── Overall ──────────────────────────────────────────────────────────────
-  const totalMinutes = liveSessions.reduce((acc, s) => acc + minutesOf(s.seconds), 0);
+  const totalMinutes = minutesOf(liveSessions.reduce((acc, s) => acc + (s.seconds || 0), 0));
   const sortedDays = liveSessions.map((s) => normalizeStudyDay(s.day)).filter(Boolean).sort();
 
   // ── Mistakes / Leitner ───────────────────────────────────────────────────

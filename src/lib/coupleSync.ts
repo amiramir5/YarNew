@@ -419,8 +419,10 @@ export function computePartnerLive(
       const extraSeconds = Math.max(0, Math.floor((correctedNow - updatedAtMs) / 1000));
       liveSession = sessionElapsed + extraSeconds;
     }
-    const baseToday = Math.max(0, liveToday - sessionElapsed);
-    liveToday = baseToday + liveSession;
+    const started = Number(row?.timer_started_at);
+    if (rowIsToday && (!started || studyDayKey(new Date(started)) === studyDayKey(new Date(correctedNow)))) {
+      liveToday = Math.max(0, liveToday - sessionElapsed) + liveSession;
+    }
   }
 
   const partnerName =
@@ -641,7 +643,7 @@ export async function broadcastMyState(
     sessionElapsedSeconds: state.sessionElapsedSeconds !== undefined ? state.sessionElapsedSeconds : prev.sessionElapsedSeconds,
     todaySeconds: state.todaySeconds !== undefined ? state.todaySeconds : prev.todaySeconds,
     todayTests: state.todayTests !== undefined ? state.todayTests : prev.todayTests,
-    studyDay: state.studyDay !== undefined ? state.studyDay : (prev.studyDay || day),
+    studyDay: state.studyDay ?? (state.todaySeconds !== undefined ? day : prev.studyDay || day),
     lastHeartbeat: Date.now(),
   };
 

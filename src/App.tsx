@@ -88,6 +88,7 @@ import { requestAppWakeLock, releaseAppWakeLock } from './lib/wakeLock';
 import { reconcileStartupData } from './lib/startupRecovery';
 import { mergePlansForDay } from './lib/planMerge';
 import { restoreDeletedMistakeCard } from './lib/leitnerProtection';
+import { studyTotals } from './lib/studyReport';
 import { createLocalSnapshot } from './lib/autoBackup';
 import { idbPut, idbDelete, IDB_STORES } from './lib/indexedDb';
 import {
@@ -687,7 +688,8 @@ export default function App() {
         return {
           ...prev,
           sessionElapsedSeconds: prev.sessionElapsedSeconds + 1,
-          todaySeconds: prev.todaySeconds + 1,
+          todaySeconds: prev.timerStartedAt && studyDayKey(new Date(prev.timerStartedAt)) !== studyDayKey()
+            ? prev.todaySeconds : prev.todaySeconds + 1,
         };
       });
     }, 1000);
@@ -744,17 +746,7 @@ export default function App() {
   }, []);
 
   // Helper to calculate current user's today study statistics
-  const getTodayOwnStats = () => {
-    const todayKey = studyDayKey();
-    const todaySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
-    const completedSecs = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
-    const totalSecs = completedSecs + (isTimerRunning && timerDay === todayKey ? Math.max(elapsedSeconds, getLiveTimerSeconds()) : 0);
-    const totalTests = todaySessions.reduce(
-      (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
-      0
-    );
-    return { totalSecs, totalTests };
-  };
+  const getTodayOwnStats = (elapsed = 0) => studyTotals(sessions, studyDayKey(), timerDay, elapsed);
 
   // Timer Tick Interval
   useEffect(() => {
@@ -787,13 +779,7 @@ export default function App() {
 
     const heartbeatTimer = setInterval(() => {
       const todayKey = studyDayKey();
-      const todaySessions = (sessionsRef.current || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
-      const completedSecs = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
-      const totalSecs = completedSecs + (timerDay === todayKey ? elapsedSecondsRef.current : 0);
-      const totalTests = todaySessions.reduce(
-        (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
-        0
-      );
+      const {totalSecs, totalTests} = studyTotals(sessionsRef.current, todayKey, timerDay, elapsedSecondsRef.current);
 
       broadcastMyState({
         isStudying: true,
@@ -949,7 +935,7 @@ export default function App() {
     });
     persistRestStart(now, activeSubject);
 
-    const stats = getTodayOwnStats();
+    const stats = getTodayOwnStats(newElapsed);
     broadcastMyState(
       {
         isStudying: false,
@@ -980,7 +966,7 @@ export default function App() {
       day: timerDay || studyDayKey(),
     });
 
-    const stats = getTodayOwnStats();
+    const stats = getTodayOwnStats(Math.floor(accumulatedMs / 1000));
     broadcastMyState(
       {
         isStudying: true,
@@ -1223,12 +1209,7 @@ export default function App() {
 
     // Broadcast new updated today totals after finishing session
     const todayKey = studyDayKey();
-    const todayUpdated = updated.filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
-    const newTotalSecs = todayUpdated.reduce((acc, s) => acc + (s.seconds || 0), 0);
-    const newTotalTests = todayUpdated.reduce(
-      (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
-      0
-    );
+    const {totalSecs: newTotalSecs, totalTests: newTotalTests} = studyTotals(updated, todayKey, timerDay, 0);
 
     await broadcastMyState(
       {
@@ -1246,6 +1227,24 @@ export default function App() {
   };
 
   // Data Actions
+  const broadcastSessionChange = (updated: Session[], subject: string) => {
+    sessionsRef.current = updated;
+    const active = isTimerRunning || isTimerPaused;
+    const elapsed = isTimerRunning ? Math.max(elapsedSeconds, getLiveTimerSeconds()) : isTimerPaused ? elapsedSeconds : 0;
+    const {totalSecs, totalTests} = studyTotals(updated, studyDayKey(), timerDay, elapsed);
+    const currentSubject = active ? activeSubject : subject;
+    void broadcastMyState({
+      isStudying: isTimerRunning,
+      subject: currentSubject,
+      subjectName: getSubject(currentSubject).name,
+      timerStartedAt: isTimerRunning ? timerStartedAt : null,
+      accumulatedSeconds: active ? Math.floor(accumulatedMs / 1000) : 0,
+      sessionElapsedSeconds: elapsed,
+      todaySeconds: totalSecs,
+      todayTests: totalTests,
+    }, {persistToDb: true});
+  };
+
   const handleAddSession = (session: Session) => {
     const exists = sessions.some((s) => s.id === session.id);
     const updated = exists
@@ -1262,21 +1261,7 @@ export default function App() {
       }
     }
 
-    // Manual sessions and edits also refresh the partner's "today" view
-    const todayKey = studyDayKey();
-    const todayUpdated = updated.filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
-    broadcastMyState(
-      {
-        isStudying: false,
-        subject: session.subject,
-        todaySeconds: todayUpdated.reduce((acc, s) => acc + (s.seconds || 0), 0),
-        todayTests: todayUpdated.reduce(
-          (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
-          0
-        ),
-      },
-      { persistToDb: true }
-    );
+    broadcastSessionChange(updated, session.subject);
   };
 
   const handleDeleteSession = (sessionId: string) => {
@@ -1289,20 +1274,7 @@ export default function App() {
     setSessions(updated);
     pushSessionToCloud(deleted);
 
-    const todayKey = studyDayKey();
-    const todayUpdated = updated.filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === todayKey);
-    broadcastMyState(
-      {
-        isStudying: false,
-        subject: deleted.subject,
-        todaySeconds: todayUpdated.reduce((acc, s) => acc + (s.seconds || 0), 0),
-        todayTests: todayUpdated.reduce(
-          (acc, s) => acc + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
-          0
-        ),
-      },
-      { persistToDb: true }
-    );
+    broadcastSessionChange(updated, deleted.subject);
   };
 
   const handleAddExam = (exam: Exam) => {
@@ -1337,7 +1309,7 @@ export default function App() {
     const today = studyDayKey();
     let updatedCard: MistakeCard | null = null;
     const updated = mistakes.map((card) => {
-      if (card.id !== cardId) return card;
+      if (card.id !== cardId || card.deleted_at || isArchivedCard(card)) return card;
       const {box: nextBox, interval: intervalDays, day: nextReview} = reviewCard(card.box, remembered, today);
 
       const history = card.history || [];
@@ -1354,12 +1326,10 @@ export default function App() {
       return updatedCard;
     });
 
-    if (!saveMistakes(updated).ok) return false;
+    if (!updatedCard || !saveMistakes(updated).ok) return false;
     setMistakes(updated);
-    if (updatedCard) {
-      pushMistakeToCloud(updatedCard);
-      idbPut(IDB_STORES.MISTAKES, updatedCard).catch(() => {});
-    }
+    pushMistakeToCloud(updatedCard);
+    idbPut(IDB_STORES.MISTAKES, updatedCard).catch(() => {});
     return true;
   };
 
@@ -1394,13 +1364,16 @@ export default function App() {
   };
 
   const handleUpdateMistake = (card: MistakeCard) => {
-    const now = Date.now();
-    const withTs: MistakeCard = { ...card, updated_at: now };
+    const current = mistakes.find(m => m.id === card.id);
+    if (!current || current.deleted_at) return false;
+    const { question, cause, source, importance, chapter } = card;
+    const withTs = { ...current, question, cause, source, importance, chapter, updated_at: Date.now() };
     const updated = mistakes.map((m) => (m.id === card.id ? withTs : m));
-    if (!saveMistakes(updated).ok) return;
+    if (!saveMistakes(updated).ok) return false;
     setMistakes(updated);
     pushMistakeToCloud(withTs);
     idbPut(IDB_STORES.MISTAKES, withTs).catch(() => {});
+    return true;
   };
 
   const handleRestoreMistake = (cardId: string) => {
@@ -1867,6 +1840,7 @@ export default function App() {
               />
           {activeView === 'home' && (
             <HomeView
+              timerDay={timerDay}
               checklist={checklist} toggle={handleToggleChecklistItem} finish={handleFinishTimer}
               sessions={sessions}
               exams={exams}
@@ -1891,6 +1865,7 @@ export default function App() {
 
           {activeView === 'timer' && (
             <TimerView
+              timerDay={timerDay}
               elapsedSeconds={elapsedSeconds}
               isRunning={isTimerRunning}
               isPaused={isTimerPaused}
@@ -2004,6 +1979,7 @@ export default function App() {
 
           {activeView === 'stats' && (
             <StatsView
+              dailyGoalMinutes={settings.dailyGoalMinutes || 360}
               sessions={sessions}
               exams={exams}
               streak={streak}
@@ -2018,6 +1994,7 @@ export default function App() {
 
           {activeView === 'couple' && (
             <CoupleView
+              timerDay={timerDay}
               sessions={sessions}
               liveTimerSeconds={elapsedSeconds}
               settings={settings}
@@ -2034,6 +2011,7 @@ export default function App() {
 
           {activeView === 'ai' && (
             <AIView
+              timerDay={timerDay}
               sessions={sessions}
               mistakes={mistakes}
               progressList={progressList}

@@ -54,6 +54,7 @@ import {
   answerMarker,
   gradeCard,
   isArchivedBox,
+  archiveTimestamp,
   isArchivedCard,
   needsAnswer,
   recallSides,
@@ -71,7 +72,7 @@ interface MistakesViewProps {
   onDeleteMistake: (cardId: string) => void;
   onToggleChecklistItem: (key: string) => void;
   onOpenLightbox: (src: string) => void;
-  onUpdateMistake?: (card: MistakeCard) => void;
+  onUpdateMistake: (card: MistakeCard) => boolean;
   onRestoreMistake?: (cardId: string) => void;
   onRestoreArchivedMistake?: (cardId: string) => void;
   onPermanentDeleteMistake?: (cardId: string) => void;
@@ -347,7 +348,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
           field?.includes(archiveFilters.query.trim())
         )
     )
-    .sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
+    .sort((a, b) => archiveTimestamp(b) - archiveTimestamp(a));
   const deletedMistakes = mistakes.filter((m) => m.deleted_at);
   const boxCounts = [1, 2, 3, 4, 5].map((b) => activeMistakes.filter((m) => m.box === b).length);
 
@@ -1399,6 +1400,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                   const subj = getSubject(card.subject);
                   const sides = recallSides(card.question, card.question);
                   const note = !needsAnswer(card.question);
+                  const archivedAt = archiveTimestamp(card);
                   return (
                     <article key={card.id} className="leitner-archive-row rounded-2xl border p-3 space-y-2.5">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1419,8 +1421,8 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                             </span>
                             <span className="text-[10px] font-semibold text-[var(--ink-muted)] block">
                               پایان مرور ۵ مرحله‌ای
-                              {card.updated_at
-                                ? ` · ${formatPersianDate(studyDayKey(new Date(card.updated_at)), 'short')}`
+                              {archivedAt
+                                ? ` · ${formatPersianDate(studyDayKey(new Date(archivedAt)), 'short')}`
                                 : ''}
                             </span>
                           </div>
@@ -1606,10 +1608,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
           card={editingCard}
           cards={mistakes}
           onClose={() => setEditingCard(null)}
-          onSave={(updated) => {
-            onUpdateMistake?.(updated);
-            setEditingCard(null);
-          }}
+          onSave={onUpdateMistake}
         />
       )}
 

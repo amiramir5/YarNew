@@ -87,6 +87,7 @@ interface AIViewProps {
   plans?: DailyPlan[];
   exams?: Exam[];
   liveTimerSeconds?: number;
+  timerDay: string;
   isTimerRunning?: boolean;
   activeTimerSubject?: string;
   onSavePlan?: (plan: DailyPlan) => void;
@@ -102,6 +103,7 @@ export const AIView: React.FC<AIViewProps> = ({
   plans,
   exams,
   liveTimerSeconds,
+  timerDay,
   isTimerRunning,
   activeTimerSubject,
   onSavePlan,
@@ -450,6 +452,7 @@ export const AIView: React.FC<AIViewProps> = ({
         progressList,
         settings,
         liveTimerSeconds: Math.max(liveTimerSeconds || 0, getLiveTimerSeconds()),
+        timerDay,
         isTimerRunning,
         activeTimerSubject,
       });

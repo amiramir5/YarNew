@@ -49,6 +49,7 @@ interface HomeViewProps {
   settings: AppSettings;
   streak?: number;
   liveTimerSeconds: number;
+  timerDay: string;
   isTimerRunning: boolean;
   restStartedAt?: number | null;
   activeTimerSubject?: string;
@@ -91,6 +92,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   settings,
   streak = 0,
   liveTimerSeconds: committedLiveTimerSeconds = 0,
+  timerDay,
   isTimerRunning,
   restStartedAt = null,
   partnerState: propPartnerState,
@@ -125,7 +127,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     () => todaySessions.reduce((sum, s) => sum + (s.seconds || 0), 0),
     [todaySessions]
   );
-  const totalTodaySeconds = todayStaticSeconds + (liveTimerSeconds || 0);
+  const totalTodaySeconds = todayStaticSeconds + (timerDay === today ? liveTimerSeconds : 0);
   const currentMinutes = Math.round(totalTodaySeconds / 60);
 
   const todayTests = useMemo(

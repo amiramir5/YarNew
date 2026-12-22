@@ -1,6 +1,17 @@
 import type { Exam, Session } from '../types';
 import {addDays, normalizeStudyDay} from './jalali';
 
+export function studyTotals(rows: Session[], day: string, timerDay: string, elapsed: number) {
+  let totalSecs = timerDay === day ? elapsed : 0;
+  let totalTests = 0;
+  for (const row of rows) {
+    if (!row || row.deleted_at || normalizeStudyDay(row.day) !== day) continue;
+    totalSecs += row.seconds || 0;
+    totalTests += (row.correct || 0) + (row.wrong || 0) + (row.blank || 0);
+  }
+  return {totalSecs, totalTests};
+}
+
 export function weightedScore(rows: Pick<Exam,'percent'|'subject'>[], weights: Record<string,string>) {
   let sum=0, total=0;
   for(const row of rows){

@@ -232,6 +232,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 value={subject}
                 onChange={(e) => {
                   setSubject(e.target.value);
+                  setBook('all');
                   setChapter('');
                   setGoftar('');
                 }}

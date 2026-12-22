@@ -73,6 +73,7 @@ function loadSavedSeasonPref(fallback?: SeasonPreference): SeasonPreference {
 
 interface TimerViewProps {
   elapsedSeconds: number;
+  timerDay: string;
   isRunning: boolean;
   isPaused: boolean;
   activeSubject: string;
@@ -108,6 +109,7 @@ const PRESET_DURATIONS = [25, 45, 50, 60, 90];
 
 export const TimerView: React.FC<TimerViewProps> = ({
   elapsedSeconds: committedElapsedSeconds,
+  timerDay,
   isRunning,
   isPaused,
   activeSubject,
@@ -593,7 +595,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
             )}
           </div>
           <span className={`font-bold tabular-nums shrink-0 ${seasonTheme.badgeTextClass}`}>
-            {formatStudyDuration(Math.floor((todaySessions.filter(s=>s.subject===activeSubject).reduce((sum,s)=>sum+s.seconds,0)+elapsedSeconds)/60), true)}
+            {formatStudyDuration(Math.floor((todaySessions.filter(s=>s.subject===activeSubject).reduce((sum,s)=>sum+s.seconds,0)+(timerDay === todayKey ? elapsedSeconds : 0))/60), true)}
           </span>
         </div>
       </div>
