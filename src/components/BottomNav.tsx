@@ -78,6 +78,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   ];
 
   const isSecondaryActive = secondaryViews.some((v) => v.id === activeView);
+  const selectedIndex = moreOpen || isSecondaryActive
+    ? primaryItems.length
+    : primaryItems.findIndex(item => item.id === activeView);
 
   const handleSelectView = (view: ViewId) => {
     setMoreOpen(false);
@@ -157,7 +160,13 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       )}
 
       {/* Floating dock (all viewports) */}
-      <nav aria-label="بخش‌های اصلی" className="rn-dock">
+      <nav aria-label="بخش‌های اصلی" className="rn-dock" dir="rtl">
+        <span
+          aria-hidden="true"
+          className="rn-dock-indicator"
+          hidden={selectedIndex < 0}
+          style={{ transform: `translateX(calc(${-selectedIndex} * (100% + var(--dock-gap))))` }}
+        />
         {primaryItems.map((item) => {
           const Icon = item.icon;
           const isActive = !moreOpen && activeView === item.id;

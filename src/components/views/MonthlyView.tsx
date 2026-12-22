@@ -9,6 +9,7 @@ import {
   BarChart3,
 } from 'lucide-react';
 import { Exam, Session } from '../../types';
+import { monthlyPeriods } from '../../lib/monthlyPeriods';
 import {
   AnimatedAreaTrendChart,
   AnimatedStudyBarChart,
@@ -16,7 +17,6 @@ import {
 import { StaggerGroup, StaggerItem } from '../motion/MotionPrimitives';
 import {
   daysInJMonth,
-  getWeekDays,
   faNum,
   fmtHM,
   fmtPercent,
@@ -96,41 +96,34 @@ const MonthlyViewComponent: React.FC<MonthlyViewProps> = ({ sessions, exams }) =
   const [mYear, mMonth] = selectedMonthKey.split('-').map(Number);
   const totalDaysInMonth = daysInJMonth(mYear, mMonth);
 
-  const dailyMinutes = useMemo(() => {
+  const dailySeconds = useMemo(() => {
     const arr: number[] = [];
-    const todayKey = studyDayKey();
     for (let d = 1; d <= totalDaysInMonth; d++) {
       const iso = isoFromJalali(mYear, mMonth, d);
-      if (iso > todayKey) break;
+      if (iso > today) break;
       const daySec = selectedBucket.sessions
         .filter((s) => normalizeStudyDay(s.day) === iso)
         .reduce((sum, s) => sum + s.seconds, 0);
-      arr.push(Math.round(daySec / 60));
+      arr.push(daySec);
     }
     return arr;
-  }, [selectedBucket, mYear, mMonth, totalDaysInMonth]);
+  }, [selectedBucket, mYear, mMonth, totalDaysInMonth, today]);
 
   const dailyBarData = useMemo(
     () =>
-      dailyMinutes.map((mins, idx) => ({
+      dailySeconds.map((seconds, idx) => ({
         label: faNum(idx + 1),
-        hours: Math.round((mins / 60) * 10) / 10,
+        hours: Math.round(seconds / 360) / 10,
       })),
-    [dailyMinutes]
+    [dailySeconds]
   );
 
-  const weeklyTrendData = useMemo(() => {
-    const weeks = new Map<string, number>();
-    const todayKey = studyDayKey();
-    dailyMinutes.forEach((minutes, i) => {
-      const start = getWeekDays(isoFromJalali(mYear, mMonth, i + 1))[0].iso;
-      weeks.set(start, (weeks.get(start) || 0) + minutes);
-    });
-    return [...weeks].map(([start, sumMins], w) => ({
-      label: `هفته ${faNum(w + 1)}${getWeekDays(start)[6].iso > todayKey ? ' ناتمام' : ''}`,
-      value: Math.round((sumMins / 60) * 10) / 10,
-    }));
-  }, [dailyMinutes, mYear, mMonth]);
+  const weeklyTrendData = useMemo(() =>
+    monthlyPeriods(dailySeconds, totalDaysInMonth).map(period => ({
+      ...period,
+      label: `${faNum(period.start)} تا ${faNum(period.end)}`,
+      value: period.averageHours,
+    })), [dailySeconds, totalDaysInMonth]);
 
   const monthTitle = `${PERSIAN_MONTHS[mMonth - 1] || ''} ${faNum(mYear)}`;
   const activeDayAvgMinutes = activeDays > 0 ? Math.round(monthMinutes / activeDays) : 0;
@@ -249,7 +242,7 @@ const MonthlyViewComponent: React.FC<MonthlyViewProps> = ({ sessions, exams }) =
                 <TrendingUp className="w-4 h-4" />
               </span>
               <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)] truncate">
-                روند هفتگی ماه
+                میانگین مطالعهٔ روزانه
               </h2>
             </div>
             <span className="monthly-panel-chip">{monthTitle}</span>
@@ -259,9 +252,18 @@ const MonthlyViewComponent: React.FC<MonthlyViewProps> = ({ sessions, exams }) =
             gradientId="monthlyTrendGrad"
             strokeColor="var(--accent)"
             unitSuffix=" ساعت"
-            tooltipSeriesLabel="مطالعه"
+            tooltipSeriesLabel="میانگین روزانه"
             animationKey={`month-trend-${selectedMonthKey}`}
           />
+          <p className="text-xs text-[var(--ink-muted)]">مجموع مطالعه در هر بازه{selectedMonthKey === currentMonthKey ? ' تا امروز' : ''}</p>
+          <dl className="grid grid-cols-2 gap-2 text-xs">
+            {weeklyTrendData.map(({ label, elapsed, seconds }) => (
+              <div key={label} className="flex flex-wrap justify-between gap-1 rounded-xl bg-[var(--surface-2)] p-2">
+                <dt>روز {label}</dt>
+                <dd className="font-bold">{elapsed ? fmtHM(Math.round(seconds / 60)) : '—'}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
 
         <div className="lg:col-span-7 yar-surface monthly-panel rounded-3xl p-4 sm:p-5 space-y-3">

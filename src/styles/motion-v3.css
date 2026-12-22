@@ -31,11 +31,8 @@
 
 /* Keep the hit areas stationary, including during rapid tab changes. */
 @media (prefers-reduced-motion:no-preference){
-  .rn-dock-item::before{
-    transform:scale(.92);
-    transition:opacity .15s ease,transform .18s var(--rn-ease-out);
-  }
-  .rn-dock-item.is-active::before{transform:scale(1);}
+  .rn-dock-indicator{transition:transform .25s var(--rn-ease-in-out);}
+  .rn-dock-item{transition:color .1s ease .075s,transform .12s var(--rn-ease-out);}
   .rn-dock-item:active{transform:scale(.97);}
   .rn-dock-ico svg{transition:transform .16s var(--rn-ease-out);}
   .rn-dock-item.is-active .rn-dock-ico svg{transform:translateY(-1px) scale(1.06);}

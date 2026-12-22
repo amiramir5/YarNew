@@ -297,7 +297,7 @@ AnimatedComparisonBarChart.displayName = 'AnimatedComparisonBarChart';
 /* ---------------- 3. Progressive Draw Area / Line Chart ---------------- */
 export interface AreaTrendDatum {
   label: string;
-  value: number;
+  value: number | null;
 }
 
 interface AnimatedAreaTrendChartProps {
