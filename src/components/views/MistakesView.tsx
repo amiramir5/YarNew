@@ -531,7 +531,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
           {lastReview&&onUndoReview&&mistakes.some(c=>c.id===lastReview.card.id&&!c.deleted_at&&c.updated_at===lastReview.ts)&&<button type="button" className="min-h-11 text-xs font-bold" disabled={!!exiting} onClick={()=>{
             if(onUndoReview(lastReview.card,lastReview.ts)){setLastReview(null);setReviewed(n=>Math.max(0,n-1));setFeedback(null)}
           }}>لغو آخرین پاسخ · {getSubject(lastReview.card.subject).name}</button>}
-          {!!(activeMistakes.length+archivedMistakes.length)&&<details className="study-tools" onToggle={e=>setPracticeOpen(e.currentTarget.open)}><summary>هفتهٔ پیش رو و تمرین آزاد</summary>
+          {!!(activeMistakes.length+archivedMistakes.length)&&<details className="study-tools" onToggle={e=>setPracticeOpen(e.currentTarget.open)}><summary><BookOpenCheck aria-hidden/>هفتهٔ پیش رو و تمرین آزاد</summary>
             {practiceOpen&&<Practice active={activeMistakes} archive={archivedMistakes} open={onOpenLightbox}/>}
           </details>}
           {dueTodayCards.length === 0 ? (

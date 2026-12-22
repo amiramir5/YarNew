@@ -426,10 +426,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
             ثبت دستی مطالعهٔ گذشته
           </button>
         </div>
+      <DailyRhythm sessions={validSessions} exams={exams} cards={mistakes} plans={plans} go={onNavigate} minutes={currentMinutes} tests={todayTests} target={targetMinutes} testGoal={settings.dailyGoalTests} quiet={quiet} toggle={toggleQuiet} task={todayPlanItems[nextTaskIdx]?.text} running={isTimerRunning}/>
       </section>
 
       {/* ── Board: plan + weekly (main column) / review + companion (side) ── */}
-      <DailyRhythm sessions={validSessions} exams={exams} cards={mistakes} plans={plans} go={onNavigate} minutes={currentMinutes} tests={todayTests} target={targetMinutes} testGoal={settings.dailyGoalTests} quiet={quiet} toggle={toggleQuiet} task={todayPlanItems[nextTaskIdx]?.text} running={isTimerRunning}/>
       <div className="board">
         <div className="col col-main">
           <section className="card plan-card" aria-label="برنامهٔ امروز">

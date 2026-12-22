@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   CalendarCheck,
+  Play,
   CalendarDays,
   Plus,
   Clock,
@@ -377,8 +378,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
       )}
 
       {totalCount>completedCount&&<details className="study-tools" onToggle={e=>setToolsOpen(e.currentTarget.open)}>
-        <summary>اولویت و کپی کارهای ناتمام</summary>
-        {toolsOpen&&<><p>اولین کار ناتمام، پیشنهاد بعدی خانه است. برای روز کم‌انرژی فقط ۱۰ دقیقه از همان کار را شروع کن.</p>
+        <summary><CalendarCheck aria-hidden/>اولویت و کپی کارهای ناتمام</summary>
+        {toolsOpen&&<><p>برای تغییر اولویت، کاری را به ابتدای فهرست ببر.</p>
         {todayPlan.items.map((item,i)=>!item.done&&<button key={item.id} className="block text-start" disabled={i===0} onClick={()=>onSavePlan({...todayPlan,updated_at:Date.now(),items:[item,...todayPlan.items.filter((_,j)=>j!==i)]})}>{i===0?'اولویت اول':'انتقال به اول فهرست'} · {item.text}</button>)}
         <select aria-label="شیوهٔ کپی" value={copyMode} onChange={e=>setCopyMode(e.target.value)}><option value="next">کپی در روز بعد</option><option value="split">تقسیم بین سه روز</option><option value="repeat">تکرار در سه روز</option></select>
         <p>پیش‌نمایش از روز بعدِ تاریخ انتخابی، بدون تعطیلی‌ها و موارد تکراری. فهرست فعلی حفظ می‌شود.</p>
@@ -494,7 +495,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                       </span>
                     </button>
                   </div>
-                  {!item.done&&onTask&&<button type="button" className="text-xs min-h-11 font-bold text-[var(--accent-ink)]" onClick={()=>onTask(item.text)}>تایمر</button>}
+                  {!item.done&&onTask&&<button type="button" className="plan-task-timer" aria-label={`تایمر برای ${item.text}`} onClick={()=>onTask(item.text)}><Play size={16} fill="currentColor" aria-hidden/></button>}
                   <AnimatedDeleteButton onDelete={() => handleDeleteItem(idx)} size="sm" title="حذف هدف" />
                 </div>
               ))

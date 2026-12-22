@@ -579,7 +579,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
 
                     {exam.note&&<p className="text-xs break-words">{exam.note}</p>}
                     {written(exam)&&<span className="text-xs">تشریحی · جدا از درصدهای تستی</span>}
-                    {exam.sheet?.milliseconds&&<details className="study-tools"><summary>زمان و عملکرد در سه بخش پاسخ‌برگ</summary>
+                    {exam.sheet?.milliseconds&&<details className="study-tools"><summary><TimerIcon aria-hidden/>عملکرد در سه بخش پاسخ‌برگ</summary>
                       {sheetBreakdown(exam.sheet).map((part,i)=><p key={i}>بخش {faNum(i+1)} · {faNum(part.correct)} درست، {faNum(part.wrong)} غلط، {faNum(part.blank)} نزده · {faNum(part.seconds)} ثانیه</p>)}
                       {!!exam.sheet.flags?.length&&<p>سؤال‌های نشان‌دار: {exam.sheet.flags.map(i=>faNum(i+1)).join('، ')}</p>}
                     </details>}
@@ -655,23 +655,23 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           </div>
 
           <form onSubmit={handleManualSubmit} className="space-y-3 text-xs">
-            {!editing&&<details className="leading-6"><summary className="cursor-pointer text-[var(--accent-ink)]">ورود از پاسخنامه</summary>
-              فایل پشتیبان JSON پاسخنامه را روی همین دستگاه انتخاب کن. فقط نتایج کامل با درس و کلید معتبر خوانده می‌شوند. فایل را برای کسی نفرست.
-              <input type="file" accept=".json" className="block w-full py-2" onChange={async e=>{
+            {!editing&&<details className="study-tools paper-import"><summary><Upload aria-hidden/>ورود از پاسخنامه</summary>
+              <p>فایل پشتیبان JSON را انتخاب کن. فقط آزمون‌های کامل با درس و کلید معتبر خوانده می‌شوند. فایل را برای کسی نفرست.</p>
+              <label className="study-action relative">انتخاب فایل JSON<input type="file" accept=".json" className="absolute inset-0 w-full opacity-0 cursor-pointer" onChange={async e=>{
                 const file=e.target.files?.[0];if(!file)return;e.target.value='';setPapers([]);setFormError('');
                 if(file.size>40*1024*1024){setFormError('فایل بزرگ‌تر از ۴۰ مگابایت است. درصدها را دستی وارد کن.');return;}
                 try{const rows=pasokhResults(JSON.parse(await file.text()));setPapers(rows);if(!rows.length)setFormError('کارنامهٔ کامل با درس شناخته‌شده پیدا نشد.');}catch{setFormError('فایل قابل خواندن نیست.');}
-              }}/>
+              }}/></label>
               {papers.map((p,i)=><button type="button" key={i} className="block min-h-11 text-start" onClick={()=>{
                 resetExam();setNote(p.title);setDuration(String(p.duration));setDate(p.day<=studyDayKey()?p.day:'');
                 if(Object.keys(p.scores).length>1){changeKind('sections');setParts(p.scores);}
                 else{const [id,row]=p.first;setSubject(id);setCorrect(String(row.correct));setWrong(String(row.wrong));setBlank(String(row.blank));}
               }}>{p.title} · {p.day&&formatPersianDate(p.day,'short')} · بررسی و ثبت</button>)}
             </details>}
-            <select aria-label="روش ثبت کارنامه" className="yar-input w-full h-11 rounded-xl font-bold" value={kind} onChange={e=>changeKind(e.target.value as typeof kind)}>
+            <label className="exam-method">روش ثبت کارنامه<select aria-label="روش ثبت کارنامه" className="yar-select yar-input w-full h-11 rounded-xl font-bold" value={kind} onChange={e=>changeKind(e.target.value as typeof kind)}>
               <option value="counts">تستی با نمرهٔ منفی</option><option value="raw">تستی بدون نمرهٔ منفی</option><option value="percent">فقط درصد</option><option value="written">تشریحی / نهایی از ۲۰</option><option value="sections">جامع با درصد هر درس</option>
-            </select>
-            <button type="button" className="exam-date-btn inline-flex items-center gap-2 w-full p-3 min-h-11 rounded-xl cursor-pointer" onClick={()=>setPicker(true)}>{editing?'ویرایش آزمون':'تاریخ آزمون'} · {formatPersianDate(date||studyDayKey(),'short')}</button>
+            </select></label>
+            <button type="button" className="exam-date-btn inline-flex items-center gap-2 w-full p-3 min-h-11 rounded-xl cursor-pointer" onClick={()=>setPicker(true)}><CalendarDays size={16} aria-hidden/>تاریخ آزمون · {formatPersianDate(date||studyDayKey(),'short')}</button>
             {picker&&<JalaliDatePickerModal isOpen initialIso={date||studyDayKey()} title="تاریخ آزمون" onClose={()=>setPicker(false)} onSelect={iso=>{setDate(iso>studyDayKey()?studyDayKey():iso);setPicker(false)}}/>}
             <div className="grid grid-cols-2 gap-2.5">
               <select

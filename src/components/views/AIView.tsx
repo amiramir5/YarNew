@@ -959,8 +959,11 @@ export const AIView: React.FC<AIViewProps> = ({
                 placeholder="مثلاً: مطالعهٔ صبح زود را پیشنهاد نده؛ عصرها بهتر تمرکز می‌کنم."
               />
             </label>
-            <label className="flex gap-2"><input type="checkbox" checked={localOnly} disabled={isCoachLoading} onChange={e=>{resetChat();setLocalOnly(e.target.checked)}}/>فقط گزارش محلی در این صفحه (با تغییر حالت، گفت‌وگو پاک می‌شود)</label>
-            <label className="flex gap-2"><input type="checkbox" checked={useRhythm} disabled={isCoachLoading} onChange={e=>{if(setShareRhythm(e.target.checked)){resetChat();setUseRhythm(e.target.checked)}}}/>استفاده از خواب، انرژی و تمرکز امروز در مشاوره (گفت‌وگوی تازه)</label>
+            <div className="coach-options">
+              <p>تغییر این گزینه‌ها گفت‌وگوی فعلی را پاک می‌کند.</p>
+              <label>فقط گزارش محلی در این صفحه<input type="checkbox" checked={localOnly} disabled={isCoachLoading} onChange={e=>{resetChat();setLocalOnly(e.target.checked)}}/></label>
+              <label>استفاده از خواب، انرژی و تمرکز امروز در مشاوره<input type="checkbox" checked={useRhythm} disabled={isCoachLoading} onChange={e=>{if(setShareRhythm(e.target.checked)){resetChat();setUseRhythm(e.target.checked)}}}/></label>
+            </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="ai-prefs-save px-4 py-2.5 rounded-xl text-xs cursor-pointer" onClick={() => setMemoryStatus(persistCoach(coachMemory) ? 'ذخیره شد' : 'ذخیره نشد؛ دوباره تلاش کن')}>
                 ذخیرهٔ ترجیحات و هدف
@@ -975,10 +978,10 @@ export const AIView: React.FC<AIViewProps> = ({
           {!hasChat && <div className="coach-welcome">
             <span aria-hidden="true"><PoofyMascot mood="idle" size="lg" /></span>
             <h2>{localOnly?'گزارش محلی':'امروز روی چی کار کنیم؟'}</h2>
-            <button className="text-xs min-h-11 font-bold text-[var(--accent-ink)]" onClick={()=>handleSendCoach('پارت بعدی')}>الان چی بخونم؟ · بدون مصرف کلید</button>
             <p>{coachMemory.trim() || coachGoal.trim() ? 'هدف و ترجیحاتت رو در نظر می‌گیرم. از کجا شروع کنیم؟' : sessions.length ? 'از روند مطالعه‌ات بپرس یا یکی از پیشنهادها رو انتخاب کن.' : 'از هدفت، وقت آزاد روزانه‌ات یا درسی که برات سخته بگو.'}</p>
           </div>}
           {(!hasChat || showPrompts) && <div className="coach-choices" id="coach-choices" role="group" aria-label="پرسش‌های سریع از مشاور">
+            <button className="ai-prompt coach-next" onClick={()=>handleSendCoach('پارت بعدی')}><span>الان چی بخونم؟</span><small>بدون مصرف کلید</small></button>
             <button onClick={() => handleSendCoach(undefined, 'وضعیت من را تحلیل کن')} className="ai-prompt cursor-pointer">
               <BarChart2 className="w-3.5 h-3.5 shrink-0" />
               <span>مطالعهٔ امروز</span>
@@ -1332,7 +1335,7 @@ export const AIView: React.FC<AIViewProps> = ({
           </div>
 
           {/* Result: Colorful Schedule Table */}
-          <button type="button" className="min-h-11 text-sm font-bold" disabled={isScheduleLoading} onClick={()=>handleGenerateScheduleTab(true)}>پیش‌نویس فردا بدون مصرف کلید</button>
+          <button type="button" className="study-action w-full" disabled={isScheduleLoading} onClick={()=>handleGenerateScheduleTab(true)}>پیش‌نویس فردا بدون مصرف کلید</button>
           {scheduleError&&<p role="alert">{scheduleError}</p>}
           {scheduleResult && (
             <div className="mt-4 space-y-4 animate-in fade-in">

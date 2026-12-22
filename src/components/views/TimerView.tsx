@@ -788,12 +788,12 @@ export const TimerView: React.FC<TimerViewProps> = ({
                 </button>
               </div>
 
-              {latest&&!isRunning&&!isPaused&&<button type="button" className="text-start min-h-11 text-xs text-[var(--accent-ink)]" onClick={()=>{
+              {latest&&!isRunning&&!isPaused&&<button type="button" className="study-action last-session" onClick={()=>{
                 const topic=latest.goftar||'', chapter=latest.chapter||'';
                 setCategoryFilter('all');onSelectSubject(latest.subject);onSelectBook?.(latest.book||'all');
                 onSelectChapter?.(chapter===topic?'':topic&&chapter.endsWith(`(${topic})`)?chapter.slice(0,-topic.length-2).trim():chapter);
                 onSelectGoftar?.(topic);
-              }}>انتخاب آخرین پارت · {getSubject(latest.subject).short} {latest.chapter}</button>}
+              }}><b>آخرین پارت</b><span className="truncate">{getSubject(latest.subject).short} {latest.chapter}</span></button>}
               {/* Subject Segmented Pills with spring selection */}
               <div className="flex flex-wrap gap-1.5">
                 {displayedSubjects.map((sub) => {

@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {ChartColumn,Printer} from 'lucide-react';
 import {periodReport} from '../../lib/period';
 import {readDays} from '../../lib/checkins';
 import {addDays,faNum,formatPersianDate} from '../../lib/jalali';
@@ -17,16 +18,21 @@ export function PeriodDetails({sessions,exams,subject,end}:{sessions:Session[];e
   },[open,end,length,subject,sessions,exams]);
   const [now,prev]=reports;
   return <details className="study-tools period-details" onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary>مقایسهٔ دوره‌ها، فصل‌ها و نمره‌های تشریحی</summary>
-    {now&&<><div className="flex gap-4 items-center flex-wrap"><select aria-label="طول دوره" value={length} onChange={e=>setLength(Number(e.target.value))}>{[7,14,30,60,90].map(n=><option key={n} value={n}>{faNum(n)} روز</option>)}</select>
-    <strong>{subject==='all'?'همهٔ درس‌ها':getSubject(subject).name} · تا {formatPersianDate(end,'short')}</strong><button onClick={()=>window.print()}>چاپ / PDF</button></div>
-    <div className="grid grid-cols-2 gap-2">{reports.map((r,i)=><div key={r.end} className="rounded-xl p-3 bg-[var(--bg-subtle)]">
-      <strong>{i?'دورهٔ قبل':'دورهٔ انتخابی'}</strong><p>{formatPersianDate(r.start,'short')} تا {formatPersianDate(r.end,'short')}</p>
-      <p>{mins(r.seconds)} دقیقه · {faNum(r.tests)} تست</p><p>{faNum(r.active)} روز فعال</p>
-      <p>روزانه {mins(r.seconds/length)} دقیقه</p>{!!r.active&&<p>هر روز فعال {mins(r.seconds/r.active)} دقیقه</p>}
-      <p>تشریحی: {r.mark===null?'—':`${faNum(r.mark.toFixed(2))} از ۲۰`}</p><p>تستی: {r.score===null?'—':`${faNum(r.score.toFixed(1))}٪`}</p>
-    </div>)}</div>
-    <p>{mins(Math.abs(now.seconds-prev.seconds))} دقیقه {now.seconds>=prev.seconds?'بیشتر':'کمتر'} از دورهٔ قبل · {now.types.map(([type,t])=>`${type}: ${mins(t)} دقیقه`).join('، ')}</p>
+    <summary><ChartColumn aria-hidden/>مقایسهٔ دوره‌ها و نمره‌ها</summary>
+    {now&&<><div className="flex gap-2 items-center justify-between"><strong>{subject==='all'?'همهٔ درس‌ها':getSubject(subject).name} · تا {formatPersianDate(end,'short')}</strong><button aria-label="چاپ یا ذخیرهٔ PDF" onClick={()=>window.print()}><Printer size={17} aria-hidden/> چاپ</button></div>
+    <div className="period-tabs" role="group" aria-label="طول دوره">{[7,14,30,60,90].map(n=><button key={n} type="button" aria-pressed={length===n} onClick={()=>setLength(n)}>{faNum(n)} روز</button>)}</div>
+    <table className="period-grid"><thead><tr><th>شاخص</th>{reports.map((r,i)=><th key={r.end}>{i?'دورهٔ قبل':'این دوره'}<small>{formatPersianDate(r.start,'short')}<br/>تا {formatPersianDate(r.end,'short')}</small></th>)}</tr></thead>
+    <tbody>{[
+      ['مطالعه (دقیقه)',...reports.map(r=>mins(r.seconds))],
+      ['تعداد تست',...reports.map(r=>faNum(r.tests))],
+      ['روز فعال',...reports.map(r=>faNum(r.active))],
+      ['دقیقه در روز',...reports.map(r=>mins(r.seconds/length))],
+      ['دقیقه در روز فعال',...reports.map(r=>r.active?mins(r.seconds/r.active):'—')],
+      ['تشریحی از ۲۰',...reports.map(r=>r.mark===null?'—':faNum(r.mark.toFixed(2)))],
+      ['درصد تستی',...reports.map(r=>r.score===null?'—':`${faNum(r.score.toFixed(1))}٪`)],
+    ].map(([name,a,b])=><tr key={name}><th scope="row">{name}</th><td>{a}</td><td>{b}</td></tr>)}</tbody></table>
+    {now.seconds!==prev.seconds&&<p>{mins(Math.abs(now.seconds-prev.seconds))} دقیقه {now.seconds>prev.seconds?'بیشتر':'کمتر'} از دورهٔ قبل</p>}
+    {!!now.types.length&&<p>{now.types.map(([type,t])=>`${type}: ${mins(t)} دقیقه`).join('، ')}</p>}
     {now.peak!=null&&<p>بیشترین زمان مطالعه بر اساس ساعت ثبت پارت: {faNum(now.peak)} تا {faNum(now.peak+1)}</p>}
     {!!now.distractions.length&&<p>حواس‌پرتی در پارت‌ها: {now.distractions.map(([cause,n])=>`${cause} (${faNum(n)} بار)`).join('، ')}</p>}
     {now.focus.every(g=>g.count>=3)&&<p>میانگین تمرکز روزانه از ۵، مستقل از درس: {now.focus.map((g,i)=>`${i?'۸ ساعت خواب یا بیشتر':'کمتر از ۸ ساعت خواب'}: ${faNum(g.mean!.toFixed(1))} (${faNum(g.count)} روز)`).join('، ')}. این مقایسه علت را مشخص نمی‌کند.</p>}
