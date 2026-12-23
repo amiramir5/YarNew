@@ -189,9 +189,9 @@
 .ai-view .schedule-preview > div:first-child { background:var(--surface-2); color:var(--ink-primary) }
 .ai-view .schedule-preview > div:first-child button { min-height:44px; background:var(--cta-grad); color:var(--accent-on-solid) }
 .ai-view .schedule-preview > div:first-child button:disabled { background:var(--accent-soft); color:var(--accent-ink) }
-/* Keep the floating companion clear of open form controls on narrow screens. */
-@media(max-width:1023px) {
-  .rn-app:has(.plan-transfer[open], .study-tools[open], .section-marks, .rhythm-panel:not([hidden]), .coach-prefs[open], .schedule-preview, .sim-flags) {
+/* Reserve a header slot whenever the viewport has no spare side gutter. */
+@media(max-width:1199px) {
+  .rn-app {
     &:has(.poofy-dock[data-poofy-side=left]) .rn-header-inner { padding-left:58px }
     &:has(.poofy-dock[data-poofy-side=right]) .rn-header-inner { padding-right:58px }
     & .poofy-dock[data-poofy-side] { top:calc(env(safe-area-inset-top,0px) + 5px) !important; bottom:auto !important; flex-direction:column-reverse }
@@ -199,8 +199,47 @@
     & .poofy-dock[data-poofy-side=right] { right:6px !important }
     & .poofy-dock > .relative .poofy-soft { display:flex; width:44px; height:44px }
     & .poofy-dock > .mb-2 { margin-top:10px }
-    @media(max-width:385px) { &:has(.poofy-dock) .rn-brand-text { display:none } }
+    @media(max-width:440px) { &:has(.poofy-dock) .rn-brand-text { display:none } }
   }
+}
+.rn-app .rn-header-actions :is(.rn-icon-btn,.rn-profile-btn,.rn-sync-chip,.rn-theme-btn),.nav-sheet-panel .nav-sheet-close { min-width:44px; min-height:44px }
+.rn-app .rn-header-inner { min-height:60px }
+.rn-app .poofy-dock > .relative .poofy-soft { align-items:center;justify-content:center }
+.rn-app .couple-online-pill[data-online=false] { color:var(--ink-secondary);background:var(--bg-subtle);border-color:var(--border-hairline) }
+.rn-app .couple-view .couple-tab { min-height:44px;font-size:12px }
+.rn-app .mistakes-view :is(.leitner-stage-head,.leitner-stage-days,.leitner-stage-label) {font-size:11px;color:var(--ink-secondary);opacity:1}
+.rn-app .mistakes-view .leitner-stage-head { flex-wrap:wrap; justify-content:center;gap:2px 5px }
+.rn-app .mistakes-view .leitner-star-picker .leitner-star-btn { width:44px;height:44px;min-width:0 }
+.rn-app .mistakes-view .leitner-tab { min-height:48px }
+.nav-sheet-panel .nav-sheet-grid :is(.nav-sheet-item-title,.nav-sheet-item-sub) { white-space:normal;overflow:visible;line-height:1.65;text-wrap:pretty }
+.nav-sheet-panel .nav-sheet-item .nav-sheet-item-sub { font-size:12px;color:var(--ink-secondary) }
+.nav-sheet-panel .nav-sheet-item { min-width:0;gap:8px;padding:10px }
+.coach-tool-row { display:flex; align-items:flex-start;gap:4px }
+.coach-tool-row .ai-tabs {min-width:0;flex:1}
+.ai-view.coach-page .ai-tabs[data-expanded=true] {flex-wrap:wrap}
+.coach-tool-toggle {display:none}
+@media(max-width:950px) {
+  .coach-tool-toggle {display:block;font-size:12px; font-weight:700; margin-block:4px;min-height:44px; padding-inline:10px; background:var(--accent-soft);color:var(--accent-ink);border-radius:12px;cursor:pointer}
+  .coach-tool-toggle:focus-visible {outline:2px solid var(--accent)}
+  .coach-tool-toggle:is(:hover,:active) {box-shadow:inset 0 0 0 1px var(--accent-line)}
+}
+@media(max-width:440px) {
+  .rn-app .rn-header-inner {padding-inline:6px;gap:4px}
+  .rn-app .rn-header-actions {gap:3px}
+  .rn-app .rn-header-actions :is(.rn-icon-btn,.rn-profile-btn,.rn-sync-chip,.rn-theme-btn) {flex-basis:44px;padding:0;justify-content:center}
+  .rn-app .plan-calendar-foot {flex-wrap:wrap}
+  .rn-app .plan-view :is(.plan-calendar-wrap,.editorial-card,form) {min-width:0;max-width:100%}
+  .rn-app .plan-view .plan-banner h1 {white-space:normal}
+  .nav-sheet-panel .nav-sheet-grid {grid-template-columns:minmax(0,1fr);gap:6px}
+  .nav-sheet-panel .nav-sheet-item {grid-column:auto;padding:8px 12px}
+  .nav-sheet-panel .nav-sheet-item-body {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 8px}
+  .nav-sheet-panel .nav-sheet-item-title {font-size:13px}
+}
+@media(max-width:350px) {
+  .rn-app .rn-header-actions {gap:1px}
+  .rn-app .rn-header-actions :is(.rn-icon-btn,.rn-profile-btn,.rn-sync-chip,.rn-theme-btn) {min-width:40px;flex-basis:40px;width:40px}
+  .rn-app .plan-view section.plan-banner > div {flex-wrap:wrap}
+  .rn-app .plan-view section.plan-banner > div > div:last-child {margin-inline-start:auto}
 }
 :is(.study-tools,.rhythm) :is(input,select,button,summary):focus-visible,.study-action:focus-within,.plan-task-timer:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
 @media (hover:hover) {

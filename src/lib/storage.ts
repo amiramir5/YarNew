@@ -513,6 +513,28 @@ export function saveProgress(progress: ProgressEntry[], customEmail?: string): P
   return result;
 }
 
+// Persist only the identifier: reading defaults must not mark settings as edited.
+function localDeviceId(scope:string, fallback:string) {
+  const key=`${scope}:device`;
+  try {
+    const existing=localStorage.getItem(key);
+    if(existing) return existing;
+    localStorage.setItem(key,fallback);
+  } catch { /* Storage unavailable: use the generated identifier for this read. */ }
+  return fallback;
+}
+
+export function localStorageBytes():number|null {
+  try {
+    let size=0;
+    for(let i=0;i<localStorage.length;i++) {
+      const key=localStorage.key(i);
+      if(key!==null) size+=key.length+(localStorage.getItem(key)?.length??0);
+    }
+    return size*2; // UTF-16 estimate; not the origin-wide quota.
+  } catch {return null;}
+}
+
 export function loadSettings(customEmail?: string): AppSettings {
   const scopedKey = getUserScopedKey(STORAGE_KEYS.SETTINGS, customEmail);
   let current = getStored<any>(scopedKey, null);
@@ -530,6 +552,7 @@ export function loadSettings(customEmail?: string): AppSettings {
     current = {...current, coachMemory:'', ai:{...current.ai, coachPlanGoal:''}};
   }
   const defaults = getDefaultSettings();
+  const deviceId=current?.deviceId || localDeviceId(scopedKey,defaults.deviceId);
   if (!current) {
     current = defaults;
   }
@@ -550,6 +573,7 @@ export function loadSettings(customEmail?: string): AppSettings {
   const merged: AppSettings = {
     ...defaults,
     ...current,
+    deviceId,
     restReasons: sanitizeRestReasons(current?.restReasons),
     ai: {
       provider: ['openrouter', 'groq', 'custom'].includes(current?.ai?.provider) ? current.ai.provider : 'gemini',

@@ -524,6 +524,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               type="text"
               value={newTaskText}
               onChange={(e) => setNewTaskText(e.target.value)}
+              aria-label="هدف جدید" style={{minWidth:0}}
               placeholder="هدف جدید… مثلاً: ۵۰ تست نوسان"
               className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
             />

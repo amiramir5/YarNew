@@ -1,5 +1,6 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import {loadSettings,localStorageBytes,STORAGE_KEYS} from '../src/lib/storage';
 import { setStored, pruneAutoBackupStorage, olderNightlyCopies, removeOlderNightlyCopies, getUserScopedKey } from '../src/lib/storage';
 
 const primaryKey = 'ky_sessions_v2';
@@ -46,6 +47,21 @@ describe('Quota-safe persistence', () => {
   beforeEach(() => {
     store = {};
     charLimit = Infinity;
+  });
+
+  it('keeps guest ID across reads without creating settings or replacing an existing ID',()=>{
+    const first=loadSettings().deviceId;
+    assert.ok(first);
+    assert.equal(loadSettings().deviceId,first);
+    const key=getUserScopedKey(STORAGE_KEYS.SETTINGS);
+    assert.equal(store[key],undefined);
+    store[key]=JSON.stringify({deviceId:'previous-id'});
+    assert.equal(loadSettings().deviceId,'previous-id');
+  });
+
+  it('counts keys and values including snapshots and queues in UTF-16 bytes',()=>{
+    store={backup:'۱۲۳',queue:'ab'};
+    assert.equal(localStorageBytes(),32);
   });
 
   it('evicts disposable backup slots before a primary write is lost', () => {

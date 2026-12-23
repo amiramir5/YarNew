@@ -3,14 +3,14 @@ import {Cloud,Download,X} from 'lucide-react';
 import {useModalA11y} from '../../hooks/useModalA11y';
 import {faNum} from '../../lib/jalali';
 import {getSupabaseClient} from '../../lib/supabase';
-import {getActiveUserEmail,exportAllDataJson,olderNightlyCopies,removeOlderNightlyCopies} from '../../lib/storage';
+import {getActiveUserEmail,exportAllDataJson,olderNightlyCopies,removeOlderNightlyCopies,localStorageBytes} from '../../lib/storage';
 import {flushOutboxQueue,getSyncStatus,subscribeToSyncStatus,loadDeadLetter,loadOutbox} from '../../lib/cloudSync';
 
 function accountState(owner:string){
   try {
     const items=[...loadOutbox(owner),...loadDeadLetter(owner)];
     const backups=items.filter(item=>item.type==='backup').length;
-    return {backups,changes:items.length-backups,copies:olderNightlyCopies(owner)};
+    return {backups,changes:items.length-backups,copies:olderNightlyCopies(owner),bytes:localStorageBytes()};
   } catch {return null;}
 }
 
@@ -25,6 +25,13 @@ export function StorageHelp({onClose,onSignIn,onRefresh}:{onClose:()=>void;onSig
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [revision,refresh]=useState(0);
+  const [estimate,setEstimate]=useState<StorageEstimate>();
+  useEffect(()=>{
+    let active=true;
+    navigator.storage?.estimate?.().then(result=>{if(active)setEstimate(result)}).catch(()=>{});
+    return ()=>{active=false};
+  },[state]);
+  const mb=(bytes:number)=>faNum((bytes/1048576).toFixed(1));
   useEffect(()=>{
     let mounted=true;
     const check=async()=>{
@@ -68,13 +75,15 @@ export function StorageHelp({onClose,onSignIn,onRefresh}:{onClose:()=>void;onSig
         {connection==='login'?<button onClick={onSignIn}>ورود به حساب</button>:(!!pending||sync==='error')&&<button disabled={busy||sync==='syncing'||connection==='checking'} onClick={retry}>{busy?'در حال بررسی…':connection==='ready'&&pending?'ارسال دوباره':'بررسی دوبارهٔ اتصال'}</button>}
       </section>
       <h3>اول یک فایل بگیر</h3>
-      <p>فایل اطلاعات درسی ذخیره‌شده را در پوشهٔ دانلودها پیدا کن و یک کپی جای امن نگه دار. خواب و هدف‌های محلی در فایل نیستند.</p>
+      <p>فایل اطلاعات درسی را در دانلودها پیدا کن و یک کپی جای امن نگه دار. ثبت‌های خواب و هدف‌های جداگانهٔ هر درس در این فایل نیستند.</p>
       <button className="download-copy" onClick={()=>{
         if(owner!==getActiveUserEmail())return onClose();
         try{if(exportAllDataJson()){setExported(true);setMessage('فایل konkooryar-backup را در دانلودها بررسی کن.');return}}catch{}
         setMessage('فایل آماده نشد. هیچ چیزی پاک نکن و دوباره تلاش کن.');
       }}><Download size={18}/>دریافت پشتیبان (JSON)</button>
       <h3>فضای مرورگر</h3>
+      {state?.bytes!=null&&<p>حافظهٔ متنی سایت (localStorage): حدود {faNum((state.bytes/1024).toFixed(1))} کیلوبایت</p>}
+      {estimate?.usage!=null&&estimate.quota!=null&&<p>برآورد مرورگر برای سایت: {mb(estimate.usage)} مگابایت مصرف و حدود {mb(Math.max(0,estimate.quota-estimate.usage))} مگابایت باقی‌مانده. حافظهٔ متنی سقف جداگانه دارد.</p>}
       {!!copies.length?<>
         <p>می‌توانی {faNum(copies.length)} پشتیبان شبانهٔ قدیمی این حساب را از مرورگر برداری. آخرین نسخه، رکوردهای مطالعه و صف ارسال باقی می‌مانند.</p>
         {exported&&<><label><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/>فایل را در دانلودها دیدم و می‌خواهم نسخه‌های قدیمی حذف شوند.</label>

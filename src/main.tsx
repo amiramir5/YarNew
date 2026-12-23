@@ -142,10 +142,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
         };
         const track=()=>reg.installing?.addEventListener('statechange',announce);
         track(); announce(); reg.addEventListener('updatefound',track);
+        const notify=(detail:string)=>window.dispatchEvent(new CustomEvent('yar-update-message',{detail}));
         window.addEventListener('yar-check-update',()=>reg.update().then(()=>{
           if(reg.waiting) announce();
-          else window.alert(reg.installing?'نسخهٔ تازه در حال دریافت است.':'نسخهٔ تازه‌ای پیدا نشد.');
-        }).catch(()=>window.alert('بررسی نسخه ممکن نشد.')));
+          else notify(reg.installing?'نسخهٔ تازه در حال دریافت است.':'نسخهٔ تازه‌ای پیدا نشد.');
+        }).catch(()=>notify('بررسی نسخه ممکن نشد.')));
       })
       .catch((err) => {
         console.warn('Service worker registration skipped:', err);

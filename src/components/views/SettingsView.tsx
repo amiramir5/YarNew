@@ -271,6 +271,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [guestSnapshots, setGuestSnapshots] = useState<BackupMetadata[]>([]);
   const [cloudBackups, setCloudBackups] = useState<CloudBackupVersionMeta[]>([]);
   const [cloudBackupsLoading, setCloudBackupsLoading] = useState(false);
+  const [cloudGuest,setCloudGuest]=useState(false);
   const [cloudBackupBusy, setCloudBackupBusy] = useState(false);
   const [snapshotError, setSnapshotError] = useState(false);
   const [cloudListError, setCloudListError] = useState(false);
@@ -290,6 +291,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const refreshCloudBackups = async () => {
     setCloudBackupsLoading(true);
     try {
+      const session=await getSupabaseClient()?.auth.getSession();
+      if(!session||session.error)throw new Error('session unavailable');
+      setCloudGuest(!session.data.session);
+      if(!session.data.session){setCloudBackups([]);setCloudListError(false);return;}
       const list = await listCloudBackups();
       setCloudBackups(Array.isArray(list) ? list : []);
       setCloudListError(false);
@@ -1682,7 +1687,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               })}
             </div>
           ) : (
-            !snapshotError && <p className="text-xs text-[var(--ink-secondary)]">هنوز نسخهٔ محلی ذخیره نشده است.</p>
+            !snapshotError && <p className="text-xs text-[var(--ink-secondary)]">فهرست نسخه‌های محلی جدا از پشتیبان خودکار بالاست و فعلاً خالی است.</p>
           )}
 
           {guestSnapshots.length > 0 && (
@@ -1728,7 +1733,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <div>
               <p className="text-xs font-bold text-[var(--ink-primary)]">نسخه‌های پشتیبان ابری</p>
               <p className="text-[11px] text-[var(--ink-muted)] mt-0.5 leading-relaxed">
-                نسخه‌های امن و قابل بازگشت در حساب شما با چک‌سام، تعداد رکورد و نگهداری ۲۰ نسخه آخر.
+                نسخه‌های قابل بازیابی همراه با تاریخ ثبت و تعداد رکوردهای هر نسخه
                 نسخه پشتیبان ابری شامل تصاویر نیست.
               </p>
             </div>
@@ -1799,7 +1804,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <p className="text-[11px] text-slate-400">
               {!cloudListError && (cloudBackupsLoading
                 ? 'در حال دریافت فهرست نسخه‌های ابری…'
-                : 'هنوز نسخه پشتیبان ابری برای این حساب ثبت نشده است (یا وارد حساب نشده‌اید).')}
+                : cloudGuest?'برای دیدن پشتیبان‌های ابری وارد حسابت شو.':'پشتیبان ابری برای این حساب پیدا نشد.')}
             </p>
           )}
         </div>

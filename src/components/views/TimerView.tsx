@@ -77,6 +77,7 @@ interface TimerViewProps {
   isRunning: boolean;
   isPaused: boolean;
   activeSubject: string;
+  taskTitle?:string;
   activeBook?: string;
   activeChapter?: string;
   activeGoftar?: string;
@@ -113,6 +114,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
   isRunning,
   isPaused,
   activeSubject,
+  taskTitle,
   activeBook = 'all',
   activeChapter = '',
   activeGoftar = '',
@@ -625,6 +627,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
     >
       {/* Centered Liquid-Transfer Mode Switcher (AI Studio exact match) */}
       <StaggerItem className="flex justify-center">
+        {taskTitle&&<p className="mb-2 text-sm leading-6 break-words text-[var(--ink-primary)]"><strong>پارت برنامه: </strong>{taskTitle}</p>}
         <LiquidModeTabs
           value={timerMode}
           onChange={(m) => {

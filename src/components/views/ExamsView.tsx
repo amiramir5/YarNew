@@ -293,15 +293,15 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           {[
             { id: 'list' as const, label: `سوابق (${faNum(sortedExams.length)})` },
             { id: 'add' as const, label: 'ثبت کارنامه' },
-            { id: 'ai' as const, label: 'آزمون‌ساز AI' },
+            { id: 'ai' as const, label: 'آزمون‌ساز هوشمند' },
           ].map((t) => (
             <button
               key={t.id}
-              aria-pressed={activeTab === t.id}
+              aria-selected={activeTab === t.id}
               type="button"
               role="tab"
               onClick={() => {if(t.id==='add' && editing && activeTab!=='add')resetExam(); setActiveTab(t.id)}}
-              className={`exam-tab px-3 py-2 rounded-xl transition-all cursor-pointer truncate ${
+              className={`exam-tab px-1 sm:px-3 py-2 rounded-xl transition-colors cursor-pointer whitespace-normal ${
                 activeTab === t.id ? 'is-active' : ''
               }`}
             >
@@ -639,8 +639,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
           </div>
 
           <form onSubmit={handleManualSubmit} className="space-y-3 text-xs">
-            {!editing&&<details className="study-tools paper-import"><summary><Upload aria-hidden/>ورود از پاسخنامه</summary>
-              <p>فایل پشتیبان JSON را انتخاب کن. فقط آزمون‌های کامل با درس و کلید معتبر خوانده می‌شوند. فایل را برای کسی نفرست.</p>
+            {!editing&&<details className="study-tools paper-import"><summary><Upload aria-hidden/>ورود از پاسخنامه (JSON)</summary>
+              <p>فایل پشتیبان JSON برنامهٔ «پاسخنامه» را انتخاب کن. فقط آزمون‌های کامل با درس و کلید معتبر خوانده می‌شوند. فایل را برای کسی نفرست.</p>
               <label className="study-action relative">انتخاب فایل JSON<input type="file" accept=".json" className="absolute inset-0 w-full opacity-0 cursor-pointer" onChange={async e=>{
                 const file=e.target.files?.[0];if(!file)return;e.target.value='';setPapers([]);setFormError('');
                 if(file.size>40*1024*1024){setFormError('فایل بزرگ‌تر از ۴۰ مگابایت است. درصدها را دستی وارد کن.');return;}

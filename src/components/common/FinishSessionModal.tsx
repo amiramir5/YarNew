@@ -410,7 +410,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 <input
                   type="number"
                   min="0"
-                  value={correct}
+                  aria-label="تعداد درست" value={correct}
                   onChange={(e) => setCorrect(e.target.value)}
                   className="w-full p-2 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-[var(--bg-surface)] font-bold text-center text-emerald-600 dark:text-emerald-400"
                 />
@@ -423,7 +423,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 <input
                   type="number"
                   min="0"
-                  value={wrong}
+                  aria-label="تعداد غلط" value={wrong}
                   onChange={(e) => setWrong(e.target.value)}
                   className="w-full p-2 rounded-xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-slate-800 font-bold text-center text-rose-600 dark:text-rose-400"
                 />
@@ -436,7 +436,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 <input
                   type="number"
                   min="0"
-                  value={blank}
+                  aria-label="تعداد نزده" value={blank}
                   onChange={(e) => setBlank(e.target.value)}
                   className="w-full p-2 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-slate-800 text-slate-500 text-center"
                 />

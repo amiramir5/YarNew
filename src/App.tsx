@@ -271,6 +271,12 @@ export default function App() {
     }, ttlMs);
   };
 
+  useEffect(()=>{
+    const notify=(event:Event)=>pushToast((event as CustomEvent<string>).detail);
+    window.addEventListener('yar-update-message',notify);
+    return ()=>window.removeEventListener('yar-update-message',notify);
+  },[]);
+
   const [activeView, setActiveView] = useState<ViewId>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -322,6 +328,12 @@ export default function App() {
 
   // Study Timer Core State (Resilient to tab switch, page reload, and lock screen)
   const [activeSubject, setActiveSubject] = useState<string>('bio');
+  const [timerTask,setTimerTask]=useState('');
+  useEffect(()=>{
+    const clear=()=>setTimerTask('');
+    window.addEventListener('konkoor_profile_switched',clear);
+    return ()=>window.removeEventListener('konkoor_profile_switched',clear);
+  },[]);
   const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false);
   const [isTimerPaused, setIsTimerPaused] = useState<boolean>(false);
   const [timerStartedAt, setTimerStartedAt] = useState<number | null>(null);
@@ -1031,6 +1043,7 @@ export default function App() {
   };
 
   const handleResetTimer = (skipStaleBroadcast = false) => {
+    setTimerTask('');
     const hadStudyTime = isTimerRunning || isTimerPaused || elapsedSeconds > 0;
     setIsTimerRunning(false);
     setIsTimerPaused(false);
@@ -1885,6 +1898,7 @@ export default function App() {
 
           {activeView === 'timer' && (
             <TimerView
+              taskTitle={timerTask}
               timerDay={timerDay}
               elapsedSeconds={elapsedSeconds}
               isRunning={isTimerRunning}
@@ -1903,7 +1917,7 @@ export default function App() {
               settings={settings}
               partnerState={partnerLiveState}
               onNavigate={setActiveView}
-              onSelectSubject={setActiveSubject}
+              onSelectSubject={subject=>{if(subject!==activeSubject)setTimerTask('');setActiveSubject(subject)}}
               onSelectBook={setActiveBook}
               onSelectChapter={setActiveChapter}
               onSelectGoftar={setActiveGoftar}
@@ -1976,9 +1990,11 @@ export default function App() {
             <PlanView
               onTask={text=>{
                 const subject=taskSubject(text);
-                if(subject&&!isTimerRunning&&!isTimerPaused&&!elapsedSeconds){
-                  setActiveSubject(subject); setActiveBook('all'); setActiveChapter(''); setActiveGoftar('');
-                }
+                if(!isTimerRunning&&!isTimerPaused&&!elapsedSeconds){
+                  setTimerTask(text);
+                  if(subject)setActiveSubject(subject);
+                  setActiveBook('all'); setActiveChapter(''); setActiveGoftar('');
+                } else pushToast('اول پارت فعلی را تمام کن. تایمر همان پارت باز شد.');
                 setActiveView('timer');
               }}
               plans={plans}

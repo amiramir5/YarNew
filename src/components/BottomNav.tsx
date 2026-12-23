@@ -67,7 +67,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     accent?: boolean;
   }> = [
     { id: 'companions', label: 'دستاوردها', subtitle: 'همراه مطالعه و مسیر پیشرفت', icon: HeartHandshake },
-    { id: 'exams', label: 'آزمون‌ها و نتایج', subtitle: 'ثبت کارنامه و کوییز', icon: ClipboardCheck },
+    { id: 'exams', label: 'آزمون‌ها و نتایج', subtitle: 'کارنامه و آزمون‌ساز', icon: ClipboardCheck },
     { id: 'sim', label: 'شبیه‌ساز آزمون', subtitle: 'آزمون زمان‌دار کنکور', icon: FileSpreadsheet },
     { id: 'stats', label: 'آمار هفتگی', subtitle: 'نمودار و روند ۷ روزه', icon: BarChart3 },
     { id: 'monthly', label: 'گزارش ماهانه', subtitle: 'نمای کلی ماه شمسی', icon: CalendarRange },

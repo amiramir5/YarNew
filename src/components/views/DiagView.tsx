@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AppSettings, Exam, MistakeCard, Session } from '../../types';
 import { faNum, studyDayKey } from '../../lib/jalali';
+import {localStorageBytes} from '../../lib/storage';
 
 interface DiagViewProps {
   settings: AppSettings;
@@ -29,20 +30,10 @@ export const DiagView: React.FC<DiagViewProps> = ({
   mistakes,
   onRefresh,
 }) => {
-  const [approximateSize, setApproximateSize] = useState('0');
+  const [approximateSize, setApproximateSize] = useState<number|null>(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const totalStr =
-          JSON.stringify(sessions) +
-          JSON.stringify(exams) +
-          JSON.stringify(mistakes) +
-          JSON.stringify(settings);
-        const kb = (totalStr.length / 1024).toFixed(1);
-        setApproximateSize(kb);
-      } catch (_) {}
-    }
+    setApproximateSize(localStorageBytes());
   }, [sessions, exams, mistakes, settings]);
 
   const hasWakeLock = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
@@ -56,11 +47,11 @@ export const DiagView: React.FC<DiagViewProps> = ({
     { label: 'کارنامه‌ها', value: faNum(exams.length), icon: Target, tone: 'is-violet', hint: 'آزمون‌های ثبت‌شده' },
     { label: 'کارت‌های لایتنر', value: faNum(mistakes.length), icon: Layers, tone: 'is-amber', hint: 'در جعبه مرور' },
     {
-      label: 'حجم حافظه محلی',
-      value: `${faNum(approximateSize)} KB`,
+      label: 'حجم تقریبی localStorage',
+      value: approximateSize===null?'—':`${faNum((approximateSize/1024).toFixed(1))} KB`,
       icon: HardDrive,
       tone: 'is-emerald',
-      hint: 'داده‌های روی این دستگاه',
+      hint: 'همهٔ حساب‌های این سایت، بدون IndexedDB',
       ltr: true,
     },
   ];

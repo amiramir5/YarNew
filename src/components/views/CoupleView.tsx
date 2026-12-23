@@ -116,14 +116,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   const [isSyncing, setIsSyncing] = useState(false);
   const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [sbStatus, setSbStatus] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (pairCode) {
-      fetchPartnerSessions(pairCode, partnerEmail).then((res) => {
-        if (res && res.length > 0) setPartnerSessions(res);
-      });
-    }
-  }, [pairCode, partnerEmail]);
+  const [connectionTest,setConnectionTest]=useState('');
 
   useEffect(() => {
     fetchMyPairStatus().then((status) => {
@@ -209,10 +202,10 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   useEffect(() => {
     const timer = setInterval(() => {
       setPartnerState((prev) => {
-        if (!prev.isStudying) return prev;
-        if (prev.lastHeartbeat && Date.now() - prev.lastHeartbeat > 120_000) {
+        if ((prev.online||prev.isStudying) && prev.lastHeartbeat && Date.now() - prev.lastHeartbeat > 120_000) {
           return { ...prev, isStudying: false, online: false };
         }
+        if (!prev.isStudying) return prev;
         return {
           ...prev,
           sessionElapsedSeconds: prev.sessionElapsedSeconds + 1,
@@ -353,6 +346,9 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     setCreatedInviteCode(null);
     setPairStatus({ inPair: false });
     setPartnerSessions([]);
+    setPartnerState(getStoredPartnerState());
+    setPartnerEmail('');
+    setPartnerName('');
     setIsPairActionLoading(false);
   };
 
@@ -396,22 +392,21 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   };
 
   const handleManualSync = async () => {
+    if (!pairCode) {setSbStatus('برای همگام‌سازی، از تب «اتاق» یک اتاق بساز یا به آن بپیوند.');return;}
     setIsSyncing(true);
     setSbStatus('در حال اتصال و همگام‌سازی…');
-    const res = await testSupabaseConnection();
-    const remote = await fetchRemotePartnerState();
-    if (pairCode) {
-      const pSessions = await fetchPartnerSessions(pairCode, partnerEmail);
+    try {
+      const [remote,pSessions]=await Promise.all([fetchRemotePartnerState(),fetchPartnerSessions(pairCode, partnerEmail)]);
+      if(getCoupleSettings().pairCode!==pairCode)return;
       if (pSessions) setPartnerSessions(pSessions);
-    }
-    if (remote) {
-      setPartnerState(remote);
-      setSbStatus('همگام‌سازی داده‌های زنده انجام شد.');
-    } else {
-      setSbStatus(res.message);
-    }
-    setTimeout(() => setIsSyncing(false), 600);
+      if (remote) setPartnerState(remote);
+      setSbStatus(remote?'وضعیت زندهٔ همراه به‌روز شد.':'وضعیت زندهٔ همراه دریافت نشد. اتصال و عضویت در اتاق را بررسی کن.');
+    } catch {setSbStatus('ارتباط برقرار نشد. دوباره تلاش کن.');}
+    finally {setIsSyncing(false);}
   };
+  useEffect(()=>setSbStatus(null),[pairCode]);
+  const paired=!!pairCode && (partnerState.online || Number(pairStatus?.memberCount)>1 || !!partnerSessions.length);
+  const online=paired && partnerState.online;
 
   const weeklyData = weekDays.map((wd) => {
     const daySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === wd.iso);
@@ -434,7 +429,9 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
 
   const totalWeekMyMinutes = weeklyData.reduce((sum, d) => sum + (Number(d[displayMyName]) || 0), 0);
   const totalWeekPartnerMinutes = weeklyData.reduce((sum, d) => sum + (Number(d[displayPartnerName]) || 0), 0);
-  const weekWinner = totalWeekMyMinutes >= totalWeekPartnerMinutes ? displayMyName : displayPartnerName;
+  const weekWinner = !paired ? 'منتظر همراه' : totalWeekMyMinutes===totalWeekPartnerMinutes
+    ? totalWeekMyMinutes ? 'نتیجهٔ برابر' : 'بدون مطالعه'
+    : `برتر هفته: ${totalWeekMyMinutes>totalWeekPartnerMinutes?displayMyName:displayPartnerName}`;
 
   const curJalaliMonthKey = jalaliMonthKey(today);
   const curJalaliParts = jalaliPartsFromIso(today) || [1405, 1, 1];
@@ -471,9 +468,9 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 <h1 className="text-lg sm:text-xl font-black text-[var(--ink-primary)] leading-tight">
                   فضای مطالعه اشتراکی
                 </h1>
-                <span className="couple-online-pill">
-                  <Radio className="w-3 h-3 animate-pulse" />
-                  <span>آنلاین</span>
+                <span className="couple-online-pill" data-online={!!online}>
+                  <Radio className="w-3 h-3" />
+                  <span>{!pairCode?'غیرمتصل':!paired?'در انتظار همراه':online?'همراه آنلاین':'همراه آفلاین'}</span>
                 </span>
               </div>
               <p className="text-[11.5px] font-semibold text-[var(--ink-secondary)] leading-relaxed">
@@ -489,9 +486,10 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             className="couple-sync-btn cursor-pointer self-start sm:self-auto shrink-0 disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-            <span>همگام‌سازی</span>
+            <span>{isSyncing?'در حال دریافت…':'همگام‌سازی'}</span>
           </button>
         </div>
+        {sbStatus&&<p role="status" className="couple-db-status relative mt-2 text-xs leading-6">{sbStatus}</p>}
       </section>
 
       {/* Segmented Tabs */}
@@ -547,7 +545,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
           )}
 
           {/* Race wave */}
-          <section
+          {paired&&<section
             className="duo-pressure couple-race rounded-2xl p-4 border relative overflow-hidden"
             style={{ '--duo-fill': `${Math.min(100, Math.abs(diffMinutes) / 360 * 100)}%` } as React.CSSProperties}
             data-behind={!isAhead}
@@ -558,13 +556,10 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 {Math.abs(diffMinutes) >= 360 ? (isAhead ? 'موجِ پیشتازی تو' : 'موجِ پارتنرت به این‌سو رسیده') : 'رقابتِ امروز'}
               </strong>
               <span className="couple-race-diff tabular-nums">
-                {faNum(Math.abs(diffMinutes))} دقیقه {isAhead ? 'جلوتر' : 'عقب‌تر'}
+                {diffMinutes===0?'برابر':`${faNum(Math.abs(diffMinutes))} دقیقه ${isAhead ? 'جلوتر' : 'عقب‌تر'}`}
               </span>
             </div>
-            <p className="relative z-10 mt-2 text-[11.5px] font-semibold text-[var(--ink-secondary)] leading-relaxed">
-              هر روز از نو شروع می‌شود؛ یک پارت کوتاه هم فاصله را کمتر می‌کند. آمار و کنترل‌ها همیشه در دسترس‌اند.
-            </p>
-          </section>
+          </section>}
 
           {/* Status card */}
           <div className="editorial-card couple-status-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4">
@@ -577,8 +572,8 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                   وضعیت رقابت امروز
                 </h2>
                 <p className="text-[11.5px] font-semibold text-[var(--ink-muted)] mt-0.5">
-                  {diffMinutes === 0
-                    ? 'هر دو نفر در وضعیت مطالعه همگام هستید.'
+                  {!paired?'مقایسه بعد از اتصال همراه شروع می‌شود.':diffMinutes === 0
+                    ? 'زمان مطالعهٔ امروز برابر است.'
                     : isAhead
                     ? `شما ${faNum(Math.abs(diffMinutes))} دقیقه جلوتر هستید.`
                     : `${displayPartnerName} ${faNum(Math.abs(diffMinutes))} دقیقه جلوتر است.`}
@@ -586,9 +581,6 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
               </div>
             </div>
 
-            <span className="couple-diff-chip tabular-nums shrink-0 self-start sm:self-auto">
-              اختلاف: {faNum(Math.abs(diffMinutes))} دقیقه
-            </span>
           </div>
 
           {/* Dual Live Cards */}
@@ -686,17 +678,17 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                       {displayPartnerName}
                     </span>
                     <span className="text-[11px] font-semibold text-[var(--ink-muted)] block truncate">
-                      {partnerState.isStudying
+                      {!paired?'هنوز متصل نشده':partnerState.isStudying
                         ? partnerState.online
                           ? `در حال مطالعه ${partnerState.subjectName}`
                           : `پس‌زمینه: ${partnerState.subjectName}`
-                        : 'آماده پارت'}
+                        : online?'آماده پارت':'آفلاین'}
                     </span>
                   </div>
                 </div>
 
                 <span className={`couple-state-pill shrink-0 ${partnerState.isStudying ? 'is-partner-active' : 'is-idle'}`}>
-                  {partnerState.isStudying ? 'مطالعه زنده' : 'استراحت'}
+                  {!paired?'—':partnerState.isStudying ? 'مطالعه زنده' : online?'استراحت':'آفلاین'}
                 </span>
               </div>
 
@@ -767,7 +759,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
               </span>
               <div className="min-w-0">
                 <h2 className="text-sm font-black text-[var(--ink-primary)]">
-                  برتر هفته: {weekWinner}
+                  {weekWinner}
                 </h2>
                 <p className="text-[11.5px] font-semibold text-[var(--ink-muted)] mt-0.5 tabular-nums">
                   شما: {fmtHM(totalWeekMyMinutes)} · پارتنر درسی: {fmtHM(totalWeekPartnerMinutes)}
@@ -801,7 +793,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 <BarChart data={weeklyData} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} opacity={0.12} />
                   <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#767C86' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 10, fill: '#767C86' }} axisLine={false} tickLine={false} tickFormatter={(val) => `${val}د`} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: 'var(--ink-secondary)' }} axisLine={false} tickLine={false} tickFormatter={(val) => `${faNum(val)}د`} />
                   <Tooltip
                     content={({ active, payload }) => {
                       if (active && payload && payload.length) {
@@ -1017,17 +1009,22 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
           </div>
 
           {/* Supabase SQL */}
-          <div className="editorial-card couple-db-card p-4 space-y-3 text-xs">
+          <details className="editorial-card couple-db-card p-4 space-y-3 text-xs">
+            <summary className="cursor-pointer font-bold">تنظیمات پیشرفتهٔ اتصال</summary>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold text-[var(--ink-primary)]">
                 <span className="couple-section-icon" aria-hidden="true"><Database className="w-4 h-4" /></span>
                 <span>وضعیت پایگاه‌داده ابری</span>
               </div>
-              <button type="button" onClick={handleManualSync} className="couple-db-test cursor-pointer">
+              <button type="button" onClick={async()=>{
+                setConnectionTest('در حال بررسی…');
+                try {setConnectionTest((await testSupabaseConnection()).message);}
+                catch {setConnectionTest('اتصال برقرار نشد.');}
+              }} className="couple-db-test cursor-pointer">
                 تست اتصال
               </button>
             </div>
-            {sbStatus && <p className="couple-db-status">{sbStatus}</p>}
+            {connectionTest&&<p className="couple-db-status" role="status">{connectionTest}</p>}
             <div className="flex items-center gap-2 pt-1 flex-wrap">
               <button
                 type="button"
@@ -1056,7 +1053,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 دانلود SQL
               </button>
             </div>
-          </div>
+          </details>
         </div>
       )}
 

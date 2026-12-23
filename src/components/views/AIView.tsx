@@ -158,6 +158,7 @@ export const AIView: React.FC<AIViewProps> = ({
   const [coachError, setCoachError] = useState('');
   const composer = useRef<HTMLTextAreaElement>(null);
   const keyPanel = useRef<HTMLDetailsElement>(null);
+  const [showTools,setShowTools]=useState(false);
   const hasChat = chatMessages.length > 0;
   useEffect(() => {
     const el = composer.current;
@@ -870,7 +871,8 @@ export const AIView: React.FC<AIViewProps> = ({
       )}
 
       {/* Navigation Segmented Controls */}
-      <div className="ai-tabs" role="tablist" aria-label="ابزارهای هوش مصنوعی">
+      <div className="coach-tool-row">
+      <div id="coach-tools" className="ai-tabs" data-expanded={showTools} role="tablist" aria-label="ابزارهای هوش مصنوعی">
         {aiTabs.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -903,6 +905,12 @@ export const AIView: React.FC<AIViewProps> = ({
             </button>
           );
         })}
+      </div>
+
+      <button className="coach-tool-toggle" aria-controls="coach-tools" aria-expanded={showTools} onClick={()=>{
+        setShowTools(!showTools);
+        if(showTools)requestAnimationFrame(()=>document.querySelector('#coach-tools [aria-selected=true]')?.scrollIntoView({block:'nearest',inline:'nearest'}));
+      }}>{showTools?'بستن':'همهٔ ابزارها'}</button>
       </div>
 
       {/* Active Grounding Resource Banner */}

@@ -9,7 +9,6 @@ import {
   Clock,
   Flame,
   Pencil,
-  Play,
   Plus,
   Sparkles,
   Timer as TimerIcon,
@@ -268,8 +267,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const ctaLabel = isTimerRunning
     ? 'بازگشت به تایمر'
     : liveTimerSeconds
-      ? 'ادامهٔ جلسه'
-      : 'شروع تمرکز';
+      ? 'بازگشت به جلسه'
+      : 'باز کردن تایمر';
 
   const reviewTitle =
     dueMistakesCount > 0
@@ -417,7 +416,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           )}
 
           <button type="button" className="cta" onClick={() => onNavigate('timer')}>
-            <Play aria-hidden="true" fill="currentColor" strokeWidth={0} />
+            <TimerIcon aria-hidden="true" />
             {ctaLabel}
           </button>
           <button type="button" className="manual-btn" onClick={onOpenQuickSessionModal}>
@@ -591,7 +590,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             </div>
             <div className="review-foot">
-              <button type="button" className="btn-warm" onClick={() => onNavigate('mistakes')}>
+              {dueMistakesCount>0&&<button type="button" className="btn-warm" onClick={() => onNavigate('mistakes')}>
                 {reviewCta}
                 <svg
                   viewBox="0 0 24 24"
@@ -605,7 +604,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <path d="M19 12H5" />
                   <path d="m12 19-7-7 7-7" />
                 </svg>
-              </button>
+              </button>}
               <span className="review-note">{reviewNote}</span>
             </div>
           </aside>
@@ -656,7 +655,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             </section>
 
-            <section className="card quick-card" aria-label="دسترسی سریع">
+            <details className="card quick-card" open={typeof window!=='undefined'&&window.innerWidth>=768}>
+              <summary className="cursor-pointer font-bold text-sm leading-10">دسترسی سریع</summary>
               <div className="quick-grid">
                 {quickLinks.map((item) => {
                   const Icon = item.icon;
@@ -678,7 +678,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   );
                 })}
               </div>
-            </section>
+            </details>
           </div>
         </div>
       </div>
