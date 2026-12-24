@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   AlertCircle,
   Key,
+  BookOpen,
   Play,
   Pause,
   Check,
@@ -590,146 +591,181 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
           {/* Dual Live Cards */}
           <div className="couple-live-grid grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* My Card */}
-            <div className="editorial-card couple-live-card is-me p-4 sm:p-5 space-y-4">
-              <div className="couple-live-head flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {character(false,64)}
-                  <div className="min-w-0">
-                    <span className="font-extrabold text-sm text-[var(--ink-primary)] block truncate">
-                      {displayMyName}
-                    </span>
-                    <span className="text-[11px] font-semibold text-[var(--ink-muted)] block truncate">
-                      {isTimerRunning ? 'در حال مطالعه' : 'آماده پارت'}
-                    </span>
-                  </div>
+            <article className="editorial-card couple-live-card couple-duel-card is-me p-4 sm:p-5">
+              <div className="couple-duel-head">
+                <div className="couple-duel-identity">
+                  <strong className="couple-duel-name">{displayMyName}</strong>
+                  <span className="couple-duel-parts">تعداد پارت {faNum(todaySessions.length)}</span>
                 </div>
-
-                <span className={`couple-state-pill shrink-0 ${isTimerRunning ? 'is-active' : 'is-idle'}`}>
-                  {isTimerRunning ? 'مطالعه فعال' : 'توقف'}
+                <span className={'couple-state-pill shrink-0 ' + (isTimerRunning ? 'is-active' : isTimerPaused ? 'is-warn' : 'is-idle')}>
+                  {isTimerRunning ? 'مطالعه فعال' : isTimerPaused ? 'در حال مکث' : 'آماده مطالعه'}
                 </span>
               </div>
 
-              <div className="couple-time-panel space-y-2">
-                <div className="couple-total-inline">
-                  <span className="couple-time-label">مطالعه امروز شما</span>
-                  <div className="couple-big-time is-me tabular-nums" dir="ltr">
-                    {fmtHM(ownTodayMinutes)}
+              <div className="couple-duel-avatar">
+                {character(false, 96)}
+              </div>
+
+              <div className={'couple-duel-status is-me ' + (isTimerRunning ? 'is-live' : '')}>
+                <span className={'couple-live-dot ' + (isTimerRunning ? '' : 'is-idle')} aria-hidden="true" />
+                <span>
+                  {isTimerRunning ? 'در حال مطالعه' : isTimerPaused ? 'تایمر متوقف شده' : 'آمادهٔ شروع مطالعه'}
+                </span>
+              </div>
+
+              <div
+                className="couple-duel-timer tabular-nums"
+                dir="ltr"
+                role="timer"
+                aria-label={'زمان تایمر شما ' + fmtClock(liveTimerSeconds)}
+              >
+                {fmtClock(liveTimerSeconds)}
+              </div>
+
+              <div className="couple-duel-actions">
+                {!isTimerRunning ? (
+                  <button
+                    type="button"
+                    onClick={() => (isTimerPaused ? onResumeTimer?.() : onStartTimer?.())}
+                    className="couple-mini-btn is-play cursor-pointer"
+                  >
+                    <Play className="w-3 h-3 fill-current" />
+                    <span>{isTimerPaused ? 'ادامه مطالعه' : 'شروع مطالعه'}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onPauseTimer?.()}
+                    className="couple-mini-btn is-pause cursor-pointer"
+                  >
+                    <Pause className="w-3 h-3" />
+                    <span>مکث</span>
+                  </button>
+                )}
+                {liveTimerSeconds > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onFinishTimer?.()}
+                    className="couple-mini-btn is-finish cursor-pointer"
+                    title="ثبت پارت"
+                  >
+                    <Check className="w-3 h-3" />
+                    <span>ثبت پارت</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="couple-duel-info">
+                <div className="couple-duel-box is-subject">
+                  <span className="couple-duel-box-icon" aria-hidden="true">
+                    <BookOpen className="w-4 h-4" />
+                  </span>
+                  <div className="couple-duel-box-copy">
+                    <span className="couple-duel-box-label">درس فعلی</span>
+                    <strong className="couple-duel-box-value truncate" title={getSubject(activeTimerSubject).name}>
+                      {getSubject(activeTimerSubject).name}
+                    </strong>
                   </div>
                 </div>
-
-                {/* Live Online Stopwatch */}
-                <div className={`couple-live-timer-row couple-live-readout is-me ${isTimerRunning ? 'is-live' : ''}`}>
-                  <div className="couple-live-meta text-right min-w-0">
-                    <span className="couple-live-status">
-                      {isTimerRunning && <span className="couple-live-dot" aria-hidden="true" />}
-                      {isTimerRunning ? `تایمر زنده (${getSubject(activeTimerSubject).name})` : isTimerPaused ? 'تایمر متوقف‌شده' : 'زمان‌سنج زنده'}
-                    </span>
-                    <span className="couple-clock couple-live-clock" dir="ltr">
-                      {fmtClock(liveTimerSeconds)}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {!isTimerRunning ? (
-                      <button
-                        type="button"
-                        onClick={() => (isTimerPaused ? onResumeTimer?.() : onStartTimer?.())}
-                        className="couple-mini-btn is-play cursor-pointer"
-                      >
-                        <Play className="w-3 h-3 fill-current" />
-                        <span>{isTimerPaused ? 'ادامه' : 'شروع زنده'}</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onPauseTimer?.()}
-                        className="couple-mini-btn is-pause cursor-pointer"
-                      >
-                        <Pause className="w-3 h-3" />
-                        <span>مکث</span>
-                      </button>
-                    )}
-                    {liveTimerSeconds > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => onFinishTimer?.()}
-                        className="couple-mini-btn is-finish cursor-pointer"
-                        title="ثبت پارت"
-                      >
-                        <Check className="w-3 h-3" />
-                        <span>ثبت</span>
-                      </button>
-                    )}
+                <div className="couple-duel-box is-tests">
+                  <span className="couple-duel-box-icon" aria-hidden="true">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </span>
+                  <div className="couple-duel-box-copy">
+                    <span className="couple-duel-box-label">تعداد تست</span>
+                    <strong className="couple-duel-box-value tabular-nums">{faNum(ownTodayTests)}</strong>
                   </div>
                 </div>
               </div>
-
-              <div className="couple-mini-stats grid grid-cols-2 gap-2.5 text-center">
-                <div className="couple-mini-stat">
-                  <span className="couple-mini-label block">تست‌های امروز</span>
-                  <span className="couple-mini-value tabular-nums">{faNum(ownTodayTests)}</span>
-                </div>
-                <div className="couple-mini-stat">
-                  <span className="couple-mini-label block">پارت‌ها</span>
-                  <span className="couple-mini-value tabular-nums">{faNum(todaySessions.length)}</span>
-                </div>
-              </div>
-            </div>
+            </article>
 
             {/* Partner Card */}
-            <div className="editorial-card couple-live-card is-partner p-4 sm:p-5 space-y-4">
-              <div className="couple-live-head flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-hairline)]">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  {character(true,64)}
-                  <div className="min-w-0">
-                    <span className="font-extrabold text-sm text-[var(--ink-primary)] block truncate">
-                      {displayPartnerName}
-                    </span>
-                    <span className="text-[11px] font-semibold text-[var(--ink-muted)] block truncate">
-                      {!paired?'هنوز متصل نشده':partnerLive.isStudying
-                        ? partnerLive.online
-                          ? `در حال مطالعه ${partnerLive.subjectName}`
-                          : `پس‌زمینه: ${partnerLive.subjectName}`
-                        : online?'آماده پارت':'آفلاین'}
-                    </span>
-                  </div>
+            <article className="editorial-card couple-live-card couple-duel-card is-partner p-4 sm:p-5">
+              <div className="couple-duel-head">
+                <div className="couple-duel-identity">
+                  <strong className="couple-duel-name">{displayPartnerName}</strong>
+                  <span className="couple-duel-parts">تعداد پارت {faNum(partnerTodaySessionList.length)}</span>
                 </div>
-
-                <span className={`couple-state-pill shrink-0 ${partnerLive.isStudying ? 'is-partner-active' : 'is-idle'}`}>
-                  {!paired?'—':partnerLive.isStudying ? 'مطالعه زنده' : online?'استراحت':'آفلاین'}
+                <span className={'couple-state-pill shrink-0 ' + (partnerLive.isStudying ? 'is-partner-active' : 'is-idle')}>
+                  {!paired ? '—' : partnerLive.isStudying ? 'مطالعه زنده' : online ? 'استراحت' : 'آفلاین'}
                 </span>
               </div>
 
-              <div className="couple-time-panel space-y-2">
-                <div className="couple-total-inline">
-                  <span className="couple-time-label">مطالعه امروز {displayPartnerName}</span>
-                  <div className="couple-big-time is-partner tabular-nums" dir="ltr">
-                    {fmtHM(partnerTodayMinutes)}
-                  </div>
-                </div>
-                <div className={`couple-live-timer-row couple-live-readout is-partner ${partnerLive.isStudying ? 'is-live' : ''}`}>
-                  <span className="couple-live-status">
-                    {partnerLive.isStudying && <span className="couple-live-dot" aria-hidden="true" />}
-                    {partnerLive.isStudying
-                      ? `در حال مطالعه ${partnerLive.subjectName}`
-                      : partnerLive.online ? 'آنلاین · آماده مطالعه' : 'زمان‌سنج پارتنر'}
-                  </span>
-                  <span className="couple-clock couple-live-clock couple-partner-ink" dir="ltr">
-                    {partnerLive.isStudying ? fmtClock(partnerLive.sessionElapsedSeconds) : '۰۰:۰۰:۰۰'}
-                  </span>
-                </div>
+              <div className="couple-duel-avatar">
+                {character(true, 96)}
               </div>
 
-              <div className="couple-mini-stats grid grid-cols-2 gap-2.5 text-center">
-                <div className="couple-mini-stat">
-                  <span className="couple-mini-label block">تست‌های امروز</span>
-                  <span className="couple-mini-value tabular-nums">{faNum(partnerTodayTests)}</span>
+              <div
+                className={
+                  'couple-duel-status is-partner ' +
+                  (partnerLive.isStudying ? 'is-live' : online ? 'is-online' : '')
+                }
+              >
+                <span
+                  className={
+                    'couple-live-dot ' +
+                    (partnerLive.isStudying ? '' : online ? 'is-online' : 'is-idle')
+                  }
+                  aria-hidden="true"
+                />
+                <span>
+                  {!paired
+                    ? 'هنوز متصل نشده'
+                    : partnerLive.isStudying
+                    ? partnerLive.online
+                      ? 'در حال مطالعه'
+                      : 'در حال مطالعه (پس‌زمینه)'
+                    : online
+                    ? 'آنلاین · آماده مطالعه'
+                    : 'آفلاین'}
+                </span>
+              </div>
+
+              <div
+                className="couple-duel-timer tabular-nums"
+                dir="ltr"
+                role="timer"
+                aria-label={
+                  'زمان تایمر ' +
+                  displayPartnerName +
+                  ' ' +
+                  (partnerLive.isStudying ? fmtClock(partnerLive.sessionElapsedSeconds) : '۰۰:۰۰:۰۰')
+                }
+              >
+                {partnerLive.isStudying ? fmtClock(partnerLive.sessionElapsedSeconds) : '۰۰:۰۰:۰۰'}
+              </div>
+
+              <div className="couple-duel-actions is-partner-note">
+                <span>مطالعه امروز: <strong className="tabular-nums">{fmtHM(partnerTodayMinutes)}</strong></span>
+                <span className="couple-duel-sync">{partnerLive.online ? 'همگام‌سازی زنده' : 'آخرین وضعیت ثبت‌شده'}</span>
+              </div>
+
+              <div className="couple-duel-info">
+                <div className="couple-duel-box is-subject">
+                  <span className="couple-duel-box-icon" aria-hidden="true">
+                    <BookOpen className="w-4 h-4" />
+                  </span>
+                  <div className="couple-duel-box-copy">
+                    <span className="couple-duel-box-label">درس فعلی</span>
+                    <strong
+                      className="couple-duel-box-value truncate"
+                      title={paired ? partnerLive.subjectName : '—'}
+                    >
+                      {paired ? partnerLive.subjectName : '—'}
+                    </strong>
+                  </div>
                 </div>
-                <div className="couple-mini-stat">
-                  <span className="couple-mini-label block">وضعیت اتصال</span>
-                  <span className="couple-mini-value is-text">{partnerLive.online ? 'متصل' : 'آفلاین'}</span>
+                <div className="couple-duel-box is-tests">
+                  <span className="couple-duel-box-icon" aria-hidden="true">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </span>
+                  <div className="couple-duel-box-copy">
+                    <span className="couple-duel-box-label">تعداد تست</span>
+                    <strong className="couple-duel-box-value tabular-nums">{faNum(partnerTodayTests)}</strong>
+                  </div>
                 </div>
               </div>
-            </div>
+            </article>
           </div>
 
           {/* Ratio Bar */}
@@ -754,8 +790,8 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
               />
             </div>
             <div className="couple-ratio-legend flex items-center justify-between gap-2 text-[10.5px] font-bold">
-              <span className="couple-ratio-key is-me"><span aria-hidden="true" />{displayMyName}</span>
-              <span className="couple-ratio-key is-partner"><span aria-hidden="true" />{displayPartnerName}</span>
+              <span className="couple-ratio-key is-me"><span aria-hidden="true" />{displayMyName} · <span className="tabular-nums">{fmtHM(ownTodayMinutes)}</span></span>
+              <span className="couple-ratio-key is-partner"><span aria-hidden="true" />{displayPartnerName} · <span className="tabular-nums">{fmtHM(partnerTodayMinutes)}</span></span>
             </div>
           </div>
         </div>

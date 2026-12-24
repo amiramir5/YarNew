@@ -5584,6 +5584,230 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   }
 }
 
+/* Couple duel cards (reference redesign): centered companion, faint ring,
+   black digital timer, subject and tests boxes */
+.couple-view .couple-live-card.couple-duel-card {
+  --duel-tint: color-mix(in srgb, var(--live-accent) 8%, var(--bg-surface));
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1rem 1.05rem 1.05rem;
+  border-radius: 22px;
+  border-color: color-mix(in srgb, var(--live-accent) 20%, var(--border-hairline));
+  background-color: var(--bg-surface);
+  background-image: linear-gradient(180deg, var(--duel-tint) 0%, var(--bg-surface) 66%);
+  box-shadow: var(--surface-highlight), var(--shadow-xs);
+}
+.couple-view .couple-live-card.couple-duel-card::before {
+  display: none;
+}
+.couple-view .couple-duel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.couple-view .couple-duel-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+  text-align: start;
+}
+.couple-view .couple-duel-name {
+  font-size: 0.95rem;
+  font-weight: 900;
+  line-height: 1.45;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.couple-view .couple-duel-parts {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.couple-view .couple-duel-card .couple-state-pill {
+  margin-top: 0.1rem;
+}
+.couple-view .couple-duel-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 8.5rem;
+  height: 8.5rem;
+  margin: 0.1rem auto 0;
+  isolation: isolate;
+}
+.couple-view .couple-duel-avatar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--live-accent) 24%, transparent);
+  background:
+    radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--live-accent) 12%, transparent) 0%, color-mix(in srgb, var(--live-accent) 5%, transparent) 54%, transparent 72%);
+  box-shadow: inset 0 0 0 0.5rem color-mix(in srgb, var(--live-accent) 3%, transparent);
+  z-index: 0;
+}
+.couple-view .couple-duel-avatar > span {
+  position: relative;
+  z-index: 1;
+}
+.couple-view .couple-duel-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 1.4rem;
+  margin-top: -0.15rem;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  text-align: center;
+}
+.couple-view .couple-duel-status.is-me.is-live {
+  color: var(--accent-ink);
+}
+.couple-view .couple-duel-status.is-partner.is-live {
+  color: var(--couple-partner-ink);
+}
+.couple-view .couple-duel-status.is-partner.is-online {
+  color: var(--couple-partner-ink);
+}
+.couple-view .couple-duel-status .couple-live-dot.is-idle {
+  background-color: color-mix(in srgb, var(--ink-muted) 50%, transparent);
+  box-shadow: none;
+  animation: none;
+}
+.couple-view .couple-duel-status .couple-live-dot.is-online {
+  opacity: 0.68;
+  box-shadow: none;
+  animation: none;
+}
+.couple-view .couple-duel-timer {
+  margin-top: 0.05rem;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: clamp(2.1rem, 7.5vw, 2.85rem);
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.045em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  color: var(--ink-primary);
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--bg-surface) 70%, transparent);
+}
+.couple-view .couple-duel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem 0.75rem;
+  min-height: 2.1rem;
+}
+.couple-view .couple-duel-actions .couple-mini-btn {
+  min-height: 2.1rem;
+  padding-inline: 0.8rem;
+  border-radius: 999px;
+}
+.couple-view .couple-duel-actions.is-partner-note {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-align: center;
+}
+.couple-view .couple-duel-actions.is-partner-note strong {
+  color: var(--ink-primary);
+  font-weight: 900;
+}
+.couple-view .couple-duel-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+.couple-view .couple-duel-sync::before {
+  content: '';
+  width: 0.36rem;
+  height: 0.36rem;
+  border-radius: 999px;
+  background-color: var(--live-accent);
+  opacity: 0.7;
+}
+.couple-view .couple-duel-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 0.1rem;
+}
+.couple-view .couple-duel-box {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+  padding: 0.6rem 0.65rem;
+  border-radius: 15px;
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-surface);
+  box-shadow: inset 0 1px 0 var(--surface-highlight);
+  text-align: start;
+}
+.couple-view .couple-duel-box.is-tests {
+  background-color: color-mix(in srgb, var(--couple-partner) 6%, var(--bg-surface));
+  border-color: color-mix(in srgb, var(--couple-partner) 18%, var(--border-hairline));
+}
+.couple-view .couple-duel-box-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.couple-view .couple-duel-box.is-subject .couple-duel-box-icon {
+  color: var(--accent-ink);
+  background-color: var(--accent-soft);
+}
+.couple-view .couple-duel-box.is-tests .couple-duel-box-icon {
+  color: var(--couple-partner-ink);
+  background-color: var(--couple-partner-soft);
+}
+.couple-view .couple-duel-box-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  min-width: 0;
+  flex: 1;
+}
+.couple-view .couple-duel-box-label {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.couple-view .couple-duel-box-value {
+  font-size: 12.5px;
+  font-weight: 900;
+  line-height: 1.55;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) {
+  .couple-view .couple-duel-status .couple-live-dot {
+    animation: none;
+  }
+}
+
 /* Ratio bar */
 .couple-view .couple-ratio-total {
   color: var(--accent-ink);
@@ -5986,6 +6210,39 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   }
   .couple-view .couple-clock.couple-live-clock {
     font-size: 1.45rem;
+  }
+  .couple-view .couple-live-card.couple-duel-card {
+    padding: 0.95rem 0.8rem 0.9rem;
+    gap: 0.45rem;
+  }
+  .couple-view .couple-duel-name {
+    font-size: 0.88rem;
+  }
+  .couple-view .couple-duel-avatar {
+    width: 7.4rem;
+    height: 7.4rem;
+  }
+  .couple-view .couple-duel-timer {
+    font-size: clamp(1.95rem, 10.4vw, 2.4rem);
+  }
+  .couple-view .couple-duel-info {
+    gap: 0.45rem;
+  }
+  .couple-view .couple-duel-box {
+    padding: 0.55rem 0.5rem;
+    gap: 0.4rem;
+    border-radius: 13px;
+  }
+  .couple-view .couple-duel-box-icon {
+    width: 1.85rem;
+    height: 1.85rem;
+    border-radius: 10px;
+  }
+  .couple-view .couple-duel-box-value {
+    font-size: 11.5px;
+  }
+  .couple-view .couple-duel-box-label {
+    font-size: 9.5px;
   }
   .couple-view .couple-month-value {
     font-size: 1.3rem;
