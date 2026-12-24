@@ -613,13 +613,26 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 </span>
               </div>
 
-              <div
-                className="couple-duel-timer tabular-nums"
-                dir="ltr"
-                role="timer"
-                aria-label={'زمان تایمر شما ' + fmtClock(liveTimerSeconds)}
-              >
-                {fmtClock(liveTimerSeconds)}
+              <div className="couple-duel-totals">
+                <span className="couple-duel-total-label">زمان مطالعه امروز</span>
+                <div
+                  className="couple-duel-total is-me tabular-nums"
+                  dir="ltr"
+                  aria-label={'مجموع مطالعه امروز شما ' + fmtClock(ownTodayTotalSeconds)}
+                >
+                  {fmtClock(ownTodayTotalSeconds)}
+                </div>
+                <div className={'couple-duel-current is-me ' + (isTimerRunning ? 'is-live' : '')}>
+                  <span className="couple-duel-current-label">جلسه فعلی</span>
+                  <span
+                    className="couple-duel-current-time tabular-nums"
+                    dir="ltr"
+                    role="timer"
+                    aria-label={'زمان جلسه فعلی شما ' + fmtClock(liveTimerSeconds)}
+                  >
+                    {fmtClock(liveTimerSeconds)}
+                  </span>
+                </div>
               </div>
 
               <div className="couple-duel-actions">
@@ -721,22 +734,34 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 </span>
               </div>
 
-              <div
-                className="couple-duel-timer tabular-nums"
-                dir="ltr"
-                role="timer"
-                aria-label={
-                  'زمان تایمر ' +
-                  displayPartnerName +
-                  ' ' +
-                  (partnerLive.isStudying ? fmtClock(partnerLive.sessionElapsedSeconds) : '۰۰:۰۰:۰۰')
-                }
-              >
-                {partnerLive.isStudying ? fmtClock(partnerLive.sessionElapsedSeconds) : '۰۰:۰۰:۰۰'}
+              <div className="couple-duel-totals">
+                <span className="couple-duel-total-label">زمان مطالعه امروز</span>
+                <div
+                  className="couple-duel-total is-partner tabular-nums"
+                  dir="ltr"
+                  aria-label={'مجموع مطالعه امروز ' + displayPartnerName + ' ' + fmtClock(partnerLiveTodaySeconds)}
+                >
+                  {fmtClock(partnerLiveTodaySeconds)}
+                </div>
+                <div className={'couple-duel-current is-partner ' + (partnerLive.isStudying ? 'is-live' : '')}>
+                  <span className="couple-duel-current-label">جلسه فعلی</span>
+                  <span
+                    className="couple-duel-current-time tabular-nums"
+                    dir="ltr"
+                    role="timer"
+                    aria-label={
+                      'زمان جلسه فعلی ' +
+                      displayPartnerName +
+                      ' ' +
+                      (partnerLive.isStudying ? fmtClock(partnerLive.sessionElapsedSeconds) : '۰۰:۰۰:۰۰')
+                    }
+                  >
+                    {partnerLive.isStudying ? fmtClock(partnerLive.sessionElapsedSeconds) : '۰۰:۰۰:۰۰'}
+                  </span>
+                </div>
               </div>
 
               <div className="couple-duel-actions is-partner-note">
-                <span>مطالعه امروز: <strong className="tabular-nums">{fmtHM(partnerTodayMinutes)}</strong></span>
                 <span className="couple-duel-sync">{partnerLive.online ? 'همگام‌سازی زنده' : 'آخرین وضعیت ثبت‌شده'}</span>
               </div>
 

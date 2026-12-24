@@ -139,6 +139,7 @@ import { ManualSessionModal } from './components/common/ManualSessionModal';
 import { FinishSessionModal } from './components/common/FinishSessionModal';
 import { RestReasonModal } from './components/common/RestReasonModal';
 import { timerElapsedMs } from './lib/timerElapsed';
+import { shouldAskRestReason } from './lib/studyTimeline';
 import { getLiveTimerSeconds, setLiveTimerSeconds, useLiveTimerSeconds } from './lib/liveTimer';
 
 /**
@@ -915,7 +916,7 @@ export default function App() {
 
   const handleStartTimer = () => {
     if (isTimerRunning) return;
-    if (restStartedAt && Date.now() - restStartedAt > 500) {
+    if (restStartedAt && shouldAskRestReason(restStartedAt)) {
       setRestPrompt({ action: 'start', startedAt: restStartedAt });
       return;
     }
@@ -992,7 +993,7 @@ export default function App() {
 
   const handleResumeTimer = () => {
     if (isTimerRunning) return;
-    if (restStartedAt && Date.now() - restStartedAt > 500) {
+    if (restStartedAt && shouldAskRestReason(restStartedAt)) {
       setRestPrompt({ action: 'resume', startedAt: restStartedAt });
       return;
     }

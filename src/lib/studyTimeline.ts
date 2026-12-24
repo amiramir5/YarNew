@@ -59,6 +59,19 @@ export function classifyRestDuration(durationMs: number): TimelineRestKind {
   return 'medium';
 }
 
+/**
+ * Short rests (under five minutes) resume immediately without asking the
+ * student what they were doing. Breaks of five minutes or more still prompt.
+ */
+export function shouldAskRestReason(
+  restStartedAt: number | null | undefined,
+  now: number = Date.now()
+): boolean {
+  const startedAt = Number(restStartedAt);
+  if (!Number.isFinite(startedAt) || startedAt <= 0) return false;
+  return Math.max(0, now - startedAt) >= REST_SHORT_MS;
+}
+
 function makeRestItem(
   start: number,
   end: number,

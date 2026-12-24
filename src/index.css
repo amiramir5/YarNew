@@ -5343,132 +5343,6 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   line-height: 1.75;
 }
 
-/* Main timer: black digital clock plate + subject/tests box */
-.timer-digital {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.6rem 0.8rem 0.55rem;
-  max-width: 100%;
-  border-radius: 18px;
-  background:
-    linear-gradient(180deg, #0b0d10 0%, #050607 100%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 -10px 22px rgba(0, 0, 0, 0.55),
-    0 12px 28px -14px rgba(0, 0, 0, 0.85);
-}
-.timer-digital-caption {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.62);
-}
-.timer-digital-led {
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 999px;
-  background-color: var(--season-aura, #ffffff);
-  box-shadow: 0 0 10px var(--season-aura, #ffffff);
-  opacity: 0.65;
-}
-.timer-digital.is-running .timer-digital-led {
-  opacity: 1;
-  animation: timerDigitalBlink 1.6s ease-in-out infinite;
-}
-.timer-digital-digits {
-  font-family: var(--font-sans);
-  font-size: clamp(1.72rem, 8.6vw, 2.35rem);
-  font-weight: 900;
-  line-height: 1;
-  letter-spacing: 0.035em;
-  font-variant-numeric: tabular-nums;
-  color: #f8fafc;
-  text-shadow: 0 0 18px rgba(255, 255, 255, 0.24);
-  white-space: nowrap;
-  unicode-bidi: isolate;
-}
-.timer-meta-box {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  text-align: start;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 28px -22px rgba(0, 0, 0, 0.8);
-}
-.timer-meta-row {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  min-width: 0;
-}
-.timer-meta-icon {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  color: #dbeafe;
-  background-color: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-.timer-meta-icon.is-tests {
-  color: #bbf7d0;
-  background-color: rgba(52, 211, 153, 0.16);
-  border-color: rgba(52, 211, 153, 0.28);
-}
-.timer-meta-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-  min-width: 0;
-  flex: 1;
-}
-.timer-meta-label {
-  font-size: 10px;
-  font-weight: 800;
-  color: rgba(255, 255, 255, 0.58);
-}
-.timer-meta-value {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-width: 0;
-  font-size: 12.5px;
-  font-weight: 900;
-  color: #ffffff;
-  white-space: nowrap;
-}
-.timer-meta-sub {
-  font-size: 11px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.68);
-  min-width: 0;
-}
-.timer-meta-time {
-  font-size: 11px;
-  font-weight: 800;
-  flex-shrink: 0;
-}
-.timer-meta-divider {
-  height: 1px;
-  background-color: rgba(255, 255, 255, 0.12);
-}
-@keyframes timerDigitalBlink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .timer-digital.is-running .timer-digital-led {
-    animation: none;
-  }
-}
-
 /* Polished live timer readout beneath each companion */
 .couple-view .couple-live-head {
   min-height: 4.5rem;
@@ -5688,14 +5562,25 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   box-shadow: none;
   animation: none;
 }
-.couple-view .couple-duel-timer {
+.couple-view .couple-duel-totals {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
   margin-top: 0.05rem;
-  text-align: center;
+}
+.couple-view .couple-duel-total-label {
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.couple-view .couple-duel-total {
   font-family: var(--font-sans);
-  font-size: clamp(2.1rem, 7.5vw, 2.85rem);
+  font-size: clamp(2.3rem, 8.6vw, 3.05rem);
   font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: 0.045em;
+  line-height: 1.08;
+  letter-spacing: 0.03em;
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1, "lnum" 1;
   color: var(--ink-primary);
@@ -5703,6 +5588,44 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   unicode-bidi: isolate;
   white-space: nowrap;
   text-shadow: 0 1px 0 color-mix(in srgb, var(--bg-surface) 70%, transparent);
+}
+.couple-view .couple-duel-current {
+  --live-accent: var(--accent);
+  --live-ink: var(--accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-hairline);
+  background-color: color-mix(in srgb, var(--live-accent) 7%, var(--bg-surface));
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+.couple-view .couple-duel-current.is-partner {
+  --live-accent: var(--couple-partner);
+  --live-ink: var(--couple-partner-ink);
+}
+.couple-view .couple-duel-current.is-live {
+  border-color: color-mix(in srgb, var(--live-accent) 26%, var(--border-hairline));
+  color: var(--live-ink);
+}
+.couple-view .couple-duel-current-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.98rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: var(--ink-primary);
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
+.couple-view .couple-duel-current.is-live .couple-duel-current-time {
+  color: var(--live-ink);
 }
 .couple-view .couple-duel-actions {
   display: flex;
@@ -6222,8 +6145,14 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
     width: 7.4rem;
     height: 7.4rem;
   }
-  .couple-view .couple-duel-timer {
-    font-size: clamp(1.95rem, 10.4vw, 2.4rem);
+  .couple-view .couple-duel-total {
+    font-size: clamp(2.05rem, 10.2vw, 2.6rem);
+  }
+  .couple-view .couple-duel-current {
+    padding: 0.18rem 0.6rem;
+  }
+  .couple-view .couple-duel-current-time {
+    font-size: 0.9rem;
   }
   .couple-view .couple-duel-info {
     gap: 0.45rem;

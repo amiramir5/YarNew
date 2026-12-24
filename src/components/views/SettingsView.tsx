@@ -982,7 +982,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
           <p className="text-[11px] leading-relaxed text-[var(--ink-muted)]">
-            وقتی بعد از استراحت مطالعه را ادامه می‌دهی، این گزینه‌ها به عنوان دلیل توقف نمایش داده می‌شوند.
+            وقتی بعد از استراحت‌های ۵ دقیقه یا بیشتر مطالعه را ادامه می‌دهی، این گزینه‌ها به عنوان دلیل توقف نمایش داده می‌شوند.
           </p>
           <div className="flex flex-wrap gap-2">
             {restReasons.map((reason) => (

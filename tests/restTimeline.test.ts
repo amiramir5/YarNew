@@ -9,6 +9,7 @@ import {
   getTimelineSubjectColor,
   REST_LONG_MS,
   REST_SHORT_MS,
+  shouldAskRestReason,
   TIMELINE_SUBJECT_COLORS,
 } from '../src/lib/studyTimeline';
 import {
@@ -93,6 +94,16 @@ describe('Study timeline and rest experience regressions', () => {
     assert.equal(classifyRestDuration(REST_LONG_MS - 1), 'medium');
     assert.equal(classifyRestDuration(REST_LONG_MS), 'long');
     assert.equal(classifyRestDuration(3 * 60 * MIN), 'long');
+  });
+
+  it('skips the rest reason prompt for breaks under five minutes and asks from five minutes on', () => {
+    assert.equal(shouldAskRestReason(null, T0), false);
+    assert.equal(shouldAskRestReason(0, T0), false);
+    assert.equal(shouldAskRestReason(T0, T0 + 500), false);
+    assert.equal(shouldAskRestReason(T0, T0 + 4 * MIN + 59_999), false);
+    assert.equal(shouldAskRestReason(T0, T0 + 4 * MIN + 59_000), false);
+    assert.equal(shouldAskRestReason(T0, T0 + REST_SHORT_MS), true);
+    assert.equal(shouldAskRestReason(T0, T0 + 9 * MIN), true);
   });
 
   it('skips deleted/zero sessions, merges overlaps into one block, and adds optional live trailing rest', () => {
@@ -184,6 +195,7 @@ describe('Study timeline and rest experience regressions', () => {
     assert.match(app, /handleRestReasonSelected/);
     assert.match(app, /handleRestSkip/);
     assert.match(app, /restStartedAt=\{restStartedAt\}/);
+    assert.match(app, /shouldAskRestReason/);
     assert.match(app, /handleRefreshData[\s\S]*sanitizeRestReasons\(cloudSettings\.restReasons/);
     assert.match(modal, /دلیل توقف مطالعه چی بود/);
     assert.match(modal, /بدون پاسخ و ادامه/);
