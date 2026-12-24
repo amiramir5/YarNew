@@ -22,6 +22,7 @@ import {
   Play,
   Pause,
   Check,
+  Crown,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -40,7 +41,7 @@ import {
   saveCoupleSettings,
   getStoredPartnerState,
   derivePartnerLive,
-  shouldAcceptPartnerSnapshot,
+  mergePartnerSnapshot,
   broadcastMyState,
   fetchRemotePartnerState,
   subscribeToPartnerRealtime,
@@ -181,7 +182,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     let isMounted = true;
     const applyRemote = (remote: CoupleMemberState | null) => {
       if (!remote || !isMounted) return;
-      setPartnerState((prev) => (shouldAcceptPartnerSnapshot(remote, prev) ? remote : prev));
+      setPartnerState((prev) => mergePartnerSnapshot(prev, remote));
     };
     const pollRemote = () => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -221,20 +222,8 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     return () => clearInterval(timer);
   }, [partnerState.isStudying, partnerState.online]);
 
-  // Broadcast live timer ticks + immediately persist when logged session totals change
-  useEffect(() => {
-    broadcastMyState({
-      isStudying: isTimerRunning,
-      online: true,
-      subject: activeTimerSubject,
-      subjectName: getSubject(activeTimerSubject).name,
-      sessionElapsedSeconds: liveTimerSeconds,
-      todaySeconds: ownTodayTotalSeconds,
-      todayTests: ownTodayTests,
-      studyDay: today,
-    });
-  }, [isTimerRunning, liveTimerSeconds, activeTimerSubject, ownTodayTotalSeconds, ownTodayTests, today]);
-
+  // Persist immediately when logged session totals change. Periodic live ticks
+  // are owned by App's 3.5s heartbeat so two broadcasters never race each other.
   useEffect(() => {
     if (!pairCode) return;
     broadcastMyState(
@@ -303,7 +292,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
         { persistToDb: true }
       );
       fetchRemotePartnerState().then((remote) => {
-        if (remote) setPartnerState((prev) => (shouldAcceptPartnerSnapshot(remote, prev) ? remote : prev));
+        if (remote) setPartnerState((prev) => mergePartnerSnapshot(prev, remote));
       });
     }
   };
@@ -336,7 +325,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
         { persistToDb: true }
       );
       fetchRemotePartnerState().then((remote) => {
-        if (remote) setPartnerState((prev) => (shouldAcceptPartnerSnapshot(remote, prev) ? remote : prev));
+        if (remote) setPartnerState((prev) => mergePartnerSnapshot(prev, remote));
       });
     }
   };
@@ -387,7 +376,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     );
 
     fetchRemotePartnerState().then((remote) => {
-      if (remote) setPartnerState((prev) => (shouldAcceptPartnerSnapshot(remote, prev) ? remote : prev));
+      if (remote) setPartnerState((prev) => mergePartnerSnapshot(prev, remote));
     });
     if (cleanPairCode) {
       fetchPartnerSessions(cleanPairCode, partnerEmail).then((res) => {
@@ -404,7 +393,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
       const [remote,pSessions]=await Promise.all([fetchRemotePartnerState(),fetchPartnerSessions(pairCode, partnerEmail)]);
       if(getCoupleSettings().pairCode!==pairCode)return;
       if (pSessions) setPartnerSessions(pSessions);
-      if (remote) setPartnerState((prev) => (shouldAcceptPartnerSnapshot(remote, prev) ? remote : prev));
+      if (remote) setPartnerState((prev) => mergePartnerSnapshot(prev, remote));
       setSbStatus(remote?'وضعیت زندهٔ همراه به‌روز شد.':'وضعیت زندهٔ همراه دریافت نشد. اتصال و عضویت در اتاق را بررسی کن.');
     } catch {setSbStatus('ارتباط برقرار نشد. دوباره تلاش کن.');}
     finally {setIsSyncing(false);}
@@ -412,6 +401,16 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   useEffect(()=>setSbStatus(null),[pairCode]);
   const paired=!!pairCode && (partnerLive.online || Number(pairStatus?.memberCount)>1 || !!partnerSessions.length);
   const online=paired && partnerLive.online;
+  const raceTotalSeconds = ownTodayTotalSeconds + partnerLiveTodaySeconds;
+  const ownRaceShare = raceTotalSeconds > 0 ? ownTodayTotalSeconds / raceTotalSeconds : 0.5;
+  const tugPosition = Math.max(12, Math.min(88, 50 + (ownRaceShare - 0.5) * 76));
+  const raceLeader: 'me' | 'partner' | null =
+    !paired || raceTotalSeconds <= 0 || ownTodayTotalSeconds === partnerLiveTodaySeconds
+      ? null
+      : ownTodayTotalSeconds > partnerLiveTodaySeconds
+      ? 'me'
+      : 'partner';
+  const bothPulling = isTimerRunning && partnerLive.isStudying;
 
   const weeklyData = weekDays.map((wd) => {
     const daySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === wd.iso);
@@ -549,11 +548,16 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             </div>
           )}
 
-          {/* Race wave */}
+          {/* Race wave + tug of war */}
           {paired&&<section
             className="duo-pressure couple-race rounded-2xl p-4 border relative overflow-hidden"
-            style={{ '--duo-fill': `${Math.min(100, Math.abs(diffMinutes) / 360 * 100)}%` } as React.CSSProperties}
+            style={{
+              '--duo-fill': `${Math.min(100, Math.abs(diffMinutes) / 360 * 100)}%`,
+              '--tug-pos': `${tugPosition}%`,
+            } as React.CSSProperties}
             data-behind={!isAhead}
+            data-leader={raceLeader ?? 'tie'}
+            data-pulling={bothPulling}
           >
             <div className="duo-pressure-wave" aria-hidden="true" />
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -563,6 +567,21 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
               <span className="couple-race-diff tabular-nums">
                 {diffMinutes===0?'برابر':`${faNum(Math.abs(diffMinutes))} دقیقه ${isAhead ? 'جلوتر' : 'عقب‌تر'}`}
               </span>
+            </div>
+            <div className={`couple-tug ${bothPulling ? 'is-pulling' : ''}`} dir="ltr" aria-hidden="true">
+              <div className={`couple-tug-end is-partner ${raceLeader === 'partner' ? 'is-leading' : ''}`}>
+                <span className="couple-tug-sprite">{character(true, 30)}</span>
+                <span className="couple-tug-amount tabular-nums">{fmtClock(partnerLiveTodaySeconds)}</span>
+              </div>
+              <div className="couple-tug-rope">
+                <span className="couple-tug-fill is-partner" />
+                <span className="couple-tug-fill is-me" />
+                <span className="couple-tug-knot"><i /></span>
+              </div>
+              <div className={`couple-tug-end is-me ${raceLeader === 'me' ? 'is-leading' : ''}`}>
+                <span className="couple-tug-sprite">{character(false, 30)}</span>
+                <span className="couple-tug-amount tabular-nums">{fmtClock(ownTodayTotalSeconds)}</span>
+              </div>
             </div>
           </section>}
 
@@ -591,7 +610,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
           {/* Dual Live Cards */}
           <div className="couple-live-grid grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* My Card */}
-            <article className="editorial-card couple-live-card couple-duel-card is-me p-4 sm:p-5">
+            <article className={`editorial-card couple-live-card couple-duel-card is-me ${isTimerRunning ? 'is-live' : ''} ${raceLeader === 'me' ? 'is-leading' : ''}`}>
               <div className="couple-duel-head">
                 <div className="couple-duel-identity">
                   <strong className="couple-duel-name">{displayMyName}</strong>
@@ -603,6 +622,11 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
               </div>
 
               <div className="couple-duel-avatar">
+                {raceLeader === 'me' && (
+                  <span className="couple-duel-crown" role="img" aria-label="پیشتاز امروز" title="پیشتاز امروز">
+                    <Crown className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                )}
                 {character(false, 96)}
               </div>
 
@@ -693,7 +717,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             </article>
 
             {/* Partner Card */}
-            <article className="editorial-card couple-live-card couple-duel-card is-partner p-4 sm:p-5">
+            <article className={`editorial-card couple-live-card couple-duel-card is-partner ${partnerLive.isStudying ? 'is-live' : ''} ${raceLeader === 'partner' ? 'is-leading' : ''}`}>
               <div className="couple-duel-head">
                 <div className="couple-duel-identity">
                   <strong className="couple-duel-name">{displayPartnerName}</strong>
@@ -705,6 +729,11 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
               </div>
 
               <div className="couple-duel-avatar">
+                {raceLeader === 'partner' && (
+                  <span className="couple-duel-crown" role="img" aria-label="پیشتاز امروز" title="پیشتاز امروز">
+                    <Crown className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                )}
                 {character(true, 96)}
               </div>
 

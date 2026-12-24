@@ -5343,6 +5343,220 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   line-height: 1.75;
 }
 
+/* Mood check-in (3D emoji-only) */
+.mood-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(8, 12, 18, 0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: moodOverlayIn 0.25s ease both;
+}
+.mood-modal-panel {
+  width: 100%;
+  max-width: 28rem;
+  max-height: 90dvh;
+  overflow-y: auto;
+  outline: none;
+  padding: 1.25rem 1.2rem 1.1rem;
+  border-radius: 28px;
+  border: 1px solid var(--border-strong);
+  background:
+    radial-gradient(120% 90% at 15% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 58%),
+    radial-gradient(100% 80% at 92% 8%, color-mix(in srgb, var(--couple-partner, #10b981) 13%, transparent), transparent 55%),
+    var(--bg-surface);
+  box-shadow: 0 28px 70px -28px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--surface-highlight);
+  animation: moodPanelIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mood-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.mood-modal-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.mood-modal-slot {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border-hairline));
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.mood-modal-title {
+  font-size: 1.02rem;
+  font-weight: 900;
+  line-height: 1.6;
+  color: var(--ink-primary);
+}
+.mood-modal-sub {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.mood-modal-close {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 13px;
+  color: var(--ink-muted);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.mood-modal-close:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+.mood-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: 1.05rem;
+}
+.mood-choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0.2rem;
+  border-radius: 20px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+  animation: moodChoiceIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--mood-index, 0) * 55ms + 90ms);
+  -webkit-tap-highlight-color: transparent;
+}
+.mood-choice-bubble {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  pointer-events: none;
+}
+.mood-choice img {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 4.4rem;
+  max-height: 4.4rem;
+  object-fit: contain;
+  filter: drop-shadow(0 9px 12px rgba(0, 0, 0, 0.18));
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+  user-select: none;
+}
+.mood-choice:hover,
+.mood-choice:focus-visible {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border-hairline));
+  background: color-mix(in srgb, var(--bg-surface) 70%, transparent);
+  box-shadow: 0 14px 26px -18px color-mix(in srgb, var(--accent) 70%, transparent);
+  outline: none;
+}
+.mood-choice:hover .mood-choice-bubble,
+.mood-choice:focus-visible .mood-choice-bubble {
+  opacity: 1;
+}
+.mood-choice:hover img,
+.mood-choice:focus-visible img {
+  transform: scale(1.1) rotate(-2deg);
+}
+.mood-choice:active {
+  transform: scale(0.92);
+}
+.mood-choice:active img {
+  transform: scale(1.04);
+}
+.mood-modal-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--border-hairline);
+}
+.mood-modal-note {
+  max-width: 21rem;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.8;
+  color: var(--ink-muted);
+}
+.mood-skip-btn {
+  padding: 0.45rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.mood-skip-btn:hover {
+  background: var(--bg-hover);
+  color: var(--ink-primary);
+}
+@keyframes moodOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes moodPanelIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes moodChoiceIn {
+  from { opacity: 0; transform: translateY(12px) scale(0.9); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 380px) {
+  .mood-modal-panel {
+    padding: 1.05rem 0.9rem 0.95rem;
+    border-radius: 24px;
+  }
+  .mood-modal-grid {
+    gap: 0.25rem;
+  }
+  .mood-choice {
+    border-radius: 16px;
+    padding: 0.1rem;
+  }
+  .mood-modal-title {
+    font-size: 0.94rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mood-modal-overlay,
+  .mood-modal-panel,
+  .mood-choice {
+    animation: none;
+  }
+  .mood-choice,
+  .mood-choice img {
+    transition: none;
+  }
+}
+
 /* Polished live timer readout beneath each companion */
 .couple-view .couple-live-head {
   min-height: 4.5rem;
@@ -5728,6 +5942,252 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
 @media (prefers-reduced-motion: reduce) {
   .couple-view .couple-duel-status .couple-live-dot {
     animation: none;
+  }
+}
+
+/* ── Couple live race: tug-of-war, leader glow and smooth motion ── */
+.couple-view .couple-race .duo-pressure-wave {
+  opacity: 0.5;
+}
+.couple-view .couple-tug {
+  position: relative;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed color-mix(in srgb, var(--border-hairline) 85%, transparent);
+  direction: ltr;
+}
+.couple-view .couple-tug-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+}
+.couple-view .couple-tug-end.is-partner {
+  color: var(--couple-partner-ink);
+}
+.couple-view .couple-tug-end.is-me {
+  color: var(--accent-ink);
+}
+.couple-view .couple-tug-end.is-leading {
+  transform: translateY(-2px) scale(1.06);
+}
+.couple-view .couple-tug-end:not(.is-leading) {
+  opacity: 0.78;
+}
+.couple-view .couple-tug-sprite {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background-color: color-mix(in srgb, currentColor 9%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  box-shadow: inset 0 1px 0 var(--surface-highlight);
+  transition: box-shadow 0.4s ease;
+}
+.couple-view .couple-tug-end.is-leading .couple-tug-sprite {
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 10%, transparent), 0 8px 18px -12px currentColor;
+}
+.couple-view .couple-tug-amount {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.couple-view .couple-tug-rope {
+  position: relative;
+  height: 0.7rem;
+  border-radius: 999px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+/* The leader's color spans from the center line to the pulled knot, so the
+   colored band grows with the lead instead of coloring the trailing side. */
+.couple-view .couple-tug-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  opacity: 0;
+  transition: left 0.7s cubic-bezier(0.22, 1, 0.36, 1), right 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+}
+.couple-view .couple-race[data-leader="partner"] .couple-tug-fill.is-partner {
+  left: var(--tug-pos, 50%);
+  right: 50%;
+  opacity: 1;
+  background-image: linear-gradient(90deg, var(--couple-partner), color-mix(in srgb, var(--couple-partner) 58%, #a7f3d0));
+}
+.couple-view .couple-race[data-leader="me"] .couple-tug-fill.is-me {
+  left: 50%;
+  right: var(--tug-pos, 50%);
+  opacity: 1;
+  background-image: linear-gradient(90deg, var(--accent), var(--accent-gradient-end));
+}
+.couple-view .couple-tug-rope::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.34) 50%, transparent 65%);
+  transform: translateX(-120%);
+  opacity: 0;
+}
+.couple-view .couple-tug.is-pulling .couple-tug-rope::after {
+  opacity: 1;
+  animation: coupleRopeSweep 2.4s ease-in-out infinite;
+}
+.couple-view .couple-tug-knot {
+  position: absolute;
+  top: 50%;
+  left: var(--tug-pos, 50%);
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  width: 1.25rem;
+  height: 1.25rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  border: 2px solid color-mix(in srgb, var(--accent) 45%, var(--couple-partner));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--bg-surface) 85%, transparent), 0 5px 12px -5px rgba(15, 23, 42, 0.45);
+  transition: left 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.couple-view .couple-tug-knot i {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background-image: linear-gradient(135deg, var(--accent), var(--couple-partner));
+}
+.couple-view .couple-tug.is-pulling .couple-tug-knot {
+  animation: coupleTugPulse 1.35s ease-in-out infinite;
+}
+
+/* Duel cards: live aura, leader crown and soft shimmer */
+.couple-view .couple-live-card.couple-duel-card {
+  transition: border-color 0.35s ease, box-shadow 0.35s ease, background-color 0.35s ease;
+}
+.couple-view .couple-duel-card.is-live {
+  border-color: color-mix(in srgb, var(--live-accent) 38%, var(--border-hairline));
+  box-shadow:
+    var(--surface-highlight),
+    0 16px 32px -26px color-mix(in srgb, var(--live-accent) 70%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--live-accent) 10%, transparent);
+}
+.couple-view .couple-duel-card.is-leading {
+  border-color: color-mix(in srgb, var(--live-accent) 48%, var(--border-hairline));
+  box-shadow:
+    var(--surface-highlight),
+    0 18px 34px -26px color-mix(in srgb, var(--live-accent) 80%, transparent),
+    0 0 0 1px color-mix(in srgb, #f59e0b 18%, transparent);
+}
+.couple-view .couple-duel-card.is-live .couple-duel-avatar::before {
+  animation: coupleDuelAura 2.8s ease-in-out infinite;
+}
+.couple-view .couple-duel-avatar {
+  position: relative;
+}
+.couple-view .couple-duel-crown {
+  position: absolute;
+  top: -0.15rem;
+  right: 0.15rem;
+  z-index: 3;
+  width: 1.9rem;
+  height: 1.9rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  color: #92400e;
+  background: linear-gradient(145deg, #fef3c7, #fde68a);
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  box-shadow: 0 8px 16px -8px rgba(180, 83, 9, 0.55);
+  animation: coupleDuelCrownFloat 2.6s ease-in-out infinite;
+}
+.dark .couple-view .couple-duel-crown {
+  color: #fef3c7;
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.4), rgba(180, 83, 9, 0.35));
+  border-color: rgba(253, 230, 138, 0.35);
+}
+.couple-view .couple-duel-current.is-live {
+  position: relative;
+  overflow: hidden;
+}
+.couple-view .couple-duel-current.is-live::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.3) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: coupleDuelShimmer 3.4s ease-in-out infinite;
+}
+.dark .couple-view .couple-duel-current.is-live::after {
+  background-image: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.14) 50%, transparent 70%);
+}
+
+/* Ratio bar: gloss sheen */
+.couple-view .couple-ratio-seg {
+  position: relative;
+  overflow: hidden;
+}
+.couple-view .couple-ratio-seg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.32) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: coupleRatioShimmer 4.8s ease-in-out infinite;
+}
+
+@keyframes coupleTugPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bg-surface) 85%, transparent), 0 5px 12px -5px rgba(15, 23, 42, 0.45); }
+  50% { transform: translate(-50%, -50%) scale(1.12); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent), 0 7px 16px -6px rgba(15, 23, 42, 0.5); }
+}
+@keyframes coupleRopeSweep {
+  0% { transform: translateX(-120%); }
+  55%, 100% { transform: translateX(120%); }
+}
+@keyframes coupleDuelAura {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes coupleDuelCrownFloat {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-3px) rotate(3deg); }
+}
+@keyframes coupleDuelShimmer {
+  0%, 35% { transform: translateX(-120%); }
+  75%, 100% { transform: translateX(120%); }
+}
+@keyframes coupleRatioShimmer {
+  0%, 45% { transform: translateX(-120%); }
+  85%, 100% { transform: translateX(120%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .couple-view .couple-duel-card,
+  .couple-view .couple-duel-avatar::before,
+  .couple-view .couple-tug-fill,
+  .couple-view .couple-tug-knot,
+  .couple-view .couple-tug-end,
+  .couple-view .couple-duel-crown,
+  .couple-view .couple-duel-current::after,
+  .couple-view .couple-ratio-seg::after,
+  .couple-view .couple-tug-rope::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -6153,6 +6613,27 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   }
   .couple-view .couple-duel-current-time {
     font-size: 0.9rem;
+  }
+  .couple-view .couple-tug {
+    gap: 0.35rem;
+    margin-top: 0.6rem;
+    padding-top: 0.55rem;
+  }
+  .couple-view .couple-tug-rope {
+    height: 0.62rem;
+  }
+  .couple-view .couple-tug-sprite {
+    width: 1.85rem;
+    height: 1.85rem;
+  }
+  .couple-view .couple-tug-amount {
+    font-size: 8.5px;
+  }
+  .couple-view .couple-duel-crown {
+    width: 1.65rem;
+    height: 1.65rem;
+    top: -0.1rem;
+    right: 0.1rem;
   }
   .couple-view .couple-duel-info {
     gap: 0.45rem;

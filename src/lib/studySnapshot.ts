@@ -7,6 +7,12 @@ import {
   Session,
 } from '../types';
 import { getSubject, isComprehensiveExamSubject, KONKOOR_SUBJECTS } from './constants';
+import {
+  MoodRecord,
+  MoodSnapshot,
+  summarizeMoodRecords,
+  formatMoodSummaryForPrompt,
+} from './mood';
 import { isArchivedCard } from './recall';
 import { mergePlansForDay, planItemStatus } from './planMerge';
 import {
@@ -41,6 +47,8 @@ export interface StudySnapshotInput {
   timerDay?: string;
   activeTimerSubject?: string;
   isTimerRunning?: boolean;
+  /** Self-reported mood check-ins shown to the AI. Optional for older callers/tests. */
+  moodRecords?: MoodRecord[];
 }
 
 import {sectionsOf,written} from './assessment';
@@ -113,6 +121,8 @@ export interface StudySnapshot {
     items: Array<{ text: string; done: boolean; status: 'full' | 'partial' | 'unread' }>;
   } | null;
   recentProgress: Array<{ day: string; subject: string; chapter: string }>;
+  /** Self-reported mood check-ins (emoji-only) for today and recent days. */
+  mood: MoodSnapshot;
 }
 
 function minutesOf(seconds: number | null | undefined): number {
@@ -150,6 +160,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
     new Set((settings?.daysOff || []).map((d) => normalizeStudyDay(d)).filter(Boolean))
   );
 
+  const mood = summarizeMoodRecords(input.moodRecords || [], today);
   const liveSessions = (input.sessions || []).filter((s) => s && !s.deleted_at);
   const liveMistakes = (input.mistakes || []).filter((m) => m && !m.deleted_at && !isArchivedCard(m));
   const liveExams = (input.exams || []).filter((e) => e && !e.deleted_at && !written(e));
@@ -349,6 +360,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
     subjects: { studiedLast7Days, neverStudied },
     planToday,
     recentProgress,
+    mood,
   };
 }
 
@@ -401,6 +413,11 @@ export function formatSnapshotForPrompt(snapshot: StudySnapshot): string {
   );
   if (t.timerRunning && t.activeSubject) {
     lines.push(`همین حالا تایمر روی «${t.activeSubject}» در حال اجراست.`);
+  }
+
+  const moodText = formatMoodSummaryForPrompt(snapshot.mood);
+  if (moodText) {
+    moodText.split('\n').forEach((line) => lines.push(line));
   }
 
   const week = snapshot.last7Days;

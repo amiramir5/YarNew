@@ -20,6 +20,7 @@ import { getSubject } from '../../lib/constants';
 import { isArchivedCard } from '../../lib/recall';
 import { consultPoofyLive } from '../../lib/ai';
 import { buildScheduleStudyContext } from '../../lib/studySnapshot';
+import { loadMoodRecords } from '../../lib/mood';
 import { PoofyMascot, PoofyMood } from './PoofyMascot';
 import { useModalA11y } from '../../hooks/useModalA11y';
 
@@ -305,7 +306,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
 
     let cancelled = false;
-    const buildContext = () => buildScheduleStudyContext({ sessions, mistakes, settings });
+    const buildContext = () => buildScheduleStudyContext({ sessions, mistakes, settings, moodRecords: loadMoodRecords() });
 
     const fetchLive = async () => {
       try {
@@ -478,7 +479,7 @@ export const ProactiveFloatingWidget: React.FC<ProactiveFloatingWidgetProps> = (
               if (!q || isAskingPoofy) return;
               setIsAskingPoofy(true);
               try {
-                const ctx = `${buildScheduleStudyContext({ sessions, mistakes, settings })}\nسوال فوری دانش‌آموز: ${q}`;
+                const ctx = `${buildScheduleStudyContext({ sessions, mistakes, settings, moodRecords: loadMoodRecords() })}\nسوال فوری دانش‌آموز: ${q}`;
                 const ans = await consultPoofyLive(ctx);
                 setQuickAnswer(ans.trim());
                 setQuickAsk('');

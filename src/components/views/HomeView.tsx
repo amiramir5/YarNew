@@ -34,6 +34,7 @@ import { Avatar } from '../common/Avatar';
 import { StudyBrief } from '../common/StudyBrief';
 import {DailyRhythm,useQuietHome} from '../common/DailyRhythm';
 import { DentalSprite } from '../companions/DentalSprite';
+import { getMoodAsset, getMoodOption, loadMoodRecords, MOOD_SLOTS } from '../../lib/mood';
 import { formatStudyDuration, toPersianDigits } from '../../utils/persian';
 import konkurCapImg from '../../assets/images/konkur_cap_books_3d_cutout_v2.png';
 
@@ -57,6 +58,8 @@ interface HomeViewProps {
   onEditExamDate: () => void;
   onOpenQuickSessionModal: () => void;
   onSavePlan?: (plan: DailyPlan) => void;
+  moodRevision?: number;
+  onOpenMood?: () => void;
 }
 
 const FULL_WEEKDAY: Record<string, string> = {
@@ -99,6 +102,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onEditExamDate,
   onOpenQuickSessionModal,
   onSavePlan = () => {},
+  moodRevision = 0,
+  onOpenMood,
 }) => {
   // Only this view subscribes to the per-second store so the rest of the app
   // doesn't re-render while the timer is ticking.
@@ -112,6 +117,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const daysLeft = Math.max(0, calcDaysLeft(settings.examDate));
   const coupleConfig = getCoupleSettings();
   const partnerLive = propPartnerState || getStoredPartnerState();
+  const todayMoodRecords = useMemo(
+    () => loadMoodRecords().filter((r) => r.day === today && r.mood !== null),
+    [today, moodRevision]
+  );
 
   const validSessions = useMemo(
     () => (sessions || []).filter((s) => s && !s.deleted_at),
@@ -405,6 +414,44 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             </div>
           </div>
+
+          {onOpenMood && (
+            <div className="hero-mood" aria-label="حال‌وهوای امروز">
+              <div className="hero-mood-slots">
+                {MOOD_SLOTS.map((slot) => {
+                  const record = todayMoodRecords.find((r) => r.slot === slot.id);
+                  const option = record?.mood ? getMoodOption(record.mood) : undefined;
+                  return (
+                    <span
+                      key={slot.id}
+                      className={`hero-mood-chip${option ? ' is-filled' : ''}`}
+                      title={option ? `${slot.label}: ${option.label}` : `${slot.label} · ثبت نشده`}
+                    >
+                      {option ? (
+                        <img
+                          src={getMoodAsset(option.file)}
+                          alt={`${slot.label}: ${option.label}`}
+                          width={24}
+                          height={24}
+                          draggable={false}
+                        />
+                      ) : (
+                        <span className="hero-mood-placeholder" aria-hidden="true" />
+                      )}
+                      <span className="hero-mood-slot-label">{slot.label}</span>
+                    </span>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                className="hero-mood-cta"
+                onClick={onOpenMood}
+              >
+                {todayMoodRecords.length ? 'حال امروز' : 'حال امروزت چطوره؟'}
+              </button>
+            </div>
+          )}
 
           {!isTimerRunning && liveTimerSeconds > 0 && (
             <div className="hv-notice">

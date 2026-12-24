@@ -667,6 +667,70 @@ export function shouldAcceptPartnerSnapshot(
 }
 
 /**
+ * Small backward steps (from network latency, cross-device clock calibration
+ * or a broadcast/row race) are visually re-anchored instead of making the live
+ * timer jump backwards. Larger resets are accepted as authoritative.
+ */
+export const PARTNER_SMOOTH_BACKWARD_TOLERANCE_SEC = 20;
+export const PARTNER_SMOOTH_FORWARD_TOLERANCE_SEC = 6;
+const PARTNER_SMOOTH_FORWARD_MAX_JUMP_SEC = 60;
+
+/**
+ * Merges an accepted partner snapshot into the current one. Returns the
+ * existing state for stale/older updates; returns a re-anchored copy when an
+ * update would make an ongoing session step backwards by a few seconds.
+ */
+export function mergePartnerSnapshot(
+  previous: CoupleMemberState | null | undefined,
+  incoming: CoupleMemberState | null | undefined,
+  nowLocal: number = Date.now(),
+  currentDay: string = studyDayKey(new Date(nowLocal))
+): CoupleMemberState {
+  if (!incoming) return previous as CoupleMemberState;
+  if (!previous) return incoming;
+  if (!shouldAcceptPartnerSnapshot(incoming, previous)) return previous;
+
+  const prevLive = derivePartnerLive(previous, nowLocal, currentDay);
+  const incLive = derivePartnerLive(incoming, nowLocal, currentDay);
+
+  const sameOngoingSession =
+    prevLive.isStudying &&
+    incLive.isStudying &&
+    prevLive.studyDay === incLive.studyDay &&
+    (!prevLive.timerStartedAt ||
+      !incLive.timerStartedAt ||
+      prevLive.timerStartedAt === incLive.timerStartedAt);
+
+  if (sameOngoingSession) {
+    const delta = incLive.sessionElapsedSeconds - prevLive.sessionElapsedSeconds;
+    const dayMatches = !incoming.studyDay || incoming.studyDay === currentDay;
+    const reanchor = (sessionElapsedSeconds: number): CoupleMemberState => {
+      const elapseDelta = sessionElapsedSeconds - prevLive.sessionElapsedSeconds;
+      return {
+        ...incoming,
+        sessionElapsedSeconds,
+        todaySeconds: dayMatches
+          ? Math.max(0, prevLive.todaySeconds + Math.max(0, elapseDelta))
+          : 0,
+        lastHeartbeat: nowLocal,
+        heartbeatClock: 'local',
+      };
+    };
+    // Tiny backwards steps are jitter; hold the current elapsed value.
+    if (delta < 0 && Math.abs(delta) <= PARTNER_SMOOTH_BACKWARD_TOLERANCE_SEC) {
+      return reanchor(prevLive.sessionElapsedSeconds);
+    }
+    // Sudden forward jumps (clock skew / stale sender timestamp) are stepped
+    // forward gently instead of visibly jumping; huge jumps stay authoritative.
+    if (delta > PARTNER_SMOOTH_FORWARD_TOLERANCE_SEC && delta <= PARTNER_SMOOTH_FORWARD_MAX_JUMP_SEC) {
+      return reanchor(prevLive.sessionElapsedSeconds + PARTNER_SMOOTH_FORWARD_TOLERANCE_SEC);
+    }
+  }
+
+  return incoming;
+}
+
+/**
  * Singleton Managed Realtime Channel with Reconnect Backoff & Broadcast Queue
  */
 let sharedPairChannel: any = null;
@@ -761,7 +825,9 @@ export function getOrCreatePairChannel(pairCode: string): any {
           todaySeconds: Math.max(0, Number(payload.todaySeconds) || 0),
           todayTests: Number(payload.todayTests) || 0,
           studyDay: payload.studyDay || studyDayKey(),
-          lastHeartbeat: serverUpdatedAt - serverOffset,
+          // Anchor on local receipt so a slightly miscalibrated sender clock
+          // cannot push the displayed elapsed time backwards.
+          lastHeartbeat: receivedAt,
           heartbeatClock: 'local',
           serverUpdatedAt,
         };

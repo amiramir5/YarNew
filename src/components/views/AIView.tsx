@@ -84,6 +84,7 @@ import { loadStudyResources, saveStudyResources, loadSettings, saveSettings, uid
 import { studyDayKey, faNum } from '../../lib/jalali';
 import { compressImage } from '../../lib/imageUtils';
 import { buildStudySnapshot, formatSnapshotForPrompt, buildScheduleStudyContext } from '../../lib/studySnapshot';
+import { loadMoodRecords } from '../../lib/mood';
 
 interface AIViewProps {
   sessions: Session[];
@@ -315,6 +316,7 @@ export const AIView: React.FC<AIViewProps> = ({
         plans,
         progressList,
         settings,
+        moodRecords: loadMoodRecords(),
       });
       if(offline||localOnly||!navigator.onLine)throw new Error('local');
       const proposal = await generateProactiveSchedule({
@@ -327,7 +329,7 @@ export const AIView: React.FC<AIViewProps> = ({
         targetExam: scheduleTargetExam,
         currentLevelAndPosition: scheduleCurrentPosition,
         studyStyle: scheduleStudyStyle,
-        studyContext:studyContext+'\n'+coachBrief(buildStudySnapshot({sessions,mistakes,exams,plans,settings}),sessions,exams||[],'').facts.slice(0,8).join('\n'),
+        studyContext:studyContext+'\n'+coachBrief(buildStudySnapshot({sessions,mistakes,exams,plans,settings,moodRecords:loadMoodRecords()}),sessions,exams||[],'').facts.slice(0,8).join('\n'),
       });
       if(!validSchedule(proposal,scheduleWakeTime,limit))throw new Error('invalid schedule');
       setScheduleResult({...proposal,day,wake_time:scheduleWakeTime});
@@ -497,6 +499,7 @@ export const AIView: React.FC<AIViewProps> = ({
         plans,
         progressList,
         settings,
+        moodRecords: loadMoodRecords(),
         liveTimerSeconds: Math.max(liveTimerSeconds || 0, getLiveTimerSeconds()),
         timerDay,
         isTimerRunning,

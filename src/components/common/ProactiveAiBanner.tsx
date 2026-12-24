@@ -19,6 +19,7 @@ import { getSubject } from '../../lib/constants';
 import { isArchivedCard } from '../../lib/recall';
 import { generateProactiveSchedule } from '../../lib/ai';
 import { buildScheduleStudyContext } from '../../lib/studySnapshot';
+import { loadMoodRecords } from '../../lib/mood';
 import { PoofyMascot, PoofyMood } from './PoofyMascot';
 import { useModalA11y } from '../../hooks/useModalA11y';
 
@@ -200,6 +201,7 @@ export const ProactiveAiBanner: React.FC<ProactiveAiBannerProps> = ({
         exams,
         plans,
         settings,
+        moodRecords: loadMoodRecords(),
       });
 
       const proposal = await generateProactiveSchedule({

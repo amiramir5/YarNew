@@ -6,6 +6,7 @@ import {
   computeServerOffsetFromDateHeader,
   computeServerOffsetFromRoundTrip,
   derivePartnerLive,
+  mergePartnerSnapshot,
   shouldAcceptPartnerSnapshot,
   CoupleMemberState,
   CoupleSettings,
@@ -337,5 +338,72 @@ describe('Partner live timer extrapolation and reconciliation', () => {
 
     // Negative RTT (clock jumped backward mid-request) is rejected.
     assert.equal(computeServerOffsetFromRoundTrip(serverMs, localBase + 500, localBase), null);
+  });
+
+  it('smooths small backward/forward jitter without letting elapsed jump or reset', () => {
+    const base = snapshotAt(localBase + offset);
+    const startedAt = localBase + offset - 1800 * 1000;
+    const incomingAt = (localOffsetMs: number, accumulated: number) =>
+      snapshotAt(localBase + localOffsetMs + offset, {
+        timer_started_at: startedAt,
+        accumulated_seconds: accumulated,
+      });
+
+    const now = localBase + 10_000;
+    assert.equal(derivePartnerLive(base, now, today).sessionElapsedSeconds, 1810);
+
+    // A fresh update 4 seconds behind the smooth local extrapolation is
+    // re-anchored at the current smooth value instead of ticking backwards.
+    const backward = mergePartnerSnapshot(base, incomingAt(10_000, -4), now, today);
+    assert.equal(backward.sessionElapsedSeconds, 1810);
+    assert.equal(backward.lastHeartbeat, now);
+    assert.equal(backward.heartbeatClock, 'local');
+
+    // A moderate forward jump steps forward gently (at most 6s per update).
+    const forward = mergePartnerSnapshot(base, incomingAt(10_000, 20), now, today);
+    assert.equal(forward.sessionElapsedSeconds, 1816);
+
+    // Huge forward jumps and large backward corrections are real transitions,
+    // so the authoritative snapshot is accepted as-is.
+    assert.equal(
+      mergePartnerSnapshot(base, incomingAt(10_000, 80), now, today).sessionElapsedSeconds,
+      1890
+    );
+    assert.equal(
+      mergePartnerSnapshot(base, incomingAt(10_000, -30), now, today).sessionElapsedSeconds,
+      1780
+    );
+  });
+
+  it('accepts pauses/restarts immediately and rejects stale snapshots', () => {
+    const base = snapshotAt(localBase + offset);
+    const paused = buildPartnerSnapshotFromRow(
+      {
+        pair_code: 'PAIR123',
+        role: 'wife',
+        display_name: 'سارا',
+        is_studying: false,
+        online: true,
+        subject: 'bio',
+        subject_name: 'زیست‌شناسی',
+        timer_started_at: null,
+        accumulated_seconds: 1803,
+        session_elapsed_seconds: 1803,
+        today_seconds: 1803,
+        today_tests: 12,
+        study_day: today,
+        updated_at: new Date(localBase + 12_000 + offset).toISOString(),
+      },
+      settings,
+      offset
+    );
+    const mergedPaused = mergePartnerSnapshot(base, paused, localBase + 12_000, today);
+    assert.equal(mergedPaused.isStudying, false);
+    assert.equal(mergedPaused.sessionElapsedSeconds, 1803);
+
+    const newer = snapshotAt(localBase + 10_000 + offset);
+    const older = snapshotAt(localBase + offset);
+    assert.equal(mergePartnerSnapshot(newer, older, localBase + 10_000, today), newer);
+    assert.equal(mergePartnerSnapshot(null, base, localBase, today), base);
   });
 });

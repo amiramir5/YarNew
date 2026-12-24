@@ -82,7 +82,7 @@ import {
   fetchRemotePartnerState,
   subscribeToPartnerRealtime,
   derivePartnerLive,
-  shouldAcceptPartnerSnapshot,
+  mergePartnerSnapshot,
   getStoredPartnerState,
   savePartnerState,
   CoupleMemberState,
@@ -138,6 +138,15 @@ const AIQuizModal = lazy(() => import('./components/common/AIQuizModal').then(m 
 import { ManualSessionModal } from './components/common/ManualSessionModal';
 import { FinishSessionModal } from './components/common/FinishSessionModal';
 import { RestReasonModal } from './components/common/RestReasonModal';
+import { MoodCheckInModal } from './components/common/MoodCheckInModal';
+import {
+  dismissMoodSlot,
+  getDueMoodSlot,
+  getMoodSlotForDate,
+  saveMoodAnswer,
+  type MoodId,
+  type MoodSlot,
+} from './lib/mood';
 import { timerElapsedMs } from './lib/timerElapsed';
 import { shouldAskRestReason } from './lib/studyTimeline';
 import { getLiveTimerSeconds, setLiveTimerSeconds, useLiveTimerSeconds } from './lib/liveTimer';
@@ -382,6 +391,10 @@ export default function App() {
   // Global Partner Live State & Realtime
   const [partnerLiveState, setPartnerLiveState] = useState<CoupleMemberState>(() => getStoredPartnerState());
   const [partnerClockNow, setPartnerClockNow] = useState(() => Date.now());
+
+  // Mood check-in prompts (morning/noon/night, emoji-only)
+  const [moodPrompt, setMoodPrompt] = useState<{ day: string; slot: MoodSlot } | null>(null);
+  const [moodRevision, setMoodRevision] = useState(0);
 
   // Modals state
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -666,7 +679,7 @@ export default function App() {
     let isMounted = true;
     const applyRemote = (remote: CoupleMemberState | null) => {
       if (!remote || !isMounted) return;
-      setPartnerLiveState((prev) => (shouldAcceptPartnerSnapshot(remote, prev) ? remote : prev));
+      setPartnerLiveState((prev) => mergePartnerSnapshot(prev, remote));
     };
     const pollRemote = () => {
       if (!isMounted || (typeof document !== 'undefined' && document.hidden)) return;
@@ -722,7 +735,7 @@ export default function App() {
         }
         broadcastMyState({ online: true });
         fetchRemotePartnerState().then((remote) => {
-          if (remote) setPartnerLiveState((prev) => (shouldAcceptPartnerSnapshot(remote, prev) ? remote : prev));
+          if (remote) setPartnerLiveState((prev) => mergePartnerSnapshot(prev, remote));
         });
         flushOutboxQueue();
       } else {
@@ -1780,8 +1793,68 @@ export default function App() {
   ).length;
 
   const todayPlan = mergePlansForDay(plans, studyDayKey());
+
+  // Mood check-in scheduler: once per morning/noon/night slot, never during
+  // active study or while another modal is open. Morning waits for wake time.
   useEffect(() => {
-    if (activeView!=='plan'||isTimerRunning||isTimerPaused||!recoverySettled || todayPlan?.wake_time || timeWheelOpen) return;
+    if (!recoverySettled) return;
+    const blocked =
+      timeWheelOpen || Boolean(restPrompt) || Boolean(staleTimer) || finishSessionOpen ||
+      manualSessionOpen || Boolean(editingSession) || authModalOpen || quizModalOpen ||
+      cmdOpen || datePickerOpen || Boolean(lightboxSrc);
+    if (blocked || isTimerRunning || moodPrompt) return;
+    const check = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (isTimerRunning || moodPrompt) return;
+      const due = getDueMoodSlot(new Date(), todayPlan?.wake_time);
+      if (due) setMoodPrompt(due);
+    };
+    const initial = window.setTimeout(check, 900);
+    const interval = window.setInterval(check, 30000);
+    const onVisible = () => {
+      if (!document.hidden) window.setTimeout(check, 350);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [
+    recoverySettled, timeWheelOpen, restPrompt, staleTimer, finishSessionOpen,
+    manualSessionOpen, editingSession, authModalOpen, quizModalOpen, cmdOpen,
+    datePickerOpen, lightboxSrc, isTimerRunning, moodPrompt, todayPlan?.wake_time,
+  ]);
+
+  const openMoodCheckIn = () => {
+    const now = new Date();
+    const due = getDueMoodSlot(now, todayPlan?.wake_time);
+    if (due) {
+      setMoodPrompt(due);
+      return;
+    }
+    setMoodPrompt({ day: studyDayKey(now), slot: getMoodSlotForDate(now) });
+  };
+
+  const handleMoodSelect = (mood: MoodId) => {
+    const prompt = moodPrompt;
+    if (!prompt) return;
+    saveMoodAnswer(prompt.day, prompt.slot, mood);
+    setMoodPrompt(null);
+    setMoodRevision((value) => value + 1);
+    pushToast('حال‌وهوات ثبت شد؛ توی پیشنهادهای هوش مصنوعی لحاظش می‌کنم.', 'success');
+  };
+
+  const handleMoodDismiss = () => {
+    const prompt = moodPrompt;
+    if (!prompt) return;
+    dismissMoodSlot(prompt.day, prompt.slot);
+    setMoodPrompt(null);
+    setMoodRevision((value) => value + 1);
+  };
+
+  useEffect(() => {
+    if (activeView!=='plan'||isTimerRunning||isTimerPaused||!recoverySettled || todayPlan?.wake_time || timeWheelOpen || moodPrompt) return;
     const day=studyDayKey();
     const key=getUserScopedKey('yarnew_wake_prompt_day');
     try {
@@ -1791,7 +1864,7 @@ export default function App() {
     setTimeWheelDay(day);
     setTimeWheelCurrent('05:00');
     setTimeWheelOpen(true);
-  },[activeView,isTimerRunning,isTimerPaused,recoverySettled,todayPlan?.wake_time]);
+  },[activeView,isTimerRunning,isTimerPaused,recoverySettled,todayPlan?.wake_time,timeWheelOpen,moodPrompt]);
   const dueTasksCount = todayPlan ? todayPlan.items.filter((it) => !it.done).length : 0;
 
   const isDark =
@@ -1878,6 +1951,8 @@ export default function App() {
               restStartedAt={restStartedAt}
               activeTimerSubject={activeSubject}
               partnerState={partnerLiveNow}
+              moodRevision={moodRevision}
+              onOpenMood={openMoodCheckIn}
               onNavigate={setActiveView}
               onOpenQuickSessionModal={() => setManualSessionOpen(true)}
               onEditExamDate={() => {
@@ -2246,6 +2321,14 @@ export default function App() {
         onSelect={handleRestReasonSelected}
         onSkip={handleRestSkip}
         onClose={handleRestPromptClose}
+      />
+
+      <MoodCheckInModal
+        isOpen={Boolean(moodPrompt)}
+        slot={moodPrompt?.slot ?? null}
+        onSelect={handleMoodSelect}
+        onSkip={handleMoodDismiss}
+        onClose={handleMoodDismiss}
       />
 
       <AuthModal
