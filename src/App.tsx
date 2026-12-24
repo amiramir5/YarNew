@@ -81,6 +81,8 @@ import {
   broadcastMyState,
   fetchRemotePartnerState,
   subscribeToPartnerRealtime,
+  derivePartnerLive,
+  shouldAcceptPartnerSnapshot,
   getStoredPartnerState,
   savePartnerState,
   CoupleMemberState,
@@ -378,6 +380,7 @@ export default function App() {
 
   // Global Partner Live State & Realtime
   const [partnerLiveState, setPartnerLiveState] = useState<CoupleMemberState>(() => getStoredPartnerState());
+  const [partnerClockNow, setPartnerClockNow] = useState(() => Date.now());
 
   // Modals state
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -660,30 +663,23 @@ export default function App() {
   // Partner Live State Sync & Realtime Subscription
   useEffect(() => {
     let isMounted = true;
+    const applyRemote = (remote: CoupleMemberState | null) => {
+      if (!remote || !isMounted) return;
+      setPartnerLiveState((prev) => (shouldAcceptPartnerSnapshot(remote, prev) ? remote : prev));
+    };
+    const pollRemote = () => {
+      if (!isMounted || (typeof document !== 'undefined' && document.hidden)) return;
+      fetchRemotePartnerState().then(applyRemote);
+    };
 
     // 1. Initial remote fetch from Supabase
-    fetchRemotePartnerState().then((remote) => {
-      if (remote && isMounted) {
-        setPartnerLiveState(remote);
-      }
-    });
+    pollRemote();
 
     // 2. Realtime channel subscription (broadcast & postgres changes)
-    const unsubscribe = subscribeToPartnerRealtime((incoming) => {
-      if (isMounted) {
-        setPartnerLiveState(incoming);
-      }
-    });
+    const unsubscribe = subscribeToPartnerRealtime(applyRemote);
 
-    // 3. Fallback active polling every 20 seconds only when tab is visible
-    const pollInterval = setInterval(() => {
-      if (!isMounted || (typeof document !== 'undefined' && document.hidden)) return;
-      fetchRemotePartnerState().then((remote) => {
-        if (remote && isMounted) {
-          setPartnerLiveState(remote);
-        }
-      });
-    }, 20000);
+    // 3. Fallback active polling every 10 seconds only when tab is visible
+    const pollInterval = setInterval(pollRemote, 10000);
 
     return () => {
       isMounted = false;
@@ -692,26 +688,21 @@ export default function App() {
     };
   }, []);
 
-  // Smooth local second-by-second increment when partner is actively studying
+  // Local clock: partner live time is derived from the snapshot anchor by
+  // wall clock, so new updates reconcile without drift or overshoot. Tick
+  // only while the partner is studying/online so an idle partner never makes
+  // the whole app re-render every second.
   useEffect(() => {
-    const tick = setInterval(() => {
-      setPartnerLiveState((prev) => {
-        if (!prev.isStudying) return prev;
-        // Staleness guard: local ticks must never create a fresh heartbeat.
-        // If the authoritative heartbeat is old (or missing), stop extrapolating
-        // so an offline partner is not shown as studying forever.
-        const lastBeat = prev.lastHeartbeat || 0;
-        if (Date.now() - lastBeat > 60000) return prev;
-        return {
-          ...prev,
-          sessionElapsedSeconds: prev.sessionElapsedSeconds + 1,
-          todaySeconds: prev.timerStartedAt && studyDayKey(new Date(prev.timerStartedAt)) !== studyDayKey()
-            ? prev.todaySeconds : prev.todaySeconds + 1,
-        };
-      });
-    }, 1000);
+    if (!partnerLiveState.isStudying && !partnerLiveState.online) return;
+    setPartnerClockNow(Date.now());
+    const tick = setInterval(
+      () => setPartnerClockNow(Date.now()),
+      partnerLiveState.isStudying ? 1000 : 5000
+    );
     return () => clearInterval(tick);
-  }, []);
+  }, [partnerLiveState.isStudying, partnerLiveState.online]);
+
+  const partnerLiveNow = derivePartnerLive(partnerLiveState, partnerClockNow);
 
   // Background, Visibility & Lockscreen lifecycle handlers
   useEffect(() => {
@@ -730,7 +721,7 @@ export default function App() {
         }
         broadcastMyState({ online: true });
         fetchRemotePartnerState().then((remote) => {
-          if (remote) setPartnerLiveState(remote);
+          if (remote) setPartnerLiveState((prev) => (shouldAcceptPartnerSnapshot(remote, prev) ? remote : prev));
         });
         flushOutboxQueue();
       } else {
@@ -1885,7 +1876,7 @@ export default function App() {
               isTimerRunning={isTimerRunning}
               restStartedAt={restStartedAt}
               activeTimerSubject={activeSubject}
-              partnerState={partnerLiveState}
+              partnerState={partnerLiveNow}
               onNavigate={setActiveView}
               onOpenQuickSessionModal={() => setManualSessionOpen(true)}
               onEditExamDate={() => {
@@ -1915,7 +1906,7 @@ export default function App() {
               plans={plans}
               exams={exams}
               settings={settings}
-              partnerState={partnerLiveState}
+              partnerState={partnerLiveNow}
               onNavigate={setActiveView}
               onSelectSubject={subject=>{if(subject!==activeSubject)setTimerTask('');setActiveSubject(subject)}}
               onSelectBook={setActiveBook}

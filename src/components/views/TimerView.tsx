@@ -331,6 +331,10 @@ export const TimerView: React.FC<TimerViewProps> = ({
     () => Math.round(todaySessions.reduce((sum, s) => sum + s.seconds, 0) / 60),
     [todaySessions]
   );
+  const todayTests = useMemo(
+    () => todaySessions.reduce((sum, s) => sum + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0), 0),
+    [todaySessions]
+  );
 
   const handlePlayPause = () => {
     if (isRunning) {
@@ -485,11 +489,14 @@ export const TimerView: React.FC<TimerViewProps> = ({
           </svg>
 
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <div role="timer" dir="ltr" className="text-[clamp(32px,9vw,40px)] font-extrabold tracking-[-0.03em] leading-none tabular-nums drop-shadow-[0_2px_10px_rgba(0,0,0,0.4)]">
-              {fmtClock(displaySeconds)}
-            </div>
-            <div className={`text-xs mt-2 font-semibold drop-shadow-sm ${seasonTheme.accentTextClass}`}>
-              {timerMode === 'stopwatch' ? 'زمان سپری‌شده' : 'زمان مطالعه'}
+            <div className={`timer-digital ${isRunning ? 'is-running' : ''}`}>
+              <span className="timer-digital-caption">
+                <span className="timer-digital-led" aria-hidden="true" />
+                {timerMode === 'stopwatch' ? 'زمان سپری‌شده' : 'زمان مطالعه'}
+              </span>
+              <div role="timer" dir="ltr" className="timer-digital-digits" aria-label={`زمان تایمر ${fmtClock(displaySeconds)}`}>
+                {fmtClock(displaySeconds)}
+              </div>
             </div>
           </div>
         </div>
@@ -582,24 +589,39 @@ export const TimerView: React.FC<TimerViewProps> = ({
           </div>
         </div>
 
-        {/* Bottom Subject Status Bar */}
-        <div className="mx-auto max-w-sm rounded-2xl bg-black/32 backdrop-blur-md border border-white/15 px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
-              style={{ backgroundColor: currentSubj.color }}
-            />
-            <span className="font-bold truncate">{currentSubj.name}</span>
-            {activeChapter && (
-              <>
-                <span className="text-white/60">·</span>
-                <span className="text-white/85 truncate">{activeChapter}</span>
-              </>
-            )}
+        {/* Subject + today's test count box beneath the digital timer */}
+        <div className="timer-meta-box mx-auto max-w-sm w-full rounded-2xl bg-black/45 backdrop-blur-md border border-white/15 px-3.5 py-3">
+          <div className="timer-meta-row">
+            <span className="timer-meta-icon" aria-hidden="true">
+              <BookOpen className="w-4 h-4" />
+            </span>
+            <div className="timer-meta-copy">
+              <span className="timer-meta-label">درس فعلی</span>
+              <span className="timer-meta-value">
+                <span
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: currentSubj.color }}
+                />
+                <span className="truncate">{currentSubj.name}</span>
+                {activeChapter && (
+                  <span className="timer-meta-sub truncate">· {activeChapter}</span>
+                )}
+              </span>
+            </div>
+            <span className={`timer-meta-time tabular-nums shrink-0 ${seasonTheme.badgeTextClass}`}>
+              {formatStudyDuration(Math.floor((todaySessions.filter(s=>s.subject===activeSubject).reduce((sum,s)=>sum+s.seconds,0)+(timerDay === todayKey ? elapsedSeconds : 0))/60), true)}
+            </span>
           </div>
-          <span className={`font-bold tabular-nums shrink-0 ${seasonTheme.badgeTextClass}`}>
-            {formatStudyDuration(Math.floor((todaySessions.filter(s=>s.subject===activeSubject).reduce((sum,s)=>sum+s.seconds,0)+(timerDay === todayKey ? elapsedSeconds : 0))/60), true)}
-          </span>
+          <div className="timer-meta-divider" aria-hidden="true" />
+          <div className="timer-meta-row">
+            <span className="timer-meta-icon is-tests" aria-hidden="true">
+              <CheckCircle2 className="w-4 h-4" />
+            </span>
+            <div className="timer-meta-copy">
+              <span className="timer-meta-label">تست‌های امروز</span>
+              <span className="timer-meta-value tabular-nums">{faNum(todayTests)} تست</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>

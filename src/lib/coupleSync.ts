@@ -1,4 +1,4 @@
-import { getSupabaseClient } from './supabase';
+import { getSupabaseClient, getSupabaseConfig } from './supabase';
 import { studyDayKey } from './jalali';
 import { sanitizePayload } from './payload';
 import {loadSettings} from './storage';
@@ -19,6 +19,10 @@ export interface CoupleMemberState {
   todayTests: number;
   studyDay: string;
   lastHeartbeat: number;
+  /** Marks lastHeartbeat as a local-clock snapshot baseline used for live extrapolation. */
+  heartbeatClock?: 'local';
+  /** Authoring time on the calibrated server clock, used to order snapshots. */
+  serverUpdatedAt?: number;
 }
 
 export interface CoupleSettings {
@@ -42,6 +46,7 @@ const STORAGE_KEYS = {
   PARTNER_STATE: 'ky_couple_partner_state_v4',
   MY_STATE: 'ky_couple_my_state_v4',
   SERVER_OFFSET: 'ky_server_time_offset_ms',
+  SERVER_SYNCED_AT: 'ky_server_time_synced_at',
 };
 
 export const DEFAULT_HUSBAND_NAME = 'کاربر ۱';
@@ -49,19 +54,136 @@ export const DEFAULT_WIFE_NAME = 'کاربر ۲';
 export const DEFAULT_PAIR_CODE = '';
 
 let serverClockOffsetMs: number | null = null;
+const MAX_SERVER_OFFSET_MS = 12 * 60 * 60 * 1000;
+const MAX_CLOCK_SAMPLE_RTT_MS = 8000;
+const CLOCK_SYNC_TTL_MS = 60000;
+let lastClockCalibrationAt = 0;
+let clockCalibrationPromise: Promise<number> | null = null;
+
+function isUsableOffset(offset: number): boolean {
+  return Number.isFinite(offset) && Math.abs(offset) <= MAX_SERVER_OFFSET_MS;
+}
 
 export function getServerOffset(): number {
   if (typeof window !== 'undefined' && serverClockOffsetMs === null) {
-    const stored = localStorage.getItem(STORAGE_KEYS.SERVER_OFFSET);
-    serverClockOffsetMs = stored ? parseInt(stored, 10) || 0 : 0;
+    let storedOffset = 0;
+    try {
+      const stored = localStorage.getItem(STORAGE_KEYS.SERVER_OFFSET);
+      const syncedAt = Number(localStorage.getItem(STORAGE_KEYS.SERVER_SYNCED_AT) || 0);
+      // Offsets written by old builds had no validation metadata and could be
+      // permanently corrupted by a stalled request. Ignore those and re-sync.
+      if (stored && syncedAt > 0) {
+        const parsed = Number(stored);
+        if (Number.isFinite(parsed) && isUsableOffset(parsed)) storedOffset = Math.round(parsed);
+      } else if (stored) {
+        localStorage.removeItem(STORAGE_KEYS.SERVER_OFFSET);
+      }
+    } catch {}
+    serverClockOffsetMs = storedOffset;
   }
   return serverClockOffsetMs ?? 0;
 }
 
 export function setServerOffset(offset: number) {
-  serverClockOffsetMs = offset;
+  if (!isUsableOffset(offset)) return;
+  serverClockOffsetMs = Math.round(offset);
   if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_KEYS.SERVER_OFFSET, String(offset));
+    try {
+      localStorage.setItem(STORAGE_KEYS.SERVER_OFFSET, String(serverClockOffsetMs));
+      localStorage.setItem(STORAGE_KEYS.SERVER_SYNCED_AT, String(Date.now()));
+    } catch {}
+  }
+}
+
+/** Convert a server timestamp plus its request round-trip into a clock offset. */
+export function computeServerOffsetFromRoundTrip(
+  serverMs: number,
+  sentAtMs: number,
+  receivedAtMs: number
+): number | null {
+  const rtt = receivedAtMs - sentAtMs;
+  if (!Number.isFinite(serverMs) || !Number.isFinite(rtt) || rtt < 0 || rtt > MAX_CLOCK_SAMPLE_RTT_MS) {
+    return null;
+  }
+  const offset = serverMs - (sentAtMs + Math.floor(rtt / 2));
+  return isUsableOffset(offset) ? Math.round(offset) : null;
+}
+
+/** HTTP Date headers have one-second precision; +500ms centers that interval. */
+export function computeServerOffsetFromDateHeader(
+  dateHeader: string | null,
+  sentAtMs: number,
+  receivedAtMs: number
+): number | null {
+  const parsed = dateHeader ? Date.parse(dateHeader) : NaN;
+  if (!Number.isFinite(parsed)) return null;
+  return computeServerOffsetFromRoundTrip(parsed + 500, sentAtMs, receivedAtMs);
+}
+
+/**
+ * Calibrates device clock against Supabase's Date header. This uses a small,
+ * CORS-safe endpoint and never trusts a single slow/stalled sample.
+ */
+export async function calibrateServerClock(force = false): Promise<number> {
+  const now = Date.now();
+  if (
+    !force &&
+    lastClockCalibrationAt > 0 &&
+    now - lastClockCalibrationAt < CLOCK_SYNC_TTL_MS
+  ) {
+    return getServerOffset();
+  }
+  if (typeof fetch !== 'function') return getServerOffset();
+  if (clockCalibrationPromise) return clockCalibrationPromise;
+
+  const cfg = getSupabaseConfig();
+  if (!cfg?.url) return getServerOffset();
+
+  lastClockCalibrationAt = now;
+  const task = (async () => {
+    const sentAtMs = Date.now();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 4000) : null;
+    try {
+      const res = await fetch(`${cfg.url.replace(/\/$/, '')}/auth/v1/health`, {
+        method: 'GET',
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: `Bearer ${cfg.anonKey}`,
+        },
+        cache: 'no-store',
+        signal: controller?.signal,
+      });
+      const receivedAtMs = Date.now();
+      if (!res.ok) {
+        lastClockCalibrationAt = Date.now() - Math.floor(CLOCK_SYNC_TTL_MS / 2);
+        return getServerOffset();
+      }
+      const offset = computeServerOffsetFromDateHeader(
+        res.headers.get('date'),
+        sentAtMs,
+        receivedAtMs
+      );
+      if (offset === null) {
+        lastClockCalibrationAt = Date.now() - Math.floor(CLOCK_SYNC_TTL_MS / 2);
+        return getServerOffset();
+      }
+      setServerOffset(offset);
+      lastClockCalibrationAt = Date.now();
+      return offset;
+    } catch {
+      lastClockCalibrationAt = Date.now() - Math.floor(CLOCK_SYNC_TTL_MS / 2);
+      return getServerOffset();
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+  })();
+
+  clockCalibrationPromise = task;
+  try {
+    return await task;
+  } finally {
+    if (clockCalibrationPromise === task) clockCalibrationPromise = null;
   }
 }
 
@@ -450,6 +572,100 @@ export function computePartnerLive(
   };
 }
 
+export const PARTNER_ONLINE_STALE_MS = 60000;
+export const PARTNER_BACKGROUND_LIMIT_MS = 3 * 60 * 60 * 1000;
+
+function parseRowTimestamp(updatedAt: unknown): number | null {
+  if (typeof updatedAt === 'number' && Number.isFinite(updatedAt)) return updatedAt;
+  if (typeof updatedAt === 'string' && updatedAt) {
+    const parsed = new Date(updatedAt).getTime();
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+/**
+ * Converts a database row into a snapshot anchored at its server update time.
+ * The returned lastHeartbeat is on the local clock, so derivePartnerLive can
+ * extrapolate by wall-clock age and every fresh row/poll snaps to real time.
+ */
+export function buildPartnerSnapshotFromRow(
+  row: any,
+  settings: CoupleSettings,
+  serverOffset: number
+): CoupleMemberState {
+  const updatedAtMs = parseRowTimestamp(row?.updated_at);
+  const authoringServerMs = updatedAtMs ?? Date.now() + serverOffset;
+  const snapshot = computePartnerLive(row, settings, authoringServerMs);
+  return {
+    ...snapshot,
+    lastHeartbeat: authoringServerMs - serverOffset,
+    heartbeatClock: 'local',
+    serverUpdatedAt: authoringServerMs,
+  };
+}
+
+/**
+ * Extrapolates a partner snapshot locally between Supabase updates, based on
+ * the snapshot's local-clock age. Never mutates the input state; a new snapshot
+ * fully replaces old extrapolation, so stale overshoots are reconciled.
+ */
+export function derivePartnerLive(
+  state: CoupleMemberState,
+  nowLocal: number = Date.now(),
+  currentDay: string = studyDayKey(new Date(nowLocal))
+): CoupleMemberState {
+  const heartbeat = Number(state.lastHeartbeat) || 0;
+  const ageMs = nowLocal - heartbeat;
+  const hasHeartbeat = heartbeat > 0 && Number.isFinite(ageMs);
+  const invalidOrFuture = !hasHeartbeat || ageMs < -PARTNER_ONLINE_STALE_MS;
+  const dayMatches = !state.studyDay || state.studyDay === currentDay;
+  const applyDay = (next: CoupleMemberState): CoupleMemberState =>
+    dayMatches
+      ? next
+      : { ...next, todaySeconds: 0, todayTests: 0 };
+
+  if (state.isStudying) {
+    const maxAge = state.online ? PARTNER_ONLINE_STALE_MS : PARTNER_BACKGROUND_LIMIT_MS;
+    if (invalidOrFuture || ageMs > maxAge) {
+      return applyDay({ ...state, isStudying: false, online: false });
+    }
+    const extraSeconds = Math.max(0, Math.floor(ageMs / 1000));
+    return applyDay({
+      ...state,
+      sessionElapsedSeconds: Math.max(0, Number(state.sessionElapsedSeconds) || 0) + extraSeconds,
+      todaySeconds: Math.max(0, Number(state.todaySeconds) || 0) + extraSeconds,
+    });
+  }
+
+  if (state.online && (invalidOrFuture || ageMs > PARTNER_ONLINE_STALE_MS)) {
+    return applyDay({ ...state, isStudying: false, online: false });
+  }
+  return dayMatches ? state : applyDay(state);
+}
+
+function snapshotServerOrderMs(state: CoupleMemberState | null | undefined): number {
+  if (!state) return 0;
+  const explicit = Number(state.serverUpdatedAt) || 0;
+  if (explicit > 0) return explicit;
+  const heartbeat = Number(state.lastHeartbeat) || 0;
+  if (heartbeat <= 0) return 0;
+  return state.heartbeatClock === 'local' ? heartbeat + getServerOffset() : heartbeat;
+}
+
+/** Rejects an older periodic poll/broadcast that arrives after a newer update. */
+export function shouldAcceptPartnerSnapshot(
+  incoming: CoupleMemberState | null | undefined,
+  previous: CoupleMemberState | null | undefined
+): boolean {
+  if (!incoming) return false;
+  const incomingOrder = snapshotServerOrderMs(incoming);
+  const previousOrder = snapshotServerOrderMs(previous);
+  if (incomingOrder <= 0) return false;
+  if (previousOrder <= 0) return true;
+  return incomingOrder >= previousOrder;
+}
+
 /**
  * Singleton Managed Realtime Channel with Reconnect Backoff & Broadcast Queue
  */
@@ -518,6 +734,18 @@ export function getOrCreatePairChannel(pairCode: string): any {
       const partnerRole = settings.myRole === 'husband' ? 'wife' : 'husband';
       if (payload.role === partnerRole) {
         const defaultSubject = partnerRole === 'wife' ? 'زیست‌شناسی' : 'شیمی';
+        /*
+         * The payload counters are a snapshot of the sender's state at this
+         * moment. Anchor that snapshot to our own local receipt time; the UI
+         * then extrapolates by local wall-clock age and reconciles cleanly on
+         * the next broadcast/DB row (no blind +1 mutation, no clock skew).
+         */
+        const receivedAt = Date.now();
+        const serverOffset = getServerOffset();
+        const payloadServerTime = Number(payload.serverUpdatedAt);
+        const serverUpdatedAt = Number.isFinite(payloadServerTime) && payloadServerTime > 0
+          ? payloadServerTime
+          : receivedAt + serverOffset;
         const updatedState: CoupleMemberState = {
           role: partnerRole,
           name: payload.name || settings.partnerName,
@@ -529,11 +757,13 @@ export function getOrCreatePairChannel(pairCode: string): any {
           subjectName: payload.subjectName || defaultSubject,
           timerStartedAt: payload.timerStartedAt || null,
           accumulatedSeconds: Number(payload.accumulatedSeconds) || 0,
-          sessionElapsedSeconds: Number(payload.sessionElapsedSeconds) || 0,
-          todaySeconds: Number(payload.todaySeconds) || 0,
+          sessionElapsedSeconds: Math.max(0, Number(payload.sessionElapsedSeconds) || 0),
+          todaySeconds: Math.max(0, Number(payload.todaySeconds) || 0),
           todayTests: Number(payload.todayTests) || 0,
           studyDay: payload.studyDay || studyDayKey(),
-          lastHeartbeat: Date.now(),
+          lastHeartbeat: serverUpdatedAt - serverOffset,
+          heartbeatClock: 'local',
+          serverUpdatedAt,
         };
         savePartnerState(updatedState);
         realtimeSubscribers.forEach((cb) => cb(updatedState));
@@ -553,9 +783,7 @@ export function getOrCreatePairChannel(pairCode: string): any {
         const settings = getCoupleSettings();
         const partnerRole = settings.myRole === 'husband' ? 'wife' : 'husband';
         if (row.role === partnerRole) {
-          const serverOffset = getServerOffset();
-          const correctedNow = Date.now() + serverOffset;
-          const updatedState = computePartnerLive(row, settings, correctedNow);
+          const updatedState = buildPartnerSnapshotFromRow(row, settings, getServerOffset());
           savePartnerState(updatedState);
           realtimeSubscribers.forEach((cb) => cb(updatedState));
         }
@@ -587,6 +815,107 @@ export function getOrCreatePairChannel(pairCode: string): any {
 // Keep local reference to last known state to merge partial updates correctly
 let lastMyState: CoupleMemberState | null = null;
 let lastDatabasePersistMs = 0;
+const DB_PERSIST_INTERVAL_MS = 10000;
+let dbPersistInFlight = false;
+let pendingDbWrite: {
+  state: CoupleMemberState;
+  day: string;
+  pairCode: string;
+  settings: CoupleSettings;
+} | null = null;
+
+async function persistMyStateToDb(job: {
+  state: CoupleMemberState;
+  day: string;
+  pairCode: string;
+  settings: CoupleSettings;
+}): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData?.session?.user?.id || null;
+  if (!userId) return; // Do not write null user_id
+
+  // Make sure the very first anchor has a calibrated clock before it is stored.
+  if (lastClockCalibrationAt === 0) {
+    await calibrateServerClock();
+  }
+
+  const fullState = job.state;
+  // timer_started_at must live on the server clock, not the device clock —
+  // the partner's computePartnerLive compares it against the corrected clock.
+  const serverEpochTimerStart =
+    typeof fullState.timerStartedAt === 'number'
+      ? fullState.timerStartedAt + getServerOffset()
+      : null;
+
+  // Capture the request start immediately before the upsert (not before the
+  // auth call) so a slow/stalled auth lookup cannot poison the clock sample.
+  const sentAtMs = Date.now();
+  const { data: upsertData, error: upsertError } = await supabase
+    .from('couple_live_states')
+    .upsert(
+      sanitizePayload('couple_live_states', {
+        pair_code: job.pairCode,
+        role: job.settings.myRole,
+        user_id: userId,
+        display_name: job.settings.myName,
+        email: job.settings.myEmail || null,
+        is_studying: fullState.isStudying,
+        subject: fullState.subject,
+        subject_name: fullState.subjectName,
+        timer_started_at: serverEpochTimerStart,
+        accumulated_seconds: fullState.accumulatedSeconds || 0,
+        session_elapsed_seconds: fullState.sessionElapsedSeconds,
+        today_seconds: fullState.todaySeconds,
+        today_tests: fullState.todayTests,
+        study_day: job.day,
+        online: fullState.online,
+      }),
+      { onConflict: 'pair_code,role' }
+    )
+    .select('updated_at')
+    .maybeSingle();
+
+  if (upsertError) {
+    console.warn('DB upsert error in broadcastMyState:', upsertError.message);
+    return;
+  }
+  if (upsertData?.updated_at) {
+    const serverMs = new Date(upsertData.updated_at).getTime();
+    const offset = computeServerOffsetFromRoundTrip(serverMs, sentAtMs, Date.now());
+    // Ignore outliers (e.g. a backgrounded tab stalling mid-request) instead of
+    // persisting a corrupted offset that would shift every live timer.
+    if (offset !== null) setServerOffset(offset);
+  }
+}
+
+function scheduleDatabasePersist(
+  state: CoupleMemberState,
+  day: string,
+  settings: CoupleSettings
+): void {
+  // Coalesce to the newest snapshot so an older slow write can never land
+  // after a newer pause/resume/part-change transition.
+  pendingDbWrite = { state: { ...state }, day, pairCode: settings.pairCode, settings };
+  if (dbPersistInFlight) return;
+  dbPersistInFlight = true;
+  void (async () => {
+    try {
+      while (pendingDbWrite) {
+        const job = pendingDbWrite;
+        pendingDbWrite = null;
+        try {
+          await persistMyStateToDb(job);
+        } catch (err: any) {
+          console.warn('DB upsert notice in broadcastMyState:', err);
+        }
+      }
+    } finally {
+      dbPersistInFlight = false;
+    }
+  })();
+}
 
 function getStoredMyState(): CoupleMemberState {
   const settings = getCoupleSettings();
@@ -649,6 +978,7 @@ export async function broadcastMyState(
     todayTests: state.todayTests !== undefined ? state.todayTests : prev.todayTests,
     studyDay: state.studyDay ?? (state.todaySeconds !== undefined ? day : prev.studyDay || day),
     lastHeartbeat: Date.now(),
+    serverUpdatedAt: Date.now() + getServerOffset(),
   };
 
   lastMyState = fullState;
@@ -676,67 +1006,19 @@ export async function broadcastMyState(
   }
 
   // 2. Controlled Database Persistence
-  // Only persist to PostgreSQL on genuine state transitions OR explicit periodic DB heartbeat (~25-30s)
+  // Realtime broadcasts are frequent, but Supabase polling/DB rows refresh
+  // every ~10 seconds plus every genuine transition (start/pause/resume/stop).
   const isTransition = prev.isStudying !== fullState.isStudying || (state.online !== undefined && prev.online !== fullState.online);
   const now = Date.now();
-  const shouldPersist = options.persistToDb || isTransition || (now - lastDatabasePersistMs > 25000);
+  const shouldPersist =
+    options.persistToDb ||
+    isTransition ||
+    lastDatabasePersistMs === 0 ||
+    now - lastDatabasePersistMs >= DB_PERSIST_INTERVAL_MS;
 
   if (shouldPersist) {
     lastDatabasePersistMs = now;
-    const sentAtMs = Date.now();
-    try {
-      const supabase = getSupabaseClient();
-      if (supabase) {
-        const { data: sessionData } = await supabase.auth.getSession();
-        const userId = sessionData?.session?.user?.id || null;
-        if (!userId) return; // Do not write null user_id
-
-        // timer_started_at must live on the server clock, not the device clock —
-        // the partner's computePartnerLive compares it against the corrected clock.
-        const serverEpochTimerStart =
-          typeof fullState.timerStartedAt === 'number'
-            ? fullState.timerStartedAt + getServerOffset()
-            : null;
-
-        const { data: upsertData, error: upsertError } = await supabase
-          .from('couple_live_states')
-          .upsert(
-            sanitizePayload('couple_live_states', {
-              pair_code: settings.pairCode,
-              role: settings.myRole,
-              user_id: userId,
-              display_name: settings.myName,
-              email: settings.myEmail || null,
-              is_studying: fullState.isStudying,
-              subject: fullState.subject,
-              subject_name: fullState.subjectName,
-              timer_started_at: serverEpochTimerStart,
-              accumulated_seconds: fullState.accumulatedSeconds || 0,
-              session_elapsed_seconds: fullState.sessionElapsedSeconds,
-              today_seconds: fullState.todaySeconds,
-              today_tests: fullState.todayTests,
-              study_day: day,
-              online: fullState.online,
-            }),
-            { onConflict: 'pair_code,role' }
-          )
-          .select('updated_at')
-          .maybeSingle();
-
-        if (upsertError) {
-          console.warn('DB upsert error in broadcastMyState:', upsertError.message);
-        } else if (upsertData?.updated_at) {
-          const serverMs = new Date(upsertData.updated_at).getTime();
-          const roundTripMs = Date.now() - sentAtMs;
-          // Sample local time at the moment the server stamped the row (≈ sentAt + rtt/2)
-          // so pure network latency doesn't contaminate the offset estimate.
-          const localAtServerMoment = sentAtMs + Math.floor(roundTripMs / 2);
-          setServerOffset(serverMs - localAtServerMoment);
-        }
-      }
-    } catch (err: any) {
-      console.warn('DB upsert notice in broadcastMyState:', err);
-    }
+    scheduleDatabasePersist(fullState, day, settings);
   }
 }
 
@@ -812,6 +1094,10 @@ export async function fetchRemotePartnerState(): Promise<CoupleMemberState | nul
     const supabase = getSupabaseClient();
     if (!supabase) return null;
 
+    // Keep the local clock aligned with Supabase so the row's server anchor maps
+    // to an accurate local baseline (best-effort, cached for a minute).
+    await calibrateServerClock();
+
     const { data, error } = await supabase
       .from('couple_live_states')
       .select('*')
@@ -821,9 +1107,7 @@ export async function fetchRemotePartnerState(): Promise<CoupleMemberState | nul
 
     if (error || !data) return null;
 
-    const serverOffset = getServerOffset();
-    const correctedNow = Date.now() + serverOffset;
-    const partnerState = computePartnerLive(data, settings, correctedNow);
+    const partnerState = buildPartnerSnapshotFromRow(data, settings, getServerOffset());
 
     savePartnerState(partnerState);
     return partnerState;

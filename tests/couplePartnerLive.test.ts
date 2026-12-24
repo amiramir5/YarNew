@@ -1,7 +1,16 @@
 ﻿import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { computePartnerLive, CoupleSettings } from '../src/lib/coupleSync';
-import { studyDayKey } from '../src/lib/jalali';
+import {
+  buildPartnerSnapshotFromRow,
+  computePartnerLive,
+  computeServerOffsetFromDateHeader,
+  computeServerOffsetFromRoundTrip,
+  derivePartnerLive,
+  shouldAcceptPartnerSnapshot,
+  CoupleMemberState,
+  CoupleSettings,
+} from '../src/lib/coupleSync';
+import { addDays, studyDayKey } from '../src/lib/jalali';
 
 describe('computePartnerLive Unified Live State Engine', () => {
   const mockSettings: CoupleSettings = {
@@ -179,6 +188,154 @@ describe('computePartnerLive Unified Live State Engine', () => {
     const state = computePartnerLive(row, mockSettings, now);
 
     assert.equal(state.isStudying, false, 'stale-day background study must not count as active today');
-    assert.equal(state.todaySeconds, 0, "yesterday's totals must not leak into today's display");
+    assert.equal(state.todaySeconds, 0, 'yesterday\'s totals must not leak into today\'s display');
+  });
+});
+
+describe('Partner live timer extrapolation and reconciliation', () => {
+  const settings: CoupleSettings = {
+    myRole: 'husband',
+    pairCode: 'PAIR123',
+    myName: 'علی',
+    partnerName: 'سارا',
+    myEmail: 'ali@example.com',
+    partnerEmail: 'sara@example.com',
+    simulationEnabled: false,
+  };
+
+  // Anchor the synthetic timeline to the real current day (the day-leak guard
+  // in computePartnerLive deliberately compares against the real study day).
+  // serverOffset = serverMs - localMs; a negative value means this device's
+  // clock is 5 minutes ahead of the server clock.
+  const offset = -5 * 60 * 1000;
+  const localBase = Date.now();
+  const today = studyDayKey();
+
+  function snapshotAt(updatedServerMs: number, overrides: Record<string, unknown> = {}): CoupleMemberState {
+    return buildPartnerSnapshotFromRow(
+      {
+        pair_code: 'PAIR123',
+        role: 'wife',
+        display_name: 'سارا',
+        is_studying: true,
+        online: true,
+        subject: 'bio',
+        subject_name: 'زیست‌شناسی',
+        timer_started_at: updatedServerMs - 1800 * 1000,
+        accumulated_seconds: 0,
+        session_elapsed_seconds: 1800,
+        today_seconds: 1800,
+        today_tests: 12,
+        study_day: today,
+        updated_at: new Date(updatedServerMs).toISOString(),
+        ...overrides,
+      },
+      settings,
+      offset
+    );
+  }
+
+  it('row snapshots anchor on the local clock and extrapolate continuously from there', () => {
+    const updatedServerMs = localBase + offset; // row stamped at localBase on the server
+    const base = snapshotAt(updatedServerMs);
+
+    assert.equal(base.heartbeatClock, 'local');
+    assert.equal(base.lastHeartbeat, localBase);
+    assert.equal(base.isStudying, true);
+    // computePartnerLive measures the row at its own update timestamp, so the
+    // stored snapshot holds the real elapsed at last contact (1800s).
+    assert.equal(base.sessionElapsedSeconds, 1800);
+    assert.equal(base.todaySeconds, 1800);
+
+    const afterThree = derivePartnerLive(base, localBase + 3200, today);
+    assert.equal(afterThree.sessionElapsedSeconds, 1803);
+    assert.equal(afterThree.todaySeconds, 1803);
+    // Pure helper never mutates the stored snapshot.
+    assert.equal(base.sessionElapsedSeconds, 1800);
+  });
+
+  it('reconciles downward when a fresh notification proves the extrapolation overshot', () => {
+    const base = snapshotAt(localBase + offset);
+    const extrapolated = derivePartnerLive(base, localBase + 10_000, today);
+    assert.equal(extrapolated.sessionElapsedSeconds, 1810);
+
+    // Partner paused 3 seconds ago: authoritative elapsed is 1803, so the
+    // extrapolated 1:10:23-style overshoot must snap back to real time.
+    const paused = buildPartnerSnapshotFromRow(
+      {
+        pair_code: 'PAIR123',
+        role: 'wife',
+        display_name: 'سارا',
+        is_studying: false,
+        online: true,
+        subject: 'bio',
+        subject_name: 'زیست‌شناسی',
+        timer_started_at: null,
+        accumulated_seconds: 1803,
+        session_elapsed_seconds: 1803,
+        today_seconds: 1803,
+        today_tests: 12,
+        study_day: today,
+        updated_at: new Date(localBase + 7000 + offset).toISOString(),
+      },
+      settings,
+      offset
+    );
+
+    assert.equal(paused.isStudying, false);
+    assert.equal(derivePartnerLive(paused, localBase + 20_000, today).sessionElapsedSeconds, 1803);
+  });
+
+  it('stops extrapolating and hides the live clock when a foreground heartbeat goes stale', () => {
+    const base = snapshotAt(localBase + offset);
+    const stale = derivePartnerLive(base, localBase + 61_000, today);
+    assert.equal(stale.isStudying, false);
+    assert.equal(stale.online, false);
+    assert.equal(stale.sessionElapsedSeconds, 1800);
+  });
+
+  it('keeps ticking in background mode up to 3 hours without requiring online freshness', () => {
+    const base = snapshotAt(localBase + offset, { online: false });
+    const background = derivePartnerLive(base, localBase + 40 * 60 * 1000, today);
+    assert.equal(background.isStudying, true);
+    assert.equal(background.online, false);
+    assert.equal(background.sessionElapsedSeconds, 1800 + 2400);
+    assert.equal(background.todaySeconds, 1800 + 2400);
+  });
+
+  it('clears yesterday totals after the study day rolls over', () => {
+    const base = snapshotAt(localBase + offset);
+    const nextDay = addDays(today, 1);
+    const afterMidnight = derivePartnerLive(base, localBase + 10_000, nextDay);
+    assert.equal(afterMidnight.todaySeconds, 0);
+    assert.equal(afterMidnight.todayTests, 0);
+  });
+
+  it('rejects a late poll response older than the latest broadcast or row', () => {
+    const older = snapshotAt(localBase + offset);
+    const newer = snapshotAt(localBase + 10_000 + offset);
+    assert.equal(shouldAcceptPartnerSnapshot(newer, older), true);
+    assert.equal(shouldAcceptPartnerSnapshot(older, newer), false);
+    assert.equal(shouldAcceptPartnerSnapshot(null, newer), false);
+    assert.equal(shouldAcceptPartnerSnapshot(newer, null), true);
+  });
+
+  it('guards clock calibration samples against stalled requests and device skew', () => {
+    // Normal 200ms round-trip, server is 5 minutes ahead of the device.
+    const serverMs = localBase + 300_000;
+    const offsetMs = computeServerOffsetFromRoundTrip(serverMs, localBase - 100, localBase + 100);
+    assert.equal(offsetMs, 300_000);
+
+    // A stalled 60s request must be discarded rather than poisoning the offset.
+    assert.equal(computeServerOffsetFromRoundTrip(serverMs, localBase, localBase + 60_000), null);
+    // Absurd offsets are rejected.
+    assert.equal(computeServerOffsetFromRoundTrip(localBase + 48 * 3600 * 1000, localBase, localBase + 100), null);
+    // HTTP Date headers are rounded to the second; midpoint lands within 1s.
+    const header = new Date(serverMs).toUTCString();
+    const fromHeader = computeServerOffsetFromDateHeader(header, localBase - 100, localBase + 100);
+    assert.ok(fromHeader !== null && Math.abs(fromHeader - 300_000) <= 1000);
+
+    // Negative RTT (clock jumped backward mid-request) is rejected.
+    assert.equal(computeServerOffsetFromRoundTrip(serverMs, localBase + 500, localBase), null);
   });
 });
