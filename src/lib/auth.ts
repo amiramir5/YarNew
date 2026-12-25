@@ -2,6 +2,7 @@ import { User, Session } from '@supabase/supabase-js';
 import { getSupabaseClient, setCachedAuthUserId } from './supabase';
 import {
   getCoupleSettings,
+  getCoupleAlias,
   saveCoupleSettings,
   fetchMyPairStatus,
   DEFAULT_HUSBAND_NAME,
@@ -285,7 +286,7 @@ export async function syncUserToCoupleSettings(user: User): Promise<void> {
     (email ? email.split('@')[0] : 'کاربر');
 
   saveCoupleSettings({
-    myName: name,
+    myName: getCoupleAlias(user.id) || name,
     myEmail: email,
   });
 

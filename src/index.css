@@ -5151,7 +5151,6 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
 /* Status card */
 .couple-view .couple-status-card,
 .couple-view .couple-live-card,
-.couple-view .couple-ratio-card,
 .couple-view .couple-winner-card,
 .couple-view .couple-chart-card,
 .couple-view .couple-room-card,
@@ -5812,30 +5811,31 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
-  margin-top: 0.2rem;
-  padding: 0.22rem 0.7rem;
-  border-radius: 999px;
-  border: 1px solid var(--border-hairline);
-  background-color: color-mix(in srgb, var(--live-accent) 7%, var(--bg-surface));
-  font-size: 10.5px;
-  font-weight: 800;
+  gap: 0.55rem;
+  margin-top: 0.3rem;
+  padding: 0.2rem 0.75rem;
+  border-radius: 0.65rem;
+  background-color: var(--bg-subtle);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
   line-height: 1.5;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
 .couple-view .couple-duel-current.is-partner {
   --live-accent: var(--couple-partner);
   --live-ink: var(--couple-partner-ink);
 }
 .couple-view .couple-duel-current.is-live {
-  border-color: color-mix(in srgb, var(--live-accent) 26%, var(--border-hairline));
+  background-color: color-mix(in srgb, var(--live-accent) 9%, var(--bg-surface));
   color: var(--live-ink);
 }
 .couple-view .couple-duel-current-time {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.98rem;
-  font-weight: 900;
-  letter-spacing: 0.02em;
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
   color: var(--ink-primary);
   direction: ltr;
   unicode-bidi: isolate;
@@ -6107,7 +6107,7 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   animation: coupleTugPulse 2.2s ease-in-out infinite;
 }
 
-/* Duel cards: live aura, leader crown and soft shimmer */
+/* Duel cards: live aura, leader crown */
 .couple-view .couple-live-card.couple-duel-card {
   transition: border-color 0.35s ease, box-shadow 0.35s ease, background-color 0.35s ease;
 }
@@ -6152,38 +6152,6 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   background: linear-gradient(145deg, rgba(245, 158, 11, 0.4), rgba(180, 83, 9, 0.35));
   border-color: rgba(253, 230, 138, 0.35);
 }
-.couple-view .couple-duel-current.is-live {
-  position: relative;
-  overflow: hidden;
-}
-.couple-view .couple-duel-current.is-live::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.3) 50%, transparent 70%);
-  transform: translateX(-120%);
-  animation: coupleDuelShimmer 3.4s ease-in-out infinite;
-}
-.dark .couple-view .couple-duel-current.is-live::after {
-  background-image: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.14) 50%, transparent 70%);
-}
-
-/* Ratio bar: gloss sheen */
-.couple-view .couple-ratio-seg {
-  position: relative;
-  overflow: hidden;
-}
-.couple-view .couple-ratio-seg::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.32) 50%, transparent 65%);
-  transform: translateX(-120%);
-  animation: coupleRatioShimmer 4.8s ease-in-out infinite;
-}
-
 @keyframes coupleTugPulse {
   0%, 100% { transform: translate(-50%, -50%) scale(1); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bg-surface) 85%, transparent), 0 5px 12px -5px rgba(15, 23, 42, 0.45); }
   50% { transform: translate(-50%, -50%) scale(1.12); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent), 0 7px 16px -6px rgba(15, 23, 42, 0.5); }
@@ -6200,14 +6168,6 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   0%, 100% { transform: translateY(0) rotate(-3deg); }
   50% { transform: translateY(-3px) rotate(3deg); }
 }
-@keyframes coupleDuelShimmer {
-  0%, 35% { transform: translateX(-120%); }
-  75%, 100% { transform: translateX(120%); }
-}
-@keyframes coupleRatioShimmer {
-  0%, 45% { transform: translateX(-120%); }
-  85%, 100% { transform: translateX(120%); }
-}
 @media (prefers-reduced-motion: reduce) {
   .couple-view .couple-duel-card,
   .couple-view .couple-duel-avatar::before,
@@ -6215,55 +6175,10 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   .couple-view .couple-tug-knot,
   .couple-view .couple-tug-end,
   .couple-view .couple-duel-crown,
-  .couple-view .couple-duel-current::after,
-  .couple-view .couple-ratio-seg::after,
   .couple-view .couple-tug-rope::after {
     animation: none !important;
     transition: none !important;
   }
-}
-
-/* Ratio bar */
-.couple-view .couple-ratio-total {
-  color: var(--accent-ink);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-variant-numeric: tabular-nums;
-}
-.couple-view .couple-ratio-track {
-  height: 0.8rem;
-  padding: 0.15rem;
-  border-radius: 999px;
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-}
-.couple-view .couple-ratio-seg {
-  height: 100%;
-  border-radius: 999px;
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-  min-width: 2px;
-}
-.couple-view .couple-ratio-seg.is-me {
-  background-image: linear-gradient(90deg, var(--accent), var(--accent-gradient-end));
-}
-.couple-view .couple-ratio-seg.is-partner {
-  background-image: linear-gradient(90deg, var(--couple-partner), color-mix(in srgb, var(--couple-partner) 65%, #a7f3d0));
-}
-.couple-view .couple-ratio-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--ink-muted);
-}
-.couple-view .couple-ratio-key > span {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 999px;
-}
-.couple-view .couple-ratio-key.is-me > span {
-  background-color: var(--accent);
-}
-.couple-view .couple-ratio-key.is-partner > span {
-  background-color: var(--couple-partner);
 }
 
 /* Weekly */
@@ -6640,12 +6555,6 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   .couple-view .couple-duel-total {
     font-size: clamp(2.05rem, 10.2vw, 2.6rem);
   }
-  .couple-view .couple-duel-current {
-    padding: 0.18rem 0.6rem;
-  }
-  .couple-view .couple-duel-current-time {
-    font-size: 0.9rem;
-  }
   .couple-view .couple-tug {
     gap: 0.45rem;
     margin-top: 0.6rem;
@@ -6699,7 +6608,6 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   .couple-view .couple-tab,
   .couple-view .couple-sync-btn,
   .couple-view .couple-mini-btn,
-  .couple-view .couple-ratio-seg,
   .couple-view .couple-month-card {
     transition: none !important;
   }

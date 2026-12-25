@@ -36,7 +36,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { AppSettings, Session } from '../../types';
-import { faNum, fmtHM, fmtClock, fmtPercent, getWeekDays, studyDayKey, jalaliMonthKey, jalaliPartsFromIso, normalizeStudyDay } from '../../lib/jalali';
+import { faNum, fmtHM, fmtClock, getWeekDays, studyDayKey, jalaliMonthKey, jalaliPartsFromIso, normalizeStudyDay } from '../../lib/jalali';
 import {
   CoupleMemberState,
   getCoupleSettings,
@@ -108,7 +108,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   const liveTimerSeconds = isTimerRunning
     ? Math.max(committedLiveTimerSeconds || 0, storeLiveTimerSeconds)
     : committedLiveTimerSeconds || 0;
-  const { email: authEmail, name: authName } = useAuth();
+  const { email: authEmail, name: authName, user } = useAuth();
   const today = studyDayKey();
   const weekDays = getWeekDays(today);
   const coupleConfig = getCoupleSettings();
@@ -377,7 +377,8 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
       pairCode: cleanPairCode,
       myName: cleanMyName,
       myEmail: resolvedEmail,
-    });
+    }, user?.id);
+    setMyName(cleanMyName);
     setPairSavedSuccess(true);
     setTimeout(() => setPairSavedSuccess(false), 2500);
 
@@ -822,33 +823,6 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 </div>
               </div>
             </article>
-          </div>
-
-          {/* Ratio Bar */}
-          <div className="editorial-card couple-ratio-card p-4 space-y-2.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs font-bold gap-1">
-              <span className="text-[var(--ink-secondary)] leading-relaxed">
-                نسبت امروز: {displayMyName} ({fmtPercent((ownTodayMinutes / Math.max(1, ownTodayMinutes + partnerTodayMinutes)) * 100)}) به {displayPartnerName} ({fmtPercent((partnerTodayMinutes / Math.max(1, ownTodayMinutes + partnerTodayMinutes)) * 100)})
-              </span>
-              <span className="couple-ratio-total tabular-nums shrink-0">
-                مجموع: {fmtHM(ownTodayMinutes + partnerTodayMinutes)}
-              </span>
-            </div>
-
-            <div className="couple-ratio-track flex gap-0.5 overflow-hidden" aria-hidden="true">
-              <div
-                className="couple-ratio-seg is-me"
-                style={{ width: `${(ownTodayMinutes / Math.max(1, ownTodayMinutes + partnerTodayMinutes)) * 100}%` }}
-              />
-              <div
-                className="couple-ratio-seg is-partner"
-                style={{ width: `${(partnerTodayMinutes / Math.max(1, ownTodayMinutes + partnerTodayMinutes)) * 100}%` }}
-              />
-            </div>
-            <div className="couple-ratio-legend flex items-center justify-between gap-2 text-[10.5px] font-bold">
-              <span className="couple-ratio-key is-me"><span aria-hidden="true" />{displayMyName} · <span className="tabular-nums">{fmtHM(ownTodayMinutes)}</span></span>
-              <span className="couple-ratio-key is-partner"><span aria-hidden="true" />{displayPartnerName} · <span className="tabular-nums">{fmtHM(partnerTodayMinutes)}</span></span>
-            </div>
           </div>
         </div>
       )}

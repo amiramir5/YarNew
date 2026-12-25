@@ -1,5 +1,7 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { syncUserToCoupleSettings } from '../src/lib/auth';
+import type { User } from '@supabase/supabase-js';
 import {
   broadcastMyState,
   getCoupleSettings,
@@ -28,6 +30,20 @@ const mockStorage: Record<string, string> = {};
 describe('Couple Sync Audit Fixes (T-05, T-06, T-07, T-09, T-10, T-11, T-12)', () => {
   beforeEach(() => {
     (globalThis as any).localStorage.clear();
+  });
+
+  it('restores the saved room name only for its owner across auth refreshes', async () => {
+    const account = (id: string): User => ({
+      id, email: `${id}@example.org`, user_metadata: { full_name: id },
+      app_metadata: {}, aud: 'authenticated', created_at: '2026-01-01T00:00:00Z',
+    });
+    saveCoupleSettings({ myName: '  سارا  ' }, 'first');
+    await syncUserToCoupleSettings(account('first'));
+    assert.equal(getCoupleSettings().myName, 'سارا');
+    await syncUserToCoupleSettings(account('second'));
+    assert.equal(getCoupleSettings().myName, 'second');
+    await syncUserToCoupleSettings(account('first'));
+    assert.equal(getCoupleSettings().myName, 'سارا');
   });
 
   it('T-06: broadcastMyState preserves custom studyDay when studying past cutoff', async () => {

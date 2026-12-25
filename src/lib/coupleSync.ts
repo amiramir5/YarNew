@@ -221,7 +221,12 @@ export function getCoupleSettings(): CoupleSettings {
   return { myRole: role, pairCode, myName, partnerName, myEmail, partnerEmail, simulationEnabled };
 }
 
-export function saveCoupleSettings(settings: Partial<CoupleSettings>): void {
+export function getCoupleAlias(userId: string): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(`${STORAGE_KEYS.MY_NAME}:${userId}`)?.trim() || null;
+}
+
+export function saveCoupleSettings(settings: Partial<CoupleSettings>, aliasOwnerId?: string): void {
   if (typeof window === 'undefined') return;
 
   const prev = getCoupleSettings();
@@ -237,6 +242,10 @@ export function saveCoupleSettings(settings: Partial<CoupleSettings>): void {
   const partnerEmail = settings.partnerEmail !== undefined ? settings.partnerEmail.trim().toLowerCase() : prev.partnerEmail;
 
   localStorage.setItem(STORAGE_KEYS.MY_NAME, myName);
+  // Only an explicit edit in the shared room sets an account's alias.
+  if (aliasOwnerId && settings.myName !== undefined) {
+    localStorage.setItem(`${STORAGE_KEYS.MY_NAME}:${aliasOwnerId}`, myName);
+  }
   localStorage.setItem(STORAGE_KEYS.PARTNER_NAME, partnerName);
   localStorage.setItem(STORAGE_KEYS.MY_EMAIL, myEmail);
   localStorage.setItem(STORAGE_KEYS.PARTNER_EMAIL, partnerEmail);
