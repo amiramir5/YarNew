@@ -1,0 +1,19 @@
+.study-tug {
+  position: relative;
+  max-width: 680px;
+  aspect-ratio: 16 / 9;
+  margin: 12px auto 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #fcf6ea;
+}
+.study-tug video { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.study-tug > div { transition: transform 850ms ease-out; }
+.study-tug button {
+  position: absolute; top: 6px; right: 6px; border-radius: 50%;
+  width: 36px; height: 36px; color: #523735; background: #ffffffbf;
+  cursor: pointer; font-weight: bold;
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-tug > div { transition: none; }
+}

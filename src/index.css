@@ -5956,7 +5956,9 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   position: relative;
   z-index: 10;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 680px;
+  margin-inline: auto;
   align-items: center;
   gap: 0.65rem;
   margin-top: 0.75rem;

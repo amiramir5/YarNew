@@ -1438,9 +1438,16 @@ export async function fetchPartnerSessions(
   partnerEmail?: string,
   partnerUserId?: string
 ): Promise<Session[]> {
+  return (await readPartnerSessions(pairCode, partnerEmail, partnerUserId)) ?? [];
+}
+
+// A failed read is different from a successful day with zero study time.
+export async function readPartnerSessions(
+  pairCode: string, partnerEmail?: string, partnerUserId?: string
+): Promise<Session[] | null> {
   try {
     const supabase = getSupabaseClient();
-    if (!supabase || !pairCode) return [];
+    if (!supabase || !pairCode) return null;
 
     const build = () => {
       let q = supabase
@@ -1459,11 +1466,11 @@ export async function fetchPartnerSessions(
     const { rows, error } = await fetchAllCloudRows(build);
     if (error) {
       console.warn('Error fetching partner sessions:', error);
-      return [];
+      return null;
     }
     return rows;
   } catch {
-    return [];
+    return null;
   }
 }
 
