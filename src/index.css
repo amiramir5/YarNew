@@ -5057,7 +5057,7 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   align-items: center;
   justify-content: center;
   gap: 0.3rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.35rem 0.4rem;
   border-radius: 13px;
   border: 1px solid transparent;
@@ -5074,6 +5074,9 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   color: var(--accent-ink);
   border-color: color-mix(in srgb, var(--accent) 24%, var(--border-hairline));
   box-shadow: var(--shadow-xs), inset 0 1px 0 var(--surface-highlight);
+}
+.couple-view .couple-mini-btn {
+  min-height: 2.75rem;
 }
 
 /* Setup banner */
@@ -5976,7 +5979,7 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   color: var(--accent-ink);
 }
 .couple-view .couple-tug-end.is-leading {
-  transform: translateY(-2px) scale(1.06);
+  transform: translateY(-2px) scale(1.04);
 }
 .couple-view .couple-tug-end:not(.is-leading) {
   opacity: 0.78;
@@ -5989,15 +5992,28 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   place-items: center;
   background-color: color-mix(in srgb, currentColor 9%, var(--bg-surface));
   border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
-  box-shadow: inset 0 1px 0 var(--surface-highlight);
+  box-shadow: inset 0 1px 0 var(--surface-highlight), 0 5px 12px -10px currentColor;
   transition: box-shadow 0.4s ease;
+}
+.couple-view .couple-tug-name {
+  max-width: 6.5rem;
+  overflow: hidden;
+  color: var(--ink-secondary);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.couple-view .couple-tug-end.is-leading .couple-tug-name {
+  color: currentColor;
 }
 .couple-view .couple-tug-end.is-leading .couple-tug-sprite {
   box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 10%, transparent), 0 8px 18px -12px currentColor;
 }
 .couple-view .couple-tug-amount {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 800;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
@@ -6007,12 +6023,26 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
 }
 .couple-view .couple-tug-rope {
   position: relative;
-  height: 0.7rem;
+  height: 0.85rem;
   border-radius: 999px;
-  background-color: var(--bg-subtle);
+  background-color: color-mix(in srgb, var(--ink-primary) 5%, var(--bg-subtle));
+  background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(10% - 1px), color-mix(in srgb, var(--ink-primary) 12%, transparent) calc(10% - 1px), color-mix(in srgb, var(--ink-primary) 12%, transparent) 10%);
   border: 1px solid var(--border-hairline);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.12), 0 3px 8px -7px rgba(15, 23, 42, 0.6);
   overflow: hidden;
+}
+.couple-view .couple-tug-center {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 1.3rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink-secondary) 68%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bg-surface) 86%, transparent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 /* The leader's color spans from the center line to the pulled knot, so the
    colored band grows with the lead instead of coloring the trailing side. */
@@ -6047,7 +6077,7 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
 }
 .couple-view .couple-tug.is-pulling .couple-tug-rope::after {
   opacity: 1;
-  animation: coupleRopeSweep 2.4s ease-in-out infinite;
+  animation: coupleRopeSweep 4.8s ease-in-out infinite;
 }
 .couple-view .couple-tug-knot {
   position: absolute;
@@ -6072,7 +6102,7 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   background-image: linear-gradient(135deg, var(--accent), var(--couple-partner));
 }
 .couple-view .couple-tug.is-pulling .couple-tug-knot {
-  animation: coupleTugPulse 1.35s ease-in-out infinite;
+  animation: coupleTugPulse 2.2s ease-in-out infinite;
 }
 
 /* Duel cards: live aura, leader crown and soft shimmer */
@@ -6578,7 +6608,7 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
 
 @media (max-width: 480px) {
   .couple-view .couple-tab {
-    font-size: 10.5px;
+    font-size: 11px;
     gap: 0.2rem;
     padding-inline: 0.2rem;
   }
@@ -6615,19 +6645,23 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
     font-size: 0.9rem;
   }
   .couple-view .couple-tug {
-    gap: 0.35rem;
+    gap: 0.45rem;
     margin-top: 0.6rem;
     padding-top: 0.55rem;
   }
   .couple-view .couple-tug-rope {
-    height: 0.62rem;
+    height: 0.72rem;
   }
   .couple-view .couple-tug-sprite {
     width: 1.85rem;
     height: 1.85rem;
   }
   .couple-view .couple-tug-amount {
-    font-size: 8.5px;
+    font-size: 11px;
+  }
+  .couple-view .couple-tug-name {
+    max-width: 4.6rem;
+    font-size: 11px;
   }
   .couple-view .couple-duel-crown {
     width: 1.65rem;

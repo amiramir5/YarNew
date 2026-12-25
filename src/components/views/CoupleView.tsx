@@ -259,7 +259,6 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     partnerTodaySessionList.reduce((sum, s) => sum + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0), 0)
   );
   const diffMinutes = ownTodayMinutes - partnerTodayMinutes;
-  const isAhead = diffMinutes >= 0;
 
   const handleCreateRoom = async () => {
     setIsPairActionLoading(true);
@@ -402,14 +401,26 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   const paired=!!pairCode && (partnerLive.online || Number(pairStatus?.memberCount)>1 || !!partnerSessions.length);
   const online=paired && partnerLive.online;
   const raceTotalSeconds = ownTodayTotalSeconds + partnerLiveTodaySeconds;
+  const raceDiffSeconds = ownTodayTotalSeconds - partnerLiveTodaySeconds;
   const ownRaceShare = raceTotalSeconds > 0 ? ownTodayTotalSeconds / raceTotalSeconds : 0.5;
   const tugPosition = Math.max(12, Math.min(88, 50 + (ownRaceShare - 0.5) * 76));
   const raceLeader: 'me' | 'partner' | null =
-    !paired || raceTotalSeconds <= 0 || ownTodayTotalSeconds === partnerLiveTodaySeconds
+    !paired || raceTotalSeconds <= 0 || raceDiffSeconds === 0
       ? null
-      : ownTodayTotalSeconds > partnerLiveTodaySeconds
+      : raceDiffSeconds > 0
       ? 'me'
       : 'partner';
+  const raceDifferenceAmount = Math.abs(raceDiffSeconds) < 60
+    ? `${faNum(Math.abs(raceDiffSeconds))} ثانیه`
+    : `${faNum(Math.round(Math.abs(raceDiffSeconds) / 60))} دقیقه`;
+  const raceDifferenceLabel = raceDiffSeconds === 0
+    ? raceTotalSeconds > 0 ? 'برابر' : 'هنوز بدون زمان مطالعه'
+    : `${raceDifferenceAmount} ${raceDiffSeconds > 0 ? 'جلوتر' : 'عقب‌تر'}`;
+  const raceAccessibleSummary = raceTotalSeconds <= 0
+    ? `زمان مطالعه امروز ${displayMyName} و ${displayPartnerName} هنوز ثبت نشده است.`
+    : raceDiffSeconds === 0
+    ? `زمان مطالعه امروز برابر است. ${displayMyName}: ${fmtClock(ownTodayTotalSeconds)}، ${displayPartnerName}: ${fmtClock(partnerLiveTodaySeconds)}.`
+    : `${raceDiffSeconds > 0 ? displayMyName : displayPartnerName} با اختلاف ${raceDifferenceAmount} پیشتاز است. ${displayMyName}: ${fmtClock(ownTodayTotalSeconds)}، ${displayPartnerName}: ${fmtClock(partnerLiveTodaySeconds)}.`;
   const bothPulling = isTimerRunning && partnerLive.isStudying;
 
   const weeklyData = weekDays.map((wd) => {
@@ -497,7 +508,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
       </section>
 
       {/* Segmented Tabs */}
-      <div className="couple-tabs grid grid-cols-4 gap-1" role="tablist" aria-label="بخش‌های فضای مطالعه اشتراکی">
+      <div className="couple-tabs grid grid-cols-4 gap-1" role="group" aria-label="بخش‌های فضای مطالعه اشتراکی">
         {[
           { id: 'today' as const, label: 'امروز', icon: Clock },
           { id: 'weekly' as const, label: 'هفتگی', icon: Calendar },
@@ -510,8 +521,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             <button
               key={tab.id}
               type="button"
-              role="tab"
-              aria-selected={active}
+              aria-pressed={active}
               onClick={() => setActiveTab(tab.id)}
               className={`couple-tab cursor-pointer ${active ? 'is-active' : ''}`}
             >
@@ -552,34 +562,38 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
           {paired&&<section
             className="duo-pressure couple-race rounded-2xl p-4 border relative overflow-hidden"
             style={{
-              '--duo-fill': `${Math.min(100, Math.abs(diffMinutes) / 360 * 100)}%`,
+              '--duo-fill': `${Math.min(100, Math.abs(raceDiffSeconds) / (360 * 60) * 100)}%`,
               '--tug-pos': `${tugPosition}%`,
             } as React.CSSProperties}
-            data-behind={!isAhead}
+            data-behind={raceLeader === 'partner'}
             data-leader={raceLeader ?? 'tie'}
             data-pulling={bothPulling}
           >
             <div className="duo-pressure-wave" aria-hidden="true" />
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs">
               <strong className="couple-race-title">
-                {Math.abs(diffMinutes) >= 360 ? (isAhead ? 'موجِ پیشتازی تو' : 'موجِ پارتنرت به این‌سو رسیده') : 'رقابتِ امروز'}
+                {raceLeader ? `پیشتاز امروز: ${raceLeader === 'me' ? displayMyName : displayPartnerName}` : raceTotalSeconds > 0 ? 'رقابت برابر است' : 'شروع رقابت امروز'}
               </strong>
-              <span className="couple-race-diff tabular-nums">
-                {diffMinutes===0?'برابر':`${faNum(Math.abs(diffMinutes))} دقیقه ${isAhead ? 'جلوتر' : 'عقب‌تر'}`}
+              <span className="couple-race-diff tabular-nums" data-leader={raceLeader ?? 'tie'}>
+                {raceDifferenceLabel}
               </span>
             </div>
+            <p className="sr-only">{raceAccessibleSummary}</p>
             <div className={`couple-tug ${bothPulling ? 'is-pulling' : ''}`} dir="ltr" aria-hidden="true">
               <div className={`couple-tug-end is-partner ${raceLeader === 'partner' ? 'is-leading' : ''}`}>
                 <span className="couple-tug-sprite">{character(true, 30)}</span>
+                <span className="couple-tug-name">{displayPartnerName}</span>
                 <span className="couple-tug-amount tabular-nums">{fmtClock(partnerLiveTodaySeconds)}</span>
               </div>
               <div className="couple-tug-rope">
+                <span className="couple-tug-center" />
                 <span className="couple-tug-fill is-partner" />
                 <span className="couple-tug-fill is-me" />
                 <span className="couple-tug-knot"><i /></span>
               </div>
               <div className={`couple-tug-end is-me ${raceLeader === 'me' ? 'is-leading' : ''}`}>
                 <span className="couple-tug-sprite">{character(false, 30)}</span>
+                <span className="couple-tug-name">{displayMyName}</span>
                 <span className="couple-tug-amount tabular-nums">{fmtClock(ownTodayTotalSeconds)}</span>
               </div>
             </div>
@@ -596,11 +610,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                   وضعیت رقابت امروز
                 </h2>
                 <p className="text-[11.5px] font-semibold text-[var(--ink-muted)] mt-0.5">
-                  {!paired?'مقایسه بعد از اتصال همراه شروع می‌شود.':diffMinutes === 0
-                    ? 'زمان مطالعهٔ امروز برابر است.'
-                    : isAhead
-                    ? `شما ${faNum(Math.abs(diffMinutes))} دقیقه جلوتر هستید.`
-                    : `${displayPartnerName} ${faNum(Math.abs(diffMinutes))} دقیقه جلوتر است.`}
+                  {!paired?'مقایسه بعد از اتصال همراه شروع می‌شود.':'زمان مطالعهٔ امروز · وضعیت زنده'}
                 </p>
               </div>
             </div>
