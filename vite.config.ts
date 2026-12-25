@@ -21,7 +21,7 @@ export default defineConfig(() => {
     plugins: [react(), tailwindcss(), {
       name:'offline-study-bundle', apply:'build',
       writeBundle(options,bundle) {
-        const files = Object.keys(bundle).filter(name=>/\.(js|css|png|webp|svg)$/.test(name)
+        const files = Object.keys(bundle).filter(name=>!/-motion-.*\.webp$/.test(name) && /\.(js|css|png|webp|svg)$/.test(name)
           || /(?:vazirmatn-(?:arabic|latin)|jetbrains-mono-latin)-\d+.*\.woff2$/.test(name));
         const artwork = Object.keys(bundle).filter(name=>name.endsWith('.jpg'));
         const worker = readFileSync('public/sw.js','utf8').replaceAll('v5-dev',String(Date.now()))

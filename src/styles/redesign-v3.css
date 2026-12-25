@@ -604,6 +604,8 @@
 .home-v3 .q-text{display:flex;flex-direction:column;min-width:0;line-height:1.5;}
 .home-v3 .q-text b{font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .home-v3 .q-text small{font-size:10.5px;font-weight:500;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+html:not(.dark) .home-v3 .q-text small,
+html:not(.dark) .home-v3 .hero-mood-slot-label { color: #526079; }
 .home-v3 .q-blue .q-ico{background:#E7EDFF;color:#315FEA;}
 .home-v3 .q-violet .q-ico{background:#EEE9FF;color:#6A52E8;}
 .home-v3 .q-warm .q-ico{background:#FFEEDA;color:#C4741F;}

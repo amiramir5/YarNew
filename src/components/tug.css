@@ -1,19 +1,42 @@
-.study-tug {
-  position: relative;
-  max-width: 680px;
-  aspect-ratio: 16 / 9;
-  margin: 12px auto 0;
+.tug-arena {
+  width: min(100%, 520px);
+  margin-inline: auto;
+  color: var(--ink-primary);
+  padding-top: .5rem;
+}
+.tug-scores {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 30%) 1fr;
+  align-items: center;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tug-scores > span {
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+.tug-person { min-width: 0; line-height: 1.45; }
+.tug-person bdi {
+  display: block;
+  white-space: nowrap;
   overflow: hidden;
-  border-radius: 16px;
-  background: #fcf6ea;
+  text-overflow: ellipsis;
+  font-size: .875rem;
+  font-weight: 700;
+  color: var(--couple-partner-ink, var(--ink-secondary));
 }
-.study-tug video { display: block; width: 100%; aspect-ratio: 16 / 9; }
-.study-tug > div { transition: transform 850ms ease-out; }
-.study-tug button {
-  position: absolute; top: 6px; right: 6px; border-radius: 50%;
-  width: 36px; height: 36px; color: #523735; background: #ffffffbf;
-  cursor: pointer; font-weight: bold;
+.tug-person[data-own=true] bdi { color: var(--accent-ink); }
+.tug-person strong { font-size: clamp(1rem, 4.7vw, 1.375rem); font-weight: 800; }
+.tug-scene {
+  pointer-events: none;
+  user-select: none;
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  overflow: hidden;
 }
-@media (prefers-reduced-motion: reduce) {
-  .study-tug > div { transition: none; }
+.tug-scene img { width: 100%; height: auto; display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  .tug-scene img { transition: transform 1s ease-out; }
 }

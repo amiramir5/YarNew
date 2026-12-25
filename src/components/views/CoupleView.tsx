@@ -5,7 +5,6 @@ import { addDays } from '../../lib/jalali';
 import { useLiveTimerSeconds } from '../../lib/liveTimer';
 import {
   Clock,
-  Trophy,
   Users,
   Settings,
   Calendar,
@@ -439,8 +438,19 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     const own = sum(a), other = sum(b);
     return {own,other,result:studyRace(own,other,0,finishTime(a,own,0),finishTime(b,other,0))};
   },[sessions,partnerSessions,yesterday]);
-  const resultText = (state: Result) => state === 'loss' ? 'هر دو زیر ۸ ساعت موندید؛ هر دو باختید'
-    : state === 'tie' ? 'مسابقه مساوی شد' : `برنده: ${state === 'me' ? displayMyName : displayPartnerName}`;
+  const resultText = (state: Result) => state === 'loss' ? 'باخت هر دو'
+    : state === 'tie' ? 'مساوی' : `برد ${state === 'me' ? displayMyName : displayPartnerName}`;
+  const [still,setStill] = useState(() => {
+    try { return localStorage.getItem('yarnew.tug.still') === '1'; } catch { return false; }
+  });
+  const [lastDay,setLastDay] = useState(today);
+  const closing = lastDay === yesterday && syncedRace === raceKey;
+  useEffect(() => {
+    if (lastDay === today) return;
+    const timeout = window.setTimeout(() => setLastDay(today),closing ? 5500 : 30000);
+    return () => window.clearTimeout(timeout);
+  },[lastDay,today,closing]);
+  const players = {myName:displayMyName, partnerName:displayPartnerName, girlOnMySide, still};
   const raceTotalSeconds = ownTodayTotalSeconds + partnerLiveTodaySeconds;
   const raceDiffSeconds = ownTodayTotalSeconds - partnerLiveTodaySeconds;
   const raceLeader: 'me' | 'partner' | null =
@@ -455,11 +465,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   const raceDifferenceLabel = raceDiffSeconds === 0
     ? raceTotalSeconds > 0 ? 'برابر' : 'هنوز بدون زمان مطالعه'
     : `${raceDifferenceAmount} ${raceDiffSeconds > 0 ? 'جلوتر' : 'عقب‌تر'}`;
-  const raceAccessibleSummary = raceTotalSeconds <= 0
-    ? `زمان مطالعه امروز ${displayMyName} و ${displayPartnerName} هنوز ثبت نشده است.`
-    : raceDiffSeconds === 0
-    ? `زمان مطالعه امروز برابر است. ${displayMyName}: ${fmtClock(ownTodayTotalSeconds)}، ${displayPartnerName}: ${fmtClock(partnerLiveTodaySeconds)}.`
-    : `${raceDiffSeconds > 0 ? displayMyName : displayPartnerName} با اختلاف ${raceDifferenceAmount} پیشتاز است. ${displayMyName}: ${fmtClock(ownTodayTotalSeconds)}، ${displayPartnerName}: ${fmtClock(partnerLiveTodaySeconds)}.`;
+
 
   const weeklyData = weekDays.map((wd) => {
     const daySessions = (sessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === wd.iso);
@@ -596,61 +602,12 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             </div>
           )}
 
-          {/* Race wave + tug of war */}
-          {paired&&<section
-            className="duo-pressure couple-race rounded-2xl p-4 border relative overflow-hidden"
-            style={{
-              '--duo-fill': `${Math.min(100, Math.abs(raceDiffSeconds) / (360 * 60) * 100)}%`,
-            } as React.CSSProperties}
-            data-behind={raceLeader === 'partner'}
-            data-leader={raceLeader ?? 'tie'}
-          >
-            <div className="duo-pressure-wave" aria-hidden="true" />
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <strong className="couple-race-title">
-                {result !== 'pull' ? resultText(result) : raceLeader ? `پیشتاز امروز: ${raceLeader === 'me' ? displayMyName : displayPartnerName}` : raceTotalSeconds > 0 ? 'رقابت برابر است' : 'شروع رقابت امروز'}
-              </strong>
-              <span className="couple-race-diff tabular-nums" data-leader={raceLeader ?? 'tie'}>
-                {result === 'pull' ? raceDifferenceLabel : Math.max(ownTodayTotalSeconds,partnerLiveTodaySeconds) >= 36000 ? 'خط پایان ۱۰ ساعت' : 'اختلاف جبران‌نشدنی'}
-              </span>
-            </div>
-            <p className="sr-only">{raceAccessibleSummary}</p>
-            <TugOfWar key={today} mine={ownTodayTotalSeconds} partner={partnerLiveTodaySeconds} active={raceTotalSeconds > 0 || isTimerRunning || partnerLive.isStudying} result={result} girlOnMySide={girlOnMySide} />
-            <div className="couple-tug" dir="ltr" aria-hidden="true">
-              <div style={{order:girlOnMySide ? 1 : 0}} className={`couple-tug-end is-partner ${(result === 'pull' ? raceLeader : result) === 'partner' ? 'is-leading' : ''}`}>
-                <span className="couple-tug-name">{displayPartnerName}</span>
-                <span className="couple-tug-amount tabular-nums">{fmtClock(partnerLiveTodaySeconds)}</span>
-              </div>
-              <div className={`couple-tug-end is-me ${(result === 'pull' ? raceLeader : result) === 'me' ? 'is-leading' : ''}`}>
-                <span className="couple-tug-name">{displayMyName}</span>
-                <span className="couple-tug-amount tabular-nums">{fmtClock(ownTodayTotalSeconds)}</span>
-              </div>
-            </div>
-            <p className="relative text-center text-xs leading-6 mt-2">اولین نفر به ۱۰ ساعت برسه، می‌بره. از ۸ ساعت به بعد، اگه تا ۵ صبح فرصت جبران نباشه، نفر جلو برنده‌ست. اگه هر دو زیر ۸ ساعت بمونید، هر دو می‌بازید.</p>
-            {syncedRace === raceKey ? <details key={yesterday} className="relative text-xs mt-2">
-              <summary className="cursor-pointer py-2 font-bold">نتیجهٔ دیروز · {resultText(previous.result)}</summary>
-              <TugOfWar mine={previous.own} partner={previous.other} active={false} result={previous.result} girlOnMySide={girlOnMySide} />
-              <p className="text-center mt-2">{displayMyName}: {fmtClock(previous.own)} · {displayPartnerName}: {fmtClock(previous.other)}</p>
-            </details> : <p className="relative text-center text-xs mt-2">نتیجه بعد از دریافت زمان همراه نمایش داده می‌شه.</p>}
-          </section>}
-
-          {/* Status card */}
-          <div className="editorial-card couple-status-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="couple-icon-tile" aria-hidden="true">
-                <Trophy className="w-5 h-5" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
-                  وضعیت رقابت امروز
-                </h2>
-                <p className="text-[11.5px] font-semibold text-[var(--ink-muted)] mt-0.5">
-                  {!paired?'مقایسه بعد از اتصال همراه شروع می‌شود.':'زمان مطالعهٔ امروز · وضعیت زنده'}
-                </p>
-              </div>
-            </div>
-
-          </div>
+          {paired && (closing ?
+            <TugOfWar key={yesterday} {...players} mine={previous.own} partner={previous.other}
+              result={previous.result} caption={`دیروز · ${resultText(previous.result)}`} /> :
+            <TugOfWar key={today} {...players} mine={ownTodayTotalSeconds} partner={partnerLiveTodaySeconds}
+              result={result} caption={result !== 'pull' ? resultText(result) : raceTotalSeconds ? raceDifferenceLabel : 'برابر'} />
+          )}
 
           {/* Dual Live Cards */}
           <div className="couple-live-grid grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -899,6 +856,9 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
       {/* TAB 2: WEEKLY */}
       {activeTab === 'weekly' && (
         <div className="couple-tabpane space-y-4 animate-in fade-in duration-150">
+          {paired && syncedRace === raceKey &&
+            <TugOfWar {...players} mine={previous.own} partner={previous.other} result={previous.result}
+              caption={`دیروز · ${resultText(previous.result)}`} />}
           <div className="editorial-card couple-winner-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="couple-winner-icon" aria-hidden="true">
@@ -1098,6 +1058,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                   </div>
                   <input
                     type="text"
+                    aria-label="کد دعوت" name="invitation" spellCheck={false} autoComplete="off"
                     value={inviteInput}
                     onChange={(e) => setInviteInput(e.target.value.toUpperCase())}
                     placeholder="INV-A1B2C3D4"
@@ -1116,6 +1077,13 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             )}
           </div>
 
+          <label className="flex min-h-11 items-center gap-3 text-sm cursor-pointer">
+            <input type="checkbox" checked={still} onChange={event => {
+              setStill(event.target.checked);
+              try { localStorage.setItem('yarnew.tug.still',event.target.checked ? '1' : '0'); } catch { /* Session only */ }
+            }} />
+            نمایش ثابت طناب‌کشی
+          </label>
           {/* Profile Name (Partner sets their own name) */}
           <div className="editorial-card couple-name-card p-4 sm:p-5 space-y-4">
             <div className="flex items-start justify-between gap-2 flex-wrap">
@@ -1136,6 +1104,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
             <form onSubmit={handleSavePairSettings} className="space-y-3 text-xs">
               <input
                 type="text"
+                aria-label="نام نمایشی من" name="nickname" autoComplete="nickname"
                 value={myName}
                 placeholder="نام نمایشی من (مثلاً: علی یا سارا)"
                 onChange={(e) => setMyName(e.target.value)}
