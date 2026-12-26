@@ -1,6 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blendLoop, fillBrown } from '../src/lib/focusAudio';
+import { blendLoop, fillBrown, focusLevel } from '../src/lib/focusAudio';
+
+test('recording gains balance the measured RMS at the initial slider setting', () => {
+  const rms = {brown: .065, rain: .0269, stream: .0302, birds: .0177, wind: .0449};
+  for (const id of Object.keys(rms) as Array<keyof typeof rms>) {
+    const level = focusLevel(id, 45) * rms[id];
+    assert.ok(level > .035 && level < .08);
+    assert.equal(focusLevel(id, 0), 0);
+    assert.equal(focusLevel(id, 100), focusLevel(id, 50) * 2);
+  }
+});
 
 test('brown noise stays centered, low and strongly correlated at common sample rates', () => {
   for (const rate of [44100, 48000]) {

@@ -7,7 +7,8 @@ const sounds = [
   ['brown', 'براون نویز', AudioLines], ['rain', 'باران', CloudRain], ['stream', 'جویبار', Waves],
   ['birds', 'پرندگان', Bird], ['wind', 'باد', Wind],
 ] as const;
-const defaults = {brown: 35, rain: 0, stream: 0, birds: 0, wind: 0};
+const silent = {brown: 0, rain: 0, stream: 0, birds: 0, wind: 0};
+const defaults = {...silent, brown: 45};
 
 export function FocusSounds({ inRoom }: { inRoom: boolean }) {
   const engine = useRef<FocusAudio | null>(null);
@@ -39,18 +40,19 @@ export function FocusSounds({ inRoom }: { inRoom: boolean }) {
       if (!engine.current && play) engine.current = new FocusAudio();
       setPlaying(play);
       setLoading(play);
+      let remaining = Object.values(next).filter(Boolean).length;
       void Promise.all(sounds.map(([id, label]) =>
         engine.current?.set(id, play ? next[id] : 0).catch(() => {
+          if (revision.current !== request) return;
           setError(`پخش ${label} ممکن نشد. دوباره امتحان کن.`);
-          setPlaying(false);
-          engine.current?.close();
-          engine.current = null;
+          setMix(prev => ({...prev, [id]: 0}));
+          if (--remaining === 0) setPlaying(false);
         })
       )).finally(() => { if (revision.current === request) setLoading(false); });
     } catch { setError('مرورگر از پخش این صداها پشتیبانی نمی‌کند.'); }
   }
   function change(id: Sound, value: number) {
-    update({...mix, [id]: value}, playing);
+    update({...(playing || !value ? mix : silent), [id]: value}, playing || value > 0);
   }
   return <section className="focus-sounds" aria-label="صدای تمرکز" dir="rtl">
     <div className="flex items-center gap-3">
@@ -67,7 +69,7 @@ export function FocusSounds({ inRoom }: { inRoom: boolean }) {
     {error && <p role="alert">{error}</p>}
     {open && <div className="focus-mix">
       {sounds.map(([id, label, Icon]) => <div key={id}>
-        <button aria-pressed={mix[id] > 0} type="button" onClick={() => change(id, mix[id] ? 0 : 35)}>
+        <button aria-pressed={playing && mix[id] > 0} type="button" onClick={() => change(id, playing && mix[id] ? 0 : mix[id] || 45)}>
           <Icon size={18}/>{label}
         </button>
         <input aria-label={`بلندی ${label}`} type="range" dir="ltr" min="0" max="100" value={mix[id]} onChange={e => change(id, Number(e.target.value))}/>

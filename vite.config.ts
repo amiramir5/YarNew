@@ -24,6 +24,8 @@ export default defineConfig(() => {
         const files = Object.keys(bundle).filter(name=>!/-motion-.*\.webp$/.test(name) && /\.(js|css|png|webp|svg)$/.test(name)
           || /(?:vazirmatn-(?:arabic|latin)|jetbrains-mono-latin)-\d+.*\.woff2$/.test(name));
         const artwork = Object.keys(bundle).filter(name=>name.endsWith('.jpg'));
+        // Use the optional precache so a failed audio download never blocks an app update.
+        artwork.push(...['rain','stream','birds','wind'].map(id => `focus/${id}.mp3`));
         const worker = readFileSync('public/sw.js','utf8').replaceAll('v5-dev',String(Date.now()))
           .replace('const REQUIRED = [];',`const REQUIRED = ${JSON.stringify(files)};`)
           .replace('const ARTWORK = [];',`const ARTWORK = ${JSON.stringify(artwork)};`);

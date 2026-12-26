@@ -21,16 +21,32 @@ export function blendLoop(samples: Float32Array, overlap: number) {
   }
 }
 
-type Track = { gain: GainNode; controller: AbortController; source?: AudioBufferSourceNode };
+// Compensate for the different recording levels before mixing.
+const trim = {brown: 2.6, rain: 4, stream: 4, birds: 5, wind: 2.8};
+export function focusLevel(id: Sound, volume: number) {
+  return trim[id] * Math.max(0, Math.min(100, volume)) / 100;
+}
+
+type Track = { gain: GainNode; controller: AbortController; source?: AudioBufferSourceNode; ready?: Promise<void> };
 
 export class FocusAudio {
   private ctx = new AudioContext();
   private tracks = new Map<Sound, Track>();
+  private output = this.ctx.createDynamicsCompressor();
+
+  constructor() {
+    this.output.threshold.value = -10;
+    this.output.knee.value = 6;
+    this.output.ratio.value = 12;
+    this.output.attack.value = .003;
+    this.output.release.value = .2;
+    this.output.connect(this.ctx.destination);
+  }
 
   async set(id: Sound, volume: number) {
     const ctx = this.ctx;
     const track = this.tracks.get(id);
-    const level = volume / 100 * .52;
+    const level = focusLevel(id, volume);
     if (track) {
       if (volume === 0) {
         this.tracks.delete(id);
@@ -38,7 +54,8 @@ export class FocusAudio {
         track.source?.stop(ctx.currentTime + .3);
       }
       track.gain.gain.setTargetAtTime(level, ctx.currentTime, .045);
-      return;
+      if (volume && ctx.state !== 'running') await ctx.resume();
+      return volume ? track.ready : undefined;
     }
     if (!volume) return;
     const gain = ctx.createGain();
@@ -46,6 +63,13 @@ export class FocusAudio {
     const next: Track = {gain, controller};
     this.tracks.set(id, next);
     gain.gain.value = level;
+    next.ready = this.start(id, next);
+    return next.ready;
+  }
+
+  private async start(id: Sound, next: Track) {
+    const ctx = this.ctx;
+    const {controller, gain} = next;
     try {
       await ctx.resume();
       let buffer: AudioBuffer;
@@ -70,7 +94,7 @@ export class FocusAudio {
       const fade = ctx.createGain();
       fade.gain.setValueAtTime(0, ctx.currentTime);
       fade.gain.linearRampToValueAtTime(1, ctx.currentTime + .35);
-      source.connect(fade).connect(gain).connect(ctx.destination);
+      source.connect(fade).connect(gain).connect(this.output);
       source.onended = () => { source.disconnect(); fade.disconnect(); gain.disconnect(); };
       source.start(0, source.loopStart);
     } catch (err) {
