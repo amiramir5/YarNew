@@ -638,6 +638,13 @@ export function derivePartnerLive(
   return dayMatches ? state : applyDay(state);
 }
 
+/** Compare completed time only. A larger sessions query must never mask a live tick. */
+export function partnerStudyTotal(live: CoupleMemberState, logged: number, day: string): number {
+  if (live.studyDay !== day) return logged;
+  const current = live.countsTowardToday === false ? 0 : live.sessionElapsedSeconds;
+  return Math.max(logged, live.todaySeconds - current) + current;
+}
+
 function snapshotServerOrderMs(state: CoupleMemberState | null | undefined): number {
   if (!state) return 0;
   const explicit = Number(state.serverUpdatedAt) || 0;

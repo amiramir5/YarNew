@@ -6219,6 +6219,20 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   height: 17rem;
 }
 
+.focus-sounds {
+  background: var(--bg-surface); border: 1px solid var(--border-hairline);
+  color: var(--ink-primary); border-radius: 18px; padding: 7px 14px; margin-bottom: 12px;
+  font: 600 14px/1.65 Vazirmatn, sans-serif; min-width: 0;
+}
+.focus-sounds button { cursor: pointer; }
+.focus-play { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--accent-ink); color: var(--bg-surface); }
+.focus-mix { border-top: 1px solid var(--border-hairline); margin-top: 6px; padding-top: 6px; }
+.focus-mix > div { display: grid; align-items: center; grid-template-columns: 100px minmax(0,1fr) 42px; gap: 8px; }
+.focus-mix button { display: flex; gap: 7px; align-items: center; min-height: 44px; color: var(--ink-secondary); }
+.focus-mix button[aria-pressed=true] { color: var(--accent-ink); font-weight: 800; }
+.focus-mix input { width: 100%; min-width: 0; height: 36px; accent-color: var(--accent-ink); cursor: pointer; }
+.focus-mix span { font-variant-numeric: tabular-nums; }
+
 /* Monthly */
 .couple-view .couple-month {
   --tone: var(--accent-ink);

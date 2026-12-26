@@ -1449,6 +1449,9 @@ export async function readPartnerSessions(
     const supabase = getSupabaseClient();
     if (!supabase || !pairCode) return null;
 
+    // Before the room status RPC resolves an unfiltered query includes our own sessions.
+    const self = !partnerUserId && !partnerEmail?.trim() ? await getAuthUserId() : null;
+    if (!partnerUserId && !partnerEmail?.trim() && !self) return null;
     const build = () => {
       let q = supabase
         .from('sessions')
@@ -1457,6 +1460,8 @@ export async function readPartnerSessions(
         .is('deleted_at', null);
       if (partnerUserId) {
         q = q.eq('user_id', partnerUserId);
+      } else if (self) {
+        q = q.neq('user_id', self);
       } else if (partnerEmail) {
         q = q.eq('user_email', partnerEmail.trim().toLowerCase());
       }

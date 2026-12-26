@@ -1,0 +1,14 @@
+YarNew — study sounds
+Recordings via https://github.com/rafaelmardojai/blanket/blob/master/SOUNDS_LICENSING.md
+YarNew edits: excerpts, low-frequency filtering, loudness normalization, MP3 encoding and loop crossfades.
+
+Rain ambience — alex36917, edited by Porrumentzio
+https://freesound.org/people/alex36917/sounds/524605/
+Creative Commons Attribution 4.0 https://creativecommons.org/licenses/by/4.0/
+
+Stream — gluckose https://freesound.org/people/gluckose/sounds/333987/
+Birds — kvgarlic, edited by Porrumentzio https://freesound.org/people/kvgarlic/sounds/156826/
+Wind — felix.blume, edited by Porrumentzio https://freesound.org/people/felix.blume/sounds/217506/
+CC0 https://creativecommons.org/publicdomain/zero/1.0/
+
+Brown noise is synthesized locally.

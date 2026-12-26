@@ -44,6 +44,7 @@ import {
   saveCoupleSettings,
   getStoredPartnerState,
   derivePartnerLive,
+  partnerStudyTotal,
   mergePartnerSnapshot,
   fetchRemotePartnerState,
   subscribeToPartnerRealtime,
@@ -148,6 +149,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
       setPairStatus(status);
       if (status && status.inPair && status.pairCode) {
         setPairCode(status.pairCode);
+        setPartnerEmail(status.partnerEmail || '');
         if (status.inviteCode) setCreatedInviteCode(status.inviteCode);
       }
     });
@@ -261,10 +263,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   const partnerLive = derivePartnerLive(partnerState, partnerClockNow, today);
   const partnerTodaySessionList = (partnerSessions || []).filter((s) => s && !s.deleted_at && normalizeStudyDay(s.day) === today);
   const partnerLoggedTodaySeconds = partnerTodaySessionList.reduce((sum, s) => sum + (s.seconds || 0), 0);
-  const partnerLiveTodaySeconds = Math.max(
-    partnerLive.studyDay===today ? partnerLive.todaySeconds || 0 : 0,
-    partnerLoggedTodaySeconds
-  );
+  const partnerLiveTodaySeconds = partnerStudyTotal(partnerLive, partnerLoggedTodaySeconds, today);
   const partnerTodayMinutes = Math.round(partnerLiveTodaySeconds / 60);
   const mine=companionCollection(settings.studyCompanionCollection);
   const character=(partner:boolean,size:number)=><span className="inline-flex shrink-0 justify-center" style={{width:size,height:size}}>

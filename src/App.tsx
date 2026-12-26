@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'rea
 import { MotionConfig } from 'motion/react';
 import { applyAccentThemeTokens } from './tokens/accentThemes';
 import { PageTransition } from './components/motion/MotionPrimitives';
+import { FocusSounds } from './components/FocusSounds';
 import {
   AppSettings,
   Exam,
@@ -1865,6 +1866,7 @@ export default function App() {
       <div className="rn-frame">
         {/* Main Content Area */}
         <main data-view={activeView} className="rn-main">
+          <FocusSounds inRoom={activeView === 'couple'} />
           <PageTransition pageKey={activeView}>
           <Suspense fallback={
             <div className="rn-view-loader min-h-[45vh] flex flex-col items-center justify-center gap-3" role="status" aria-live="polite">

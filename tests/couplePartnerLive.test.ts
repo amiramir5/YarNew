@@ -6,6 +6,7 @@ import {
   computeServerOffsetFromDateHeader,
   computeServerOffsetFromRoundTrip,
   derivePartnerLive,
+  partnerStudyTotal,
   mergePartnerSnapshot,
   shouldAcceptPartnerSnapshot,
   CoupleMemberState,
@@ -398,6 +399,19 @@ describe('Partner live timer extrapolation and reconciliation', () => {
     assert.equal(afterPoll.todayTests, 37);
     assert.equal(afterPoll.isStudying, false);
     assert.equal(afterPoll.sessionElapsedSeconds, 0);
+  });
+
+  it('ticks the daily total even when the sessions query is ahead, without counting the part twice', () => {
+    const base = snapshotAt(localBase + offset, {today_seconds: 2400});
+    for (let second = 0; second < 20; second++) {
+      const live = derivePartnerLive(base, localBase + second * 1000, today);
+      assert.equal(partnerStudyTotal(live, 3600, today), 5400 + second);
+      assert.equal(partnerStudyTotal(live, 600, today), 2400 + second);
+      assert.equal(partnerStudyTotal(live, 0, today), 2400 + second);
+    }
+    assert.equal(partnerStudyTotal({...base, isStudying: false}, 600, today), 2400);
+    assert.equal(partnerStudyTotal({...base, countsTowardToday: false, todaySeconds: 0}, 600, today), 600);
+    assert.equal(partnerStudyTotal({...base, sessionElapsedSeconds: 0, isStudying: false}, 2400, today), 2400);
   });
 
   it('accepts pauses/restarts immediately and rejects stale snapshots', () => {
