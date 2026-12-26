@@ -4,6 +4,7 @@ import type {StudySnapshot} from './studySnapshot';
 import {addDays,faNum,normalizeStudyDay,toEnNum} from './jalali';
 import {SUBJECTS,getSubject,isComprehensiveExamSubject} from './constants';
 import {written,sectionsOf} from './assessment';
+import {planItemStatus} from './planMerge';
 
 export type Checkin={bed?:string;wake?:string;focus?:string;energy?:string;reflection?:string};
 export const normalizeText=(v='')=>toEnNum(v).replace(/ي|ى/g,'ی').replace(/ك/g,'ک').replace(/[\s‌ـًٌٍَُِّْ]+/g,'').toLowerCase();
@@ -24,7 +25,7 @@ export function recentStudy(sessions:Session[],day:string){
     .sort((a,b)=>b.day.localeCompare(a.day)||b.created_at-a.created_at);
 }
 export function copySchedule(plan:DailyPlan,plans:DailyPlan[],off:string[],mode:string){
-  const pending=[...new Set(plan.items.filter(t=>!t.done).map(t=>t.text.trim()).filter(Boolean))];
+  const pending=[...new Set(plan.items.filter(t=>planItemStatus(t)!=='full').map(t=>t.text.trim()).filter(Boolean))];
   const blocked=new Set(off.map(normalizeStudyDay));
   const days=Array.from({length:off.length+3},(_,i)=>addDays(plan.day,i+1)).filter(d=>!blocked.has(d)).slice(0,mode==='next'?1:3);
   return days.map((day,index)=>{
@@ -34,7 +35,7 @@ export function copySchedule(plan:DailyPlan,plans:DailyPlan[],off:string[],mode:
 }
 export function nextStep(s:StudySnapshot,latest?:Session,detail='',entry?:Checkin){
   const t=s.today;
-  const task=s.planToday?.items.find(i=>!i.done&&i.text.trim());
+  const task=s.planToday?.items.find(i=>planItemStatus(i)!=='full'&&i.text.trim());
   if(t.timerRunning)return `الان ${[t.activeSubject,detail].filter(Boolean).join('، ')} می‌خوانی. همین پارت را ادامه بده و در پایان یک نکته را از حفظ توضیح بده.`;
   if(t.isDayOff)return 'امروز را برای استراحت کنار گذاشتی. کارهای فردا را فقط اگر لازم است مرتب کن.';
   const duration=faNum(Math.min(entry?.focus==='1'||entry?.energy==='1'?10:25,t.remainingGoalMinutes||15));
@@ -78,7 +79,7 @@ export function localAnswer(message:string,s:StudySnapshot,brief:ReturnType<type
   const subject=taskSubject(message);
   if(/انگیزه|خسته|بی[‌ ]?حال|حواس|تمرکز|انرژی|حال ندارم/.test(message)||brief.lowEnergy&&/چی بخونم|بعدی/.test(message)){
     if(s.today.isDayOff&&!s.today.timerRunning)return intro+brief.next;
-    const focus=subject?getSubject(subject).name:s.today.activeSubject||s.planToday?.items.find(i=>!i.done)?.text||brief.rows[0]?.chapter||(brief.rows[0]&&getSubject(brief.rows[0].subject).name);
+    const focus=subject?getSubject(subject).name:s.today.activeSubject||s.planToday?.items.find(i=>planItemStatus(i)!=='full')?.text||brief.rows[0]?.chapter||(brief.rows[0]&&getSubject(brief.rows[0].subject).name);
     return intro+brief.facts[0]+'\n'+(focus?`فقط روی «${focus}» بمان. `:'یک مبحث کوتاه انتخاب کن. ')+'اگر خواب‌آلودی اول استراحت کن. وگرنه اعلان‌ها را ببند و ۱۰ دقیقه فقط یک سؤال را حل کن. آخرش ببین می‌توانی راه‌حل را بدون جزوه توضیح بدهی یا به وقفه نیاز داری.';
   }
   if(subject){
@@ -88,7 +89,7 @@ export function localAnswer(message:string,s:StudySnapshot,brief:ReturnType<type
     return intro+`${name} در ۷ روز اخیر: ${faNum(week)} دقیقه. `+(row?`آخرین ثبت: ${row.day} ${row.chapter||row.goftar||name}.\nاول ۱۰ دقیقه نکته‌های همین پارت را بدون جزوه بنویس. فقط بخش‌هایی را دوباره بخوان که جا افتاده‌اند.`:'برای این درس پارتی پیدا نکردم. کدام فصل را می‌خوانی؟');
   }
   if(/فردا/.test(message)){
-    const pending=s.planToday?.items.filter(i=>!i.done).slice(0,3).map(i=>i.text);
+    const pending=s.planToday?.items.filter(i=>planItemStatus(i)!=='full').slice(0,3).map(i=>i.text);
     return intro+(pending?.length?`برای فردا از این کارهای ناتمام امروز شروع کن، به شرطی که تا امشب تمام نشوند:\n${pending.join('\n')}\nبعد از اولین ۲۵ دقیقه، زمان لازم برای ادامه را بسنج.`:'برای پیشنهاد فردا، اولویت درسی و ساعت آزاد فردایت را مشخص کن.');
   }
   if(/هفته|هفتگی/.test(message))return intro+`در ۷ روز اخیر ${faNum(s.last7Days.minutes)} دقیقه در ${faNum(s.last7Days.activeDays)} روز فعال مطالعه کردی.\n`+s.subjects.studiedLast7Days.map(r=>`${getSubject(r.subject).name}: ${faNum(r.minutes)} دقیقه`).join('، ');
@@ -120,7 +121,7 @@ export function localSchedule(day:string,wake:string,limit:number,priority:strin
     time+=duration+10;limit-=duration;
   };
   const rows=recentStudy(sessions,addDays(day,-1));
-  const pending=plans.filter(p=>!p.deleted_at&&[day,addDays(day,-1)].includes(p.day)).sort((a,b)=>b.day.localeCompare(a.day)).flatMap(p=>p.items.filter(t=>!t.done).map(t=>t.text.trim()));
+  const pending=plans.filter(p=>!p.deleted_at&&[day,addDays(day,-1)].includes(p.day)).sort((a,b)=>b.day.localeCompare(a.day)).flatMap(p=>p.items.filter(t=>planItemStatus(t)!=='full').map(t=>t.text.trim()));
   for(const text of [...new Set(pending)].filter(Boolean).slice(0,3))add('برنامهٔ خودت',text,'study',45);
   const due=cards.filter(c=>!c.deleted_at&&!isArchivedCard(c)&&c.next_review&&c.next_review<=day).length;
   if(due)add('لایتنر',`مرور از میان ${faNum(due)} کارت موعددار`,'review',Math.min(30,Math.max(10,2*due)));

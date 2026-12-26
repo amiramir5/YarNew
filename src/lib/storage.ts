@@ -8,7 +8,9 @@ import {
   QuickNote,
   Session,
   StudyResource,
+  TimerPlanContext,
 } from '../types';
+import { normalizeStudyPaths } from './studyPaths';
 import { DEFAULT_EXAM_DATE, DEFAULT_EXAM_TITLE } from './constants';
 import { studyDayKey } from './jalali';
 import { sanitizeSimulatorState, type SimulatorPersistedState } from './simulator';
@@ -150,6 +152,7 @@ export function getDefaultSettings(): AppSettings {
     soundEnabled: true,
     vibrationEnabled: true,
     restReasons: [...DEFAULT_REST_REASONS],
+    studyPaths: [],
     deviceId: uid(),
     ai: {
       provider: 'gemini',
@@ -575,6 +578,7 @@ export function loadSettings(customEmail?: string): AppSettings {
     ...current,
     deviceId,
     restReasons: sanitizeRestReasons(current?.restReasons),
+    studyPaths: normalizeStudyPaths(current?.studyPaths),
     ai: {
       provider: ['openrouter', 'groq', 'custom'].includes(current?.ai?.provider) ? current.ai.provider : 'gemini',
       groqKey: typeof current?.ai?.groqKey === 'string' ? current.ai.groqKey : '',
@@ -672,6 +676,8 @@ export interface StoredTimerState {
   accumulated_ms: number;
   day: string;
   paused_at?: number | null;
+  /** Planned part / study path the timer was started from. */
+  planContext?: TimerPlanContext | null;
 }
 
 export function loadTimerState(customEmail?: string): StoredTimerState | null {

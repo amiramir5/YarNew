@@ -421,6 +421,7 @@ export async function executeAiToolCall(
         const planItems = (Array.isArray(parsedItems) ? parsedItems : []).map((it) => ({
           text: String(it.text || it),
           done: !!it.done,
+          status: it.done ? ('full' as const) : ('unread' as const),
         }));
 
         const existingPlans = loadPlans();

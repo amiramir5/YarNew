@@ -3,29 +3,36 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 describe('Planner notebook redesign contracts', () => {
-  it('keeps both hero banners, chapter toggle and the three mobile tabs', () => {
+  it('keeps the notebook hero, three primary tabs and the folded chapter map', () => {
     const plan = fs.readFileSync('src/components/views/PlanView.tsx', 'utf8');
     assert.match(plan, /className="plan-banner relative overflow-hidden rounded-\[22px\] border-2/);
     assert.match(plan, /برنامه روزانه/);
     assert.match(plan, /نقشه پیشرفت فصل‌ها/);
-    assert.match(plan, /دهم، یازدهم، دوازدهم/);
-    assert.match(plan, /aria-expanded=\{chapterOpen\}/);
-    assert.match(plan, /aria-controls="plan-chapter-coverage"/);
-    assert.match(plan, /className="plan-tabs lg:hidden grid grid-cols-3/);
-    assert.match(plan, /اهداف \(/);
-    assert.match(plan, /فصول \(/);
-    assert.match(plan, /یادداشت و خلاصه/);
+    assert.match(plan, /id: 'today' as const, label: 'امروز'/);
+    assert.match(plan, /id: 'paths' as const, label: 'مسیرها'/);
+    assert.match(plan, /id: 'week' as const, label: 'هفته'/);
+    assert.match(plan, /role="tablist"/);
+    assert.match(plan, /className="plan-tabs grid grid-cols-3/);
+    assert.match(plan, /id="plan-chapter-coverage"/);
+    assert.match(plan, /onToggle=\{\(event\) => setChapterOpen\(event\.currentTarget\.open\)\}/);
+    assert.match(plan, /plan-week-strip/);
+    assert.match(plan, /plan-status-counts/);
+    assert.match(plan, /plan-task-row/);
+    assert.match(plan, /<WeeklyPlanSheet/);
   });
 
   it('orders the top banner action icons for RTL visual left-to-right calendar, clock, camera', () => {
     const plan = fs.readFileSync('src/components/views/PlanView.tsx', 'utf8');
     const camera = plan.indexOf('title="ثبت برنامه از عکس"');
     const clock = plan.indexOf('title={todayPlan.wake_time ?');
-    const calendar = plan.indexOf('title="برنامهٔ هفتگی"');
+    const calendar = plan.indexOf('title="تقویم ماه"');
     assert.ok(camera > 0 && clock > camera && calendar > clock);
     assert.match(plan, /<Camera/);
     assert.match(plan, /<Clock/);
     assert.match(plan, /<CalendarDays/);
+    // The full month calendar stays folded behind the banner toggle.
+    assert.match(plan, /aria-controls="plan-calendar"/);
+    assert.match(plan, /\{section === 'today' && calendarOpen && \(\s*<div id="plan-calendar" className="plan-calendar-wrap">/);
   });
 
   it('drives every planner surface from the active app accent theme instead of fixed teal colors', () => {

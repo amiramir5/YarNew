@@ -12,6 +12,9 @@ import {
   QuizQuestion,
   Session,
   DailyPlan,
+  PlanTaskStatus,
+  StudyPath,
+  TimerPlanContext,
   ViewId,
 } from './types';
 import {
@@ -89,7 +92,8 @@ import {
 } from './lib/coupleSync';
 import { requestAppWakeLock, releaseAppWakeLock } from './lib/wakeLock';
 import { reconcileStartupData } from './lib/startupRecovery';
-import { mergePlansForDay } from './lib/planMerge';
+import { mergePlansForDay, planItemStatus, startPlanItem, withPlanItemStatus } from './lib/planMerge';
+import { applyStudyPathPosition, mergeStudyPaths, normalizeStudyPaths } from './lib/studyPaths';
 import { restoreDeletedMistakeCard } from './lib/leitnerProtection';
 import { studyTotals } from './lib/studyReport';
 import { createLocalSnapshot } from './lib/autoBackup';
@@ -186,6 +190,54 @@ function TimerTargetWatcher({
   return null;
 }
 
+/**
+ * Upsert one plan into the local list while folding any legacy duplicate
+ * records for the same study day into it. Returns the full next list and the
+ * records that must be pushed to the cloud (saved plan + tombstones).
+ */
+function upsertPlanWithDuplicates(
+  prevPlans: DailyPlan[],
+  plan: DailyPlan,
+  now: number
+): { updated: DailyPlan[]; toPush: DailyPlan[] } {
+  const isoDay = normalizeStudyDay(plan.day) || plan.day;
+  const incoming: DailyPlan = { ...plan, day: isoDay, updated_at: now };
+
+  const sameDayDuplicates = prevPlans.filter(
+    (p) =>
+      p &&
+      !p.deleted_at &&
+      p.id !== incoming.id &&
+      normalizeStudyDay(p.day) === isoDay
+  );
+  let toSave: DailyPlan = incoming;
+  const tombstones: DailyPlan[] = [];
+  if (sameDayDuplicates.length > 0) {
+    const merged = prevPlans.some((p) => p.id === incoming.id)
+      ? incoming
+      : mergePlansForDay([incoming, ...sameDayDuplicates], isoDay);
+    if (merged) {
+      toSave = {
+        ...merged,
+        id: incoming.id,
+        created_at: incoming.created_at ?? merged.created_at,
+        updated_at: now,
+      };
+    }
+    sameDayDuplicates.forEach((dup) => {
+      tombstones.push({ ...dup, deleted_at: now, updated_at: now });
+    });
+  }
+
+  const tombstoneById = new Map(tombstones.map((t) => [t.id, t]));
+  const idx = prevPlans.findIndex((p) => p.id === toSave.id);
+  const updated =
+    idx >= 0
+      ? prevPlans.map((p) => (p.id === toSave.id ? toSave : tombstoneById.get(p.id) || p))
+      : [toSave, ...prevPlans.map((p) => tombstoneById.get(p.id) || p)];
+  return { updated, toPush: [toSave, ...tombstones] };
+}
+
 export default function App() {
   // App Core State
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
@@ -203,6 +255,7 @@ export default function App() {
   const [checklist, setChecklist] = useState<Record<string, boolean>>(() => loadChecklist());
   const daysOff = useMemo(() => settings.daysOff || [], [settings.daysOff]);
   const skippedChapters = useMemo(() => settings.skippedChapters || [], [settings.skippedChapters]);
+  const studyPaths = useMemo(() => normalizeStudyPaths(settings.studyPaths), [settings.studyPaths]);
   const [recoverySettled, setRecoverySettled] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [storageHelp,setStorageHelp]=useState(false);
@@ -341,8 +394,9 @@ export default function App() {
   // Study Timer Core State (Resilient to tab switch, page reload, and lock screen)
   const [activeSubject, setActiveSubject] = useState<string>('bio');
   const [timerTask,setTimerTask]=useState('');
+  const [timerPlanContext,setTimerPlanContext]=useState<TimerPlanContext | null>(() => loadTimerState()?.planContext || null);
   useEffect(()=>{
-    const clear=()=>setTimerTask('');
+    const clear=()=>{setTimerTask('');setTimerPlanContext(null);};
     window.addEventListener('konkoor_profile_switched',clear);
     return ()=>window.removeEventListener('konkoor_profile_switched',clear);
   },[]);
@@ -513,10 +567,12 @@ export default function App() {
     if (saved) {
       if (saved.session_id && localSessions.some(session => session.id === saved.session_id)) {
         saveTimerState(null);
+        setTimerPlanContext(null);
         settleIdleRest();
         return;
       }
       setActiveSubject(saved.subject || 'bio');
+      setTimerPlanContext(saved.planContext || null);
       setAccumulatedMs(saved.accumulated_ms || 0);
       if (saved.day) {
         setTimerDay(saved.day);
@@ -845,9 +901,10 @@ export default function App() {
         accumulated_ms: accumulatedMs,
         day: timerDay || studyDayKey(),
         paused_at: currentStatus === 'paused' ? (restStartedAt ?? Date.now()) : null,
+        planContext: timerPlanContext,
       });
     }
-  }, [isTimerRunning, isTimerPaused, timerStartedAt, accumulatedMs, activeSubject, timerDay, restStartedAt]);
+  }, [isTimerRunning, isTimerPaused, timerStartedAt, accumulatedMs, activeSubject, timerDay, restStartedAt, timerPlanContext]);
 
   useEffect(() => {
     const receive = (event: StorageEvent) => {
@@ -864,6 +921,7 @@ export default function App() {
       setIsTimerPaused(saved?.status === 'paused');
       setTimerStartedAt(saved?.started_at || null);
       setAccumulatedMs(saved?.accumulated_ms || 0);
+      setTimerPlanContext(saved?.planContext || null);
       if (saved) {
         setActiveSubject(saved.subject);
         setTimerDay(saved.day);
@@ -915,6 +973,7 @@ export default function App() {
       started_at: now,
       accumulated_ms: accumulatedMs,
       day,
+      planContext: timerPlanContext,
     });
 
   };
@@ -946,6 +1005,7 @@ export default function App() {
       accumulated_ms: newAccum,
       day: timerDay || studyDayKey(),
       paused_at: now,
+      planContext: timerPlanContext,
     });
     persistRestStart(now, activeSubject);
 
@@ -964,6 +1024,7 @@ export default function App() {
       started_at: now,
       accumulated_ms: accumulatedMs,
       day: timerDay || studyDayKey(),
+      planContext: timerPlanContext,
     });
 
   };
@@ -1013,6 +1074,7 @@ export default function App() {
 
   const handleResetTimer = (skipStaleBroadcast = false) => {
     setTimerTask('');
+    setTimerPlanContext(null);
     const hadStudyTime = isTimerRunning || isTimerPaused || elapsedSeconds > 0;
     setIsTimerRunning(false);
     setIsTimerPaused(false);
@@ -1068,6 +1130,7 @@ export default function App() {
         started_at: info.startedAt,
         accumulated_ms: info.accumulatedMs,
         day: info.day,
+        planContext: timerPlanContext,
       });
       pushToast('شمارش تایمر از همان زمان قبلی ادامه پیدا کرد.', 'info');
       return;
@@ -1118,6 +1181,7 @@ export default function App() {
         accumulated_ms: info.savedElapsedSecs * 1000,
         day: info.day,
         paused_at: pausedAt,
+        planContext: timerPlanContext,
       });
       persistRestStart(pausedAt, info.subject);
       pushToast(
@@ -1163,7 +1227,72 @@ export default function App() {
     sessionsRef.current = updated;
     setSessions(updated);
     pushSessionToCloud(newSession);
-    recordStudyFollowUp(newSession);
+
+    const now = Date.now();
+
+    // Keep the independent study path's saved position up to date (the user can
+    // opt out when reviewing so the main position never rewinds).
+    if (newSession.pathId && newSession.pathPosition && newSession.updatePathPosition !== false) {
+      const applied = applyStudyPathPosition(settings.studyPaths, newSession.pathId, newSession.pathPosition, now);
+      if (applied.updated) handleSaveStudyPaths(applied.paths);
+    }
+
+    // Apply the planned-part outcome and the spaced review follow-up in one
+    // batched plan update so neither overwrites the other.
+    let nextPlans = plans;
+    const plansToPush: DailyPlan[] = [];
+    let plansChanged = false;
+
+    if (newSession.planItemId && newSession.planOutcome && newSession.planOutcome !== 'keep') {
+      const day = normalizeStudyDay(newSession.planDay || newSession.day) || studyDayKey();
+      const daily = mergePlansForDay(nextPlans, day);
+      if (daily) {
+        let changed = false;
+        const items = daily.items.map((it) => {
+          if (it.id !== newSession.planItemId) return it;
+          changed = true;
+          let nextItem = withPlanItemStatus(it, newSession.planOutcome as PlanTaskStatus);
+          if (newSession.planOutcome === 'partial') {
+            const achieved = Number(newSession.planAchievedAmount);
+            if (Number.isFinite(achieved) && achieved > 0) {
+              const target = Number(nextItem.targetAmount);
+              nextItem = {
+                ...nextItem,
+                progressAmount: target > 0 ? Math.min(target, achieved) : achieved,
+                startedAt: nextItem.startedAt || newSession.created_at,
+              };
+            } else if (!nextItem.startedAt) {
+              nextItem = { ...nextItem, startedAt: newSession.created_at };
+            }
+          }
+          return nextItem;
+        });
+        if (changed) {
+          const res = upsertPlanWithDuplicates(nextPlans, { ...daily, items, updated_at: now }, now);
+          nextPlans = res.updated;
+          plansToPush.push(...res.toPush);
+          plansChanged = true;
+        }
+      }
+    }
+
+    const reviewPlan = sessionReview(newSession, nextPlans);
+    if (reviewPlan) {
+      const res = upsertPlanWithDuplicates(nextPlans, reviewPlan, now);
+      nextPlans = res.updated;
+      plansToPush.push(...res.toPush);
+      plansChanged = true;
+    }
+
+    if (plansChanged && savePlans(nextPlans).ok) {
+      setPlans(nextPlans);
+      plansToPush.forEach((p) => pushPlanToCloud(p));
+    }
+
+    const progressEntry = sessionProgress(newSession);
+    if (progressEntry && !progressList.some(p => p.id === progressEntry.id)) {
+      handleAddProgress(progressEntry);
+    }
 
     setActiveChapter('');
     setActiveGoftar('');
@@ -1375,50 +1504,14 @@ export default function App() {
   };
 
   const handleSavePlan = (plan: DailyPlan) => {
-    const isoDay = normalizeStudyDay(plan.day) || plan.day;
-    const now = Date.now();
-    const incoming: DailyPlan = { ...plan, day: isoDay, updated_at: now };
-
     // Consolidate legacy duplicate records for the same study day instead of
     // letting another copy shadow the tasks that were just edited. Every unique
     // item is folded into the saved plan; the duplicates are soft-deleted
     // (tombstones are kept so the deletion can sync to other devices).
-    const sameDayDuplicates = plans.filter(
-      (p) =>
-        p &&
-        !p.deleted_at &&
-        p.id !== incoming.id &&
-        normalizeStudyDay(p.day) === isoDay
-    );
-    let toSave: DailyPlan = incoming;
-    const tombstones: DailyPlan[] = [];
-    if (sameDayDuplicates.length > 0) {
-      const merged = plans.some(p=>p.id===incoming.id) ? incoming : mergePlansForDay([incoming, ...sameDayDuplicates], isoDay);
-      if (merged) {
-        toSave = {
-          ...merged,
-          id: incoming.id,
-          created_at: incoming.created_at ?? merged.created_at,
-          updated_at: now,
-        };
-      }
-      sameDayDuplicates.forEach((dup) => {
-        tombstones.push({ ...dup, deleted_at: now, updated_at: now });
-      });
-    }
-
-    const tombstoneById = new Map(tombstones.map((t) => [t.id, t]));
-    const idx = plans.findIndex((p) => p.id === toSave.id);
-    let updated: DailyPlan[];
-    if (idx >= 0) {
-      updated = plans.map((p) => (p.id === toSave.id ? toSave : tombstoneById.get(p.id) || p));
-    } else {
-      updated = [toSave, ...plans.map((p) => tombstoneById.get(p.id) || p)];
-    }
+    const { updated, toPush } = upsertPlanWithDuplicates(plans, plan, Date.now());
     if (!savePlans(updated).ok) return false;
     setPlans(updated);
-    pushPlanToCloud(toSave);
-    tombstones.forEach((t) => pushPlanToCloud(t));
+    toPush.forEach((p) => pushPlanToCloud(p));
     return true;
   };
 
@@ -1430,6 +1523,40 @@ export default function App() {
     if (!savePlans(updated).ok) return;
     setPlans(updated);
     incoming.forEach((p) => pushPlanToCloud(p));
+  };
+
+  // Starting a planned part flips it from unread to partial immediately and
+  // remembers when it was started, without touching an already-started item.
+  const markPlanItemStarted = (day: string, itemId: string) => {
+    const normalizedDay = normalizeStudyDay(day) || day;
+    const daily = mergePlansForDay(plans, normalizedDay);
+    if (!daily) return;
+    let changed = false;
+    const items = daily.items.map((it) => {
+      if (it.id !== itemId) return it;
+      const next = startPlanItem(it);
+      if (next !== it) changed = true;
+      return next;
+    });
+    if (!changed) return;
+    handleSavePlan({ ...daily, items, updated_at: Date.now() });
+  };
+
+  const handleStartPlanTask = (context: TimerPlanContext) => {
+    const subject = context.subject || taskSubject(context.text || '') || activeSubject;
+    const busy = isTimerRunning || isTimerPaused || elapsedSeconds > 0;
+    if (!busy) {
+      setTimerTask(context.text || '');
+      setActiveSubject(subject);
+      setActiveBook('all');
+      setActiveChapter('');
+      setActiveGoftar('');
+      setTimerPlanContext(context);
+      if (context.itemId && context.planDay) markPlanItemStarted(context.planDay, context.itemId);
+    } else {
+      pushToast('اول پارت فعلی را تمام کن. تایمر همان پارت باز است.');
+    }
+    setActiveView('timer');
   };
 
   const handleToggleDayOff = (day: string) => {
@@ -1507,10 +1634,15 @@ export default function App() {
     const normalizedSettings: AppSettings = {
       ...newSettings,
       restReasons: sanitizeRestReasons(newSettings.restReasons),
+      studyPaths: normalizeStudyPaths(newSettings.studyPaths),
     };
     if (!saveSettings(normalizedSettings, undefined, now).ok) return;
     setSettings(normalizedSettings);
     pushSettingsToCloud(normalizedSettings, { updatedAt: now });
+  };
+
+  const handleSaveStudyPaths = (paths: StudyPath[]) => {
+    handleUpdateSettings({ ...settings, studyPaths: normalizeStudyPaths(paths) });
   };
 
   useEffect(() => {
@@ -1656,12 +1788,20 @@ export default function App() {
           return;
         }
         const cloudSettings = cloud.settings;
+        // Study paths are stored inside the settings JSON, so merge them
+        // per-path instead of letting last-write-wins drop paths created on
+        // another device. If the cloud copy was missing any path/position,
+        // push the merged list back.
+        const mergedPaths = mergeStudyPaths(cur.studyPaths, cloudSettings.studyPaths);
+        const cloudPaths = normalizeStudyPaths(cloudSettings.studyPaths);
+        const pathsNeedPush = JSON.stringify(mergedPaths) !== JSON.stringify(cloudPaths);
         const merged: AppSettings = {
           ...cur,
           ...cloudSettings,
           accentTheme: cloudSettings.accentTheme || cur.accentTheme,
           avatarId: cloudSettings.avatarId || cur.avatarId,
           restReasons: sanitizeRestReasons(cloudSettings.restReasons ?? cur.restReasons),
+          studyPaths: mergedPaths,
           ai: {
             ...cur.ai,
             ...cloudSettings.ai,
@@ -1671,7 +1811,13 @@ export default function App() {
             customKey: cur.ai.customKey,
           },
         };
-        if (saveSettings(merged, email, cloud.updatedAt).ok) setSettings(merged);
+        if (pathsNeedPush) {
+          const pushStamp = Date.now();
+          if (saveSettings(merged, email, pushStamp).ok) setSettings(merged);
+          void pushSettingsToCloud(merged, { updatedAt: pushStamp });
+        } else if (saveSettings(merged, email, cloud.updatedAt).ok) {
+          setSettings(merged);
+        }
       });
     }
   };
@@ -1810,7 +1956,7 @@ export default function App() {
     setTimeWheelCurrent('05:00');
     setTimeWheelOpen(true);
   },[activeView,isTimerRunning,isTimerPaused,recoverySettled,todayPlan?.wake_time,timeWheelOpen,moodPrompt]);
-  const dueTasksCount = todayPlan ? todayPlan.items.filter((it) => !it.done).length : 0;
+  const dueTasksCount = todayPlan ? todayPlan.items.filter((it) => planItemStatus(it) !== 'full').length : 0;
 
   const isDark =
     settings.theme === 'dark' ||
@@ -1912,6 +2058,8 @@ export default function App() {
           {activeView === 'timer' && (
             <TimerView
               taskTitle={timerTask}
+              planContext={timerPlanContext}
+              studyPaths={studyPaths}
               timerDay={timerDay}
               elapsedSeconds={elapsedSeconds}
               isRunning={isTimerRunning}
@@ -1930,7 +2078,7 @@ export default function App() {
               settings={settings}
               partnerState={partnerLiveNow}
               onNavigate={setActiveView}
-              onSelectSubject={subject=>{if(subject!==activeSubject)setTimerTask('');setActiveSubject(subject)}}
+              onSelectSubject={subject=>{if(subject!==activeSubject){setTimerTask('');setTimerPlanContext(null);}setActiveSubject(subject)}}
               onSelectBook={setActiveBook}
               onSelectChapter={setActiveChapter}
               onSelectGoftar={setActiveGoftar}
@@ -2001,23 +2149,17 @@ export default function App() {
 
           {activeView === 'plan' && (
             <PlanView
-              onTask={text=>{
-                const subject=taskSubject(text);
-                if(!isTimerRunning&&!isTimerPaused&&!elapsedSeconds){
-                  setTimerTask(text);
-                  if(subject)setActiveSubject(subject);
-                  setActiveBook('all'); setActiveChapter(''); setActiveGoftar('');
-                } else pushToast('اول پارت فعلی را تمام کن. تایمر همان پارت باز شد.');
-                setActiveView('timer');
-              }}
+              onTask={handleStartPlanTask}
               plans={plans}
               progressList={progressList}
               notes={notes}
               sessions={sessions}
+              studyPaths={studyPaths}
               daysOff={daysOff}
               skippedChapters={skippedChapters}
               onSavePlan={handleSavePlan}
               onSavePlans={handleSavePlans}
+              onSaveStudyPaths={handleSaveStudyPaths}
               onToggleDayOff={handleToggleDayOff}
               onToggleSkippedChapter={handleToggleSkippedChapter}
               onAddProgress={handleAddProgress}
@@ -2259,6 +2401,8 @@ export default function App() {
         initialGoftar={activeGoftar}
         initialDay={timerDay}
         initialSessionId={loadTimerState()?.session_id}
+        studyPaths={studyPaths}
+        planContext={timerPlanContext}
       />
 
       <RestReasonModal

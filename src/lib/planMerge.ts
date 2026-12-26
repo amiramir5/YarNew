@@ -7,6 +7,12 @@ export const PLAN_TASK_STATUS_LABELS: Record<PlanTaskStatus, string> = {
   unread: 'نخونده',
 };
 
+export const PLAN_TASK_STATUS_MARKS: Record<PlanTaskStatus, string> = {
+  full: '✓',
+  partial: '◐',
+  unread: '○',
+};
+
 /** Resolve an item's status, deriving it from legacy `done` flags when missing. */
 export function planItemStatus(item: Pick<PlanItem, 'done' | 'status'> | null | undefined): PlanTaskStatus {
   if (!item) return 'unread';
@@ -14,11 +20,99 @@ export function planItemStatus(item: Pick<PlanItem, 'done' | 'status'> | null | 
   return item.done ? 'full' : 'unread';
 }
 
-/** Cycle order used by the status button in the weekly sheet. */
+/**
+ * Natural cycle shared by every screen:
+ * نخونده → ناقص → کامل → نخونده
+ */
 export function nextPlanItemStatus(status: PlanTaskStatus): PlanTaskStatus {
-  if (status === 'unread') return 'full';
-  if (status === 'full') return 'partial';
+  if (status === 'unread') return 'partial';
+  if (status === 'partial') return 'full';
   return 'unread';
+}
+
+/** Write a status while keeping the legacy `done` flag in sync. */
+export function withPlanItemStatus<T extends Pick<PlanItem, 'done' | 'status'>>(
+  item: T,
+  status: PlanTaskStatus
+): T {
+  if (status === 'unread') {
+    const { startedAt: _startedAt, progressAmount: _progressAmount, ...rest } = item as T & {
+      startedAt?: number;
+      progressAmount?: number;
+    };
+    return { ...(rest as T), status, done: false };
+  }
+  return { ...item, status, done: status === 'full' };
+}
+
+/** Mark an item as started (used when the timer starts from a planned part). */
+export function startPlanItem<T extends PlanItem>(item: T, now = Date.now()): T {
+  const status = planItemStatus(item);
+  if (status === 'unread') return { ...withPlanItemStatus(item, 'partial'), startedAt: item.startedAt || now };
+  return item;
+}
+
+/**
+ * How much of a planned part is done, between 0 and 1.
+ * - full = 1
+ * - unread = 0
+ * - partial with a numeric target and progress = actual ratio (capped below 1 until marked full)
+ * - partial without measurable progress = half credit, never identical to untouched.
+ */
+export function planItemCompletion(item: Pick<PlanItem, 'done' | 'status' | 'targetAmount' | 'progressAmount'> | null | undefined): number {
+  if (!item) return 0;
+  const status = planItemStatus(item);
+  if (status === 'full') return 1;
+  if (status === 'unread') return 0;
+  const target = Number(item.targetAmount);
+  const progress = Number(item.progressAmount);
+  if (Number.isFinite(target) && target > 0 && Number.isFinite(progress) && progress >= 0) {
+    return Math.min(0.95, Math.max(0.05, progress / target));
+  }
+  return 0.5;
+}
+
+export interface PlanProgressSummary {
+  total: number;
+  full: number;
+  partial: number;
+  unread: number;
+  /** Weighted progress 0..100; partial work counts fairly. */
+  percent: number;
+  /** Planned minutes on the parts that carry an estimate. */
+  plannedMinutes: number;
+  /** Volume stats for parts with a target amount and the same unit. */
+  targetAmount: number;
+  doneAmount: number;
+}
+
+export function summarizePlanProgress(items: Array<PlanItem | null | undefined>): PlanProgressSummary {
+  const valid = (items || []).filter(Boolean) as PlanItem[];
+  const counts = countPlanStatuses(valid);
+  let weight = 0;
+  let plannedMinutes = 0;
+  let targetAmount = 0;
+  let doneAmount = 0;
+  for (const item of valid) {
+    weight += planItemCompletion(item);
+    if (Number.isFinite(Number(item.plannedMinutes)) && Number(item.plannedMinutes) > 0) {
+      plannedMinutes += Math.round(Number(item.plannedMinutes));
+    }
+    const target = Number(item.targetAmount);
+    const progress = Number(item.progressAmount);
+    if (Number.isFinite(target) && target > 0 && Number.isFinite(progress) && progress > 0) {
+      targetAmount += target;
+      doneAmount += planItemStatus(item) === 'full' ? target : Math.min(target, progress);
+    }
+  }
+  return {
+    total: valid.length,
+    ...counts,
+    percent: valid.length ? Math.round((weight / valid.length) * 100) : 0,
+    plannedMinutes,
+    targetAmount,
+    doneAmount,
+  };
 }
 
 /** Count plan items by status for reports. */
@@ -130,6 +224,99 @@ export function summarizePlansForDay(
   const rows = flattenPlanItems(getPlansForDay(plans, day));
   return {
     total: rows.length,
-    completed: rows.filter((row) => row.item.done).length,
+    completed: rows.filter((row) => planItemStatus(row.item) === 'full').length,
   };
+}
+
+/** Move a planned item between days/positions without changing its id or metadata. */
+export interface PlanMove {
+  itemId: string;
+  fromDay: string;
+  fromIndex: number;
+  toDay: string;
+  toIndex: number;
+}
+
+/**
+ * Move one part inside the virtual flattened columns. Returns updated canonical
+ * plans for source and destination (one plan when both are the same day).
+ */
+export function movePlanItem(
+  plans: DailyPlan[],
+  move: PlanMove,
+  options: { now?: number; idFactory: () => string; isHolidayDay?: (day: string) => boolean }
+): DailyPlan[] {
+  const now = options.now ?? Date.now();
+  const sourceDay = normalizeStudyDay(move.fromDay);
+  const targetDay = normalizeStudyDay(move.toDay);
+  if (!sourceDay || !targetDay) return [];
+  const grouped = groupPlansByDay(plans);
+  const sourcePlans = getPlansForDay(grouped, sourceDay);
+  const sourceRows = flattenPlanItems(sourcePlans);
+  const sourceRow = sourceRows[move.fromIndex];
+  if (!sourceRow) return [];
+  // Prefer id lookup when provided (row index can shift by one render).
+  const resolvedSource = (move.itemId && sourceRows.find((row) => row.item.id === move.itemId)) || sourceRow;
+  const sourceItems = (resolvedSource.plan.items || []).filter((_, index) => index !== resolvedSource.index);
+  const movedItem: PlanItem = { ...resolvedSource.plan.items[resolvedSource.index] };
+  if (!movedItem.id) movedItem.id = options.idFactory();
+
+  const touched = new Map<string, DailyPlan>();
+  const tombstoneDuplicates = (dayIso: string, baseId: string) => {
+    for (const plan of grouped.get(dayIso) || []) {
+      if (plan.id === baseId) continue;
+      touched.set(plan.id, { ...plan, deleted_at: now, updated_at: now });
+    }
+  };
+
+  if (sourceDay === targetDay) {
+    const remaining = flattenPlanItems(sourcePlans)
+      .filter((row) => row.item.id !== movedItem.id && (row.plan.id !== resolvedSource.plan.id || row.index !== resolvedSource.index))
+      .map((row) => ({ ...row.item }));
+    const insertAt = Math.max(0, Math.min(remaining.length, move.toIndex));
+    remaining.splice(insertAt, 0, movedItem);
+    const base = sourcePlans[0];
+    tombstoneDuplicates(sourceDay, base.id);
+    touched.set(base.id, { ...base, day: sourceDay, items: remaining, updated_at: now });
+    return [...touched.values()];
+  }
+
+  const sourceBase = sourcePlans[0];
+  const sourceItemsAll = flattenPlanItems(sourcePlans)
+    .filter((row) => row.item.id !== movedItem.id && (row.plan.id !== resolvedSource.plan.id || row.index !== resolvedSource.index))
+    .map((row) => ({ ...row.item }));
+  tombstoneDuplicates(sourceDay, sourceBase.id);
+  touched.set(sourceBase.id, {
+    ...sourceBase,
+    day: sourceDay,
+    items: sourceItemsAll,
+    updated_at: now,
+  });
+
+  const targetPlans = getPlansForDay(grouped, targetDay);
+  const targetRows = flattenPlanItems(targetPlans);
+  const targetItems = targetRows
+    .map((row) => ({ ...row.item }))
+    .filter((item) => item.id !== movedItem.id);
+  const insertAt = Math.max(0, Math.min(targetItems.length, move.toIndex));
+  if (options.isHolidayDay?.(targetDay)) movedItem.holidayStudy = false;
+  targetItems.splice(insertAt, 0, movedItem);
+  const targetBase: DailyPlan = targetPlans[0] || {
+    id: options.idFactory(),
+    day: targetDay,
+    wake_time: '',
+    items: [],
+    created_at: now,
+    updated_at: now,
+    device_id: 'client',
+    deleted_at: null,
+  };
+  tombstoneDuplicates(targetDay, targetBase.id);
+  touched.set(targetBase.id, {
+    ...targetBase,
+    day: targetDay,
+    items: targetItems,
+    updated_at: now,
+  });
+  return [...touched.values()];
 }

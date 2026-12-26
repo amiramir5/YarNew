@@ -19,10 +19,10 @@ describe('Plan task statuses (full / partial / unread)', () => {
     assert.equal(planItemStatus(null), 'unread');
   });
 
-  it('cycles unread -> full -> partial -> unread', () => {
-    assert.equal(nextPlanItemStatus('unread'), 'full');
-    assert.equal(nextPlanItemStatus('full'), 'partial');
-    assert.equal(nextPlanItemStatus('partial'), 'unread');
+  it('cycles unread -> partial -> full -> unread', () => {
+    assert.equal(nextPlanItemStatus('unread'), 'partial');
+    assert.equal(nextPlanItemStatus('partial'), 'full');
+    assert.equal(nextPlanItemStatus('full'), 'unread');
   });
 
   it('counts statuses for reports', () => {

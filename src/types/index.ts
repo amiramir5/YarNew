@@ -43,6 +43,18 @@ export interface Session {
   note: string;
   day: string; // YYYY-MM-DD
   type: string; // آموزش | تست آموزشی | تست سنجشی | مرور | جمع‌بندی
+  /** Optional link to the planned task this session was started from. */
+  planItemId?: string;
+  planDay?: string;
+  /** Optional independent study path and the position reached in this part. */
+  pathId?: string;
+  pathName?: string;
+  pathPosition?: string;
+  /** Whether the reached position should replace the path's saved position. */
+  updatePathPosition?: boolean;
+  /** Outcome of the planned part this session was started from. */
+  planOutcome?: PlanTaskStatus | 'keep';
+  planAchievedAmount?: number;
 }
 
 export interface Exam {
@@ -92,14 +104,54 @@ export interface MistakeCard {
 /** Status of one planned study task inside a day's plan. */
 export type PlanTaskStatus = 'full' | 'partial' | 'unread';
 
+export type PlanPriority = 'essential' | 'extra';
+
+/** A user-named, independent study resource for a subject (e.g. IQ base, class videos). */
+export interface StudyPath {
+  id: string;
+  subject: string;
+  name: string;
+  /** Free-form last explicit position: test number, page, lecture minute, session, note… */
+  lastPosition: string;
+  lastUpdatedAt: number;
+  defaultMinutes?: number;
+  archivedAt?: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface PlanItem {
   id?: string;
   text: string;
   done: boolean;
-  /** Rich status set from the weekly sheet; older rows only have `done`. */
+  /** Single source of truth for task status; older rows only have `done`. */
   status?: PlanTaskStatus;
   /** On a day marked as off, only boxes explicitly opted in stay active. */
   holidayStudy?: boolean;
+  /** Optional planning metadata. All fields stay optional for quick text-only entry. */
+  subject?: string;
+  pathId?: string;
+  targetAmount?: number;
+  targetUnit?: string;
+  progressAmount?: number;
+  plannedMinutes?: number;
+  priority?: PlanPriority;
+  /** Set when a timer is started from this planned part. */
+  startedAt?: number;
+}
+
+/** Snapshot of the planned part / study path that the running timer belongs to. */
+export interface TimerPlanContext {
+  planDay?: string;
+  itemId?: string;
+  text?: string;
+  subject?: string;
+  pathId?: string;
+  pathName?: string;
+  targetAmount?: number;
+  targetUnit?: string;
+  plannedMinutes?: number;
+  priority?: PlanPriority;
 }
 
 export interface DailyPlan {
@@ -231,6 +283,8 @@ export interface AppSettings {
   skippedChapters?: string[];
   /** Configurable reasons shown when resuming study after a rest. */
   restReasons?: string[];
+  /** Independent user-named study paths; stored here so they sync with settings. */
+  studyPaths?: StudyPath[];
   coachMemory?: string;
   /** Legacy backups only. A live coach conversation stays in React state. */
   coachConversation?: Array<{ role: 'user' | 'assistant'; text: string }>;

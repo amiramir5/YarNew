@@ -31,7 +31,8 @@ import {
 } from '../../lib/constants';
 import { fmtClock, faNum, studyDayKey, formatSessionTimeRange, normalizeStudyDay, formatPersianDate } from '../../lib/jalali';
 import { playSound, triggerHaptic } from '../../lib/audio';
-import { AppSettings, DailyPlan, Exam, MistakeCard, Session, ViewId } from '../../types';
+import { AppSettings, DailyPlan, Exam, MistakeCard, Session, StudyPath, TimerPlanContext, ViewId } from '../../types';
+import { findStudyPath } from '../../lib/studyPaths';
 import { CoupleMemberState } from '../../lib/coupleSync';
 import { requestAppWakeLock, releaseAppWakeLock } from '../../lib/wakeLock';
 import {
@@ -78,6 +79,9 @@ interface TimerViewProps {
   isPaused: boolean;
   activeSubject: string;
   taskTitle?:string;
+  /** Structured context of the planned part / study path started from the planner. */
+  planContext?: TimerPlanContext | null;
+  studyPaths?: StudyPath[];
   activeBook?: string;
   activeChapter?: string;
   activeGoftar?: string;
@@ -115,6 +119,8 @@ export const TimerView: React.FC<TimerViewProps> = ({
   isPaused,
   activeSubject,
   taskTitle,
+  planContext = null,
+  studyPaths = [],
   activeBook = 'all',
   activeChapter = '',
   activeGoftar = '',
@@ -193,6 +199,21 @@ export const TimerView: React.FC<TimerViewProps> = ({
       // ignore
     }
   }, [targetMinutes]);
+
+  // A planned part prefills the timer's target duration. We deliberately do
+  // not change the user's chosen mode (stopwatch stays calm and open-ended)
+  // and never hard-stop the timer when the planned time is reached.
+  const planPrefillSource = planContext
+    ? `${planContext.itemId || ''}|${planContext.pathId || ''}|${planContext.text || ''}|${planContext.plannedMinutes || ''}`
+    : '';
+  const planPrefillRef = useRef('');
+  useEffect(() => {
+    if (!planContext || planPrefillRef.current === planPrefillSource) return;
+    planPrefillRef.current = planPrefillSource;
+    const mins = Number(planContext.plannedMinutes);
+    if (!Number.isFinite(mins) || mins <= 0) return;
+    setTargetMinutes(Math.max(5, Math.min(240, Math.round(mins))));
+  }, [planContext, planPrefillSource]);
 
   // Automatically sync season with Jalali calendar
   useEffect(() => {
@@ -348,6 +369,19 @@ export const TimerView: React.FC<TimerViewProps> = ({
     }
   };
 
+  // Calm "planned part" strip shown inside the stage (and therefore in zen mode too).
+  const planPath = findStudyPath(studyPaths, planContext?.pathId);
+  const plannedTaskText = (planContext?.text || taskTitle || '').trim();
+  const plannedPathName = planContext?.pathName || planPath?.name || '';
+  const plannedSubject = getSubject(planContext?.subject || activeSubject);
+  const plannedTargetAmount = Number(planContext?.targetAmount);
+  const plannedTargetUnit = planContext?.targetUnit || 'عدد';
+  const plannedMinutes = Number(planContext?.plannedMinutes);
+  const hasPlannedContext = Boolean(
+    plannedTaskText || plannedPathName || planContext
+  );
+  const pastPlannedTime = Number.isFinite(plannedMinutes) && plannedMinutes > 0 && elapsedSeconds > plannedMinutes * 60;
+
   const timerStage = (
     <div
       className={`relative overflow-hidden bg-[#10152B] text-white flex flex-col justify-between transition-colors duration-500 ${
@@ -447,6 +481,48 @@ export const TimerView: React.FC<TimerViewProps> = ({
           </div>
         </div>
       </div>
+
+      {hasPlannedContext && (
+        <div className="timer-plan-strip relative z-10 mx-auto mt-3 w-full max-w-md rounded-2xl border border-white/15 bg-black/32 backdrop-blur-md px-3.5 py-3 text-white">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold text-white/60">
+                پارت برنامه{plannedPathName ? ` · ${plannedPathName}` : ''}
+              </div>
+              <div className="mt-0.5 text-[13px] font-extrabold leading-6 break-words">
+                {plannedTaskText || 'ادامه مطالعه'}
+              </div>
+            </div>
+            <span className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-1 text-[10px] font-bold text-white/85">
+              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: plannedSubject.color }} />
+              {plannedSubject.name}
+            </span>
+          </div>
+          {((Number.isFinite(plannedTargetAmount) && plannedTargetAmount > 0) ||
+            (Number.isFinite(plannedMinutes) && plannedMinutes > 0)) && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
+              {Number.isFinite(plannedTargetAmount) && plannedTargetAmount > 0 && (
+                <span className="rounded-lg bg-white/10 px-2 py-1">
+                  هدف: {faNum(plannedTargetAmount)} {plannedTargetUnit}
+                </span>
+              )}
+              {Number.isFinite(plannedMinutes) && plannedMinutes > 0 && (
+                <span className="rounded-lg bg-white/10 px-2 py-1">
+                  زمان پیشنهادی: {faNum(plannedMinutes)} دقیقه
+                </span>
+              )}
+            </div>
+          )}
+          {(Number.isFinite(plannedTargetAmount) && plannedTargetAmount > 0) ||
+          (Number.isFinite(plannedMinutes) && plannedMinutes > 0) ? (
+            <p className="mt-2 text-[10.5px] font-medium leading-5 text-white/70">
+              {pastPlannedTime
+                ? 'از زمان پیشنهادی گذشتی؛ هر وقت آماده بودی ثبتش کن. هیچ فشاری نیست.'
+                : 'هرچقدر پیش بروی، در پایان ثبت می‌شود؛ لازم نیست تا آخرِ هدف بمانی.'}
+            </p>
+          ) : null}
+        </div>
+      )}
 
       {/* Circular Glowing Ring Timer */}
       <div className="relative z-10 flex flex-col items-center justify-center my-4">
@@ -627,7 +703,6 @@ export const TimerView: React.FC<TimerViewProps> = ({
     >
       {/* Centered Liquid-Transfer Mode Switcher (AI Studio exact match) */}
       <StaggerItem className="flex justify-center">
-        {taskTitle&&<p className="mb-2 text-sm leading-6 break-words text-[var(--ink-primary)]"><strong>پارت برنامه: </strong>{taskTitle}</p>}
         <LiquidModeTabs
           value={timerMode}
           onChange={(m) => {

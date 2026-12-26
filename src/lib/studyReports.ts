@@ -9,7 +9,7 @@
 import { Session, Exam, MistakeCard, DailyPlan, ProgressEntry, AppSettings, PlanItem } from '../types';
 import { getSubject } from './constants';
 import { studyDayKey, addDays, normalizeStudyDay } from './jalali';
-import { countPlanStatuses, mergePlansForDay } from './planMerge';
+import { countPlanStatuses, mergePlansForDay, planItemStatus } from './planMerge';
 import { analyzeExams } from './examAnalysis';
 import { analyzeMistakesAndLeitner } from './mistakeIntelligence';
 import { isArchivedCard } from './recall';
@@ -144,11 +144,11 @@ export function generateDailyReport(params: {
 
   // Plan execution
   const plannedItems = todayPlan?.items || [];
-  const completedItems = plannedItems.filter((i) => i.done);
+  const completedItems = plannedItems.filter((i) => planItemStatus(i) === 'full');
   const completionPercent = plannedItems.length > 0
     ? Math.round((completedItems.length / plannedItems.length) * 100)
     : 100;
-  const uncompletedTasks = plannedItems.filter((i) => !i.done).map((i) => i.text);
+  const uncompletedTasks = plannedItems.filter((i) => planItemStatus(i) !== 'full').map((i) => i.text);
 
   // Leitner status
   const dueCount = params.mistakes.filter(

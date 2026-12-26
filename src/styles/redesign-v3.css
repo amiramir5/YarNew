@@ -883,3 +883,11 @@ html:not(.dark) .home-v3 .hero-mood-slot-label { color: #526079; }
   .home-v3 *, .home-v3 *::before, .home-v3 *::after,
   .rn-header, .rn-header *, .rn-dock, .rn-dock *{animation:none !important;transition:none !important;}
 }
+
+/* Unified plan status: partial is visibly different from untouched and full */
+.home-v3 .task.is-partial .task-check{
+  border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);
+}
+.home-v3 .task.is-partial .task-text{font-weight:700;}
+.home-v3 .task.is-partial .task-next{display:none;}
+.home-v3 .task-partial-mark{font-size:13px;line-height:1;color:var(--accent-ink);font-weight:800;}

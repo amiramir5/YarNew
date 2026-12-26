@@ -1,4 +1,5 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BookOpen,
   Check,
@@ -6,25 +7,36 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  GripVertical,
   Printer,
   RotateCcw,
+  SlidersHorizontal,
+  Undo2,
 } from 'lucide-react';
-import type {DailyPlan, PlanItem, Session} from '../../types';
-import {formatPersianDate, getWeekDays, normalizeStudyDay, faNum} from '../../lib/jalali';
-import {uid} from '../../lib/storage';
-import {getSubject} from '../../lib/constants';
-import {parseChapterPosition} from '../../lib/chapterPosition';
-import {playSound} from '../../lib/audio';
+import type { DailyPlan, PlanItem, Session, StudyPath } from '../../types';
+import { formatPersianDate, getWeekDays, normalizeStudyDay, faNum } from '../../lib/jalali';
+import { uid } from '../../lib/storage';
+import { getSubject } from '../../lib/constants';
+import { parseChapterPosition } from '../../lib/chapterPosition';
+import { playSound } from '../../lib/audio';
 import {
   PLAN_TASK_STATUS_LABELS,
+  PLAN_TASK_STATUS_MARKS,
   countPlanStatuses,
   flattenPlanItems,
   getPlansForDay,
   groupPlansByDay,
+  movePlanItem,
   nextPlanItemStatus,
   planItemStatus,
+  withPlanItemStatus,
   type FlattenedPlanItem,
+  type PlanMove,
 } from '../../lib/planMerge';
+import { findStudyPath } from '../../lib/studyPaths';
+import { PLAN_PRIORITY_LABELS, planMinutesText, planVolumeText } from '../../lib/planFormat';
+import { Subject3DIcon } from '../common/Subject3DIcon';
+import { PlanTaskEditor, type PlanMoveIntent } from './PlanTaskEditor';
 
 function emptyPlan(day: string): DailyPlan {
   const now = Date.now();
@@ -110,17 +122,60 @@ interface DaySubjectSummary {
 }
 
 interface DayReport {
-  date: {iso: string; [key: string]: any};
+  date: { iso: string; [key: string]: any };
   parts: Session[];
   summaries: DaySubjectSummary[];
   rows: FlattenedPlanItem[];
-  counts: {full: number; partial: number; unread: number};
+  counts: { full: number; partial: number; unread: number };
   daySeconds: number;
   tests: number;
   correct: number;
   attempted: number;
   isOff: boolean;
   holidayStudyParts: number;
+}
+
+interface UndoMove {
+  itemId: string;
+  itemText: string;
+  sourceDay: string;
+  sourceIndex: number;
+  movedDay: string;
+  movedLabel: string;
+}
+
+interface DragState {
+  x: number;
+  y: number;
+  grabOffsetX: number;
+  grabOffsetY: number;
+  width: number;
+  height: number;
+  text: string;
+  meta: string;
+  itemKey: string;
+  targetDay: string | null;
+  targetIndex: number | null;
+}
+
+interface DragSession {
+  pointerId: number;
+  mode: 'handle' | 'press';
+  active: boolean;
+  sourceDay: string;
+  sourceIndex: number;
+  itemId: string;
+  itemKey: string;
+  text: string;
+  meta: string;
+  rect: { left: number; top: number; width: number; height: number };
+  startX: number;
+  startY: number;
+  lastX: number;
+  lastY: number;
+  targetDay: string | null;
+  targetIndex: number | null;
+  timer: number | null;
 }
 
 const REPORT_RULE = '──────────────';
@@ -130,19 +185,31 @@ export function WeeklyPlanSheet({
   plans,
   sessions,
   daysOff = [],
+  studyPaths = [],
   onSave,
+  onSavePlans,
   soundEnabled = true,
 }: {
   day: string;
   plans: DailyPlan[];
   sessions: Session[];
   daysOff?: string[];
+  studyPaths?: StudyPath[];
   onSave: (plan: DailyPlan) => void;
+  onSavePlans?: (plans: DailyPlan[]) => void;
   soundEnabled?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
   const [anchorDay, setAnchorDay] = useState(() => normalizeStudyDay(day) || day);
   const [reportDay, setReportDay] = useState<string | null>(null);
+  const [editingCell, setEditingCell] = useState<{ day: string; index: number } | null>(null);
+  const [undoMove, setUndoMove] = useState<UndoMove | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [dragVisual, setDragVisual] = useState<DragState | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<DragSession | null>(null);
+  const stateRef = useRef<any>({});
+  const handlersRef = useRef<{ move: (event: PointerEvent) => void; up: (event: PointerEvent) => void } | null>(null);
   const playTap = () => playSound('tap', soundEnabled);
 
   // Follow the selected day whenever the plan view changes it.
@@ -164,6 +231,12 @@ export function WeeklyPlanSheet({
     return () => window.clearTimeout(timer);
   }, [copied]);
 
+  useEffect(() => {
+    if (!undoMove) return;
+    const timer = window.setTimeout(() => setUndoMove(null), 7000);
+    return () => window.clearTimeout(timer);
+  }, [undoMove]);
+
   // Index plans once instead of scanning the full plans array for every cell.
   const plansByDay = useMemo(() => groupPlansByDay(plans), [plans]);
   const sessionsByDay = useMemo(() => {
@@ -176,9 +249,7 @@ export function WeeklyPlanSheet({
       if (list) list.push(session);
       else map.set(iso, [session]);
     }
-    for (const list of map.values()) {
-      list.sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
-    }
+    for (const list of map.values()) list.sort((a, b) => (a.created_at || 0) - (b.created_at || 0));
     return map;
   }, [sessions]);
 
@@ -186,7 +257,7 @@ export function WeeklyPlanSheet({
     () =>
       days.map((date) => {
         const dayPlans = getPlansForDay(plansByDay, date.iso);
-        return {date, dayPlans, rows: flattenPlanItems(dayPlans)};
+        return { date, dayPlans, rows: flattenPlanItems(dayPlans) };
       }),
     [days, plansByDay]
   );
@@ -221,7 +292,7 @@ export function WeeklyPlanSheet({
           const name = getSubject(session.subject).name;
           let entry = bySubject.get(session.subject);
           if (!entry) {
-            entry = {name, seconds: 0, tests: 0, correct: 0, attempted: 0, parts: 0, positions: []};
+            entry = { name, seconds: 0, tests: 0, correct: 0, attempted: 0, parts: 0, positions: [] };
             bySubject.set(session.subject, entry);
           }
           entry.parts += 1;
@@ -244,7 +315,6 @@ export function WeeklyPlanSheet({
           correct += summary.correct;
           attempted += summary.attempted;
         }
-        const holidayStudyParts = parts.length;
         return {
           date,
           parts,
@@ -256,7 +326,7 @@ export function WeeklyPlanSheet({
           correct,
           attempted,
           isOff: isHolidayDay(date.iso),
-          holidayStudyParts,
+          holidayStudyParts: parts.length,
         };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -268,10 +338,10 @@ export function WeeklyPlanSheet({
     let totalTests = 0;
     let totalAttempted = 0;
     let totalCorrect = 0;
-    const planTotals = {full: 0, partial: 0, unread: 0};
+    const planTotals = { full: 0, partial: 0, unread: 0 };
 
     const blocks = dayReports.map((dayReport) => {
-      const {date, parts, summaries, rows, counts, daySeconds} = dayReport;
+      const { date, parts, summaries, rows, counts, daySeconds } = dayReport;
       planTotals.full += counts.full;
       planTotals.partial += counts.partial;
       planTotals.unread += counts.unread;
@@ -318,7 +388,7 @@ export function WeeklyPlanSheet({
     let correct = 0;
     let attempted = 0;
     let activeDays = 0;
-    const planTotals = {full: 0, partial: 0, unread: 0};
+    const planTotals = { full: 0, partial: 0, unread: 0 };
     for (const item of dayReports) {
       seconds += item.daySeconds;
       tests += item.tests;
@@ -330,17 +400,14 @@ export function WeeklyPlanSheet({
       if (item.parts.length > 0) activeDays += 1;
     }
     const accuracy = attempted > 0 ? Math.round((correct / attempted) * 100) : null;
-    return {seconds, tests, accuracy, activeDays, planTotals};
+    return { seconds, tests, accuracy, activeDays, planTotals };
   }, [dayReports]);
 
   const selectedReport = useMemo(
     () => dayReports.find((item) => item.date.iso === reportDay) || dayReports[dayReports.length - 1] || null,
     [dayReports, reportDay]
   );
-  const maxDaySeconds = useMemo(
-    () => Math.max(1, ...dayReports.map((item) => item.daySeconds)),
-    [dayReports]
-  );
+  const maxDaySeconds = useMemo(() => Math.max(1, ...dayReports.map((item) => item.daySeconds)), [dayReports]);
 
   const autoSize = (el: HTMLTextAreaElement | null) => {
     if (!el) return;
@@ -348,34 +415,343 @@ export function WeeklyPlanSheet({
     el.style.height = `${Math.max(el.scrollHeight, 64)}px`;
   };
 
+  const saveMany = (updated: DailyPlan[]) => {
+    if (!updated.length) return;
+    if (onSavePlans) onSavePlans(updated);
+    else updated.forEach((plan) => onSave(plan));
+  };
+
+  const applyMove = (move: PlanMove): boolean => {
+    const changed = movePlanItem(plans, move, {
+      idFactory: uid,
+      isHolidayDay: (iso) => isHolidayDay(iso),
+    });
+    if (!changed.length) return false;
+    saveMany(changed);
+    return true;
+  };
+
+  const rowMeta = (row: FlattenedPlanItem, compact = false): string => {
+    const path = findStudyPath(studyPaths, row.item.pathId);
+    const subjectId = path?.subject || row.item.subject;
+    const parts: string[] = [];
+    // In the narrow weekly cell the subject icon already says the subject; the path name keeps it readable.
+    if (subjectId && (!compact || !path)) parts.push(getSubject(subjectId).name);
+    if (path) parts.push(path.name);
+    const volume = planVolumeText(row.item);
+    if (volume) parts.push(volume);
+    const minutes = planMinutesText(row.item.plannedMinutes);
+    if (minutes) parts.push(minutes);
+    if (row.item.priority) parts.push(PLAN_PRIORITY_LABELS[row.item.priority]);
+    return parts.join(' · ');
+  };
+
+  const handleDragMove = (event: PointerEvent) => {
+    const session = dragRef.current;
+    if (!session || event.pointerId !== session.pointerId) return;
+    session.lastX = event.clientX;
+    session.lastY = event.clientY;
+    const dx = event.clientX - session.startX;
+    const dy = event.clientY - session.startY;
+    const distance = Math.hypot(dx, dy);
+
+    if (!session.active) {
+      if (session.mode === 'press') {
+        if (distance > 9) {
+          if (session.timer !== null) window.clearTimeout(session.timer);
+          dragRef.current = null;
+        }
+        return;
+      }
+      if (distance < 4) return;
+      session.active = true;
+      document.body.classList.add('weekly-dragging-active');
+    }
+    if (event.cancelable) event.preventDefault();
+
+    // Edge auto-scroll for the horizontally scrollable table.
+    const scroller = tableScrollRef.current;
+    if (scroller) {
+      const box = scroller.getBoundingClientRect();
+      if (event.clientX < box.left + 34) scroller.scrollLeft += 14;
+      else if (event.clientX > box.right - 34) scroller.scrollLeft -= 14;
+    }
+
+    const under = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-week-day]') as HTMLElement | null;
+    if (under) {
+      const targetDay = under.dataset.weekDay || null;
+      const targetIndex = under.dataset.weekRow !== undefined ? Number(under.dataset.weekRow) : null;
+      if (targetDay && targetIndex !== null && Number.isFinite(targetIndex)) {
+        session.targetDay = targetDay;
+        session.targetIndex = targetIndex;
+      }
+    }
+    setDragVisual({
+      x: event.clientX,
+      y: event.clientY,
+      grabOffsetX: session.startX - session.rect.left,
+      grabOffsetY: session.startY - session.rect.top,
+      width: session.rect.width,
+      height: session.rect.height,
+      text: session.text,
+      meta: session.meta,
+      itemKey: session.itemKey,
+      targetDay: session.targetDay,
+      targetIndex: session.targetIndex,
+    });
+  };
+
+  const finishDrag = () => {
+    const session = dragRef.current;
+    if (!session) return;
+    if (session.timer !== null) window.clearTimeout(session.timer);
+    dragRef.current = null;
+    document.body.classList.remove('weekly-dragging-active');
+    setDragVisual(null);
+    if (!session.active) return;
+    const targetDay = session.targetDay;
+    const targetIndex = session.targetIndex;
+    if (!targetDay || targetIndex === null) return;
+    const sourceColumn = columns.find((column) => column.date.iso === session.sourceDay);
+    const sourceRow = sourceColumn?.rows[session.sourceIndex];
+    const samePlace = targetDay === session.sourceDay && targetIndex === session.sourceIndex;
+    if (samePlace) return;
+    // Dropping on the source cell or its immediate next empty index when the source row is the only thing there is a no-op.
+    if (targetDay === session.sourceDay) {
+      const count = sourceColumn?.rows.length || 0;
+      if (targetIndex >= count) return;
+    }
+    const moved = applyMove({
+      itemId: session.itemId,
+      fromDay: session.sourceDay,
+      fromIndex: session.sourceIndex,
+      toDay: targetDay,
+      toIndex: targetIndex,
+    });
+    if (!moved) return;
+    const label = formatPersianDate(targetDay, 'weekday');
+    setUndoMove({
+      itemId: session.itemId,
+      itemText: session.text,
+      sourceDay: session.sourceDay,
+      sourceIndex: session.sourceIndex,
+      movedDay: targetDay,
+      movedLabel: label,
+    });
+    setAnnouncement(`پارت «${session.text || 'بدون عنوان'}» به ${label} منتقل شد.`);
+    playSound('tap', soundEnabled);
+  };
+
+  handlersRef.current = { move: handleDragMove, up: finishDrag };
+
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => handlersRef.current?.move(event);
+    const onUp = (event: PointerEvent) => {
+      const session = dragRef.current;
+      if (!session || event.pointerId !== session.pointerId) return;
+      handlersRef.current?.up(event);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && dragRef.current) {
+        const session = dragRef.current;
+        if (session.timer !== null) window.clearTimeout(session.timer);
+        dragRef.current = null;
+        document.body.classList.remove('weekly-dragging-active');
+        setDragVisual(null);
+        setAnnouncement('جابه‌جایی لغو شد.');
+      }
+    };
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('keydown', onKey);
+      if (dragRef.current?.timer) window.clearTimeout(dragRef.current.timer);
+      document.body.classList.remove('weekly-dragging-active');
+    };
+  }, []);
+
+  const beginDragSession = (
+    event: React.PointerEvent,
+    row: FlattenedPlanItem,
+    sourceDay: string,
+    sourceIndex: number,
+    mode: 'handle' | 'press',
+    cellElement: HTMLElement | null
+  ) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const cell = (cellElement || (event.currentTarget as HTMLElement).closest('.weekly-cell')) as HTMLElement | null;
+    if (!cell) return;
+    const rect = cell.getBoundingClientRect();
+    const itemKey = row.item.id || `${row.plan.id}:${row.index}`;
+    const session: DragSession = {
+      pointerId: event.pointerId,
+      mode,
+      active: false,
+      sourceDay,
+      sourceIndex,
+      itemId: row.item.id || '',
+      itemKey,
+      text: row.item.text || '',
+      meta: rowMeta(row),
+      rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      targetDay: null,
+      targetIndex: null,
+      timer: null,
+    };
+    dragRef.current = session;
+    if (mode === 'press') {
+      session.timer = window.setTimeout(() => {
+        const current = dragRef.current;
+        if (!current || current.pointerId !== event.pointerId || current.active) return;
+        current.active = true;
+        document.body.classList.add('weekly-dragging-active');
+        current.targetDay = current.sourceDay;
+        current.targetIndex = current.sourceIndex;
+        setDragVisual({
+          x: current.lastX,
+          y: current.lastY,
+          grabOffsetX: current.startX - current.rect.left,
+          grabOffsetY: current.startY - current.rect.top,
+          width: current.rect.width,
+          height: current.rect.height,
+          text: current.text,
+          meta: current.meta,
+          itemKey: current.itemKey,
+          targetDay: current.targetDay,
+          targetIndex: current.targetIndex,
+        });
+        if (navigator.vibrate) {
+          try { navigator.vibrate(12); } catch { /* ignore */ }
+        }
+      }, 360);
+    }
+  };
+
+  const handleDragHandlePointerDown = (
+    event: React.PointerEvent,
+    row: FlattenedPlanItem,
+    sourceDay: string,
+    sourceIndex: number
+  ) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    event.stopPropagation();
+    // Mouse and pen can begin dragging right away; touch waits for a tiny move so taps don't flicker.
+    beginDragSession(event, row, sourceDay, sourceIndex, 'handle', event.currentTarget.closest('.weekly-cell') as HTMLElement | null);
+  };
+
+  const handleCellPointerDown = (
+    event: React.PointerEvent,
+    row: FlattenedPlanItem | undefined,
+    sourceDay: string,
+    sourceIndex: number
+  ) => {
+    if (!row || event.pointerType === 'mouse') return;
+    const target = event.target as HTMLElement;
+    if (target.closest('textarea, button, input, select, a, [data-no-drag]')) return;
+    beginDragSession(event, row, sourceDay, sourceIndex, 'press', event.currentTarget as HTMLElement);
+  };
+
+  const handleHandleKeyDown = (
+    event: React.KeyboardEvent,
+    row: FlattenedPlanItem,
+    sourceDay: string,
+    sourceIndex: number
+  ) => {
+    const key = event.key;
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) return;
+    event.preventDefault();
+    const dayIndex = days.findIndex((d) => d.iso === sourceDay);
+    const column = columns[dayIndex];
+    if (!column) return;
+    let targetDay = sourceDay;
+    let targetIndex = sourceIndex;
+    if (key === 'ArrowUp' || key === 'ArrowDown') {
+      targetIndex = key === 'ArrowUp' ? sourceIndex - 1 : sourceIndex + 1;
+      if (targetIndex < 0 || targetIndex >= column.rows.length) return;
+    } else {
+      // RTL table: the next day (left) is index + 1.
+      const nextDayIndex = key === 'ArrowLeft' ? dayIndex + 1 : dayIndex - 1;
+      if (nextDayIndex < 0 || nextDayIndex >= days.length) return;
+      targetDay = days[nextDayIndex].iso;
+      const targetLength = columns[nextDayIndex]?.rows.length || 0;
+      targetIndex = Math.min(sourceIndex, targetLength);
+    }
+    const moved = applyMove({
+      itemId: row.item.id || '',
+      fromDay: sourceDay,
+      fromIndex: sourceIndex,
+      toDay: targetDay,
+      toIndex: targetIndex,
+    });
+    if (!moved) return;
+    const label = formatPersianDate(targetDay, 'weekday');
+    setUndoMove({
+      itemId: row.item.id || '',
+      itemText: row.item.text || '',
+      sourceDay,
+      sourceIndex,
+      movedDay: targetDay,
+      movedLabel: label,
+    });
+    setAnnouncement(`پارت «${row.item.text || 'بدون عنوان'}» به ${label}، جایگاه ${faNum(Math.min(targetIndex + 1, 7))} منتقل شد.`);
+    playSound('tap', soundEnabled);
+  };
+
+  const handleUndo = () => {
+    if (!undoMove) return;
+    playTap();
+    const currentColumn = columns.find((column) => column.date.iso === undoMove.movedDay);
+    const currentIndex = currentColumn?.rows.findIndex((row) => (row.item.id || '') === undoMove.itemId) ?? -1;
+    if (currentIndex < 0) {
+      setUndoMove(null);
+      return;
+    }
+    const moved = applyMove({
+      itemId: undoMove.itemId,
+      fromDay: undoMove.movedDay,
+      fromIndex: currentIndex,
+      toDay: undoMove.sourceDay,
+      toIndex: undoMove.sourceIndex,
+    });
+    if (moved) {
+      setAnnouncement('جابه‌جایی برگردانده شد.');
+      setUndoMove(null);
+    }
+  };
+
   const commitCell = (dateIso: string, rowIndex: number, rawText: string) => {
     const column = columns.find((c) => c.date.iso === dateIso);
     if (!column) return;
     const text = rawText.trim();
     const active = column.rows[rowIndex];
-
     if (active) {
       if (text === (active.item.text || '')) return;
       const items = (active.plan.items || []).map((item, index) =>
-        index === active.index ? {...item, text} : item
+        index === active.index ? { ...item, text } : item
       );
-      onSave({...active.plan, items, updated_at: Date.now()});
+      onSave({ ...active.plan, items, updated_at: Date.now() });
       return;
     }
-
     if (!text) return;
     const base = column.dayPlans[0] || emptyPlan(dateIso);
-    const items = (base.items || []).map((item) => ({...item}));
-    // Append instead of padding by row index: duplicate/hidden items can never
-    // be overwritten by typing into a visually empty lower row.
+    const items = (base.items || []).map((item) => ({ ...item }));
     items.push({
       id: uid(),
       text,
       done: false,
       status: 'unread',
-      ...(isHolidayDay(dateIso) ? {holidayStudy: true} : {}),
+      ...(isHolidayDay(dateIso) ? { holidayStudy: true } : {}),
     });
-    onSave({...base, items, updated_at: Date.now()});
+    onSave({ ...base, items, updated_at: Date.now() });
   };
 
   const cycleStatus = (row: FlattenedPlanItem) => {
@@ -383,18 +759,18 @@ export function WeeklyPlanSheet({
     const current = planItemStatus(row.item);
     const next = nextPlanItemStatus(current);
     const items = (row.plan.items || []).map((item, index) =>
-      index === row.index ? {...item, status: next, done: next === 'full'} : item
+      index === row.index ? withPlanItemStatus(item, next) : item
     );
-    onSave({...row.plan, items, updated_at: Date.now()});
+    onSave({ ...row.plan, items, updated_at: Date.now() });
   };
 
   const toggleHolidayStudy = (row: FlattenedPlanItem) => {
     playTap();
     const next = !row.item.holidayStudy;
     const items = (row.plan.items || []).map((item, index) =>
-      index === row.index ? {...item, holidayStudy: next} : item
+      index === row.index ? { ...item, holidayStudy: next } : item
     );
-    onSave({...row.plan, items, updated_at: Date.now()});
+    onSave({ ...row.plan, items, updated_at: Date.now() });
   };
 
   const addHolidayStudyRow = (dateIso: string) => {
@@ -402,9 +778,64 @@ export function WeeklyPlanSheet({
     if (!column) return;
     playTap();
     const base = column.dayPlans[0] || emptyPlan(dateIso);
-    const items: PlanItem[] = (base.items || []).map((item) => ({...item}));
-    items.push({id: uid(), text: '', done: false, status: 'unread', holidayStudy: true});
-    onSave({...base, items, updated_at: Date.now()});
+    const items: PlanItem[] = (base.items || []).map((item) => ({ ...item }));
+    items.push({ id: uid(), text: '', done: false, status: 'unread', holidayStudy: true });
+    onSave({ ...base, items, updated_at: Date.now() });
+  };
+
+  const openEditorFor = (dateIso: string, index: number) => {
+    playTap();
+    setEditingCell({ day: dateIso, index });
+  };
+
+  const editingColumn = editingCell ? columns.find((c) => c.date.iso === editingCell.day) : null;
+  const editingRow = editingCell && editingColumn ? editingColumn.rows[editingCell.index] : undefined;
+
+  const handleSaveEditedItem = (updated: PlanItem, move?: PlanMoveIntent) => {
+    if (!editingCell || !editingRow) return;
+    const now = Date.now();
+    const editedPlan: DailyPlan = {
+      ...editingRow.plan,
+      updated_at: now,
+      items: (editingRow.plan.items || []).map((item, index) => (index === editingRow.index ? { ...updated } : item)),
+    };
+    if (move) {
+      const hasPlan = plans.some((plan) => plan.id === editedPlan.id);
+      const base = hasPlan ? plans.map((plan) => (plan.id === editedPlan.id ? editedPlan : plan)) : [...plans, editedPlan];
+      const targetDay = normalizeStudyDay(move.toDay) || move.toDay;
+      const moved = movePlanItem(
+        base,
+        {
+          itemId: updated.id || '',
+          fromDay: editingCell.day,
+          fromIndex: editingCell.index,
+          toDay: targetDay,
+          toIndex: move.toIndex,
+        },
+        { now, idFactory: uid, isHolidayDay: (iso) => isHolidayDay(iso) }
+      );
+      if (moved.length) {
+        saveMany(moved);
+        setUndoMove({
+          itemId: updated.id || '',
+          itemText: updated.text,
+          sourceDay: editingCell.day,
+          sourceIndex: editingCell.index,
+          movedDay: targetDay,
+          movedLabel: formatPersianDate(targetDay, 'weekday'),
+        });
+      }
+    } else {
+      onSave(editedPlan);
+    }
+    setEditingCell(null);
+  };
+
+  const handleDeleteEditedItem = () => {
+    if (!editingCell || !editingRow) return;
+    const items = (editingRow.plan.items || []).filter((_, index) => index !== editingRow.index);
+    onSave({ ...editingRow.plan, items, updated_at: Date.now() });
+    setEditingCell(null);
   };
 
   const weekLabel = weekOffset === 0
@@ -423,9 +854,17 @@ export function WeeklyPlanSheet({
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="font-bold">برگهٔ هفتگی من</h2>
-          <p className="text-[10.5px] text-[var(--ink-muted)] mt-1">وضعیت هر پارت را همان‌جا بزن: نخونده ← کامل ← ناقص</p>
+          <p className="text-[10.5px] text-[var(--ink-muted)] mt-1">
+            دستهٔ پارت را بکش تا جابه‌جا شود؛ با کیبورد از جهت‌دارها استفاده کن.
+          </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 print:hidden">
+          {undoMove && (
+            <button type="button" className="weekly-undo-inline" onClick={handleUndo}>
+              <Undo2 size={15} aria-hidden="true" />
+              برگرداندن
+            </button>
+          )}
           <button
             type="button"
             className="yar-surface rounded-xl p-3 text-xs flex gap-2 cursor-pointer"
@@ -499,21 +938,17 @@ export function WeeklyPlanSheet({
         </button>
       </div>
 
-      <p className="text-xs text-[var(--ink-muted)] print:hidden">
-        هر خانه را مستقیم ویرایش کن؛ با خروج از خانه ذخیره می‌شود. خانه‌های روز تعطیل خط‌خورده‌اند؛
-        اگر می‌خواهی همان روز پارتی را بخوانی، روی همان خانه بزن تا «می‌خونم» فعال شود.
+      <p className="weekly-hint-line text-xs text-[var(--ink-muted)] print:hidden">
+        هر خانه را مستقیم ویرایش کن؛ برای درس، مسیر، حجم و زمان روی «جزئیات» بزن.
       </p>
 
-      <div className="overflow-x-auto">
+      <div ref={tableScrollRef} className="weekly-table-scroll overflow-x-auto">
         <table className="weekly-paper w-full min-w-[780px] table-fixed border-collapse text-xs">
           <thead>
             <tr>
               <th className="w-14">پارت</th>
               {days.map((date) => (
-                <th
-                  key={date.iso}
-                  className={isHolidayDay(date.iso) ? 'weekly-holiday-head' : undefined}
-                >
+                <th key={date.iso} className={isHolidayDay(date.iso) ? 'weekly-holiday-head' : undefined}>
                   <span className="inline-flex items-center gap-1">
                     {formatPersianDate(date.iso, 'weekday')}
                     {isHolidayDay(date.iso) && <span className="weekly-th-off">تعطیل</span>}
@@ -524,7 +959,7 @@ export function WeeklyPlanSheet({
             </tr>
           </thead>
           <tbody>
-            {Array.from({length: rowCount}, (_, index) => (
+            {Array.from({ length: rowCount }, (_, index) => (
               <tr key={index}>
                 <th>{faNum(index + 1)}</th>
                 {columns.map((column) => {
@@ -534,11 +969,22 @@ export function WeeklyPlanSheet({
                   const mutedOnHoliday = holiday && !row?.item.holidayStudy;
                   const weekday = formatPersianDate(column.date.iso, 'weekday');
                   const cellKey = `${column.date.iso}-${index}`;
+                  const itemKey = row ? row.item.id || `${row.plan.id}:${row.index}` : '';
+                  const isDragging = Boolean(row && dragVisual?.itemKey === itemKey);
+                  const isTarget = Boolean(dragVisual && dragVisual.targetDay === column.date.iso && dragVisual.targetIndex === index);
+                  const targetClass = isTarget ? 'is-drop-target' : '';
+                  const rowMetaLine = row ? rowMeta(row, true) : '';
+                  const subjectIdForRow = row ? findStudyPath(studyPaths, row.item.pathId)?.subject || row.item.subject : undefined;
+                  const subjectForRow = subjectIdForRow ? getSubject(subjectIdForRow) : null;
 
                   if (holiday && mutedOnHoliday && row) {
                     return (
                       <td key={cellKey} className="weekly-holiday-col">
-                        <div className="weekly-cell weekly-cell-off">
+                        <div
+                          className={`weekly-cell weekly-cell-off ${targetClass} ${isDragging ? 'is-dragging' : ''}`}
+                          data-week-day={column.date.iso}
+                          data-week-row={index}
+                        >
                           <button
                             type="button"
                             className="weekly-holiday-cover print:hidden cursor-pointer"
@@ -563,7 +1009,11 @@ export function WeeklyPlanSheet({
                   if (holiday && !row) {
                     return (
                       <td key={cellKey} className="weekly-holiday-col">
-                        <div className="weekly-cell weekly-cell-off">
+                        <div
+                          className={`weekly-cell weekly-cell-off ${targetClass}`}
+                          data-week-day={column.date.iso}
+                          data-week-row={index}
+                        >
                           <button
                             type="button"
                             className="weekly-holiday-add print:hidden cursor-pointer"
@@ -583,30 +1033,64 @@ export function WeeklyPlanSheet({
 
                   return (
                     <td key={cellKey} className={holiday ? 'weekly-holiday-col' : undefined}>
-                      <div className={`weekly-cell ${holiday ? 'is-holiday-study' : ''}`}>
+                      <div
+                        className={`weekly-cell ${holiday ? 'is-holiday-study' : ''} ${targetClass} ${isDragging ? 'is-dragging' : ''}`}
+                        data-week-day={column.date.iso}
+                        data-week-row={index}
+                        onPointerDown={(event) => handleCellPointerDown(event, row, column.date.iso, index)}
+                      >
+                        {row && (
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            className="weekly-drag-handle print:hidden"
+                            aria-label={`جابه‌جایی پارت ${faNum(index + 1)} ${weekday}: ${row.item.text || 'بدون عنوان'}. با کلیدهای بالا و پایین جایگاه در روز و چپ و راست روز را عوض کن.`}
+                            title="نگه دار و بکش؛ یا با کلیدهای جهت‌دار جابه‌جا کن"
+                            onPointerDown={(event) => handleDragHandlePointerDown(event, row, column.date.iso, index)}
+                            onKeyDown={(event) => handleHandleKeyDown(event, row, column.date.iso, index)}
+                          >
+                            <GripVertical size={14} aria-hidden="true" />
+                          </div>
+                        )}
                         <textarea
                           key={`${column.date.iso}-${index}-${row?.item.id || row?.plan.id || 'new'}-${row?.item.text || ''}`}
                           aria-label={`پارت ${index + 1} ${weekday}`}
                           defaultValue={row?.item.text || ''}
                           rows={2}
                           ref={autoSize}
-                          onInput={(e) => autoSize(e.currentTarget)}
+                          onInput={(event) => autoSize(event.currentTarget)}
                           className="w-full resize-none overflow-hidden bg-transparent px-2 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-                          onBlur={(e) => commitCell(column.date.iso, index, e.target.value)}
+                          onBlur={(event) => commitCell(column.date.iso, index, event.target.value)}
                         />
+                        {row && rowMetaLine && (
+                          <div className="weekly-cell-meta px-2 pb-1.5" aria-label="جزئیات پارت">
+                            {subjectForRow && <Subject3DIcon subject={subjectForRow} size="xs" />}
+                            <span>{rowMetaLine}</span>
+                          </div>
+                        )}
                         {row && status && (
-                          <button
-                            type="button"
-                            className={`weekly-status-btn is-${status} print:hidden`}
-                            onClick={() => cycleStatus(row)}
-                            title="برای تغییر وضعیت بزن: نخونده ← کامل ← ناقص"
-                            aria-label={`وضعیت ${weekday} پارت ${faNum(index + 1)}: ${PLAN_TASK_STATUS_LABELS[status]}؛ برای تغییر بزن`}
-                          >
-                            <span className="weekly-status-mark" aria-hidden="true">
-                              {status === 'full' ? '✓' : status === 'partial' ? '◐' : '○'}
-                            </span>
-                            {PLAN_TASK_STATUS_LABELS[status]}
-                          </button>
+                          <div className="weekly-cell-tools print:hidden">
+                            <button
+                              type="button"
+                              className={`weekly-status-btn is-${status}`}
+                              onClick={() => cycleStatus(row)}
+                              title="برای تغییر وضعیت بزن: نخونده ← ناقص ← کامل"
+                              aria-label={`وضعیت ${weekday} پارت ${faNum(index + 1)}: ${PLAN_TASK_STATUS_LABELS[status]}؛ برای تغییر بزن`}
+                            >
+                              <span className="weekly-status-mark" aria-hidden="true">{PLAN_TASK_STATUS_MARKS[status]}</span>
+                              {PLAN_TASK_STATUS_LABELS[status]}
+                            </button>
+                            <button
+                              type="button"
+                              className="weekly-cell-detail"
+                              onClick={() => openEditorFor(column.date.iso, index)}
+                              aria-label={`جزئیات پارت ${faNum(index + 1)} ${weekday}`}
+                              title="درس، مسیر، حجم، زمان، اولویت و جابه‌جایی"
+                            >
+                              <SlidersHorizontal size={13} aria-hidden="true" />
+                              جزئیات
+                            </button>
+                          </div>
                         )}
                         {holiday && row && (
                           <button
@@ -621,6 +1105,7 @@ export function WeeklyPlanSheet({
                         )}
                         <span className="hidden print:block whitespace-pre-wrap px-2 pb-2 text-[10px]">
                           {(row?.item.text || '').trim()}
+                          {rowMetaLine ? ` — ${rowMetaLine}` : ''}
                           {status ? ` — ${PLAN_TASK_STATUS_LABELS[status]}` : ''}
                           {holiday ? ' (روز تعطیل)' : ''}
                         </span>
@@ -634,7 +1119,9 @@ export function WeeklyPlanSheet({
         </table>
       </div>
 
-      <details className="yar-details text-xs leading-7 mt-3 pt-3 border-t border-[var(--border-hairline)]" open>
+      <span className="sr-only" aria-live="polite">{announcement}</span>
+
+      <details className="yar-details text-xs leading-7 mt-3 pt-3 border-t border-[var(--border-hairline)]">
         <summary className="font-bold min-h-10 rounded-xl px-3 py-2 bg-[var(--plan-cell)] border-[1.5px] border-[var(--plan-border)] shadow-[2px_2px_0_var(--plan-shadow)]">
           <span className="yar-summary-main">
             <span>گزارش کار هفتگی</span>
@@ -696,9 +1183,7 @@ export function WeeklyPlanSheet({
                 >
                   <span className="weekly-rday-name">{formatPersianDate(dayReport.date.iso, 'weekday').split('،')[0]}</span>
                   <span className="weekly-rday-date">{formatPersianDate(dayReport.date.iso, 'short')}</span>
-                  <span className="weekly-rday-bar" aria-hidden="true">
-                    <i style={{height: `${barPct}%`}} />
-                  </span>
+                  <span className="weekly-rday-bar" aria-hidden="true"><i style={{ height: `${barPct}%` }} /></span>
                   <span className="weekly-rday-meta">
                     {dayReport.daySeconds > 0
                       ? formatStudyDuration(dayReport.daySeconds).replace('ساعت و ', 'س ').replace('دقیقه', 'د')
@@ -791,6 +1276,51 @@ export function WeeklyPlanSheet({
           <pre className="hidden print:block whitespace-pre-wrap font-[inherit] leading-8 report-pre">{report}</pre>
         </div>
       </details>
+
+      {undoMove && typeof document !== 'undefined' && createPortal(
+        <div className="weekly-undo-bar" role="status" aria-live="polite">
+          <span>پارت «{undoMove.itemText || 'بدون عنوان'}» به {undoMove.movedLabel} منتقل شد.</span>
+          <button type="button" onClick={handleUndo}>
+            <Undo2 size={15} aria-hidden="true" />
+            برگرداندن
+          </button>
+          <button type="button" className="weekly-undo-close" onClick={() => setUndoMove(null)} aria-label="بستن پیام جابه‌جایی">×</button>
+        </div>,
+        document.body
+      )}
+
+      {dragVisual && typeof document !== 'undefined' && createPortal(
+        <div
+          className="weekly-drag-preview"
+          style={{
+            left: `${dragVisual.x - dragVisual.grabOffsetX}px`,
+            top: `${dragVisual.y - dragVisual.grabOffsetY}px`,
+            width: `${Math.min(260, dragVisual.width)}px`,
+          }}
+          aria-hidden="true"
+        >
+          <span className="weekly-drag-preview-grip"><GripVertical size={14} /></span>
+          <div className="min-w-0">
+            <b>{dragVisual.text || 'پارت بدون عنوان'}</b>
+            {dragVisual.meta && <small>{dragVisual.meta}</small>}
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {editingRow && (
+        <PlanTaskEditor
+          isOpen={Boolean(editingRow)}
+          day={editingCell?.day || anchorDay}
+          item={editingRow.item}
+          itemIndex={editingCell?.index || 0}
+          paths={studyPaths}
+          moveDays={days.map((date) => ({ iso: date.iso, label: formatPersianDate(date.iso, 'weekday') }))}
+          onClose={() => setEditingCell(null)}
+          onSave={handleSaveEditedItem}
+          onDelete={handleDeleteEditedItem}
+        />
+      )}
     </section>
   );
 }

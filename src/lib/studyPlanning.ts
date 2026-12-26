@@ -13,6 +13,7 @@ import { getSubject, KONKOOR_SUBJECTS } from './constants';
 import { computeTopicIntelligence } from './topicIntelligence';
 import { analyzeExams } from './examAnalysis';
 import { isArchivedCard } from './recall';
+import { planItemStatus } from './planMerge';
 
 export interface PlannedStudyBlock {
   subject: string;
@@ -92,7 +93,7 @@ export function generateIntelligentDailyPlan(params: {
   const overdueTasks: string[] = [];
   for (const prev of previousPlans) {
     for (const item of prev.items || []) {
-      if (!item.done && item.text) {
+      if (planItemStatus(item) !== 'full' && item.text) {
         overdueTasks.push(item.text);
       }
     }

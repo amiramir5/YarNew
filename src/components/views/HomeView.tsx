@@ -27,7 +27,13 @@ import {
   studyDayKey,
 } from '../../lib/jalali';
 import { getCoupleSettings, getStoredPartnerState, CoupleMemberState } from '../../lib/coupleSync';
-import { mergePlansForDay } from '../../lib/planMerge';
+import {
+  countPlanStatuses,
+  mergePlansForDay,
+  nextPlanItemStatus,
+  planItemStatus,
+  withPlanItemStatus,
+} from '../../lib/planMerge';
 import { getSubject } from '../../lib/constants';
 import { isArchivedCard } from '../../lib/recall';
 import { companionCollection, companionStageAt } from '../../lib/studyCompanions';
@@ -155,14 +161,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const todayPlan = useMemo(() => mergePlansForDay(plans, today), [plans, today]);
   const todayPlanItems = todayPlan?.items || [];
   const visiblePlanItems = todayPlanItems.slice(0, 4);
-  const completedTasksCount = todayPlanItems.filter((it) => it.done).length;
-  const nextTaskIdx = todayPlanItems.findIndex((it) => !it.done);
+  const todayPlanCounts = countPlanStatuses(todayPlanItems);
+  const completedTasksCount = todayPlanCounts.full;
+  const nextTaskIdx = todayPlanItems.findIndex((it) => planItemStatus(it) !== 'full');
 
+  // Same natural cycle as the planner and weekly sheet:
+  // نخونده → ناقص → کامل → نخونده
   const handleTogglePlanItem = (idx: number) => {
     if (!todayPlan) return;
-    const nextItems = todayPlan.items.map((it, i) =>
-      i === idx ? { ...it, done: !it.done } : it
-    );
+    const nextItems = todayPlan.items.map((it, i) => {
+      if (i !== idx) return it;
+      return withPlanItemStatus(it, nextPlanItemStatus(planItemStatus(it)));
+    });
     onSavePlan({
       ...todayPlan,
       items: nextItems,
@@ -479,7 +489,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="card-head">
               <div>
                 <h2 className="card-title">برنامهٔ امروز</h2>
-                {todayPlanItems.length > 0 && <p className="card-sub">{toPersianDigits(completedTasksCount)} از {toPersianDigits(todayPlanItems.length)} کار انجام شده</p>}
+                {todayPlanItems.length > 0 && (
+                  <p className="card-sub">
+                    {toPersianDigits(completedTasksCount)} از {toPersianDigits(todayPlanItems.length)} کار کامل
+                    {todayPlanCounts.partial > 0 ? ` · ${toPersianDigits(todayPlanCounts.partial)} ناقص` : ''}
+                  </p>
+                )}
               </div>
               {todayPlanItems.length>0&&<button type="button" className="card-link" onClick={() => onNavigate('plan')}>
                 برنامهٔ کامل
@@ -490,25 +505,34 @@ export const HomeView: React.FC<HomeViewProps> = ({
             {visiblePlanItems.length > 0 ? (
               <ul className="tasks">
                 {visiblePlanItems.map((task, idx) => {
-                  const isDone = Boolean(task.done);
+                  const status = planItemStatus(task);
+                  const isDone = status === 'full';
+                  const isPartial = status === 'partial';
                   const isNext = idx === nextTaskIdx;
+                  const nextLabel =
+                    status === 'unread' ? 'ناقص' : status === 'partial' ? 'کامل' : 'نخونده';
                   return (
                     <li
                       key={task.id || idx}
-                      className={`task${isDone ? ' is-done' : ''}${isNext ? ' is-next' : ''}`}
+                      className={`task${isDone ? ' is-done' : ''}${isPartial ? ' is-partial' : ''}${isNext ? ' is-next' : ''}`}
                       onClick={() => handleTogglePlanItem(idx)}
                     >
                       <button
                         type="button"
                         className="task-check"
-                        aria-label={isDone ? 'لغو انجام' : 'انجام شد'}
+                        aria-label={`تغییر وضعیت به ${nextLabel}`}
+                        title={`وضعیت: ${status === 'unread' ? 'نخونده' : status === 'partial' ? 'ناقص' : 'کامل'} — لمس برای «${nextLabel}»`}
                         aria-pressed={isDone}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleTogglePlanItem(idx);
                         }}
                       >
-                        <Check aria-hidden="true" />
+                        {isPartial ? (
+                          <span className="task-partial-mark" aria-hidden="true">◐</span>
+                        ) : (
+                          <Check aria-hidden="true" />
+                        )}
                       </button>
                       <span className="task-text">{task.text}</span>
                       {isNext && <span className="task-next">بعدی</span>}
@@ -739,7 +763,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           checklist={checklist}
           toggle={toggle}
           go={onNavigate}
-          task={todayPlanItems.find((i) => !i.done)?.text}
+          task={todayPlanItems[nextTaskIdx]?.text}
         />
       </div>
     </div>

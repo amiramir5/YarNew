@@ -2,7 +2,8 @@
 import { useLiveTimerSeconds } from '../../lib/liveTimer';
 import {editedDuration} from '../../lib/sessionDuration';
 import { X, CheckCircle2, BookOpen, Target, Clock, Sparkles, Layers } from 'lucide-react';
-import { Session } from '../../types';
+import { Session, StudyPath, TimerPlanContext } from '../../types';
+import { activeStudyPaths, findStudyPath } from '../../lib/studyPaths';
 import {
   SUBJECTS,
   SUBJECT_CHAPTERS,
@@ -32,6 +33,8 @@ interface FinishSessionModalProps {
   initialGoftar?: string;
   initialDay?: string;
   initialSessionId?: string;
+  studyPaths?: StudyPath[];
+  planContext?: TimerPlanContext | null;
 }
 
 export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
@@ -45,6 +48,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   initialGoftar = '',
   initialDay,
   initialSessionId,
+  studyPaths = [],
+  planContext = null,
 }) => {
   const storeElapsedSeconds = useLiveTimerSeconds();
   const elapsedSeconds = Math.max(committedElapsedSeconds || 0, storeElapsedSeconds);
@@ -63,6 +68,11 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   const [durationMinutes, setDurationMinutes] = useState<string>(() =>
     String(Math.max(1, Math.round(elapsedSeconds / 60)))
   );
+  const [pathId, setPathId] = useState('');
+  const [reachedPosition, setReachedPosition] = useState('');
+  const [updatePathPosition, setUpdatePathPosition] = useState(true);
+  const [taskOutcome, setTaskOutcome] = useState<'full' | 'partial' | 'keep'>('partial');
+  const [achievedAmount, setAchievedAmount] = useState('');
 
   // Sync initial values when opened
   useEffect(() => {
@@ -79,8 +89,15 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       setNote('');
       setQuality({focus:'',energy:'',cause:'',resource:''});
       setDurationMinutes(String(Math.max(1, Math.round(elapsedSeconds / 60))));
+      const linkedPath = findStudyPath(studyPaths, planContext?.pathId);
+      setPathId(linkedPath?.id || '');
+      setReachedPosition('');
+      setUpdatePathPosition(true);
+      setTaskOutcome('partial');
+      setAchievedAmount('');
     }
-  }, [isOpen, initialSubject, initialBook, initialChapter, initialGoftar, initialDay, elapsedSeconds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, initialSubject, initialBook, initialChapter, initialGoftar, initialDay, initialSessionId, elapsedSeconds, planContext?.pathId, planContext?.itemId]);
 
   const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
 
@@ -98,6 +115,12 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   const percent = totalTests > 0 ? calcKonkoorPercent(cNum, wNum, bNum) : null;
   const durationMins = Math.max(1, toInt(durationMinutes, Math.max(1, Math.round(elapsedSeconds / 60))));
   const finalSeconds = editedDuration(durationMins,elapsedSeconds);
+  const activePaths = activeStudyPaths(studyPaths, subject);
+  const selectedPath = findStudyPath(studyPaths, pathId);
+  const subjectPathOptions = selectedPath && !activePaths.some((p) => p.id === selectedPath.id)
+    ? [selectedPath, ...activePaths]
+    : activePaths;
+  const cleanReached = reachedPosition.trim();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -110,6 +133,13 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
     if (goftar.trim()) {
       finalChapter = finalChapter ? `${finalChapter} (${goftar.trim()})` : goftar.trim();
     }
+
+    const linkedPath = findStudyPath(studyPaths, pathId);
+    const reached = cleanReached;
+    const achieved = toInt(achievedAmount, 0);
+    const testsTotal = cNum + wNum + bNum;
+    const targetForTests = Number(planContext?.targetAmount) > 0 && (planContext?.targetUnit || '').includes('تست');
+    const resolvedAchieved = achieved > 0 ? achieved : (targetForTests && testsTotal > 0 ? testsTotal : 0);
 
     const session: Session = {
       id: sessionId,
@@ -127,9 +157,14 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       blank: bNum,
       note: [note.trim() || `پارت تمرکز زمان‌سنج — ${finalChapter || currentSubj.name}`,
         quality.focus&&`تمرکز: ${quality.focus}/۵`,quality.energy&&`انرژی: ${quality.energy}/۵`,
-        quality.cause&&`حواس‌پرتی: ${quality.cause}`,quality.resource.trim()&&`منبع: ${quality.resource.trim()}`].filter(Boolean).join(' · '),
+        quality.cause&&`حواس‌پرتی: ${quality.cause}`,quality.resource.trim()&&`منبع: ${quality.resource.trim()}`,
+        linkedPath && `مسیر: ${linkedPath.name}${reached ? ` · تا ${reached}` : ''}`].filter(Boolean).join(' · '),
       day,
       type,
+      ...(planContext?.itemId ? { planItemId: planContext.itemId, planDay: planContext.planDay || day } : {}),
+      ...(linkedPath ? { pathId: linkedPath.id, pathName: linkedPath.name } : {}),
+      ...(linkedPath && reached ? { pathPosition: reached, updatePathPosition } : {}),
+      ...(planContext?.itemId ? { planOutcome: taskOutcome, planAchievedAmount: resolvedAchieved > 0 ? resolvedAchieved : undefined } : {}),
     };
 
     onSave(session);
@@ -235,10 +270,12 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
               <select
                 value={subject}
                 onChange={(e) => {
-                  setSubject(e.target.value);
+                  const nextSubject = e.target.value;
+                  setSubject(nextSubject);
                   setBook('all');
                   setChapter('');
                   setGoftar('');
+                  if (selectedPath && selectedPath.subject !== nextSubject) setPathId('');
                 }}
                 className="flex-1 px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold focus:outline-none focus:border-[var(--accent)]"
               >
@@ -364,6 +401,142 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 : 'اگر فقط کل فصل را خوانده‌ای، این قسمت را خالی بگذار؛ انتخاب گفتار اجباری نیست.'}
             </p>
           </div>
+
+          {/* Independent study path + reached position */}
+          <div className="finish-path-box rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="finish-path-select" className="font-bold text-[var(--ink-secondary)]">
+                مسیر مطالعه <span className="text-[10px] font-medium text-[var(--ink-muted)]">(اختیاری)</span>
+              </label>
+              {subjectPathOptions.length === 0 && (
+                <span className="text-[10px] text-[var(--ink-muted)]">در زبانهٔ «مسیرها» می‌توانی مسیر بسازی</span>
+              )}
+            </div>
+            <select
+              id="finish-path-select"
+              value={pathId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setPathId(nextId);
+                const chosen = findStudyPath(studyPaths, nextId);
+                if (chosen && chosen.subject !== subject) setSubject(chosen.subject);
+              }}
+              className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-bold focus:outline-none focus:border-[var(--accent)]"
+            >
+              <option value="">— بدون مسیر مشخص —</option>
+              {subjectPathOptions.map((path) => (
+                <option key={path.id} value={path.id}>
+                  {path.name}{path.archivedAt ? ' (آرشیو)' : ''}
+                </option>
+              ))}
+            </select>
+
+            {selectedPath && (
+              <p className="rounded-xl bg-[var(--bg-surface)] px-3 py-2 text-[11px] leading-6 text-[var(--ink-secondary)]">
+                <span className="font-bold">آخرین موقعیت این مسیر: </span>
+                {selectedPath.lastPosition || 'هنوز موقعیتی ثبت نشده'}
+              </p>
+            )}
+
+            {selectedPath && (
+              <>
+                <label className="block">
+                  <span className="mb-1.5 block font-bold text-[var(--ink-secondary)]">این بار تا کجا رسیدی؟</span>
+                  <input
+                    type="text"
+                    value={reachedPosition}
+                    onChange={(e) => setReachedPosition(e.target.value)}
+                    maxLength={200}
+                    placeholder="مثلاً: فصل ۳، تست ۵۴۰ یا دقیقه ۵۲ جلسه ۲۴"
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
+                  />
+                </label>
+                {cleanReached && (
+                  <label className="flex items-start gap-2 text-[11px] font-semibold leading-5 text-[var(--ink-secondary)] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={updatePathPosition}
+                      onChange={(e) => setUpdatePathPosition(e.target.checked)}
+                      className="mt-1"
+                    />
+                    <span>
+                      موقعیت این مسیر به «{cleanReached}» به‌روز شود.
+                      <small className="block font-medium text-[var(--ink-muted)]">
+                        اگر داری مرور می‌کنی و نمی‌خواهی موقعیت اصلی عقب برگردد، این تیک را بردار.
+                      </small>
+                    </span>
+                  </label>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Link back to the planned part and fair partial progress */}
+          {planContext?.itemId && (
+            <div className="finish-plan-box rounded-2xl border border-[var(--border-strong)] bg-[var(--accent-soft)]/45 p-3.5 space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[10.5px] font-bold text-[var(--ink-muted)]">پارت برنامه</div>
+                  <div className="mt-0.5 text-xs font-extrabold text-[var(--ink-primary)] truncate">{planContext.text || 'پارت بدون عنوان'}</div>
+                </div>
+                {(planContext.targetAmount || planContext.plannedMinutes) && (
+                  <span className="shrink-0 rounded-lg bg-[var(--bg-surface)] px-2 py-1 text-[10px] font-bold text-[var(--ink-secondary)]">
+                    {[
+                      Number(planContext.targetAmount) > 0 ? `${faNum(Number(planContext.targetAmount))} ${planContext.targetUnit || 'عدد'}` : '',
+                      Number(planContext.plannedMinutes) > 0 ? `${faNum(Number(planContext.plannedMinutes))} دقیقه` : '',
+                    ].filter(Boolean).join(' · ')}
+                  </span>
+                )}
+              </div>
+              <div>
+                <span className="mb-1.5 block font-bold text-[var(--ink-secondary)]">این پارت چقدر پیش رفت؟</span>
+                <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="نتیجه پارت برنامه">
+                  {([
+                    ['full', 'کامل شد'],
+                    ['partial', 'ناقص ماند'],
+                    ['keep', 'فقط ثبت زمان'],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={taskOutcome === value}
+                      onClick={() => setTaskOutcome(value)}
+                      className={`min-h-9 rounded-xl px-2 text-[11px] font-bold transition-colors cursor-pointer ${
+                        taskOutcome === value
+                          ? 'bg-[var(--accent)] text-[var(--accent-on-solid)]'
+                          : 'bg-[var(--bg-surface)] text-[var(--ink-secondary)] border border-[var(--border-hairline)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {Number(planContext.targetAmount) > 0 && taskOutcome !== 'keep' && (
+                <label className="block">
+                  <span className="mb-1.5 block font-bold text-[var(--ink-secondary)]">
+                    حجم انجام‌شده در این پارت <small className="font-medium text-[var(--ink-muted)]">(اختیاری)</small>
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="0"
+                      max={Number(planContext.targetAmount) || undefined}
+                      inputMode="numeric"
+                      value={achievedAmount}
+                      onChange={(e) => setAchievedAmount(e.target.value)}
+                      placeholder={cNum + wNum + bNum > 0 ? String(cNum + wNum + bNum) : 'مثلاً ۴۵'}
+                      className="w-28 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-center font-bold text-[var(--ink-primary)]"
+                    />
+                    <span className="text-[11px] text-[var(--ink-muted)]">
+                      از هدف {faNum(Number(planContext.targetAmount))} {planContext.targetUnit || 'عدد'}
+                      {cNum + wNum + bNum > 0 ? ' · اگر خالی بگذاری، تعداد تست‌های بالا حساب می‌شود.' : ''}
+                    </span>
+                  </div>
+                </label>
+              )}
+            </div>
+          )}
 
           {/* Study Type */}
           <div>

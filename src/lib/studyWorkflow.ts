@@ -2,6 +2,7 @@ import type { DailyPlan, PlanItem, ProgressEntry, Session } from '../types';
 import { addDays, faNum, normalizeStudyDay } from './jalali';
 import { getSubject } from './constants';
 import { parseChapterPosition } from './chapterPosition';
+import { planItemStatus } from './planMerge';
 
 const REVIEW_PREFIX = 'مرور هفتگی ';
 
@@ -23,7 +24,7 @@ export function sessionProgress(session: Session): ProgressEntry | null {
 }
 
 function isReviewDone(item: PlanItem): boolean {
-  return item.done || item.status === 'full';
+  return planItemStatus(item) === 'full';
 }
 
 function reviewSubjectOf(text: string): string | null {
@@ -83,7 +84,7 @@ function formatReviewTitle(subjectName: string, positions: ReviewPosition[]): st
 }
 
 function sameItem(a: PlanItem, b: PlanItem): boolean {
-  return a.id === b.id && a.text === b.text && !!a.done === !!b.done && (a.status || '') === (b.status || '');
+  return a.id === b.id && a.text === b.text && !!a.done === !!b.done && (a.status || '') === (b.status || '') && (a.pathId || '') === (b.pathId || '');
 }
 
 function sameItems(a: PlanItem[], b: PlanItem[]): boolean {
