@@ -13,6 +13,10 @@ export interface CoupleMemberState {
   subject: string;
   subjectName: string;
   timerStartedAt?: number | null;
+  /** Start of the running segment on the viewer's clock, independent of presence. */
+  localStartedAt?: number;
+  countsTowardToday?: boolean;
+  pairCode?: string;
   accumulatedSeconds?: number;
   sessionElapsedSeconds: number;
   todaySeconds: number;
@@ -356,6 +360,9 @@ export async function leavePairRoom(): Promise<{ ok: boolean; error?: string }> 
   lastMyState = null;
 
   const clearLocalPair = () => {
+    currentPairCodeForChannel = '';
+    pendingBroadcastQueue = [];
+    if (reconnectTimer) clearTimeout(reconnectTimer);
     saveCoupleSettings({ pairCode: '', partnerEmail: '', partnerName: '' });
     if (sharedPairChannel) {
       try {
@@ -478,7 +485,7 @@ export async function fetchMyPairStatus(): Promise<{
 /**
  * Unified calculation of live partner state from a database row.
  * Eliminates duplication between fetchRemotePartnerState and postgres_changes realtime handler.
- * Fixes double-counting bug in todaySeconds and handles background study timer (up to 3 hours).
+ * Counts the running segment once, including time spent in the background.
  */
 export function computePartnerLive(
   row: any,
@@ -505,40 +512,16 @@ export function computePartnerLive(
   // study day contributes nothing unless its study_day matches the viewer's day.
   const rowIsToday = !row?.study_day || row.study_day === viewerDay;
 
-  const THREE_HOURS_MS = 3 * 60 * 60 * 1000;
-  const FORTY_FIVE_SEC_MS = 45000;
-
-  let isStudying = false;
-  let online = false;
-
-  if (rawStudying && hasTimer && !isOnline) {
-    // App in background, timer running: active up to 3 hours from updated_at
-    if (diffMs <= THREE_HOURS_MS && rowIsToday) {
-      isStudying = true;
-      online = false;
-    } else {
-      isStudying = false;
-      online = false;
-    }
-  } else if (rawStudying && isOnline) {
-    // Active studying foreground: stale if heartbeat older than 45 seconds
-    if (diffMs <= FORTY_FIVE_SEC_MS) {
-      isStudying = true;
-      online = true;
-    } else {
-      isStudying = false;
-      online = false;
-    }
-  } else {
-    // Stopped / resting
-    const isStale = diffMs > FORTY_FIVE_SEC_MS;
-    isStudying = false;
-    online = isStale ? false : isOnline;
-  }
+  // Presence can expire while a phone sleeps. Only an explicit state change
+  // stops a running segment, with a study-day boundary for abandoned timers.
+  const online = isOnline && diffMs <= PARTNER_ONLINE_STALE_MS;
+  const isStudying = rawStudying && rowIsToday && (hasTimer || online);
 
   const sessionElapsed = Number(row?.session_elapsed_seconds) || 0;
   const todaySec = Number(row?.today_seconds) || 0;
   const accumulated = Number(row?.accumulated_seconds) || 0;
+  const started = Number(row?.timer_started_at);
+  const countsTowardToday = !started || studyDayKey(new Date(started)) === studyDayKey(new Date(correctedNow));
 
   let liveSession = sessionElapsed;
   let liveToday = rowIsToday ? todaySec : 0;
@@ -551,10 +534,7 @@ export function computePartnerLive(
       const extraSeconds = Math.max(0, Math.floor((correctedNow - updatedAtMs) / 1000));
       liveSession = sessionElapsed + extraSeconds;
     }
-    const started = Number(row?.timer_started_at);
-    if (rowIsToday && (!started || studyDayKey(new Date(started)) === studyDayKey(new Date(correctedNow)))) {
-      liveToday = Math.max(0, liveToday - sessionElapsed) + liveSession;
-    }
+    if (countsTowardToday) liveToday = Math.max(0, liveToday - sessionElapsed) + liveSession;
   }
 
   const partnerName =
@@ -573,6 +553,7 @@ export function computePartnerLive(
     subjectName: row?.subject_name || defaultSubject,
     timerStartedAt: row?.timer_started_at ? Number(row.timer_started_at) : null,
     accumulatedSeconds: accumulated,
+    countsTowardToday,
     sessionElapsedSeconds: liveSession,
     todaySeconds: liveToday,
     todayTests: Number(row?.today_tests) || 0,
@@ -582,7 +563,6 @@ export function computePartnerLive(
 }
 
 export const PARTNER_ONLINE_STALE_MS = 60000;
-export const PARTNER_BACKGROUND_LIMIT_MS = 3 * 60 * 60 * 1000;
 
 function parseRowTimestamp(updatedAt: unknown): number | null {
   if (typeof updatedAt === 'number' && Number.isFinite(updatedAt)) return updatedAt;
@@ -608,6 +588,8 @@ export function buildPartnerSnapshotFromRow(
   const snapshot = computePartnerLive(row, settings, authoringServerMs);
   return {
     ...snapshot,
+    pairCode: settings.pairCode,
+    localStartedAt: snapshot.timerStartedAt ? snapshot.timerStartedAt - serverOffset : undefined,
     lastHeartbeat: authoringServerMs - serverOffset,
     heartbeatClock: 'local',
     serverUpdatedAt: authoringServerMs,
@@ -635,15 +617,18 @@ export function derivePartnerLive(
       : { ...next, todaySeconds: 0, todayTests: 0 };
 
   if (state.isStudying) {
-    const maxAge = state.online ? PARTNER_ONLINE_STALE_MS : PARTNER_BACKGROUND_LIMIT_MS;
-    if (invalidOrFuture || ageMs > maxAge) {
-      return applyDay({ ...state, isStudying: false, online: false });
+    if (invalidOrFuture || !dayMatches || (!state.timerStartedAt && ageMs > PARTNER_ONLINE_STALE_MS)) {
+      return applyDay({ ...state, isStudying: false, online: false, sessionElapsedSeconds: 0 });
     }
-    const extraSeconds = Math.max(0, Math.floor(ageMs / 1000));
+    const elapsed = state.localStartedAt
+      ? Math.max(0, state.accumulatedSeconds || 0) + Math.max(0, Math.floor((nowLocal - state.localStartedAt) / 1000))
+      : state.sessionElapsedSeconds + Math.max(0, Math.floor(ageMs / 1000));
     return applyDay({
       ...state,
-      sessionElapsedSeconds: Math.max(0, Number(state.sessionElapsedSeconds) || 0) + extraSeconds,
-      todaySeconds: Math.max(0, Number(state.todaySeconds) || 0) + extraSeconds,
+      online: state.online && ageMs <= PARTNER_ONLINE_STALE_MS,
+      sessionElapsedSeconds: elapsed,
+      todaySeconds: state.countsTowardToday === false ? state.todaySeconds
+        : Math.max(0, state.todaySeconds - state.sessionElapsedSeconds) + elapsed,
     });
   }
 
@@ -672,23 +657,11 @@ export function shouldAcceptPartnerSnapshot(
   const previousOrder = snapshotServerOrderMs(previous);
   if (incomingOrder <= 0) return false;
   if (previousOrder <= 0) return true;
-  return incomingOrder >= previousOrder;
+  return incomingOrder > previousOrder;
 }
 
-/**
- * Small backward steps (from network latency, cross-device clock calibration
- * or a broadcast/row race) are visually re-anchored instead of making the live
- * timer jump backwards. Larger resets are accepted as authoritative.
- */
-export const PARTNER_SMOOTH_BACKWARD_TOLERANCE_SEC = 20;
-export const PARTNER_SMOOTH_FORWARD_TOLERANCE_SEC = 6;
-const PARTNER_SMOOTH_FORWARD_MAX_JUMP_SEC = 60;
-
-/**
- * Merges an accepted partner snapshot into the current one. Returns the
- * existing state for stale/older updates; returns a re-anchored copy when an
- * update would make an ongoing session step backwards by a few seconds.
- */
+/** Preserve the phase of the running clock across polls and websocket messages.
+ * A pause, resume or new part has a different running segment. */
 export function mergePartnerSnapshot(
   previous: CoupleMemberState | null | undefined,
   incoming: CoupleMemberState | null | undefined,
@@ -696,44 +669,20 @@ export function mergePartnerSnapshot(
   currentDay: string = studyDayKey(new Date(nowLocal))
 ): CoupleMemberState {
   if (!incoming) return previous as CoupleMemberState;
-  if (!previous) return incoming;
+  if (!previous || previous.pairCode !== incoming.pairCode || previous.role !== incoming.role) return incoming;
+  // Rebuild a cached baseline after a substantial local clock correction.
+  if (previous.lastHeartbeat > nowLocal + PARTNER_ONLINE_STALE_MS && incoming.lastHeartbeat <= nowLocal) return incoming;
   if (!shouldAcceptPartnerSnapshot(incoming, previous)) return previous;
-
-  const prevLive = derivePartnerLive(previous, nowLocal, currentDay);
-  const incLive = derivePartnerLive(incoming, nowLocal, currentDay);
-
-  const sameOngoingSession =
-    prevLive.isStudying &&
-    incLive.isStudying &&
-    prevLive.studyDay === incLive.studyDay &&
-    (!prevLive.timerStartedAt ||
-      !incLive.timerStartedAt ||
-      prevLive.timerStartedAt === incLive.timerStartedAt);
-
-  if (sameOngoingSession) {
-    const delta = incLive.sessionElapsedSeconds - prevLive.sessionElapsedSeconds;
-    const dayMatches = !incoming.studyDay || incoming.studyDay === currentDay;
-    const reanchor = (sessionElapsedSeconds: number): CoupleMemberState => {
-      const elapseDelta = sessionElapsedSeconds - prevLive.sessionElapsedSeconds;
-      return {
-        ...incoming,
-        sessionElapsedSeconds,
-        todaySeconds: dayMatches
-          ? Math.max(0, prevLive.todaySeconds + Math.max(0, elapseDelta))
-          : 0,
-        lastHeartbeat: nowLocal,
-        heartbeatClock: 'local',
-      };
-    };
-    // Tiny backwards steps are jitter; hold the current elapsed value.
-    if (delta < 0 && Math.abs(delta) <= PARTNER_SMOOTH_BACKWARD_TOLERANCE_SEC) {
-      return reanchor(prevLive.sessionElapsedSeconds);
-    }
-    // Sudden forward jumps (clock skew / stale sender timestamp) are stepped
-    // forward gently instead of visibly jumping; huge jumps stay authoritative.
-    if (delta > PARTNER_SMOOTH_FORWARD_TOLERANCE_SEC && delta <= PARTNER_SMOOTH_FORWARD_MAX_JUMP_SEC) {
-      return reanchor(prevLive.sessionElapsedSeconds + PARTNER_SMOOTH_FORWARD_TOLERANCE_SEC);
-    }
+  if (previous.isStudying && incoming.isStudying && previous.studyDay === incoming.studyDay &&
+      previous.localStartedAt && incoming.localStartedAt &&
+      (previous.timerStartedAt === incoming.timerStartedAt ||
+       (Math.abs(previous.localStartedAt - incoming.localStartedAt) < 2000 &&
+        previous.accumulatedSeconds === incoming.accumulatedSeconds))) {
+    // Calibration noise must not shift the start on every heartbeat. Keep
+    // updated totals, tests and subject, even when the elapsed field is stale.
+    const stable = { ...incoming, localStartedAt: previous.localStartedAt,
+      accumulatedSeconds: previous.accumulatedSeconds };
+    return derivePartnerLive(stable, incoming.lastHeartbeat, currentDay);
   }
 
   return incoming;
@@ -779,6 +728,7 @@ export function getOrCreatePairChannel(pairCode: string): any {
     return sharedPairChannel;
   }
 
+  if (currentPairCodeForChannel !== pairCode) pendingBroadcastQueue = [];
   if (sharedPairChannel) {
     try {
       supabase.removeChannel(sharedPairChannel);
@@ -799,6 +749,7 @@ export function getOrCreatePairChannel(pairCode: string): any {
     },
   });
 
+  sharedPairChannel = channel;
   channel
     .on('broadcast', { event: 'timer_heartbeat' }, (event: any) => {
       const payload = event?.payload;
@@ -807,19 +758,24 @@ export function getOrCreatePairChannel(pairCode: string): any {
       const partnerRole = settings.myRole === 'husband' ? 'wife' : 'husband';
       if (payload.role === partnerRole) {
         const defaultSubject = partnerRole === 'wife' ? 'زیست‌شناسی' : 'شیمی';
-        /*
-         * The payload counters are a snapshot of the sender's state at this
-         * moment. Anchor that snapshot to our own local receipt time; the UI
-         * then extrapolates by local wall-clock age and reconciles cleanly on
-         * the next broadcast/DB row (no blind +1 mutation, no clock skew).
-         */
         const receivedAt = Date.now();
         const serverOffset = getServerOffset();
         const payloadServerTime = Number(payload.serverUpdatedAt);
         const serverUpdatedAt = Number.isFinite(payloadServerTime) && payloadServerTime > 0
           ? payloadServerTime
           : receivedAt + serverOffset;
+        // Legacy senders supplied a device-local start; use their own heartbeat
+        // to convert it to the same epoch as the Postgres row.
+        const startedAt = Number(payload.serverTimerStartedAt) || (payload.timerStartedAt && payload.lastHeartbeat
+          ? serverUpdatedAt - (Number(payload.lastHeartbeat) - Number(payload.timerStartedAt)) : null);
+        const localHeartbeat = serverUpdatedAt - serverOffset;
+        // An uncalibrated sender can be minutes ahead. Never let a future
+        // timestamp block subsequent pause/finish rows or shorten the session.
+        const ahead = Math.max(0, localHeartbeat - receivedAt);
         const updatedState: CoupleMemberState = {
+          pairCode,
+          localStartedAt: startedAt ? startedAt - serverOffset - ahead : undefined,
+          countsTowardToday: !startedAt || studyDayKey(new Date(startedAt)) === studyDayKey(new Date(serverUpdatedAt)),
           role: partnerRole,
           name: payload.name || settings.partnerName,
           avatar: typeof payload.avatar==='string' ? payload.avatar : 'scholar-boy',
@@ -828,20 +784,17 @@ export function getOrCreatePairChannel(pairCode: string): any {
           online: Boolean(payload.online !== false),
           subject: payload.subject || (partnerRole === 'wife' ? 'bio' : 'chem'),
           subjectName: payload.subjectName || defaultSubject,
-          timerStartedAt: payload.timerStartedAt || null,
+          timerStartedAt: startedAt,
           accumulatedSeconds: Number(payload.accumulatedSeconds) || 0,
           sessionElapsedSeconds: Math.max(0, Number(payload.sessionElapsedSeconds) || 0),
           todaySeconds: Math.max(0, Number(payload.todaySeconds) || 0),
           todayTests: Number(payload.todayTests) || 0,
           studyDay: payload.studyDay || studyDayKey(),
-          // Anchor on local receipt so a slightly miscalibrated sender clock
-          // cannot push the displayed elapsed time backwards.
-          lastHeartbeat: receivedAt,
+          lastHeartbeat: localHeartbeat - ahead,
           heartbeatClock: 'local',
-          serverUpdatedAt,
+          serverUpdatedAt: serverUpdatedAt - ahead,
         };
-        savePartnerState(updatedState);
-        realtimeSubscribers.forEach((cb) => cb(updatedState));
+        publishPartnerState(updatedState);
       }
     })
     .on(
@@ -859,31 +812,32 @@ export function getOrCreatePairChannel(pairCode: string): any {
         const partnerRole = settings.myRole === 'husband' ? 'wife' : 'husband';
         if (row.role === partnerRole) {
           const updatedState = buildPartnerSnapshotFromRow(row, settings, getServerOffset());
-          savePartnerState(updatedState);
-          realtimeSubscribers.forEach((cb) => cb(updatedState));
+          publishPartnerState(updatedState);
         }
       }
     )
     .subscribe((status: string) => {
+      if (channel !== sharedPairChannel) return;
       if (status === 'SUBSCRIBED') {
         channelSubscribed = true;
+        if (reconnectTimer) clearTimeout(reconnectTimer);
         reconnectDelayMs = 2000;
         drainPendingBroadcasts(channel);
-      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
         channelSubscribed = false;
         if (reconnectTimer) clearTimeout(reconnectTimer);
         reconnectTimer = setTimeout(() => {
           if (currentPairCodeForChannel === pairCode) {
-            getOrCreatePairChannel(pairCode);
+            sharedPairChannel = null;
+            void supabase.removeChannel(channel).finally(() => {
+              if (currentPairCodeForChannel === pairCode && !sharedPairChannel) getOrCreatePairChannel(pairCode);
+            });
           }
         }, reconnectDelayMs);
         reconnectDelayMs = Math.min(30000, Math.floor(reconnectDelayMs * 1.5));
-      } else if (status === 'CLOSED') {
-        channelSubscribed = false;
       }
     });
 
-  sharedPairChannel = channel;
   return channel;
 }
 
@@ -953,8 +907,7 @@ async function persistMyStateToDb(job: {
     .maybeSingle();
 
   if (upsertError) {
-    console.warn('DB upsert error in broadcastMyState:', upsertError.message);
-    return;
+    throw upsertError;
   }
   if (upsertData?.updated_at) {
     const serverMs = new Date(upsertData.updated_at).getTime();
@@ -972,7 +925,7 @@ function scheduleDatabasePersist(
 ): void {
   // Coalesce to the newest snapshot so an older slow write can never land
   // after a newer pause/resume/part-change transition.
-  pendingDbWrite = { state: { ...state }, day, pairCode: settings.pairCode, settings };
+  pendingDbWrite = { state, day, pairCode: settings.pairCode, settings };
   if (dbPersistInFlight) return;
   dbPersistInFlight = true;
   void (async () => {
@@ -984,6 +937,14 @@ function scheduleDatabasePersist(
           await persistMyStateToDb(job);
         } catch (err: any) {
           console.warn('DB upsert notice in broadcastMyState:', err);
+          if (typeof window !== 'undefined' && !pendingDbWrite && Date.now() - job.state.lastHeartbeat < 60_000) {
+            window.setTimeout(() => {
+              const current = getCoupleSettings();
+              if (lastMyState === job.state && current.pairCode === job.pairCode && current.myRole === job.settings.myRole) {
+                scheduleDatabasePersist(job.state, job.day, current);
+              }
+            }, 5000);
+          }
         }
       }
     } finally {
@@ -1035,9 +996,16 @@ export async function broadcastMyState(
   if (!settings.pairCode) return;
   const day = studyDayKey();
 
-  const prev = lastMyState || getStoredMyState();
+  const stored = lastMyState || getStoredMyState();
+  const sameRoom = stored.pairCode === settings.pairCode && stored.role === settings.myRole;
+  if (!sameRoom && state.isStudying === undefined) return;
+  const prev = sameRoom ? stored : { ...stored, timerStartedAt: null, accumulatedSeconds: 0,
+    sessionElapsedSeconds: 0, todaySeconds: 0, todayTests: 0, studyDay: day, online: true };
 
+  const now = Date.now();
+  const offset = getServerOffset();
   const fullState: CoupleMemberState = {
+    pairCode: settings.pairCode,
     role: settings.myRole,
     name: settings.myName,
     avatar: state.avatar || loadSettings().avatarId || 'scholar-boy',
@@ -1052,10 +1020,18 @@ export async function broadcastMyState(
     todaySeconds: state.todaySeconds !== undefined ? state.todaySeconds : prev.todaySeconds,
     todayTests: state.todayTests !== undefined ? state.todayTests : prev.todayTests,
     studyDay: state.studyDay ?? (state.todaySeconds !== undefined ? day : prev.studyDay || day),
-    lastHeartbeat: Date.now(),
-    serverUpdatedAt: Date.now() + getServerOffset(),
+    lastHeartbeat: now,
+    serverUpdatedAt: now + offset,
   };
-
+  // Visibility-only messages must not give an old elapsed value a fresh timestamp.
+  if (fullState.isStudying && fullState.timerStartedAt && state.sessionElapsedSeconds === undefined) {
+    const elapsed = (fullState.accumulatedSeconds || 0) + Math.max(0, Math.floor((now - fullState.timerStartedAt) / 1000));
+    if (studyDayKey(new Date(fullState.timerStartedAt)) === fullState.studyDay) {
+      fullState.todaySeconds = Math.max(0, fullState.todaySeconds - fullState.sessionElapsedSeconds) + elapsed;
+    }
+    fullState.sessionElapsedSeconds = elapsed;
+  }
+  const payload = { ...fullState, serverTimerStartedAt: fullState.timerStartedAt ? fullState.timerStartedAt + offset : null };
   lastMyState = fullState;
   if (typeof window !== 'undefined') {
     try {
@@ -1070,21 +1046,21 @@ export async function broadcastMyState(
       channel.send({
         type: 'broadcast',
         event: 'timer_heartbeat',
-        payload: fullState,
+        payload,
       });
     } catch {
       // Coalesce: only keep latest timer heartbeat
-      pendingBroadcastQueue = [{ event: 'timer_heartbeat', payload: fullState }];
+      pendingBroadcastQueue = [{ event: 'timer_heartbeat', payload }];
     }
   } else if (channel) {
-    pendingBroadcastQueue = [{ event: 'timer_heartbeat', payload: fullState }];
+    pendingBroadcastQueue = [{ event: 'timer_heartbeat', payload }];
   }
 
   // 2. Controlled Database Persistence
   // Realtime broadcasts are frequent, but Supabase polling/DB rows refresh
   // every ~10 seconds plus every genuine transition (start/pause/resume/stop).
-  const isTransition = prev.isStudying !== fullState.isStudying || (state.online !== undefined && prev.online !== fullState.online);
-  const now = Date.now();
+  const isTransition = prev.isStudying !== fullState.isStudying || prev.online !== fullState.online ||
+    prev.subject !== fullState.subject || prev.timerStartedAt !== fullState.timerStartedAt || prev.pairCode !== settings.pairCode;
   const shouldPersist =
     options.persistToDb ||
     isTransition ||
@@ -1093,7 +1069,7 @@ export async function broadcastMyState(
 
   if (shouldPersist) {
     lastDatabasePersistMs = now;
-    scheduleDatabasePersist(fullState, day, settings);
+    scheduleDatabasePersist(fullState, fullState.studyDay, settings);
   }
 }
 
@@ -1126,7 +1102,7 @@ export function getStoredPartnerState(): CoupleMemberState {
     const raw = localStorage.getItem(STORAGE_KEYS.PARTNER_STATE);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed) {
+      if (parsed && parsed.pairCode === settings.pairCode && parsed.role === partnerRole) {
         return {
           ...parsed,
           role: partnerRole,
@@ -1152,9 +1128,17 @@ export function getStoredPartnerState(): CoupleMemberState {
   };
 }
 
-export function savePartnerState(state: CoupleMemberState) {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(STORAGE_KEYS.PARTNER_STATE, JSON.stringify(state));
+function savePartnerState(state: CoupleMemberState): CoupleMemberState | null {
+  const settings = getCoupleSettings();
+  if (state.pairCode !== settings.pairCode || state.role === settings.myRole) return null;
+  const merged = mergePartnerSnapshot(getStoredPartnerState(), state);
+  try { localStorage.setItem(STORAGE_KEYS.PARTNER_STATE, JSON.stringify(merged)); } catch {}
+  return merged;
+}
+
+function publishPartnerState(state: CoupleMemberState) {
+  const merged = savePartnerState(state);
+  if (merged) realtimeSubscribers.forEach(cb => cb(merged));
 }
 
 /**
@@ -1184,8 +1168,7 @@ export async function fetchRemotePartnerState(): Promise<CoupleMemberState | nul
 
     const partnerState = buildPartnerSnapshotFromRow(data, settings, getServerOffset());
 
-    savePartnerState(partnerState);
-    return partnerState;
+    return savePartnerState(partnerState);
   } catch {
     return null;
   }

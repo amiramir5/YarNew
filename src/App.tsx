@@ -84,7 +84,6 @@ import {
   derivePartnerLive,
   mergePartnerSnapshot,
   getStoredPartnerState,
-  savePartnerState,
   CoupleMemberState,
 } from './lib/coupleSync';
 import { requestAppWakeLock, releaseAppWakeLock } from './lib/wakeLock';
@@ -575,7 +574,6 @@ export default function App() {
   // Refs for resilient background & realtime sync
   const isTimerRunningRef = useRef(isTimerRunning);
   const elapsedSecondsRef = useRef(elapsedSeconds);
-  const activeSubjectRef = useRef(activeSubject);
   const sessionsRef = useRef(sessions);
   const timerStartedAtRef = useRef(timerStartedAt);
   const accumulatedMsRef = useRef(accumulatedMs);
@@ -587,7 +585,6 @@ export default function App() {
     // Per-second ticks update elapsedSecondsRef directly; this effect only runs
     // when committed timer state changes (restore, pause, reset, finish…).
     elapsedSecondsRef.current = elapsedSeconds;
-    activeSubjectRef.current = activeSubject;
     sessionsRef.current = sessions;
     timerStartedAtRef.current = timerStartedAt;
     accumulatedMsRef.current = accumulatedMs;
@@ -794,29 +791,37 @@ export default function App() {
     };
   }, [isTimerRunning, timerStartedAt, accumulatedMs]);
 
-  // Periodic heartbeat broadcast to Supabase Realtime every 3.5 seconds while timer is active
-  // Critical fix: depends ONLY on isTimerRunning, reads live values via refs so it NEVER gets reset every second!
+  // Publish complete segments on restore, subject changes and reconnects,
+  // including the pause while the finish dialog is open. The receiver ticks locally.
+  const publishTimer = (persistToDb = true) => {
+    if (getActiveUserEmail() !== timerOwnerRef.current || staleTimer) return;
+    const running = isTimerRunning && !!timerStartedAt;
+    const limit = loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000;
+    const elapsed = running
+      ? Math.floor(timerElapsedMs(accumulatedMs, timerStartedAt!, Date.now(), limit) / 1000)
+      : isTimerPaused ? Math.floor(accumulatedMs / 1000) : 0;
+    const {totalSecs, totalTests} = studyTotals(sessionsRef.current, studyDayKey(), timerDay, elapsed);
+    void broadcastMyState({
+      isStudying: running, online: !document.hidden,
+      subject: activeSubject, subjectName: getSubject(activeSubject).name,
+      // The database stores accumulated time in whole seconds. Move the
+      // fraction into the segment start to keep resumed clocks in phase.
+      timerStartedAt: running ? timerStartedAt! - (accumulatedMs % 1000) : null,
+      accumulatedSeconds: running || isTimerPaused ? Math.floor(accumulatedMs / 1000) : 0,
+      sessionElapsedSeconds: elapsed, todaySeconds: totalSecs, todayTests: totalTests,
+    }, {persistToDb});
+  };
+
   useEffect(() => {
-    if (!isTimerRunning) return;
-
-    const heartbeatTimer = setInterval(() => {
-      const todayKey = studyDayKey();
-      const {totalSecs, totalTests} = studyTotals(sessionsRef.current, todayKey, timerDay, elapsedSecondsRef.current);
-
-      broadcastMyState({
-        isStudying: true,
-        subject: activeSubjectRef.current,
-        subjectName: getSubject(activeSubjectRef.current).name,
-        timerStartedAt: timerStartedAtRef.current,
-        accumulatedSeconds: Math.floor(accumulatedMsRef.current / 1000),
-        sessionElapsedSeconds: elapsedSecondsRef.current,
-        todaySeconds: totalSecs,
-        todayTests: totalTests,
-      });
-    }, 3500);
-
-    return () => clearInterval(heartbeatTimer);
-  }, [isTimerRunning, timerDay]);
+    if (isTimerRunning || isTimerPaused) publishTimer();
+    const onReconnect = () => publishTimer();
+    window.addEventListener('online', onReconnect);
+    const interval = isTimerRunning ? window.setInterval(() => publishTimer(false), 3500) : null;
+    return () => {
+      if (interval) window.clearInterval(interval);
+      window.removeEventListener('online', onReconnect);
+    };
+  }, [isTimerRunning, isTimerPaused, timerStartedAt, accumulatedMs, timerDay, activeSubject, staleTimer]);
 
   // Persist timer state to storage whenever it changes
   useEffect(() => {
@@ -911,20 +916,6 @@ export default function App() {
       day,
     });
 
-    const stats = getTodayOwnStats();
-    broadcastMyState(
-      {
-        isStudying: true,
-        subject: activeSubject,
-        subjectName: getSubject(activeSubject).name,
-        timerStartedAt: now,
-        accumulatedSeconds: Math.floor(accumulatedMs / 1000),
-        sessionElapsedSeconds: 0,
-        todaySeconds: stats.totalSecs,
-        todayTests: stats.totalTests,
-      },
-      { persistToDb: true }
-    );
   };
 
   const handleStartTimer = () => {
@@ -957,20 +948,6 @@ export default function App() {
     });
     persistRestStart(now, activeSubject);
 
-    const stats = getTodayOwnStats(newElapsed);
-    broadcastMyState(
-      {
-        isStudying: false,
-        subject: activeSubject,
-        subjectName: getSubject(activeSubject).name,
-        timerStartedAt: null,
-        accumulatedSeconds: newElapsed,
-        sessionElapsedSeconds: newElapsed,
-        todaySeconds: stats.totalSecs,
-        todayTests: stats.totalTests,
-      },
-      { persistToDb: true }
-    );
   };
 
   const resumeTimerNow = () => {
@@ -988,20 +965,6 @@ export default function App() {
       day: timerDay || studyDayKey(),
     });
 
-    const stats = getTodayOwnStats(Math.floor(accumulatedMs / 1000));
-    broadcastMyState(
-      {
-        isStudying: true,
-        subject: activeSubject,
-        subjectName: getSubject(activeSubject).name,
-        timerStartedAt: now,
-        accumulatedSeconds: Math.floor(accumulatedMs / 1000),
-        sessionElapsedSeconds: Math.max(elapsedSeconds, getLiveTimerSeconds()),
-        todaySeconds: stats.totalSecs,
-        todayTests: stats.totalTests,
-      },
-      { persistToDb: true }
-    );
   };
 
   const handleResumeTimer = () => {
@@ -1188,27 +1151,8 @@ export default function App() {
         'warning'
       );
     }
-    // Pause timer synchronously while modal is open so time doesn't jump or read stale React state
-    if (isTimerRunning && timerStartedAt) {
-      const limit = loadSavedTimerMode()==='stopwatch' ? Infinity : loadSavedTargetMinutes()*60000;
-      const newAccum = Math.max(liveElapsed * 1000, timerElapsedMs(accumulatedMs, timerStartedAt, curNow, limit));
-      setAccumulatedMs(newAccum);
-      setTimerStartedAt(null);
-      setIsTimerRunning(false);
-      setIsTimerPaused(true);
-      setElapsedSeconds(liveElapsed);
-      saveTimerState({
-        subject: activeSubject,
-        status: 'paused',
-        started_at: null,
-        accumulated_ms: newAccum,
-        day: timerDay || studyDayKey(),
-        paused_at: curNow,
-      });
-      persistRestStart(curNow, activeSubject);
-    } else if (isTimerRunning) {
-      handlePauseTimer();
-    }
+    // Use the same persisted pause and realtime notification as the pause button.
+    if (isTimerRunning) handlePauseTimer();
     setFinishSessionOpen(true);
   };
 
@@ -1260,7 +1204,7 @@ export default function App() {
       isStudying: isTimerRunning,
       subject: currentSubject,
       subjectName: getSubject(currentSubject).name,
-      timerStartedAt: isTimerRunning ? timerStartedAt : null,
+      timerStartedAt: isTimerRunning && timerStartedAt ? timerStartedAt - (accumulatedMs % 1000) : null,
       accumulatedSeconds: active ? Math.floor(accumulatedMs / 1000) : 0,
       sessionElapsedSeconds: elapsed,
       todaySeconds: totalSecs,
@@ -2105,6 +2049,7 @@ export default function App() {
 
           {activeView === 'couple' && (
             <CoupleView
+              publishTimer={publishTimer}
               timerDay={timerDay}
               sessions={sessions}
               liveTimerSeconds={elapsedSeconds}

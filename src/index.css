@@ -6220,85 +6220,46 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
 }
 
 /* Monthly */
-.couple-view .couple-month-grid > .couple-month-card {
-  --month-accent: var(--accent);
-  --month-ink: var(--accent-ink);
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 1.15rem 1rem 1.1rem;
-  border-radius: 20px;
-  border: 1px solid var(--border-hairline);
-  box-shadow: var(--surface-highlight), var(--shadow-xs);
-  text-align: center;
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
-}
-.couple-view .couple-month-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--surface-highlight), var(--shadow-sm);
-}
-.couple-view .couple-month-card::before {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 3px;
-  background-image: linear-gradient(90deg, var(--month-accent), color-mix(in srgb, var(--month-accent) 35%, transparent));
-}
-.couple-view .couple-month-card.is-me {
-  --month-accent: var(--accent);
-  --month-ink: var(--accent-ink);
-}
-.couple-view .couple-month-card.is-partner {
-  --month-accent: var(--couple-partner);
-  --month-ink: var(--couple-partner-ink);
-}
-.couple-view .couple-month-card.is-tests {
-  --month-accent: #7c5cf0;
-  --month-ink: #6d4de0;
-}
-.dark .couple-view .couple-month-card.is-tests {
-  --month-ink: #b3a2ff;
-}
-.couple-view .couple-month-icon {
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  color: var(--month-ink);
-  background-color: color-mix(in srgb, var(--month-accent) 12%, var(--bg-surface));
-  border: 1px solid color-mix(in srgb, var(--month-accent) 22%, var(--border-hairline));
-}
-.couple-view .couple-month-label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ink-muted);
-  line-height: 1.6;
-}
-.couple-view .couple-month-value {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 1.5rem;
-  font-weight: 900;
-  line-height: 1.35;
-  color: var(--ink-primary);
+.couple-view .couple-month {
+  --tone: var(--accent-ink);
+  padding: clamp(12px, 3vw, 24px);
+  min-width: 0;
+  max-width: 100%;
+  font-family: Vazirmatn, sans-serif;
   font-variant-numeric: tabular-nums;
+  font-size: 14px;
 }
-.couple-view .couple-month-value.is-me {
-  color: var(--accent-ink);
+.couple-month .other { --tone: var(--couple-partner-ink); }
+.couple-month :is(header, footer, article div, .month-key) {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
 }
-.couple-view .couple-month-value.is-partner {
-  color: var(--couple-partner-ink);
+.couple-month h3 { font-size: 19px; font-weight: 850; }
+.couple-month h4 { font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.couple-month span { color: var(--ink-muted); font-size: 13px; }
+.month-members { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin: 16px 0 24px; }
+.month-members article {
+  padding: clamp(10px, 2.8vw, 20px); border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--tone) 19%, transparent);
+  background: color-mix(in srgb, var(--tone) 6%, var(--bg-surface));
 }
-.couple-view .couple-month-sub {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--ink-muted);
+.month-members h4, .month-key b, .month-members strong { color: var(--tone); }
+.month-members h4 { margin-bottom: 12px; }
+.month-members strong { display: block; text-align: right; font-weight: 850; font-size: clamp(26px,6vw,38px); }
+.month-members article div { margin-top: 7px; font-size: 13px; }
+.month-members article div:first-of-type { border-top: 1px solid var(--border-hairline); padding-top: 10px; }
+.month-members b { font-size: 16px; }
+.month-key { margin-block: 10px; overflow-wrap: anywhere; }
+.month-scroll { overflow-x: auto; padding: 3px; }
+.month-bars { display: flex; background: repeating-linear-gradient(to top, transparent 0 34px, var(--border-hairline) 34px 35px) 0 -10px; }
+.month-bars button {
+  flex: 1; max-width: 56px; display: flex; align-items: end; justify-content: center;
+  position: relative; height: 140px; padding-bottom: 25px; gap: 2px; border-radius: 8px;
 }
-
+.month-bars button[aria-pressed=true], .month-bars button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.month-bars i { background: var(--tone); width: 28%; max-width: 12px; border-radius: 5px 5px 0 0; }
+.month-bars span { position: absolute; bottom: 0; font-weight: 700; }
+.couple-month footer { border-top: 1px solid var(--border-hairline); margin-top: 14px; padding-top: 14px; }
+.couple-month footer b { font-size: 20px; }
 /* Settings */
 .couple-view .couple-section-icon {
   width: 2rem;
@@ -6599,16 +6560,12 @@ main[data-view="exams"] .exam-form-card .editorial-card-subtle {
   .couple-view .couple-duel-box-label {
     font-size: 9.5px;
   }
-  .couple-view .couple-month-value {
-    font-size: 1.3rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .couple-view .couple-tab,
   .couple-view .couple-sync-btn,
-  .couple-view .couple-mini-btn,
-  .couple-view .couple-month-card {
+  .couple-view .couple-mini-btn {
     transition: none !important;
   }
 }

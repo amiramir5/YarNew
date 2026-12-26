@@ -1,3 +1,4 @@
+import { CoupleMonth } from '../CoupleMonth';
 import React, { useState, useEffect } from 'react';
 import { TugOfWar } from '../TugOfWar';
 import { finishTime, studyRace, type Result } from '../../lib/studyRace';
@@ -36,7 +37,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { AppSettings, Session } from '../../types';
-import { faNum, fmtHM, fmtClock, getWeekDays, studyDayKey, jalaliMonthKey, jalaliPartsFromIso, normalizeStudyDay } from '../../lib/jalali';
+import { faNum, fmtHM, fmtClock, getWeekDays, studyDayKey, normalizeStudyDay } from '../../lib/jalali';
 import {
   CoupleMemberState,
   getCoupleSettings,
@@ -44,7 +45,6 @@ import {
   getStoredPartnerState,
   derivePartnerLive,
   mergePartnerSnapshot,
-  broadcastMyState,
   fetchRemotePartnerState,
   subscribeToPartnerRealtime,
   createPairRoom,
@@ -77,6 +77,7 @@ import {companionCollection,companionStageAt} from '../../lib/studyCompanions';
 import { useAuth } from '../../hooks/useAuth';
 
 interface CoupleViewProps {
+  publishTimer: () => void;
   sessions: Session[];
   liveTimerSeconds: number;
   timerDay: string;
@@ -92,6 +93,7 @@ interface CoupleViewProps {
 }
 
 export const CoupleView: React.FC<CoupleViewProps> = ({
+  publishTimer,
   sessions,
   liveTimerSeconds: committedLiveTimerSeconds,
   timerDay,
@@ -235,31 +237,24 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
   // Tick once a second while studying, slower while just online/idle.
   useEffect(() => {
     if (!pairCode && !partnerState.isStudying && !partnerState.online) return;
-    setPartnerClockNow(Date.now());
-    const timer = setInterval(
-      () => setPartnerClockNow(Date.now()),
-      partnerState.isStudying ? 1000 : 5000
-    );
-    return () => clearInterval(timer);
-  }, [partnerState.isStudying, partnerState.online, pairCode]);
+    let timer: number;
+    const tick = () => {
+      window.clearTimeout(timer);
+      const now = Date.now();
+      setPartnerClockNow(now);
+      const phase = (now - (partnerState.localStartedAt || 0)) % 1000;
+      timer = window.setTimeout(tick, partnerState.isStudying ? 1005 - phase : 5000);
+    };
+    tick();
+    document.addEventListener('visibilitychange', tick);
+    return () => { window.clearTimeout(timer); document.removeEventListener('visibilitychange', tick); };
+  }, [partnerState.isStudying, partnerState.online, partnerState.localStartedAt, pairCode]);
 
   // Persist immediately when logged session totals change. Periodic live ticks
   // are owned by App's 3.5s heartbeat so two broadcasters never race each other.
   useEffect(() => {
     if (!pairCode) return;
-    broadcastMyState(
-      {
-        isStudying: isTimerRunning,
-        online: true,
-        subject: activeTimerSubject,
-        subjectName: getSubject(activeTimerSubject).name,
-        sessionElapsedSeconds: liveTimerSeconds,
-        todaySeconds: ownTodayTotalSeconds,
-        todayTests: ownTodayTests,
-        studyDay: today,
-      },
-      { persistToDb: true }
-    );
+    publishTimer();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ownTodaySessionSeconds, ownTodayTests, pairCode]);
 
@@ -298,19 +293,6 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
         inviteCode: res.data.invite_code,
         memberCount: 1,
       });
-      await broadcastMyState(
-        {
-          online: true,
-          isStudying: isTimerRunning,
-          subject: activeTimerSubject,
-          subjectName: getSubject(activeTimerSubject).name,
-          sessionElapsedSeconds: liveTimerSeconds,
-          todaySeconds: ownTodayTotalSeconds,
-          todayTests: ownTodayTests,
-          studyDay: today,
-        },
-        { persistToDb: true }
-      );
       fetchRemotePartnerState().then((remote) => {
         if (remote) setPartnerState((prev) => mergePartnerSnapshot(prev, remote));
       });
@@ -331,19 +313,6 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
       setInviteInput('');
       const status = await fetchMyPairStatus();
       setPairStatus(status);
-      await broadcastMyState(
-        {
-          online: true,
-          isStudying: isTimerRunning,
-          subject: activeTimerSubject,
-          subjectName: getSubject(activeTimerSubject).name,
-          sessionElapsedSeconds: liveTimerSeconds,
-          todaySeconds: ownTodayTotalSeconds,
-          todayTests: ownTodayTests,
-          studyDay: today,
-        },
-        { persistToDb: true }
-      );
       fetchRemotePartnerState().then((remote) => {
         if (remote) setPartnerState((prev) => mergePartnerSnapshot(prev, remote));
       });
@@ -382,19 +351,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     setPairSavedSuccess(true);
     setTimeout(() => setPairSavedSuccess(false), 2500);
 
-    await broadcastMyState(
-      {
-        online: true,
-        isStudying: isTimerRunning,
-        subject: activeTimerSubject,
-        subjectName: getSubject(activeTimerSubject).name,
-        sessionElapsedSeconds: liveTimerSeconds,
-        todaySeconds: ownTodayTotalSeconds,
-        todayTests: ownTodayTests,
-        studyDay: today,
-      },
-      { persistToDb: true }
-    );
+    publishTimer();
 
     fetchRemotePartnerState().then((remote) => {
       if (remote) setPartnerState((prev) => mergePartnerSnapshot(prev, remote));
@@ -420,8 +377,10 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     finally {setIsSyncing(false);}
   };
   useEffect(()=>setSbStatus(null),[pairCode]);
-  const paired=!!pairCode && (partnerLive.online || Number(pairStatus?.memberCount)>1 || !!partnerSessions.length);
-  const online=paired && partnerLive.online;
+  const paired = !!pairCode && (partnerLive.isStudying || partnerLive.online || Number(pairStatus?.memberCount)>1 || !!partnerSessions.length);
+  const online = paired && (partnerLive.online || partnerLive.isStudying);
+  const paused = paired && !partnerLive.isStudying && partnerLive.studyDay === today && partnerLive.sessionElapsedSeconds > 0;
+  const partnerClock = paired && (partnerLive.isStudying || paused) ? fmtClock(partnerLive.sessionElapsedSeconds) : '۰۰:۰۰:۰۰';
   const yesterday = addDays(today,-1);
   const end = new Date(`${addDays(today,1)}T05:00:00`).getTime();
   const now = Date.now();
@@ -493,22 +452,6 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
     ? totalWeekMyMinutes ? 'نتیجهٔ برابر' : 'بدون مطالعه'
     : `برتر هفته: ${totalWeekMyMinutes>totalWeekPartnerMinutes?displayMyName:displayPartnerName}`;
 
-  const curJalaliMonthKey = jalaliMonthKey(today);
-  const curJalaliParts = jalaliPartsFromIso(today) || [1405, 1, 1];
-  const passedDaysInMonth = Math.max(1, curJalaliParts[2]);
-  const myMonthTotalMinutes = Math.round(
-    ((sessions || [])
-      .filter((s) => !s.deleted_at && jalaliMonthKey(normalizeStudyDay(s.day)) === curJalaliMonthKey)
-      .reduce((sum, s) => sum + (s.seconds || 0), 0) +
-      (jalaliMonthKey(timerDay) === curJalaliMonthKey ? liveTimerSeconds : 0)) /
-      60
-  );
-  const partnerMonthTotalMinutes =
-    Math.round(
-      (partnerSessions || [])
-        .filter((s) => !s.deleted_at && jalaliMonthKey(normalizeStudyDay(s.day)) === curJalaliMonthKey && normalizeStudyDay(s.day) !== today)
-        .reduce((sum, s) => sum + (s.seconds || 0), 0) / 60
-    ) + partnerTodayMinutes;
 
   return (
     <div className="couple-view space-y-4 sm:space-y-5 animate-in fade-in duration-200">
@@ -530,7 +473,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                 </h1>
                 <span className="couple-online-pill" data-online={!!online}>
                   <Radio className="w-3 h-3" />
-                  <span>{!pairCode?'غیرمتصل':!paired?'در انتظار همراه':online?'همراه آنلاین':'همراه آفلاین'}</span>
+                  <span>{!pairCode ? 'غیرمتصل' : !paired ? 'در انتظار همراه' : partnerLive.isStudying ? 'همراه در حال مطالعه' : online ? 'همراه آنلاین' : 'همراه آفلاین'}</span>
                 </span>
               </div>
               <p className="text-[11.5px] font-semibold text-[var(--ink-secondary)] leading-relaxed">
@@ -727,7 +670,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                   <span className="couple-duel-parts">تعداد پارت {faNum(partnerTodaySessionList.length)}</span>
                 </div>
                 <span className={'couple-state-pill shrink-0 ' + (partnerLive.isStudying ? 'is-partner-active' : 'is-idle')}>
-                  {!paired ? '—' : partnerLive.isStudying ? 'مطالعه زنده' : online ? 'استراحت' : 'آفلاین'}
+                  {!paired ? '—' : partnerLive.isStudying ? 'مطالعه زنده' : paused ? 'مکث' : online ? 'استراحت' : 'آفلاین'}
                 </span>
               </div>
 
@@ -760,7 +703,7 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                     ? partnerLive.online
                       ? 'در حال مطالعه'
                       : 'در حال مطالعه (پس‌زمینه)'
-                    : online
+                    : paused ? 'مطالعه متوقف شده' : online
                     ? 'آنلاین · آماده مطالعه'
                     : 'آفلاین'}
                 </span>
@@ -785,16 +728,16 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
                       'زمان جلسه فعلی ' +
                       displayPartnerName +
                       ' ' +
-                      (partnerLive.isStudying ? fmtClock(partnerLive.sessionElapsedSeconds) : '۰۰:۰۰:۰۰')
+                      partnerClock
                     }
                   >
-                    {partnerLive.isStudying ? fmtClock(partnerLive.sessionElapsedSeconds) : '۰۰:۰۰:۰۰'}
+                    {partnerClock}
                   </span>
                 </div>
               </div>
 
               <div className="couple-duel-actions is-partner-note">
-                <span className="couple-duel-sync">{partnerLive.online ? 'همگام‌سازی زنده' : 'آخرین وضعیت ثبت‌شده'}</span>
+                <span className="couple-duel-sync">{partnerLive.online ? 'همگام‌سازی زنده' : partnerLive.isStudying ? 'بر اساس زمان شروع' : 'آخرین وضعیت ثبت‌شده'}</span>
               </div>
 
               <div className="couple-duel-info">
@@ -907,34 +850,9 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
 
       {/* TAB 3: MONTHLY */}
       {activeTab === 'monthly' && (
-        <div className="couple-month-grid grid grid-cols-1 sm:grid-cols-3 gap-3 animate-in fade-in duration-150">
-          <div className="editorial-card couple-month-card is-me">
-            <span className="couple-month-icon" aria-hidden="true"><Clock className="w-4 h-4" /></span>
-            <span className="couple-month-label">میانگین روزانه من در ماه</span>
-            <div className="couple-month-value is-me tabular-nums" dir="ltr">
-              {fmtHM(Math.round(myMonthTotalMinutes / passedDaysInMonth))}
-            </div>
-            <span className="couple-month-sub tabular-nums">کل ماه: {fmtHM(myMonthTotalMinutes)}</span>
-          </div>
-
-          <div className="editorial-card couple-month-card is-partner">
-            <span className="couple-month-icon" aria-hidden="true"><TrendingUp className="w-4 h-4" /></span>
-            <span className="couple-month-label">میانگین روزانه پارتنر درسی</span>
-            <div className="couple-month-value is-partner tabular-nums" dir="ltr">
-              {fmtHM(Math.round(partnerMonthTotalMinutes / passedDaysInMonth))}
-            </div>
-            <span className="couple-month-sub tabular-nums">کل ماه: {fmtHM(partnerMonthTotalMinutes)}</span>
-          </div>
-
-          <div className="editorial-card couple-month-card is-tests">
-            <span className="couple-month-icon" aria-hidden="true"><CheckCircle2 className="w-4 h-4" /></span>
-            <span className="couple-month-label">تست‌های امروز دو نفر</span>
-            <div className="couple-month-value tabular-nums">
-              {faNum(ownTodayTests + partnerLive.todayTests)}
-            </div>
-            <span className="couple-month-sub">مجموع مشترک</span>
-          </div>
-        </div>
+        <CoupleMonth today={today} names={[displayMyName, displayPartnerName]}
+          rows={[sessions, partnerSessions]} seconds={[ownTodayTotalSeconds, partnerLiveTodaySeconds]}
+          tests={[ownTodayTests, partnerTodayTests]} />
       )}
 
       {/* TAB 4: SETTINGS */}

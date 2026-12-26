@@ -59,7 +59,7 @@ describe('computePartnerLive Unified Live State Engine', () => {
     assert.equal(state.name, 'سارا');
   });
 
-  it('حالت ۲: حالت stale در فرانت‌اند (Online heartbeat older than 45 seconds)', () => {
+  it('expires foreground presence without stopping the running clock', () => {
     const row = {
       pair_code: 'PAIR123',
       role: 'wife',
@@ -74,18 +74,18 @@ describe('computePartnerLive Unified Live State Engine', () => {
       today_seconds: 120,
       today_tests: 0,
       study_day: today,
-      updated_at: new Date(now - 50000).toISOString(), // 50s ago (> 45s stale)
+      updated_at: new Date(now - 90000).toISOString(),
     };
 
     const state = computePartnerLive(row, mockSettings, now);
 
-    assert.equal(state.isStudying, false, 'isStudying must become false when heartbeat is stale');
-    assert.equal(state.online, false, 'online must become false when heartbeat is stale');
-    assert.equal(state.sessionElapsedSeconds, 120, 'session elapsed should retain stored snapshot');
-    assert.equal(state.todaySeconds, 120, 'today seconds should retain stored snapshot');
+    assert.equal(state.isStudying, true);
+    assert.equal(state.online, false);
+    assert.equal(state.sessionElapsedSeconds, 300);
+    assert.equal(state.todaySeconds, 300);
   });
 
-  it('حالت ۲-ب: حالت stale در پس‌زمینه بیش از ۳ ساعت (Background study older than 3 hours)', () => {
+  it('keeps a same-day background timer alive past three hours', () => {
     const threeAndHalfHoursAgo = now - 3.5 * 3600 * 1000;
     const row = {
       pair_code: 'PAIR123',
@@ -106,7 +106,8 @@ describe('computePartnerLive Unified Live State Engine', () => {
 
     const state = computePartnerLive(row, mockSettings, now);
 
-    assert.equal(state.isStudying, false, 'Background study exceeding 3 hours must become stale');
+    assert.equal(state.isStudying, true);
+    assert.equal(state.sessionElapsedSeconds, 12600);
     assert.equal(state.online, false, 'online remains false');
   });
 
@@ -287,12 +288,12 @@ describe('Partner live timer extrapolation and reconciliation', () => {
     assert.equal(derivePartnerLive(paused, localBase + 20_000, today).sessionElapsedSeconds, 1803);
   });
 
-  it('stops extrapolating and hides the live clock when a foreground heartbeat goes stale', () => {
+  it('continues locally even when the phone stops sending heartbeats', () => {
     const base = snapshotAt(localBase + offset);
     const stale = derivePartnerLive(base, localBase + 61_000, today);
-    assert.equal(stale.isStudying, false);
+    assert.equal(stale.isStudying, true);
     assert.equal(stale.online, false);
-    assert.equal(stale.sessionElapsedSeconds, 1800);
+    assert.equal(stale.sessionElapsedSeconds, 1861);
   });
 
   it('keeps ticking in background mode up to 3 hours without requiring online freshness', () => {
@@ -359,20 +360,44 @@ describe('Partner live timer extrapolation and reconciliation', () => {
     assert.equal(backward.lastHeartbeat, now);
     assert.equal(backward.heartbeatClock, 'local');
 
-    // A moderate forward jump steps forward gently (at most 6s per update).
-    const forward = mergePartnerSnapshot(base, incomingAt(10_000, 20), now, today);
-    assert.equal(forward.sessionElapsedSeconds, 1816);
+    for (const error of [15, 20, 80, -30]) {
+      const next = mergePartnerSnapshot(base, incomingAt(10_000, error), now, today);
+      assert.equal(next.sessionElapsedSeconds, 1810);
+      assert.equal(derivePartnerLive(next, now + 1000, today).sessionElapsedSeconds, 1811);
+    }
+  });
 
-    // Huge forward jumps and large backward corrections are real transitions,
-    // so the authoritative snapshot is accepted as-is.
-    assert.equal(
-      mergePartnerSnapshot(base, incomingAt(10_000, 80), now, today).sessionElapsedSeconds,
-      1890
-    );
-    assert.equal(
-      mergePartnerSnapshot(base, incomingAt(10_000, -30), now, today).sessionElapsedSeconds,
-      1780
-    );
+  it('ticks from 03:00 to 15:00 without messages, then keeps phase across delayed subject updates', () => {
+    const start = localBase + offset - 180_000;
+    const base = snapshotAt(localBase + offset, {timer_started_at: start, session_elapsed_seconds: 180, today_seconds: 280});
+    const now = localBase + 720_000;
+    const live = derivePartnerLive(base, now, today);
+    assert.equal(live.sessionElapsedSeconds, 900);
+    assert.equal(live.todaySeconds, 1000);
+    const delayed = snapshotAt(now + offset - 15_000, { timer_started_at: start + 650, subject: 'chem',
+      session_elapsed_seconds: 885, today_seconds: 985 });
+    const next = mergePartnerSnapshot(base, delayed, now, today);
+    assert.equal(next.subject, 'chem');
+    for (let i = 0; i < 30; i++) {
+      const tick = derivePartnerLive(next, now + 1000 * i, today);
+      assert.equal(tick.sessionElapsedSeconds, 900 + i);
+      assert.equal(tick.todaySeconds, 1000 + i);
+    }
+  });
+
+  it('holds a pause, resumes with accumulated time and retains finished test counts after a late poll', () => {
+    const at = (seconds: number, fields: Record<string, unknown>) => snapshotAt(localBase + offset + seconds * 1000, fields);
+    const pause = at(1, {is_studying: false, timer_started_at: null, session_elapsed_seconds: 140});
+    assert.equal(derivePartnerLive(pause, localBase + 60000, today).sessionElapsedSeconds, 140);
+    const resume = at(61, {timer_started_at: localBase + offset + 61000, accumulated_seconds: 140});
+    const live = mergePartnerSnapshot(pause, resume, localBase + 61000, today);
+    assert.equal(derivePartnerLive(live, localBase + 62000, today).sessionElapsedSeconds, 141);
+    const finish = at(63, {is_studying: false, timer_started_at: null, session_elapsed_seconds: 0, today_tests: 37});
+    const saved = mergePartnerSnapshot(live, finish, localBase + 63000, today);
+    const afterPoll = mergePartnerSnapshot(saved, resume, localBase + 70000, today);
+    assert.equal(afterPoll.todayTests, 37);
+    assert.equal(afterPoll.isStudying, false);
+    assert.equal(afterPoll.sessionElapsedSeconds, 0);
   });
 
   it('accepts pauses/restarts immediately and rejects stale snapshots', () => {

@@ -265,11 +265,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
       ? 'با شروع تمرکز بیدار می‌شه'
       : 'با شروع تمرکز همراهت می‌شه';
 
-  const roomSub = partnerLive.online
-    ? partnerLive.isStudying
-      ? 'پارتنر آنلاین و در حال تمرکز'
-      : 'پارتنر آنلاین است'
-    : 'پارتنر آفلاین است';
+  const roomSub = partnerLive.isStudying ? 'همراهت در حال مطالعه است'
+    : partnerLive.online ? 'پارتنر آنلاین است' : 'پارتنر آفلاین است';
 
   const todayFormatted = formatPersianDate(today, 'weekday');
   const examDateFormatted = formatPersianDate(settings.examDate, 'long');
@@ -682,7 +679,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <span className="av">
                     <DentalSprite collection={companionCol} stage={companionStage}/>
                   </span>
-                  <span className={`av av-partner${partnerLive.online ? ' is-online' : ''}`}>
+                  <span className={`av av-partner${partnerLive.online || partnerLive.isStudying ? ' is-online' : ''}`}>
                     <DentalSprite collection={propPartnerState?.companion??(companionCol==='girl'?'boy':'girl')} stage={companionStageAt(propPartnerState?.studyDay===today?propPartnerState.todaySeconds:0).id}/>
                   </span>
                 </div>
@@ -690,7 +687,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <div className="room-title">اتاق مطالعهٔ دونفره</div>
                   <div className="room-sub">
                     <span
-                      className={`offline-dot${partnerLive.online ? ' is-online' : ''}`}
+                      className={`offline-dot${partnerLive.online || partnerLive.isStudying ? ' is-online' : ''}`}
                       aria-hidden="true"
                     ></span>
                     {roomSub}
