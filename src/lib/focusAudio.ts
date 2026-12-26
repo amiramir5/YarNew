@@ -22,14 +22,83 @@ export function blendLoop(samples: Float32Array, overlap: number) {
 }
 
 // Compensate for the different recording levels before mixing.
-const trim = {brown: 2.6, rain: 4, stream: 4, birds: 5, wind: 2.8};
+const trim = {brown: 2.6, rain: 1, stream: 1, birds: 1, wind: 1};
 export function focusLevel(id: Sound, volume: number) {
   return trim[id] * Math.max(0, Math.min(100, volume)) / 100;
 }
 
 type Track = { gain: GainNode; controller: AbortController; source?: AudioBufferSourceNode; ready?: Promise<void> };
 
+export function waitForPlayback(audio: HTMLAudioElement, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const initial = audio.currentTime;
+    const timer = setTimeout(() => finish(true), 15000);
+    function finish(failed = false) {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+      audio.removeEventListener('error', fail);
+      audio.removeEventListener('timeupdate', check);
+      if (failed) reject(Error('Playback stalled'));
+      else resolve();
+    }
+    function check() { if (!audio.paused && audio.currentTime !== initial) finish(); }
+    function cancel() { finish(); }
+    function fail() { finish(true); }
+    signal.addEventListener('abort', cancel);
+    audio.addEventListener('error', fail);
+    audio.addEventListener('timeupdate', check);
+    audio.play().then(check, fail);
+  });
+}
+
 export class FocusAudio {
+  private mixer?: BufferMixer;
+  private players = new Map<Sound, {audio: HTMLAudioElement; controller: AbortController; ready: Promise<void>}>();
+  constructor(private useMixer = false) {}
+
+  async set(id: Sound, volume: number) {
+    if (id === 'brown' || this.useMixer) {
+      if (!this.mixer && volume) this.mixer = new BufferMixer();
+      return this.mixer?.set(id, volume);
+    }
+    const current = this.players.get(id);
+    if (!volume) return this.stop(id);
+    if (current && !current.audio.paused) {
+      current.audio.volume = volume / 100;
+      return current.ready;
+    }
+    this.stop(id);
+    // Call play within the tap handler so mobile browsers retain user activation.
+    const audio = new Audio(`${import.meta.env.BASE_URL}focus/${id}.mp3?v=2`);
+    audio.loop = true;
+    audio.volume = volume / 100;
+    const controller = new AbortController();
+    const ready = waitForPlayback(audio, controller.signal).catch(err => {
+      if (controller.signal.aborted) return;
+      this.stop(id);
+      throw err;
+    });
+    this.players.set(id, {audio, controller, ready});
+    return ready;
+  }
+
+  private stop(id: Sound) {
+    const player = this.players.get(id);
+    if (!player) return;
+    this.players.delete(id);
+    player.controller.abort();
+    player.audio.pause();
+    player.audio.removeAttribute('src');
+    player.audio.load();
+  }
+
+  close() {
+    for (const id of this.players.keys()) this.stop(id);
+    this.mixer?.close();
+  }
+}
+
+class BufferMixer {
   private ctx = new AudioContext();
   private tracks = new Map<Sound, Track>();
   private output = this.ctx.createDynamicsCompressor();
@@ -77,12 +146,12 @@ export class FocusAudio {
         buffer = ctx.createBuffer(1, ctx.sampleRate * 16, ctx.sampleRate);
         fillBrown(buffer.getChannelData(0), ctx.sampleRate);
       } else {
-        const response = await fetch(`${import.meta.env.BASE_URL}focus/${id}.mp3`, {signal: controller.signal});
+        const response = await fetch(`${import.meta.env.BASE_URL}focus/${id}.mp3?v=2`, {signal: controller.signal});
         if (!response.ok) throw Error('Audio unavailable');
         buffer = await ctx.decodeAudioData(await response.arrayBuffer());
       }
       if (controller.signal.aborted) return;
-      const overlap = Math.min(buffer.sampleRate, Math.floor(buffer.length / 3));
+      const overlap = id === 'brown' ? buffer.sampleRate : 0;
       for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
         blendLoop(buffer.getChannelData(channel), overlap);
       }

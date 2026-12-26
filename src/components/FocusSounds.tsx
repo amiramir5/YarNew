@@ -13,6 +13,7 @@ const defaults = {...silent, brown: 45};
 export function FocusSounds({ inRoom }: { inRoom: boolean }) {
   const engine = useRef<FocusAudio | null>(null);
   const [open, setOpen] = useState(false);
+  const [useMixer, setUseMixer] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const revision = useRef(0);
@@ -31,20 +32,20 @@ export function FocusSounds({ inRoom }: { inRoom: boolean }) {
   const active = sounds.filter(([id]) => mix[id] > 0);
   if (!inRoom && !playing) return null;
 
-  function update(next: typeof mix, play: boolean) {
+  function update(next: typeof mix, play: boolean, mixer = useMixer) {
     if (play && !Object.values(next).some(Boolean)) play = false;
     const request = ++revision.current;
     setError('');
     setMix(next);
     try {
-      if (!engine.current && play) engine.current = new FocusAudio();
+      if (!engine.current && play) engine.current = new FocusAudio(mixer);
       setPlaying(play);
       setLoading(play);
       let remaining = Object.values(next).filter(Boolean).length;
       void Promise.all(sounds.map(([id, label]) =>
         engine.current?.set(id, play ? next[id] : 0).catch(() => {
           if (revision.current !== request) return;
-          setError(`پخش ${label} ممکن نشد. دوباره امتحان کن.`);
+          setError(`پخش ${label} شروع نشد. روش پخش رو تغییر بده و دوباره امتحان کن.`);
           setMix(prev => ({...prev, [id]: 0}));
           if (--remaining === 0) setPlaying(false);
         })
@@ -69,12 +70,20 @@ export function FocusSounds({ inRoom }: { inRoom: boolean }) {
     {error && <p role="alert">{error}</p>}
     {open && <div className="focus-mix">
       {sounds.map(([id, label, Icon]) => <div key={id}>
-        <button aria-pressed={playing && mix[id] > 0} type="button" onClick={() => change(id, playing && mix[id] ? 0 : mix[id] || 45)}>
+        <button aria-pressed={!loading && playing && mix[id] > 0} type="button" onClick={() => change(id, playing && mix[id] ? 0 : mix[id] || 45)}>
           <Icon size={18}/>{label}
         </button>
         <input aria-label={`بلندی ${label}`} type="range" dir="ltr" min="0" max="100" value={mix[id]} onChange={e => change(id, Number(e.target.value))}/>
         <span>{faNum(mix[id])}٪</span>
       </div>)}
+      <label className="flex items-center gap-2 text-xs py-2">
+        <input style={{width:18,height:18}} type="checkbox" checked={useMixer} onChange={() => {
+          engine.current?.close();
+          engine.current = null;
+          setUseMixer(!useMixer);
+          update(mix, playing, !useMixer);
+        }}/>روش پخش جایگزین (کنترل جداگانهٔ صدا در آیفون)
+      </label>
       <footer className="flex justify-between gap-3 text-xs text-[var(--ink-secondary)] py-2">
         <span>فقط روی دستگاه خودت پخش می‌شه.</span>
         <a className="underline" target="_blank" rel="noreferrer" href={`${import.meta.env.BASE_URL}focus/credits.txt`}>منابع صدا</a>

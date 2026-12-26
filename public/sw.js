@@ -173,6 +173,25 @@ self.addEventListener('fetch', (event) => {
   // app shell and caching them would silently break versions.
   if (url.origin !== self.location.origin) return;
 
+  // Safari probes media with a small byte range before starting playback.
+  const range = request.headers.get('range');
+  if (range && url.pathname.endsWith('.mp3')) {
+    event.respondWith((async () => {
+      const match = /^bytes=(\d+)-(\d*)$/.exec(range);
+      const cached = match && await caches.match(url.href, {ignoreVary:true});
+      if (!cached || cached.status !== 200) return fetch(request);
+      const blob = await cached.blob();
+      const start = Number(match[1]);
+      const end = Math.min(Number(match[2] || blob.size - 1), blob.size - 1);
+      if (end < start) return new Response(null, {status:416, headers:{'Content-Range':`bytes */${blob.size}`}});
+      return new Response(blob.slice(start, end + 1), {status:206, headers:{
+        'Content-Type':'audio/mpeg', 'Accept-Ranges':'bytes',
+        'Content-Length':String(end - start + 1), 'Content-Range':`bytes ${start}-${end}/${blob.size}`
+      }});
+    })());
+    return;
+  }
+
   const isNavigation = request.mode === 'navigate';
   const acceptsHtml = (request.headers.get('accept') || '').includes('text/html');
 

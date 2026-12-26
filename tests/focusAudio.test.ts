@@ -1,9 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blendLoop, fillBrown, focusLevel } from '../src/lib/focusAudio';
+import { blendLoop, fillBrown, focusLevel, waitForPlayback } from '../src/lib/focusAudio';
+
+test('a resolved play request alone is not proof of playback', async () => {
+  const audio = Object.assign(new EventTarget(), {currentTime:0, paused:false, play:async () => {}});
+  let started = false;
+  const ready = waitForPlayback(audio as unknown as HTMLAudioElement, new AbortController().signal).then(() => { started = true; });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(started, false);
+  audio.currentTime = .2;
+  audio.dispatchEvent(new Event('timeupdate'));
+  await ready;
+  assert.equal(started, true);
+});
 
 test('recording gains balance the measured RMS at the initial slider setting', () => {
-  const rms = {brown: .065, rain: .0269, stream: .0302, birds: .0177, wind: .0449};
+  const rms = {brown: .065, rain: .1356, stream: .13, birds: .1216, wind: .1309};
   for (const id of Object.keys(rms) as Array<keyof typeof rms>) {
     const level = focusLevel(id, 45) * rms[id];
     assert.ok(level > .035 && level < .08);
