@@ -14,6 +14,7 @@ import {
   Timer as TimerIcon,
   TrendingDown,
   TrendingUp,
+  ChevronDown,
 } from 'lucide-react';
 import { AppSettings, DailyPlan, Exam, MistakeCard, Session, ViewId } from '../../types';
 import {
@@ -699,8 +700,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             </section>
 
-            <details className="card quick-card" open={typeof window!=='undefined'&&window.innerWidth>=768}>
-              <summary className="cursor-pointer font-bold text-sm leading-10">دسترسی سریع</summary>
+            <details className="card quick-card yar-details" open={typeof window!=='undefined'&&window.innerWidth>=768}>
+              <summary className="font-bold text-sm leading-10">
+                دسترسی سریع
+                <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+              </summary>
               <div className="quick-grid">
                 {quickLinks.map((item) => {
                   const Icon = item.icon;

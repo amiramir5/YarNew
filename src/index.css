@@ -1625,8 +1625,10 @@ button.plan-banner:active {
 }
 
 /* ── Custom disclosure rows: replaces the browser's default black triangle ── */
-.yar-details > summary {
+details > summary {
   list-style: none;
+}
+.yar-details > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1635,10 +1637,10 @@ button.plan-banner:active {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
-.yar-details > summary::-webkit-details-marker {
+details > summary::-webkit-details-marker {
   display: none;
 }
-.yar-details > summary::marker {
+details > summary::marker {
   content: '';
 }
 .yar-summary-main {

@@ -781,9 +781,10 @@ export function WeeklyPlanSheet({
             </div>
           )}
 
-          <details className="weekly-report-raw print:hidden">
+          <details className="yar-details weekly-report-raw print:hidden">
             <summary className="cursor-pointer font-bold text-[11px] text-[var(--ink-secondary)] py-2">
               متن کامل گزارش برای کپی
+              <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
             </summary>
             <pre className="whitespace-pre-wrap font-[inherit] mt-1 leading-8 report-pre">{report}</pre>
           </details>

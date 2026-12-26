@@ -26,6 +26,7 @@ import {
   Pause,
   Check,
   Crown,
+  ChevronDown,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -1016,8 +1017,11 @@ export const CoupleView: React.FC<CoupleViewProps> = ({
           </div>
 
           {/* Supabase SQL */}
-          <details className="editorial-card couple-db-card p-4 space-y-3 text-xs">
-            <summary className="cursor-pointer font-bold">تنظیمات پیشرفتهٔ اتصال</summary>
+          <details className="yar-details editorial-card couple-db-card p-4 space-y-3 text-xs">
+            <summary className="font-bold">
+              تنظیمات پیشرفتهٔ اتصال
+              <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
+            </summary>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-bold text-[var(--ink-primary)]">
                 <span className="couple-section-icon" aria-hidden="true"><Database className="w-4 h-4" /></span>
