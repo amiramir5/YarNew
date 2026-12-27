@@ -5,7 +5,7 @@ import { useLiveTimerSeconds } from '../../lib/liveTimer';
 import {editedDuration} from '../../lib/sessionDuration';
 import { X, CheckCircle2, BookOpen, Target, Clock, Sparkles, Layers } from 'lucide-react';
 import { Session, StudyPath, TimerPlanContext } from '../../types';
-import { activeStudyPaths, findStudyPath } from '../../lib/studyPaths';
+import { activeStudyPaths, findStudyPath, startPathDraft } from '../../lib/studyPaths';
 import {
   SUBJECTS,
   SUBJECT_CHAPTERS,
@@ -70,8 +70,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   const [durationMinutes, setDurationMinutes] = useState<string>(() =>
     String(Math.max(1, Math.round(elapsedSeconds / 60)))
   );
-  const [pathId, setPathId] = useState('');
-  const [reachedPosition, setReachedPosition] = useState('');
+  const [{ pathId, reachedPosition }, setPathDraft] = useState(() => startPathDraft(''));
   const [updatePathPosition, setUpdatePathPosition] = useState(true);
   const [taskOutcome, setTaskOutcome] = useState<'full' | 'partial' | 'keep'>('partial');
   const [achievedAmount, setAchievedAmount] = useState('');
@@ -92,8 +91,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       setQuality({focus:'',energy:'',cause:'',resource:''});
       setDurationMinutes(String(Math.max(1, Math.round(elapsedSeconds / 60))));
       const linkedPath = findStudyPath(studyPaths, planContext?.pathId);
-      setPathId(linkedPath?.id || '');
-      setReachedPosition('');
+      setPathDraft(startPathDraft(linkedPath?.id || ''));
       const reviewing=studyInfo(planContext?.text || '').review;
       setType(reviewing?'مرور مبحث':'آموزش و مطالعه');
       setUpdatePathPosition(!reviewing);
@@ -295,7 +293,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                   setBook('all');
                   setChapter('');
                   setGoftar('');
-                  if (selectedPath && selectedPath.subject !== nextSubject) setPathId('');
+                  if (selectedPath && selectedPath.subject !== nextSubject) setPathDraft(startPathDraft(''));
                 }}
                 className="flex-1 px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold focus:outline-none focus:border-[var(--accent)]"
               >
@@ -437,7 +435,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
               value={pathId}
               onChange={(e) => {
                 const nextId = e.target.value;
-                setPathId(nextId);
+                setPathDraft(startPathDraft(nextId));
                 const chosen = findStudyPath(studyPaths, nextId);
                 if (chosen && chosen.subject !== subject) setSubject(chosen.subject);
               }}
@@ -465,7 +463,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                   <input
                     type="text"
                     value={reachedPosition}
-                    onChange={(e) => setReachedPosition(e.target.value)}
+                    onChange={(e) => setPathDraft({ pathId, reachedPosition: e.target.value })}
                     maxLength={200}
                     placeholder="مثلاً: فصل ۳، تست ۵۴۰ یا دقیقه ۵۲ جلسه ۲۴"
                     className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"

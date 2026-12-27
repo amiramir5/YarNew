@@ -90,6 +90,10 @@ export function archivedStudyPaths(paths: StudyPath[] | undefined): StudyPath[] 
     .sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0));
 }
 
+export function startPathDraft(pathId: string) {
+  return { pathId, reachedPosition: '' };
+}
+
 export function findStudyPath(paths: StudyPath[] | undefined, id: string | undefined): StudyPath | undefined {
   if (!id) return undefined;
   return (paths || []).find((path) => path.id === id);

@@ -21,6 +21,7 @@ import {
   updateStudyPath,
   setStudyPathArchived,
   applyStudyPathPosition,
+  startPathDraft,
 } from '../src/lib/studyPaths';
 import { getDefaultSettings, loadSettings } from '../src/lib/storage';
 import type { DailyPlan, PlanItem } from '../src/types';
@@ -44,6 +45,22 @@ function item(id: string, text: string, extra: Partial<PlanItem> = {}): PlanItem
 }
 
 describe('Independent study paths', () => {
+  it('does not carry a typed position into a different path or an unlinked session', () => {
+    const paths = [
+      createStudyPath({ id: 'p1', subject: 'bio', name: 'زیست پایه', lastPosition: 'فصل ۱' }),
+      createStudyPath({ id: 'p2', subject: 'bio', name: 'زیست دوازدهم', lastPosition: 'فصل ۵' }),
+    ];
+    let draft = startPathDraft('p1');
+    draft.reachedPosition = 'فصل ۳';
+    draft = startPathDraft('p2');
+    assert.deepEqual(draft, { pathId: 'p2', reachedPosition: '' });
+    const saved = applyStudyPathPosition(paths, draft.pathId, draft.reachedPosition);
+    assert.equal(saved.updated, false);
+    assert.equal(saved.paths.find(p => p.id === 'p2')?.lastPosition, 'فصل ۵');
+    assert.equal(saved.paths.find(p => p.id === 'p1')?.lastPosition, 'فصل ۱');
+    assert.deepEqual(startPathDraft(''), { pathId: '', reachedPosition: '' });
+  });
+
   it('creates, normalizes and keeps unlimited independent paths per subject', () => {
     const now = 1_700_000_000_000;
     const a = createStudyPath({ subject: 'bio', name: 'زیست پایه', lastPosition: 'فصل ۲، تست ۱۲۰', defaultMinutes: 90 }, now);
@@ -246,6 +263,8 @@ describe('Planner and timer UI contracts', () => {
   it('offers path, previous position, reached position and fair partial outcome in the finish modal', () => {
     const modal = read('src/components/common/FinishSessionModal.tsx');
     assert.match(modal, /id="finish-path-select"/);
+    assert.match(modal, /setPathDraft\(startPathDraft\(nextId\)\)/);
+    assert.match(modal, /selectedPath.subject !== nextSubject\) setPathDraft\(startPathDraft\(''\)\)/);
     assert.match(modal, /آخرین موقعیت این مسیر/);
     assert.match(modal, /این بار تا کجا رسیدی؟/);
     assert.match(modal, /updatePathPosition/);
