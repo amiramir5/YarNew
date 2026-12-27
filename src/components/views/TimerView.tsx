@@ -32,7 +32,7 @@ import {
 import { fmtClock, faNum, studyDayKey, formatSessionTimeRange, normalizeStudyDay, formatPersianDate } from '../../lib/jalali';
 import { playSound, triggerHaptic } from '../../lib/audio';
 import { AppSettings, DailyPlan, Exam, MistakeCard, Session, StudyPath, TimerPlanContext, ViewId } from '../../types';
-import { findStudyPath } from '../../lib/studyPaths';
+import { findStudyPath, repeatPathContext } from '../../lib/studyPaths';
 import { CoupleMemberState } from '../../lib/coupleSync';
 import { requestAppWakeLock, releaseAppWakeLock } from '../../lib/wakeLock';
 import {
@@ -96,6 +96,7 @@ interface TimerViewProps {
   partnerState?: CoupleMemberState;
   onNavigate?: (view: ViewId) => void;
   onSelectSubject: (subjId: string) => void;
+  onRepeatSession: (subject: string, context: TimerPlanContext | null) => void;
   onSelectBook?: (book: string) => void;
   onSelectChapter?: (chapter: string) => void;
   onSelectGoftar?: (goftar: string) => void;
@@ -130,6 +131,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
   sessions = [],
   settings,
   onSelectSubject,
+  onRepeatSession,
   onSelectBook,
   onSelectChapter,
   onSelectGoftar,
@@ -342,6 +344,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
   const todayKey = studyDayKey();
   const latest=useMemo(()=>sessions.filter(s=>!s.deleted_at&&s.day<=todayKey&&s.seconds>0).sort((a,b)=>b.day.localeCompare(a.day)||b.created_at-a.created_at)[0],[sessions,todayKey]);
+  const repeatContext = latest ? repeatPathContext(studyPaths, latest) : null;
   const todaySessions = useMemo(
     () => sessions.filter((s) => !s.deleted_at && normalizeStudyDay(s.day) === todayKey),
     [sessions, todayKey]
@@ -487,7 +490,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[10px] font-bold text-white/60">
-                پارت برنامه{plannedPathName ? ` · ${plannedPathName}` : ''}
+                {planContext?.itemId ? 'پارت برنامه' : plannedPathName ? 'مسیر مطالعه' : 'آخرین پارت'}{plannedPathName ? ` · ${plannedPathName}` : ''}
               </div>
               <div className="mt-0.5 text-[13px] font-extrabold leading-6 break-words">
                 {plannedTaskText || 'ادامه مطالعه'}
@@ -868,10 +871,12 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
               {latest&&!isRunning&&!isPaused&&<button type="button" className="study-action last-session" onClick={()=>{
                 const topic=latest.goftar||'', chapter=latest.chapter||'';
-                setCategoryFilter('all');onSelectSubject(latest.subject);onSelectBook?.(latest.book||'all');
+                setCategoryFilter('all');onRepeatSession(latest.subject, repeatContext);onSelectBook?.(latest.book||'all');
                 onSelectChapter?.(chapter===topic?'':topic&&chapter.endsWith(`(${topic})`)?chapter.slice(0,-topic.length-2).trim():chapter);
                 onSelectGoftar?.(topic);
-              }}><RotateCcw size={17} aria-hidden/><b>آخرین پارت</b><span className="truncate">{getSubject(latest.subject).short} {latest.chapter}</span></button>}
+              }}><RotateCcw size={17} aria-hidden/><b>آخرین پارت</b><span className="truncate">
+                {[repeatContext?.pathName || getSubject(latest.subject).short, latest.chapter || (repeatContext?.pathId && latest.pathPosition)].filter(Boolean).join(' · ')}
+              </span></button>}
               {/* Subject Segmented Pills with spring selection */}
               <div className="flex flex-wrap gap-1.5">
                 {displayedSubjects.map((sub) => {

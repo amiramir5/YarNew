@@ -2054,6 +2054,11 @@ export default function App() {
               partnerState={partnerLiveNow}
               onNavigate={setActiveView}
               onSelectSubject={subject=>{if(subject!==activeSubject){setTimerTask('');setTimerPlanContext(null);}setActiveSubject(subject)}}
+              onRepeatSession={(subject, context) => {
+                setTimerTask('');
+                setTimerPlanContext(context);
+                setActiveSubject(subject);
+              }}
               onSelectBook={setActiveBook}
               onSelectChapter={setActiveChapter}
               onSelectGoftar={setActiveGoftar}

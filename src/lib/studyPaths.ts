@@ -1,4 +1,4 @@
-import type { StudyPath } from '../types';
+import type { Session, StudyPath, TimerPlanContext } from '../types';
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -97,6 +97,19 @@ export function startPathDraft(pathId: string) {
 export function findStudyPath(paths: StudyPath[] | undefined, id: string | undefined): StudyPath | undefined {
   if (!id) return undefined;
   return (paths || []).find((path) => path.id === id);
+}
+
+// Repeating a session starts fresh work, never another outcome for its old plan item.
+export function repeatPathContext(paths: StudyPath[], session: Pick<Session, 'pathId' | 'subject' | 'type'>): TimerPlanContext | null {
+  const path = findStudyPath(paths, session.pathId);
+  const active = path && !path.archivedAt && path.subject === session.subject;
+  const review = session.type?.includes('مرور');
+  if (!active && !review) return null;
+  return {
+    subject: session.subject,
+    ...(active ? { pathId: path.id, pathName: path.name } : {}),
+    ...(review ? { text: 'مرور مبحث' } : {}),
+  };
 }
 
 export interface StudyPathInput {

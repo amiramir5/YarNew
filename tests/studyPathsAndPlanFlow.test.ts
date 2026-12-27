@@ -22,6 +22,7 @@ import {
   setStudyPathArchived,
   applyStudyPathPosition,
   startPathDraft,
+  repeatPathContext,
 } from '../src/lib/studyPaths';
 import { getDefaultSettings, loadSettings } from '../src/lib/storage';
 import type { DailyPlan, PlanItem } from '../src/types';
@@ -45,6 +46,21 @@ function item(id: string, text: string, extra: Partial<PlanItem> = {}): PlanItem
 }
 
 describe('Independent study paths', () => {
+  it('repeats only the current matching path without copying progress or a plan outcome', () => {
+    const path = createStudyPath({ id: 'p1', subject: 'bio', name: 'زیست پایه', lastPosition: 'فصل ۳' });
+    const other = createStudyPath({ id: 'p2', subject: 'bio', name: 'زیست دوازدهم' });
+    const last = { subject: 'bio', type: 'آموزش و مطالعه', pathId: 'p1', pathName: 'نام قدیمی',
+      pathPosition: 'فصل ۲', planItemId: 'old', planOutcome: 'full', planDay: '2026-12-26' };
+    const expected = { subject: 'bio', pathId: 'p1', pathName: 'زیست پایه' };
+    assert.deepEqual(repeatPathContext([other, path], last), expected);
+    assert.deepEqual(repeatPathContext([path], { ...last, type: 'مرور مبحث' }), { ...expected, text: 'مرور مبحث' });
+    assert.deepEqual(repeatPathContext([other], { ...last, type: 'مرور مبحث' }), { subject: 'bio', text: 'مرور مبحث' });
+    assert.equal(repeatPathContext([other], last), null);
+    assert.equal(repeatPathContext([{ ...path, archivedAt: 100 }], last), null);
+    assert.equal(repeatPathContext([path], { ...last, subject: 'chem' }), null);
+    assert.equal(repeatPathContext([path], { ...last, pathId: undefined }), null);
+  });
+
   it('does not carry a typed position into a different path or an unlinked session', () => {
     const paths = [
       createStudyPath({ id: 'p1', subject: 'bio', name: 'زیست پایه', lastPosition: 'فصل ۱' }),
@@ -279,6 +295,8 @@ describe('Planner and timer UI contracts', () => {
     const timer = read('src/components/views/TimerView.tsx');
     assert.match(timer, /planContext\?: TimerPlanContext \| null/);
     assert.match(timer, /timer-plan-strip/);
+    assert.match(timer, /onRepeatSession\(latest.subject, repeatContext\)/);
+    assert.match(read('src/App.tsx'), /onRepeatSession=\{[^}]*setTimerTask\(''\);\s*setTimerPlanContext\(context\)/);
     assert.match(timer, /زمان پیشنهادی:/);
     assert.match(timer, /از زمان پیشنهادی گذشتی؛ هر وقت آماده بودی ثبتش کن/);
     assert.match(timer, /Math\.max\(5, Math\.min\(240/);
