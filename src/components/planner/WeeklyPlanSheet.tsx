@@ -1,5 +1,8 @@
+import {beginWeekDrag} from './weekDrag';
+import {WeekNotebook} from './WeekNotebook';
+import {inferTask} from '../../lib/smartStudy';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import {
   BookOpen,
   Check,
@@ -13,7 +16,7 @@ import {
   SlidersHorizontal,
   Undo2,
 } from 'lucide-react';
-import type { DailyPlan, PlanItem, Session, StudyPath } from '../../types';
+import type { DailyPlan, PlanItem, Session, StudyPath, TimerPlanContext } from '../../types';
 import { formatPersianDate, getWeekDays, normalizeStudyDay, faNum } from '../../lib/jalali';
 import { uid } from '../../lib/storage';
 import { getSubject } from '../../lib/constants';
@@ -26,6 +29,7 @@ import {
   flattenPlanItems,
   getPlansForDay,
   groupPlansByDay,
+  mergePlansForDay,
   movePlanItem,
   nextPlanItemStatus,
   planItemStatus,
@@ -144,40 +148,6 @@ interface UndoMove {
   movedLabel: string;
 }
 
-interface DragState {
-  x: number;
-  y: number;
-  grabOffsetX: number;
-  grabOffsetY: number;
-  width: number;
-  height: number;
-  text: string;
-  meta: string;
-  itemKey: string;
-  targetDay: string | null;
-  targetIndex: number | null;
-}
-
-interface DragSession {
-  pointerId: number;
-  mode: 'handle' | 'press';
-  active: boolean;
-  sourceDay: string;
-  sourceIndex: number;
-  itemId: string;
-  itemKey: string;
-  text: string;
-  meta: string;
-  rect: { left: number; top: number; width: number; height: number };
-  startX: number;
-  startY: number;
-  lastX: number;
-  lastY: number;
-  targetDay: string | null;
-  targetIndex: number | null;
-  timer: number | null;
-}
-
 const REPORT_RULE = '──────────────';
 
 export function WeeklyPlanSheet({
@@ -188,6 +158,7 @@ export function WeeklyPlanSheet({
   studyPaths = [],
   onSave,
   onSavePlans,
+  onTask,
   soundEnabled = true,
 }: {
   day: string;
@@ -196,6 +167,7 @@ export function WeeklyPlanSheet({
   daysOff?: string[];
   studyPaths?: StudyPath[];
   onSave: (plan: DailyPlan) => void;
+  onTask?: (context: TimerPlanContext)=>void;
   onSavePlans?: (plans: DailyPlan[]) => void;
   soundEnabled?: boolean;
 }) {
@@ -205,11 +177,17 @@ export function WeeklyPlanSheet({
   const [editingCell, setEditingCell] = useState<{ day: string; index: number } | null>(null);
   const [undoMove, setUndoMove] = useState<UndoMove | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const [dragVisual, setDragVisual] = useState<DragState | null>(null);
-  const tableScrollRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<DragSession | null>(null);
-  const stateRef = useRef<any>({});
-  const handlersRef = useRef<{ move: (event: PointerEvent) => void; up: (event: PointerEvent) => void } | null>(null);
+  const [printing,setPrinting]=useState(false);
+  useEffect(()=>{
+    const before=()=>flushSync(()=>setPrinting(true));
+    const after=()=>setPrinting(false);
+    window.addEventListener('beforeprint',before);
+    window.addEventListener('afterprint',after);
+    return ()=>{window.removeEventListener('beforeprint',before);window.removeEventListener('afterprint',after)};
+  },[]);
+  const [mode,setMode]=useState<'day'|'edit'|'all'|'grid'>('day');
+  const cancelDrag=useRef<(()=>void)|undefined>(undefined);
+  useEffect(()=>()=>cancelDrag.current?.(),[plans,mode,anchorDay]);
   const playTap = () => playSound('tap', soundEnabled);
 
   // Follow the selected day whenever the plan view changes it.
@@ -256,7 +234,8 @@ export function WeeklyPlanSheet({
   const columns = useMemo(
     () =>
       days.map((date) => {
-        const dayPlans = getPlansForDay(plansByDay, date.iso);
+        const merged=mergePlansForDay(plansByDay,date.iso);
+        const dayPlans=merged?[merged]:[];
         return { date, dayPlans, rows: flattenPlanItems(dayPlans) };
       }),
     [days, plansByDay]
@@ -446,219 +425,14 @@ export function WeeklyPlanSheet({
     return parts.join(' · ');
   };
 
-  const handleDragMove = (event: PointerEvent) => {
-    const session = dragRef.current;
-    if (!session || event.pointerId !== session.pointerId) return;
-    session.lastX = event.clientX;
-    session.lastY = event.clientY;
-    const dx = event.clientX - session.startX;
-    const dy = event.clientY - session.startY;
-    const distance = Math.hypot(dx, dy);
-
-    if (!session.active) {
-      if (session.mode === 'press') {
-        if (distance > 9) {
-          if (session.timer !== null) window.clearTimeout(session.timer);
-          dragRef.current = null;
-        }
-        return;
-      }
-      if (distance < 4) return;
-      session.active = true;
-      document.body.classList.add('weekly-dragging-active');
-    }
-    if (event.cancelable) event.preventDefault();
-
-    // Edge auto-scroll for the horizontally scrollable table.
-    const scroller = tableScrollRef.current;
-    if (scroller) {
-      const box = scroller.getBoundingClientRect();
-      if (event.clientX < box.left + 34) scroller.scrollLeft += 14;
-      else if (event.clientX > box.right - 34) scroller.scrollLeft -= 14;
-    }
-
-    const under = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-week-day]') as HTMLElement | null;
-    if (under) {
-      const targetDay = under.dataset.weekDay || null;
-      const targetIndex = under.dataset.weekRow !== undefined ? Number(under.dataset.weekRow) : null;
-      if (targetDay && targetIndex !== null && Number.isFinite(targetIndex)) {
-        session.targetDay = targetDay;
-        session.targetIndex = targetIndex;
-      }
-    }
-    setDragVisual({
-      x: event.clientX,
-      y: event.clientY,
-      grabOffsetX: session.startX - session.rect.left,
-      grabOffsetY: session.startY - session.rect.top,
-      width: session.rect.width,
-      height: session.rect.height,
-      text: session.text,
-      meta: session.meta,
-      itemKey: session.itemKey,
-      targetDay: session.targetDay,
-      targetIndex: session.targetIndex,
+  function handleDragHandlePointerDown(event: React.PointerEvent, row:FlattenedPlanItem, fromDay:string, fromIndex:number) {
+    cancelDrag.current?.();
+    const itemId=row.item.id || '';
+    cancelDrag.current=beginWeekDrag(event,{fromDay,fromIndex,itemId},row.item.text,move=>{
+      if(!applyMove(move)) return;
+      setUndoMove({itemId,itemText:row.item.text,sourceDay:fromDay,sourceIndex:fromIndex,movedDay:move.toDay,movedLabel:formatPersianDate(move.toDay,'weekday')});
     });
-  };
-
-  const finishDrag = () => {
-    const session = dragRef.current;
-    if (!session) return;
-    if (session.timer !== null) window.clearTimeout(session.timer);
-    dragRef.current = null;
-    document.body.classList.remove('weekly-dragging-active');
-    setDragVisual(null);
-    if (!session.active) return;
-    const targetDay = session.targetDay;
-    const targetIndex = session.targetIndex;
-    if (!targetDay || targetIndex === null) return;
-    const sourceColumn = columns.find((column) => column.date.iso === session.sourceDay);
-    const sourceRow = sourceColumn?.rows[session.sourceIndex];
-    const samePlace = targetDay === session.sourceDay && targetIndex === session.sourceIndex;
-    if (samePlace) return;
-    // Dropping on the source cell or its immediate next empty index when the source row is the only thing there is a no-op.
-    if (targetDay === session.sourceDay) {
-      const count = sourceColumn?.rows.length || 0;
-      if (targetIndex >= count) return;
-    }
-    const moved = applyMove({
-      itemId: session.itemId,
-      fromDay: session.sourceDay,
-      fromIndex: session.sourceIndex,
-      toDay: targetDay,
-      toIndex: targetIndex,
-    });
-    if (!moved) return;
-    const label = formatPersianDate(targetDay, 'weekday');
-    setUndoMove({
-      itemId: session.itemId,
-      itemText: session.text,
-      sourceDay: session.sourceDay,
-      sourceIndex: session.sourceIndex,
-      movedDay: targetDay,
-      movedLabel: label,
-    });
-    setAnnouncement(`پارت «${session.text || 'بدون عنوان'}» به ${label} منتقل شد.`);
-    playSound('tap', soundEnabled);
-  };
-
-  handlersRef.current = { move: handleDragMove, up: finishDrag };
-
-  useEffect(() => {
-    const onMove = (event: PointerEvent) => handlersRef.current?.move(event);
-    const onUp = (event: PointerEvent) => {
-      const session = dragRef.current;
-      if (!session || event.pointerId !== session.pointerId) return;
-      handlersRef.current?.up(event);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && dragRef.current) {
-        const session = dragRef.current;
-        if (session.timer !== null) window.clearTimeout(session.timer);
-        dragRef.current = null;
-        document.body.classList.remove('weekly-dragging-active');
-        setDragVisual(null);
-        setAnnouncement('جابه‌جایی لغو شد.');
-      }
-    };
-    window.addEventListener('pointermove', onMove, { passive: false });
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      window.removeEventListener('keydown', onKey);
-      if (dragRef.current?.timer) window.clearTimeout(dragRef.current.timer);
-      document.body.classList.remove('weekly-dragging-active');
-    };
-  }, []);
-
-  const beginDragSession = (
-    event: React.PointerEvent,
-    row: FlattenedPlanItem,
-    sourceDay: string,
-    sourceIndex: number,
-    mode: 'handle' | 'press',
-    cellElement: HTMLElement | null
-  ) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    const cell = (cellElement || (event.currentTarget as HTMLElement).closest('.weekly-cell')) as HTMLElement | null;
-    if (!cell) return;
-    const rect = cell.getBoundingClientRect();
-    const itemKey = row.item.id || `${row.plan.id}:${row.index}`;
-    const session: DragSession = {
-      pointerId: event.pointerId,
-      mode,
-      active: false,
-      sourceDay,
-      sourceIndex,
-      itemId: row.item.id || '',
-      itemKey,
-      text: row.item.text || '',
-      meta: rowMeta(row),
-      rect: { left: rect.left, top: rect.top, width: rect.width, height: rect.height },
-      startX: event.clientX,
-      startY: event.clientY,
-      lastX: event.clientX,
-      lastY: event.clientY,
-      targetDay: null,
-      targetIndex: null,
-      timer: null,
-    };
-    dragRef.current = session;
-    if (mode === 'press') {
-      session.timer = window.setTimeout(() => {
-        const current = dragRef.current;
-        if (!current || current.pointerId !== event.pointerId || current.active) return;
-        current.active = true;
-        document.body.classList.add('weekly-dragging-active');
-        current.targetDay = current.sourceDay;
-        current.targetIndex = current.sourceIndex;
-        setDragVisual({
-          x: current.lastX,
-          y: current.lastY,
-          grabOffsetX: current.startX - current.rect.left,
-          grabOffsetY: current.startY - current.rect.top,
-          width: current.rect.width,
-          height: current.rect.height,
-          text: current.text,
-          meta: current.meta,
-          itemKey: current.itemKey,
-          targetDay: current.targetDay,
-          targetIndex: current.targetIndex,
-        });
-        if (navigator.vibrate) {
-          try { navigator.vibrate(12); } catch { /* ignore */ }
-        }
-      }, 360);
-    }
-  };
-
-  const handleDragHandlePointerDown = (
-    event: React.PointerEvent,
-    row: FlattenedPlanItem,
-    sourceDay: string,
-    sourceIndex: number
-  ) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    event.stopPropagation();
-    // Mouse and pen can begin dragging right away; touch waits for a tiny move so taps don't flicker.
-    beginDragSession(event, row, sourceDay, sourceIndex, 'handle', event.currentTarget.closest('.weekly-cell') as HTMLElement | null);
-  };
-
-  const handleCellPointerDown = (
-    event: React.PointerEvent,
-    row: FlattenedPlanItem | undefined,
-    sourceDay: string,
-    sourceIndex: number
-  ) => {
-    if (!row || event.pointerType === 'mouse') return;
-    const target = event.target as HTMLElement;
-    if (target.closest('textarea, button, input, select, a, [data-no-drag]')) return;
-    beginDragSession(event, row, sourceDay, sourceIndex, 'press', event.currentTarget as HTMLElement);
-  };
+  }
 
   const handleHandleKeyDown = (
     event: React.KeyboardEvent,
@@ -702,7 +476,7 @@ export function WeeklyPlanSheet({
       movedDay: targetDay,
       movedLabel: label,
     });
-    setAnnouncement(`پارت «${row.item.text || 'بدون عنوان'}» به ${label}، جایگاه ${faNum(Math.min(targetIndex + 1, 7))} منتقل شد.`);
+    setAnnouncement(`پارت «${row.item.text || 'بدون عنوان'}» به ${label}، جایگاه ${faNum(targetIndex + 1)} منتقل شد.`);
     playSound('tap', soundEnabled);
   };
 
@@ -745,6 +519,7 @@ export function WeeklyPlanSheet({
     const base = column.dayPlans[0] || emptyPlan(dateIso);
     const items = (base.items || []).map((item) => ({ ...item }));
     items.push({
+      ...inferTask(text, studyPaths),
       id: uid(),
       text,
       done: false,
@@ -851,13 +626,7 @@ export function WeeklyPlanSheet({
 
   return (
     <section className="editorial-card p-3 sm:p-4 space-y-4 weekly-plan-print" aria-label="برنامهٔ تایپ‌شدهٔ هفتگی">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="font-bold">برگهٔ هفتگی من</h2>
-          <p className="text-[10.5px] text-[var(--ink-muted)] mt-1">
-            دستهٔ پارت را بکش تا جابه‌جا شود؛ با کیبورد از جهت‌دارها استفاده کن.
-          </p>
-        </div>
+      <details className="week-actions print:hidden"><summary>چاپ و گزارش هفته</summary>
         <div className="flex gap-2 print:hidden">
           {undoMove && (
             <button type="button" className="weekly-undo-inline" onClick={handleUndo}>
@@ -891,7 +660,7 @@ export function WeeklyPlanSheet({
             <Printer size={16} /> چاپ / PDF
           </button>
         </div>
-      </header>
+      </details>
 
       <div className="weekly-nav print:hidden" role="group" aria-label="جابه‌جایی بین هفته‌ها">
         <button
@@ -930,7 +699,6 @@ export function WeeklyPlanSheet({
             playTap();
             setAnchorDay((current) => shiftIsoDay(current, 7));
           }}
-          disabled={weekOffset >= 0}
           aria-label="هفتهٔ بعد"
         >
           <span>هفته بعد</span>
@@ -938,11 +706,16 @@ export function WeeklyPlanSheet({
         </button>
       </div>
 
+      <div className="week-modes print:hidden">
+        {(['day','edit','all','grid'] as const).map((m,i)=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{['روز','برنامه‌چینی','کل هفته','جدول'][i]}</button>)}
+      </div>
+      {mode!=='grid' && <WeekNotebook {...{columns,anchorDay,setAnchorDay,mode,studyPaths,onSave,onTask,cycleStatus,openEditorFor,handleDragHandlePointerDown,handleHandleKeyDown}}/>}
+      {(mode==='grid'||printing) && <div>
       <p className="weekly-hint-line text-xs text-[var(--ink-muted)] print:hidden">
         هر خانه را مستقیم ویرایش کن؛ برای درس، مسیر، حجم و زمان روی «جزئیات» بزن.
       </p>
 
-      <div ref={tableScrollRef} className="weekly-table-scroll overflow-x-auto">
+      <div className="weekly-table-scroll overflow-x-auto">
         <table className="weekly-paper w-full min-w-[780px] table-fixed border-collapse text-xs">
           <thead>
             <tr>
@@ -970,9 +743,6 @@ export function WeeklyPlanSheet({
                   const weekday = formatPersianDate(column.date.iso, 'weekday');
                   const cellKey = `${column.date.iso}-${index}`;
                   const itemKey = row ? row.item.id || `${row.plan.id}:${row.index}` : '';
-                  const isDragging = Boolean(row && dragVisual?.itemKey === itemKey);
-                  const isTarget = Boolean(dragVisual && dragVisual.targetDay === column.date.iso && dragVisual.targetIndex === index);
-                  const targetClass = isTarget ? 'is-drop-target' : '';
                   const rowMetaLine = row ? rowMeta(row, true) : '';
                   const subjectIdForRow = row ? findStudyPath(studyPaths, row.item.pathId)?.subject || row.item.subject : undefined;
                   const subjectForRow = subjectIdForRow ? getSubject(subjectIdForRow) : null;
@@ -981,7 +751,7 @@ export function WeeklyPlanSheet({
                     return (
                       <td key={cellKey} className="weekly-holiday-col">
                         <div
-                          className={`weekly-cell weekly-cell-off ${targetClass} ${isDragging ? 'is-dragging' : ''}`}
+                          className={`weekly-cell weekly-cell-off`}
                           data-week-day={column.date.iso}
                           data-week-row={index}
                         >
@@ -1010,7 +780,7 @@ export function WeeklyPlanSheet({
                     return (
                       <td key={cellKey} className="weekly-holiday-col">
                         <div
-                          className={`weekly-cell weekly-cell-off ${targetClass}`}
+                          className={`weekly-cell weekly-cell-off`}
                           data-week-day={column.date.iso}
                           data-week-row={index}
                         >
@@ -1034,10 +804,9 @@ export function WeeklyPlanSheet({
                   return (
                     <td key={cellKey} className={holiday ? 'weekly-holiday-col' : undefined}>
                       <div
-                        className={`weekly-cell ${holiday ? 'is-holiday-study' : ''} ${targetClass} ${isDragging ? 'is-dragging' : ''}`}
+                        className={`weekly-cell ${holiday ? 'is-holiday-study' : ''}`}
                         data-week-day={column.date.iso}
                         data-week-row={index}
-                        onPointerDown={(event) => handleCellPointerDown(event, row, column.date.iso, index)}
                       >
                         {row && (
                           <div
@@ -1119,6 +888,7 @@ export function WeeklyPlanSheet({
         </table>
       </div>
 
+      </div>}
       <span className="sr-only" aria-live="polite">{announcement}</span>
 
       <details className="yar-details text-xs leading-7 mt-3 pt-3 border-t border-[var(--border-hairline)]">
@@ -1285,25 +1055,6 @@ export function WeeklyPlanSheet({
             برگرداندن
           </button>
           <button type="button" className="weekly-undo-close" onClick={() => setUndoMove(null)} aria-label="بستن پیام جابه‌جایی">×</button>
-        </div>,
-        document.body
-      )}
-
-      {dragVisual && typeof document !== 'undefined' && createPortal(
-        <div
-          className="weekly-drag-preview"
-          style={{
-            left: `${dragVisual.x - dragVisual.grabOffsetX}px`,
-            top: `${dragVisual.y - dragVisual.grabOffsetY}px`,
-            width: `${Math.min(260, dragVisual.width)}px`,
-          }}
-          aria-hidden="true"
-        >
-          <span className="weekly-drag-preview-grip"><GripVertical size={14} /></span>
-          <div className="min-w-0">
-            <b>{dragVisual.text || 'پارت بدون عنوان'}</b>
-            {dragVisual.meta && <small>{dragVisual.meta}</small>}
-          </div>
         </div>,
         document.body
       )}

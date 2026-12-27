@@ -167,6 +167,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [globalAuto, setGlobalAuto] = useState(settings.ai.globalAuto === true);
   const [showOpenrouterKey, setShowOpenrouterKey] = useState(false);
   const [proactiveEnabled, setProactiveEnabled] = useState(settings.ai.proactiveEnabled !== false);
+  const [studyHints, setStudyHints] = useState(settings.ai.studyHints === true);
   const [poofyMode, setPoofyMode] = useState<'dynamic' | 'quiet' | 'hidden'>(settings.ai.poofyMode || 'dynamic');
   const [poofyPosition, setPoofyPosition] = useState<'left' | 'right'>(settings.ai.poofyPosition || 'left');
 
@@ -491,6 +492,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         openrouterModel,
         globalAuto,
         proactiveEnabled,
+        studyHints,
         poofyMode,
         poofyPosition,
       },
@@ -1192,6 +1194,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
 
             {/* Proactive Counselor & Poofy Settings */}
+            <label className="flex items-center gap-2 text-xs leading-6">
+              <input type="checkbox" checked={studyHints} onChange={e=>setStudyHints(e.target.checked)} />
+              پیشنهاد هوشمند پایان فصل (ارسال متن پارت، نام مسیر، درس و یادداشت مبهم به سرویس هوش مصنوعی انتخابی)
+            </label>
             <div className="pt-3 border-t border-[var(--border-hairline)] space-y-3">
               <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-[var(--ink-primary)]">
                 <input

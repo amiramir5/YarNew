@@ -24,7 +24,7 @@ export function StudyBrief({sessions,cards,task,checklist,toggle,go}:Props){
     });
     return ()=>{active=false};
   },[owner,today]);
-  const reviews=Object.keys(checklist).filter(k=>k.startsWith('review|')&&checklist[k]).flatMap(key=>{
+  const reviews=Object.keys(checklist).filter(k=>/^review\|\d{4}-\d{2}-\d{2}\|[^|]+\|[^|]+\|\d+$/.test(k)&&checklist[k]).flatMap(key=>{
     const [,start,subject,grade,index]=key.split('|');
     const chapter=getChaptersForGrade(subject,grade)[Number(index)];
     if(!chapter)return [];

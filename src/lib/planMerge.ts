@@ -1,5 +1,5 @@
 import { DailyPlan, PlanItem, PlanTaskStatus } from '../types';
-import { normalizeStudyDay } from './jalali';
+import { normalizeStudyDay, studyDayKey } from './jalali';
 
 export const PLAN_TASK_STATUS_LABELS: Record<PlanTaskStatus, string> = {
   full: 'کامل',
@@ -33,16 +33,17 @@ export function nextPlanItemStatus(status: PlanTaskStatus): PlanTaskStatus {
 /** Write a status while keeping the legacy `done` flag in sync. */
 export function withPlanItemStatus<T extends Pick<PlanItem, 'done' | 'status'>>(
   item: T,
-  status: PlanTaskStatus
+  status: PlanTaskStatus,
+  completedDay = status === 'full' ? studyDayKey() : undefined
 ): T {
   if (status === 'unread') {
     const { startedAt: _startedAt, progressAmount: _progressAmount, ...rest } = item as T & {
       startedAt?: number;
       progressAmount?: number;
     };
-    return { ...(rest as T), status, done: false };
+    return { ...(rest as T), status, done: false, completedDay: undefined };
   }
-  return { ...item, status, done: status === 'full' };
+  return { ...item, status, done: status === 'full', completedDay:status==='full'?completedDay:undefined };
 }
 
 /** Mark an item as started (used when the timer starts from a planned part). */
@@ -256,8 +257,8 @@ export function movePlanItem(
   const sourceRow = sourceRows[move.fromIndex];
   if (!sourceRow) return [];
   // Prefer id lookup when provided (row index can shift by one render).
-  const resolvedSource = (move.itemId && sourceRows.find((row) => row.item.id === move.itemId)) || sourceRow;
-  const sourceItems = (resolvedSource.plan.items || []).filter((_, index) => index !== resolvedSource.index);
+  const resolvedSource = move.itemId ? sourceRows.find((row) => row.item.id === move.itemId) : sourceRow;
+  if (!resolvedSource) return [];
   const movedItem: PlanItem = { ...resolvedSource.plan.items[resolvedSource.index] };
   if (!movedItem.id) movedItem.id = options.idFactory();
 

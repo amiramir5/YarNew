@@ -592,6 +592,7 @@ export function loadSettings(customEmail?: string): AppSettings {
       openrouterModel: validOpenrouterModel,
       autoRotation: current?.ai?.autoRotation !== false,
       proactiveEnabled: current?.ai?.proactiveEnabled !== undefined ? Boolean(current.ai.proactiveEnabled) : true,
+      studyHints: current?.ai?.studyHints === true,
       poofyMode: current?.ai?.poofyMode || 'dynamic',
       poofyPosition: current?.ai?.poofyPosition || 'left',
       ...(current?.ai?.coachPlanGoal ? { coachPlanGoal: current.ai.coachPlanGoal } : {}),

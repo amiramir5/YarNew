@@ -269,7 +269,7 @@ describe('Planner and timer UI contracts', () => {
   });
 
   it('supports touch drag, lifted preview, undo and a keyboard fallback in the weekly sheet', () => {
-    const weekly = read('src/components/planner/WeeklyPlanSheet.tsx');
+    const weekly = read('src/components/planner/WeeklyPlanSheet.tsx') + read('src/components/planner/weekDrag.ts');
     assert.match(weekly, /className="weekly-drag-handle print:hidden"/);
     assert.match(weekly, /role="button"/);
     assert.match(weekly, /ArrowUp/);

@@ -121,6 +121,8 @@ export interface StudyPath {
 }
 
 export interface PlanItem {
+  reviewKeys?: string[];
+  completedDay?: string;
   id?: string;
   text: string;
   done: boolean;
@@ -303,6 +305,7 @@ export interface AppSettings {
     openrouterModel?: string;
     autoRotation?: boolean;
     proactiveEnabled?: boolean;
+    studyHints?: boolean;
     poofyMode?: 'dynamic' | 'quiet' | 'hidden';
     poofyPosition?: 'left' | 'right';
   };

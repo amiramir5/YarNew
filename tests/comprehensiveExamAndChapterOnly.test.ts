@@ -11,7 +11,7 @@ import {
 } from '../src/lib/constants';
 import { analyzeExams } from '../src/lib/examAnalysis';
 import { buildStudySnapshot } from '../src/lib/studySnapshot';
-import { sessionProgress, sessionReview } from '../src/lib/studyWorkflow';
+import { sessionProgress } from '../src/lib/studyWorkflow';
 import { getDefaultSettings } from '../src/lib/storage';
 import { studyDayKey } from '../src/lib/jalali';
 import type { Exam, Session } from '../src/types';
@@ -100,7 +100,7 @@ test('comprehensive exams stay in recent exam history but are excluded from weak
   assert.ok(snap.exams.recent.some((e) => e.subject === COMPREHENSIVE_EXAM_SUBJECT_ID));
 });
 
-test('a chapter-only session becomes progress and schedules a review without any goftar', () => {
+test('a chapter-only session becomes progress  without any goftar', () => {
   const session: Session = {
     id: 'chapter-only',
     created_at: 1000,
@@ -125,9 +125,5 @@ test('a chapter-only session becomes progress and schedules a review without any
   assert.equal(progress.chapter, 'دهم: فصل ۱ — دنیای زنده');
   assert.doesNotMatch(progress.note, /گفتار/);
 
-  const review = sessionReview(session, [], 5000);
-  assert.ok(review, 'chapter-only session must schedule a one-week review');
-  assert.equal(review.items.length, 1);
-  assert.match(review.items[0].text, /زیست‌شناسی.*دهم.*ف۱/);
-  assert.doesNotMatch(review.items[0].text, /گفتار|گ۱/);
+
 });

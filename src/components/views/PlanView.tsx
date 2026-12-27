@@ -81,6 +81,8 @@ import {
 } from '../../lib/studyPaths';
 import { PLAN_PRIORITY_LABELS, planMinutesText, planTimestampDate, planVolumeText } from '../../lib/planFormat';
 import { WeeklyPlanSheet } from '../planner/WeeklyPlanSheet';
+import { ChapterSuggestions } from '../planner/ChapterSuggestions';
+import { inferTask } from '../../lib/smartStudy';
 import { ChapterCoverage } from '../planner/ChapterCoverage';
 import { PlanStatusButton } from '../planner/PlanStatusButton';
 import { PlanTaskEditor, type PlanMoveIntent } from '../planner/PlanTaskEditor';
@@ -93,6 +95,8 @@ function defaultBookFor(subject: string): string {
 type PlanSection = 'today' | 'paths' | 'week';
 
 interface PlanViewProps {
+  reviewFlags?: Record<string,boolean>;
+  toggleReview?: (key:string)=>void;
   plans: DailyPlan[];
   progressList: ProgressEntry[];
   notes: QuickNote[];
@@ -143,6 +147,7 @@ function PlanTaskMeta({ item, paths }: { item: PlanItem; paths: StudyPath[] }) {
 }
 
 export const PlanView: React.FC<PlanViewProps> = ({
+  reviewFlags, toggleReview,
   plans,
   progressList,
   notes,
@@ -297,6 +302,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
     const target = addDetailsOpen ? toInt(addAmount, 0) : 0;
     const minutes = addDetailsOpen ? toInt(addMinutes, 0) : 0;
     const item: PlanItem = {
+      ...inferTask(text,studyPaths,subject),
       id: uid(),
       text,
       done: false,
@@ -442,22 +448,26 @@ export const PlanView: React.FC<PlanViewProps> = ({
     if (editingPathId === id) setEditingPathId(null);
   };
 
-  const handleImportPlan = (days: ImportedPlanDay[]) => {
+  const handleImportPlan = (days: ImportedPlanDay[], copying=false) => {
     if (!days.length) return;
     const now = Date.now();
     const planMap = new Map<string, DailyPlan>();
-    plans.filter((p) => !p.deleted_at).forEach((p) => planMap.set(normalizeStudyDay(p.day), p));
+    const freshItem = (text:string):PlanItem => {
+      const source=copying ? todayPlan.items.find(i=>i.text.trim()===text && planItemStatus(i)!=='full') : undefined;
+      const {reviewKeys,completedDay,progressAmount,startedAt,holidayStudy,...details}=source || inferTask(text,studyPaths);
+      return {...details,id:uid(),text,done:false,status:'unread'};
+    };
     const changed: DailyPlan[] = [];
     for (const incoming of days) {
       const day = normalizeStudyDay(incoming.day);
       if (!day) continue;
-      const existing = planMap.get(day);
+      const existing = planMap.get(day) || mergePlansForDay(plansByDay,day);
       if (existing) {
         const seen = new Set(existing.items.map((i) => i.text.trim()));
         const added = incoming.items
           .map((text) => text.trim())
           .filter((text) => text && !seen.has(text))
-          .map<PlanItem>((text) => ({ id: uid(), text, done: false, status: 'unread' }));
+          .map(freshItem);
         const merged: DailyPlan = {
           ...existing,
           wake_time: incoming.wake_time || existing.wake_time,
@@ -474,7 +484,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
           items: incoming.items
             .map((text) => text.trim())
             .filter(Boolean)
-            .map<PlanItem>((text) => ({ id: uid(), text, done: false, status: 'unread' })),
+            .map(freshItem),
           created_at: now,
           updated_at: now,
           device_id: 'client',
@@ -652,6 +662,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
       )}
 
+      {section !== 'paths' && reviewFlags && toggleReview && <ChapterSuggestions studyPaths={studyPaths} sessions={sessions} plans={plans} flags={reviewFlags} toggle={toggleReview} save={onSavePlan} />}
       {section === 'today' && (
         <>
           <section className="editorial-card plan-today-card p-3.5 sm:p-4 space-y-3" aria-label="کارهای روز">
@@ -999,7 +1010,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                             : 'کاری برای افزودن باقی نمانده.'}
                         </div>
                         {!!preview.length && (
-                          <button type="button" className="transfer-confirm" onClick={() => handleImportPlan(preview)}>
+                          <button type="button" className="transfer-confirm" onClick={() => handleImportPlan(preview,true)}>
                             <Copy size={17} aria-hidden="true" />تأیید و کپی
                           </button>
                         )}
@@ -1419,6 +1430,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
       {section === 'week' && (
         <WeeklyPlanSheet
+          onTask={onTask}
           day={selectedDay}
           plans={plans}
           sessions={sessions}

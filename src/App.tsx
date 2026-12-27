@@ -115,7 +115,8 @@ import { ToastContainer, ToastItem } from './components/common/ToastContainer';
 // Views
 import { HomeView } from './components/views/HomeView';
 import { companionAchievement, studyMilestones } from './lib/studyCompanions';
-import { cleanupReviewPlans, sessionProgress, sessionReview } from './lib/studyWorkflow';
+import { sessionProgress } from './lib/studyWorkflow';
+import { timerFields } from './lib/smartStudy';
 
 // Non-home views are split into separate chunks so the first screen does not
 // wait for charts, simulator and settings code to download.
@@ -244,12 +245,7 @@ export default function App() {
   const [sessions, setSessions] = useState<Session[]>(() => loadSessions());
   const [exams, setExams] = useState<Exam[]>(() => loadExams());
   const [mistakes, setMistakes] = useState<MistakeCard[]>(() => loadMistakes());
-  const [plans, setPlans] = useState<DailyPlan[]>(() => {
-    const loaded = loadPlans();
-    const cleaned = cleanupReviewPlans(loaded);
-    if (cleaned !== loaded) savePlans(cleaned);
-    return cleaned;
-  });
+  const [plans, setPlans] = useState<DailyPlan[]>(() => loadPlans());
   const [notes, setNotes] = useState<QuickNote[]>(() => loadNotes());
   const [progressList, setProgressList] = useState<ProgressEntry[]>(() => loadProgress());
   const [checklist, setChecklist] = useState<Record<string, boolean>>(() => loadChecklist());
@@ -1237,28 +1233,28 @@ export default function App() {
       if (applied.updated) handleSaveStudyPaths(applied.paths);
     }
 
-    // Apply the planned-part outcome and the spaced review follow-up in one
-    // batched plan update so neither overwrites the other.
+    // Review suggestions are derived from completed work; only explicit acceptance adds a part.
     let nextPlans = plans;
     const plansToPush: DailyPlan[] = [];
     let plansChanged = false;
 
     if (newSession.planItemId && newSession.planOutcome && newSession.planOutcome !== 'keep') {
       const day = normalizeStudyDay(newSession.planDay || newSession.day) || studyDayKey();
-      const daily = mergePlansForDay(nextPlans, day);
+      const current = nextPlans.find(p=>!p.deleted_at && p.items.some(i=>i.id===newSession.planItemId));
+      const daily = mergePlansForDay(nextPlans, current?.day || day);
       if (daily) {
         let changed = false;
         const items = daily.items.map((it) => {
           if (it.id !== newSession.planItemId) return it;
           changed = true;
-          let nextItem = withPlanItemStatus(it, newSession.planOutcome as PlanTaskStatus);
+          let nextItem = withPlanItemStatus(it, newSession.planOutcome as PlanTaskStatus, newSession.day);
           if (newSession.planOutcome === 'partial') {
             const achieved = Number(newSession.planAchievedAmount);
             if (Number.isFinite(achieved) && achieved > 0) {
               const target = Number(nextItem.targetAmount);
               nextItem = {
                 ...nextItem,
-                progressAmount: target > 0 ? Math.min(target, achieved) : achieved,
+                progressAmount: Math.min(target > 0 ? target : Infinity, (it.progressAmount || 0) + achieved),
                 startedAt: nextItem.startedAt || newSession.created_at,
               };
             } else if (!nextItem.startedAt) {
@@ -1274,14 +1270,6 @@ export default function App() {
           plansChanged = true;
         }
       }
-    }
-
-    const reviewPlan = sessionReview(newSession, nextPlans);
-    if (reviewPlan) {
-      const res = upsertPlanWithDuplicates(nextPlans, reviewPlan, now);
-      nextPlans = res.updated;
-      plansToPush.push(...res.toPush);
-      plansChanged = true;
     }
 
     if (plansChanged && savePlans(nextPlans).ok) {
@@ -1548,9 +1536,10 @@ export default function App() {
     if (!busy) {
       setTimerTask(context.text || '');
       setActiveSubject(subject);
-      setActiveBook('all');
-      setActiveChapter('');
-      setActiveGoftar('');
+      const fields = timerFields(subject, context.text || '', context.pathName);
+      setActiveBook(fields.book);
+      setActiveChapter(fields.chapter);
+      setActiveGoftar(fields.goftar);
       setTimerPlanContext(context);
       if (context.itemId && context.planDay) markPlanItemStarted(context.planDay, context.itemId);
     } else {
@@ -1587,8 +1576,6 @@ export default function App() {
   const recordStudyFollowUp = (session: Session) => {
     const entry = sessionProgress(session);
     if (entry && !progressList.some(p => p.id === entry.id)) handleAddProgress(entry);
-    const review = sessionReview(session, plans);
-    if (review) handleSavePlan(review);
   };
 
   const handleDeleteProgress = (id: string) => {
@@ -1944,18 +1931,6 @@ export default function App() {
     setMoodRevision((value) => value + 1);
   };
 
-  useEffect(() => {
-    if (activeView!=='plan'||isTimerRunning||isTimerPaused||!recoverySettled || todayPlan?.wake_time || timeWheelOpen || moodPrompt) return;
-    const day=studyDayKey();
-    const key=getUserScopedKey('yarnew_wake_prompt_day');
-    try {
-      if(localStorage.getItem(key)===day)return;
-      localStorage.setItem(key,day);
-    } catch { return; }
-    setTimeWheelDay(day);
-    setTimeWheelCurrent('05:00');
-    setTimeWheelOpen(true);
-  },[activeView,isTimerRunning,isTimerPaused,recoverySettled,todayPlan?.wake_time,timeWheelOpen,moodPrompt]);
   const dueTasksCount = todayPlan ? todayPlan.items.filter((it) => planItemStatus(it) !== 'full').length : 0;
 
   const isDark =
@@ -2149,6 +2124,8 @@ export default function App() {
 
           {activeView === 'plan' && (
             <PlanView
+              reviewFlags={checklist}
+              toggleReview={handleToggleChecklistItem}
               onTask={handleStartPlanTask}
               plans={plans}
               progressList={progressList}

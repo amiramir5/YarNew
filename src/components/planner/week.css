@@ -1,0 +1,40 @@
+.week-actions {font-size:12px;color:var(--ink-muted);order:5}
+.week-actions summary {cursor:pointer;padding:8px 0}
+.week-actions>div {flex-wrap:wrap}
+.week-book,.week-modes {color:var(--ink-primary);font-size:13px;line-height:1.9}
+.week-book button,.week-modes button,.week-options select {cursor:pointer;min-height:42px;min-width:0;border-radius:10px}
+.week-modes,.week-ribbon {display:grid;grid-template-columns:1fr 1.65fr 1.25fr 1fr;gap:2px;font-size:12px;font-weight:700;background:var(--accent-soft);border-radius:13px;padding:3px}
+.week-modes [aria-pressed=true],.week-ribbon [aria-pressed=true] {color:white;background:var(--plan-accent,#315fea)}
+.week-ribbon {grid-template-columns:repeat(7,minmax(0,1fr));background:none;padding:0}
+.week-ribbon button {display:grid;line-height:1.5;padding:5px 0}
+.week-ribbon b {font-size:15px}
+.week-ribbon span {white-space:nowrap;font-weight:600;font-size:clamp(9px,2.55vw,12px)}
+.week-book small {font-size:11px;font-weight:500;color:var(--ink-muted)}
+.week-ribbon [aria-pressed=true] small {color:inherit}
+.week-book h3,.week-options,.week-copy div {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.week-book h3 {justify-content:space-between;font-weight:850;padding:12px 3px 8px;border-bottom:2px solid var(--border-strong)}
+.week-line {display:flex;align-items:center;gap:3px;min-height:55px;border-bottom:1px solid var(--border-hairline)}
+.week-text {text-align:right;flex:1;padding:10px 0;white-space:pre-line;overflow-wrap:break-word;font-weight:600;font-size:14px}
+.week-text>* {display:inline-flex;vertical-align:middle}
+.week-text small {display:block;margin-top:3px}
+.week-mark,.week-play,.week-grip {display:grid;place-items:center;flex:0 0 38px;color:var(--ink-secondary);font-size:20px}
+.week-play,.week-mark.partial {color:var(--accent)}
+.week-mark.full {color:#139768}
+.week-book .week-grip {touch-action:none;cursor:grab;user-select:none;-webkit-touch-callout:none}
+.week-book .is-drop-target {box-shadow:inset 0 -3px var(--accent);background:var(--accent-soft)}
+.week-line.is-dragging {opacity:.4}
+.week-write {display:flex;align-items:center;gap:5px;padding:6px 8px;margin-top:10px;border-radius:12px;border:1px solid var(--border-strong)}
+.week-write textarea {flex:1;min-width:0;background:none;font-size:16px;line-height:1.65;scroll-margin-block:120px;resize:vertical}
+.week-write textarea::placeholder {font-size:12px}
+.week-write button {background:var(--plan-accent,#315fea);color:white;width:42px;display:grid;place-items:center}
+.week-write button:disabled {opacity:.55}
+.week-options,.week-copy {font-size:12px}
+.plan-view .week-options {margin-block:6px}
+.plan-view .week-options select {border:1px solid var(--border-strong);box-shadow:none;font-size:12px;font-weight:600;padding-inline:6px}
+.week-options select,.week-copy button {background:transparent;padding:0 4px;max-width:32%;color:var(--ink-secondary)}
+.week-options option {background:var(--bg-surface);color:var(--ink-primary)}
+.week-options button {color:var(--accent)}
+.weekly-undo-bar[role=status] {bottom:calc(5.75rem + env(safe-area-inset-bottom,0px));z-index:999}
+.weekly-drag-preview {z-index:1000}
+@media screen {.weekly-plan-print:has(.week-book){display:flex;flex-direction:column;gap:10px}.weekly-plan-print:has(.week-book)>*{margin-block:0}}
+@media(max-width:420px){.week-modes {font-size:11px}.week-line{gap:1px}.week-mark,.week-play{flex-basis:34px}}

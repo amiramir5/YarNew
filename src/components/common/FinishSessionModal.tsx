@@ -1,4 +1,6 @@
 ﻿import React, { useState, useEffect } from 'react';
+import {studyInfo} from '../../lib/smartStudy';
+import {suggestChapterEnd} from '../../lib/ai';
 import { useLiveTimerSeconds } from '../../lib/liveTimer';
 import {editedDuration} from '../../lib/sessionDuration';
 import { X, CheckCircle2, BookOpen, Target, Clock, Sparkles, Layers } from 'lucide-react';
@@ -92,7 +94,9 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       const linkedPath = findStudyPath(studyPaths, planContext?.pathId);
       setPathId(linkedPath?.id || '');
       setReachedPosition('');
-      setUpdatePathPosition(true);
+      const reviewing=studyInfo(planContext?.text || '').review;
+      setType(reviewing?'مرور مبحث':'آموزش و مطالعه');
+      setUpdatePathPosition(!reviewing);
       setTaskOutcome('partial');
       setAchievedAmount('');
     }
@@ -100,6 +104,22 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   }, [isOpen, initialSubject, initialBook, initialChapter, initialGoftar, initialDay, initialSessionId, elapsedSeconds, planContext?.pathId, planContext?.itemId]);
 
   const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
+  const [hint,setHint]=useState('');
+  useEffect(()=>{
+    setHint('');
+    if(!isOpen || !/(تموم|اتمام|پایان|تمام|بستم|کامل|جمع|آخر|مرور)/.test(note)) return;
+    const info=studyInfo(note);
+    if(info.finished && (info.grade || book!=='all') && (info.chapter || chapter)) return;
+    let stale=false;
+    const timeout=setTimeout(async()=>{
+      try {
+        if(stale) return;
+        const result=await suggestChapterEnd(note,subject,planContext?.text,planContext?.pathName);
+        if(!stale) setHint(result);
+      } catch { /* Offline: keep the user's own text. */ }
+    },1200);
+    return ()=>{stale=true;clearTimeout(timeout)};
+  },[isOpen,note,subject,book,chapter,planContext?.text,planContext?.pathName]);
 
   if (!isOpen) return null;
 
@@ -548,7 +568,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setType(t)}
+                  onClick={() => {setType(t);if(t==='مرور مبحث')setUpdatePathPosition(false);}}
                   className={`py-2 px-2.5 rounded-xl text-center font-bold transition-all cursor-pointer truncate ${
                     type === t
                       ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] shadow-xs'
@@ -629,6 +649,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
               placeholder="مثلاً: مرور شکل‌های صفحات ۵۲ تا ۵۵ کتاب و حل ۲۰ تست دامی"
               className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
             />
+            {hint && <button type="button" className="min-h-11 text-[var(--accent)]" onClick={()=>setNote(`${hint} · ${note}`)}>تأیید پیشنهاد و افزودن به یادداشت: {hint}</button>}
           </div>
 
           <details className="study-tools session-quality"><summary><Target aria-hidden/>کیفیت پارت و منبع <small>اختیاری</small></summary>
