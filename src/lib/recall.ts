@@ -1,8 +1,16 @@
 import { LEITNER_DAYS } from './constants';
-import { addDays } from './jalali';
+import { addDays, normalizeStudyDay, studyDayKey } from './jalali';
 import type { MistakeCard } from '../types';
 
 export type Grade = boolean | 'hard';
+
+export function reviewedToday(cards: MistakeCard[], today: string) {
+  return cards.filter(card => {
+    // A restored archive card can be due again on the day it was completed.
+    if (card.deleted_at || (!isArchivedCard(card) && normalizeStudyDay(card.next_review) <= today)) return false;
+    return card.history?.some(entry => Number.isFinite(entry?.ts) && studyDayKey(new Date(entry.ts)) === today);
+  }).length;
+}
 
 /** Sentinel box stored on cards whose 5th review was completed successfully. */
 export const LEITNER_ARCHIVE_BOX = 6;

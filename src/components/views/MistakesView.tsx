@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -89,6 +89,7 @@ import {
   needsAnswer,
   recallSides,
   reviewCard,
+  reviewedToday,
   type Grade,
 } from '../../lib/recall';
 
@@ -186,17 +187,17 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 }) => {
   const today = studyDayKey();
 
-  const [activeTab, setActiveTab] = useState<MistakesTab>('review');
+  const [activeTab, setActiveTab] = useState<MistakesTab>(() => mistakes.some(card => !card.deleted_at) ? 'review' : 'add');
   const [editingCard, setEditingCard] = useState<MistakeCard | null>(null);
   const [revealedCardIds, setRevealedCardIds] = useState<Set<string>>(() => new Set());
   const handleRevealCard = (cardId: string) => {
     setRevealedCardIds((prev) => new Set(prev).add(cardId));
   };
   const [answer, setAnswer] = useState('');
-  const [reviewed, setReviewed] = useState(0);
+  const reviewed = useMemo(() => reviewedToday(mistakes, today), [mistakes, today]);
   const [filters, setFilters] = useState({ subject: '', chapter: '', box: '', query: '' });
   const [archiveFilters, setArchiveFilters] = useState({ subject: '', query: '' });
-  const [exiting, setExiting] = useState<{ id: string; grade: Grade } | null>(null);
+  const [exiting, setExiting] = useState<{ card: MistakeCard; grade: Grade } | null>(null);
   const [feedback, setFeedback] = useState<{ grade: 'good' | 'hard' | 'forgot'; text: string } | null>(null);
   const exitTimer = useRef<number | null>(null);
   const feedbackTimer = useRef<number | null>(null);
@@ -212,12 +213,13 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
   const [practiceOpen,setPracticeOpen]=useState(false);
   const [lastReview,setLastReview]=useState<{card:MistakeCard;ts:number}|null>(null);
-  const commitReview = (card: MistakeCard, remembered: Grade) => {
+  const requestReview = (card: MistakeCard, remembered: Grade) => {
+    if (exiting) return;
+    // Persist on the tap. Navigation may cancel only the visual exit.
     const ts=onReviewResult(card.id, remembered);
     if(!ts)return;
     setLastReview(typeof ts==='number'?{card,ts}:null);
     const result = reviewCard(card.box, remembered, today);
-    setReviewed((n) => n + 1);
     setRevealedCardIds((prev) => {
       const next = new Set(prev);
       next.delete(card.id);
@@ -235,18 +237,11 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     setFeedback({ grade: kind, text });
     if (feedbackTimer.current) window.clearTimeout(feedbackTimer.current);
     feedbackTimer.current = window.setTimeout(() => setFeedback(null), 2200);
-  };
-
-  const requestReview = (card: MistakeCard, remembered: Grade) => {
-    if (exiting) return;
-    if (prefersReducedMotion()) {
-      commitReview(card, remembered);
-      return;
-    }
-    setExiting({ id: card.id, grade: remembered });
+    if (prefersReducedMotion()) return;
+    setExiting({ card, grade: remembered });
     if (exitTimer.current) window.clearTimeout(exitTimer.current);
     exitTimer.current = window.setTimeout(() => {
-      commitReview(card, remembered);
+      exitTimer.current = null;
       setExiting(null);
     }, 190);
   };
@@ -356,7 +351,6 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       return;
     setQuestion('');
     setAnswer('');
-    setReviewed(0);
     setNoteWarnings([]);
     setApprovedNote('');
     setSource('');
@@ -519,12 +513,12 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
       {activeTab === 'review' && (
         <div className="space-y-3.5">
           {lastReview&&onUndoReview&&mistakes.some(c=>c.id===lastReview.card.id&&!c.deleted_at&&c.updated_at===lastReview.ts)&&<button type="button" className="min-h-11 text-xs font-bold" disabled={!!exiting} onClick={()=>{
-            if(onUndoReview(lastReview.card,lastReview.ts)){setLastReview(null);setReviewed(n=>Math.max(0,n-1));setFeedback(null)}
+            if(onUndoReview(lastReview.card,lastReview.ts)){setLastReview(null);setFeedback(null)}
           }}>لغو آخرین پاسخ · {getSubject(lastReview.card.subject).name}</button>}
           {!!(activeMistakes.length+archivedMistakes.length)&&<details className="study-tools" onToggle={e=>setPracticeOpen(e.currentTarget.open)}><summary><BookOpenCheck aria-hidden/>هفتهٔ پیش رو و تمرین آزاد</summary>
             {practiceOpen&&<Practice active={activeMistakes} archive={archivedMistakes} open={onOpenLightbox}/>}
           </details>}
-          {dueTodayCards.length === 0 ? (
+          {dueTodayCards.length === 0 && !exiting ? (
             <div className="leitner-done relative overflow-hidden rounded-[26px] border p-5 sm:p-6">
               <div className="leitner-done-glow" aria-hidden="true" />
               <div className="relative z-[1] text-center space-y-4">
@@ -617,7 +611,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                 <div className="flex items-center justify-between gap-2 text-[11.5px] font-extrabold">
                   <span className="inline-flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                    کارت {faNum(reviewed + 1)} از {faNum(reviewTotal)}
+                    کارت {faNum(exiting ? reviewed : reviewed + 1)} از {faNum(reviewTotal)}
                   </span>
                   <span className="leitner-remaining-pill">{faNum(dueTodayCards.length)} کارت مونده</span>
                 </div>
@@ -636,15 +630,15 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                 </div>
               </div>
 
-              {dueTodayCards.slice(0, 1).map((card) => {
+              {(exiting ? [exiting.card] : dueTodayCards.slice(0, 1)).map((card) => {
                 const subj = getSubject(card.subject);
                 const sides = recallSides(card.question, `نکتهٔ ${card.chapter || subj.name} را به یاد بیاور.`);
                 const note = !needsAnswer(card.question);
-                const isRevealed = note || revealedCardIds.has(card.id);
+                const isExiting = exiting?.card.id === card.id;
+                const isRevealed = isExiting || note || revealedCardIds.has(card.id);
                 const gForgot = gradeCard(card.box, false, today);
                 const gHard = gradeCard(card.box, 'hard', today);
                 const gGood = reviewCard(card.box, true, today);
-                const isExiting = exiting?.id === card.id;
                 const exitKind = isExiting
                   ? exiting!.grade === 'hard'
                     ? 'hard'

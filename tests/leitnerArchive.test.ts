@@ -1,8 +1,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   gradeCard,
   reviewCard,
+  reviewedToday,
   isArchivedBox,
   isArchivedCard,
   LEITNER_ARCHIVE_BOX,
@@ -39,6 +41,32 @@ function card(overrides: Partial<MistakeCard> = {}): MistakeCard {
     ...overrides,
   };
 }
+
+describe('Daily Leitner review', () => {
+  it('counts distinct reviewed cards across reopening, adding, archiving and undo at the 05:00 boundary', () => {
+    const ts = new Date(2026, 11, 28, 5).getTime();
+    const entry = { ts, right: true, box: 2, interval: 3 };
+    const cards = [card({ next_review: '2026-12-31', history: [entry, { ...entry, ts: ts + 1 }] }),
+      archivedCard({ history: [{ ...entry, box: 6, interval: 0 }] }),
+      card({ id: 'previous', next_review: '2026-12-30', history: [{ ...entry, ts: ts - 1 }] }),
+      card({ id: 'deleted', next_review: '2026-12-31', deleted_at: ts + 1, history: [entry] })];
+    assert.equal(reviewedToday(cards, '2026-12-28'), 2);
+    assert.equal(reviewedToday([...structuredClone(cards), card({ id: 'new' })], '2026-12-28'), 2);
+    cards[0].history = [];
+    assert.equal(reviewedToday(cards, '2026-12-28'), 1);
+    assert.equal(reviewedToday(cards, '2026-12-27'), 1);
+    cards[1] = { ...cards[1], box: 1, next_review: '2026-12-28' };
+    assert.equal(reviewedToday(cards, '2026-12-28'), 0);
+  });
+
+  it('opens an empty notebook for writing and saves a grade before the cancellable exit timer', () => {
+    const view = readFileSync('src/components/views/MistakesView.tsx', 'utf8');
+    assert.match(view, /mistakes.some\(card => !card.deleted_at\) \? 'review' : 'add'/);
+    const handler = view.slice(view.indexOf('const requestReview ='), view.indexOf('const switchTab ='));
+    assert.match(handler, /if \(exiting\) return;\s*(?:\/\/[^\n]+\s*)?const ts\s*=\s*onReviewResult\(card.id, remembered\)/);
+    assert.doesNotMatch(handler.slice(handler.indexOf('exitTimer.current = window.setTimeout')), /onReviewResult|commitReview/);
+  });
+});
 
 function archivedCard(overrides: Partial<MistakeCard> = {}): MistakeCard {
   return card({
