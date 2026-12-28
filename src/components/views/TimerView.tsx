@@ -102,6 +102,7 @@ interface TimerViewProps {
   onSelectGoftar?: (goftar: string) => void;
   onStart: () => void;
   onPause: () => void;
+  onModeChange?: () => void;
   onResume: () => void;
   onReset: () => void;
   onFinish: () => void;
@@ -137,6 +138,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
   onSelectGoftar,
   onStart,
   onPause,
+  onModeChange,
   onResume,
   onReset,
   onFinish,
@@ -202,6 +204,13 @@ export const TimerView: React.FC<TimerViewProps> = ({
     }
   }, [targetMinutes]);
 
+  const previousMode = useRef({ timerMode, targetMinutes });
+  useEffect(() => {
+    const old = previousMode.current;
+    previousMode.current = { timerMode, targetMinutes };
+    if ((isRunning || isPaused) && (old.timerMode !== timerMode || old.targetMinutes !== targetMinutes)) onModeChange?.();
+  }, [timerMode, targetMinutes, isRunning, isPaused, onModeChange]);
+
   // A planned part prefills the timer's target duration. We deliberately do
   // not change the user's chosen mode (stopwatch stays calm and open-ended)
   // and never hard-stop the timer when the planned time is reached.
@@ -210,7 +219,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
     : '';
   const planPrefillRef = useRef('');
   useEffect(() => {
-    if (!planContext || planPrefillRef.current === planPrefillSource) return;
+    if (isRunning || isPaused || !planContext || planPrefillRef.current === planPrefillSource) return;
     planPrefillRef.current = planPrefillSource;
     const mins = Number(planContext.plannedMinutes);
     if (!Number.isFinite(mins) || mins <= 0) return;

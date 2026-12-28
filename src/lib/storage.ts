@@ -671,6 +671,11 @@ export function saveChecklist(checklist: Record<string, boolean>, customEmail?: 
 }
 
 export interface StoredTimerState {
+  book?: string;
+  chapter?: string;
+  goftar?: string;
+  mode?: import('./timerDisplay').TimerMode;
+  minutes?: number;
   session_id?: string;
   subject: string;
   status: 'idle' | 'running' | 'paused';

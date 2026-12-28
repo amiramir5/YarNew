@@ -63,6 +63,15 @@ it('merges two devices on insert, stale offline replay and a concurrent update t
   assert.equal(merged.updatedAt, 20);
   assert.equal(await writePreferences(db, () => false, id, phone, 30), false);
   assert.equal(writes, 2);
+  const timer = {id:'part',at:31,state:{session_id:'part',status:'running' as const,subject:'bio',day:'2026-12-28',started_at:30,accumulated_ms:0}};
+  await writePreferences(db, () => true, id, {...phone,timerChanges:[timer]}, 10);
+  await writePreferences(db, () => true, id, desktop, 33);
+  assert.equal(unpackSettings(row).timers[0].state?.started_at,30);
+  assert.ok(!('timerChanges' in unpackSettings(row).settings));
+  await writePreferences(db, () => true, id, {...desktop,timerChanges:[{...timer,at:34,state:null}]},33);
+  await writePreferences(db, () => true, id, {...phone,timerChanges:[timer]}, 10);
+  assert.equal(unpackSettings(row).timers[0].state,null);
+  assert.equal(unpackSettings(row).updatedAt,33);
 });
 
 it('reads old settings rows without sync metadata', () => {

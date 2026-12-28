@@ -1,6 +1,7 @@
 ﻿import {withoutCoachHistory} from './coachMemory';
 import { loadMoodRecords, mergeMoodRecords, type MoodRecord } from './mood';
 import { unpackSettings, writePreferences, type CloudPreferences } from './settingsSync';
+import { localTimers, type TimerChange } from './timerSync';
 import {
   Session,
   Exam,
@@ -241,13 +242,14 @@ export function queueForSync(type: OutboxItem['type'], payload: any, customEmail
   setSyncStatus(saveOutbox(outbox, customEmail)?'pending':'error');
 }
 
-export async function getAuthUserId(): Promise<string | null> {
+export async function getAuthUserId(expectedEmail?: string): Promise<string | null> {
   const email = getActiveUserEmail();
   try {
     const supabase = getSupabaseClient();
     if (!supabase) return null;
     const { data, error } = await supabase.auth.getSession();
     if (error || !data?.session?.user || getActiveUserEmail() !== email) return null;
+    if (expectedEmail !== undefined && (!expectedEmail || data.session.user.email?.trim().toLowerCase() !== expectedEmail)) return null;
     return data.session.user.id || null;
   } catch {
     return null;
@@ -986,7 +988,7 @@ export async function pushSettingsToCloud(
   const owner = getActiveUserEmail();
   const moodRecords = mergeMoodRecords(settings.moodRecords, loadMoodRecords());
   const supabase = getSupabaseClient();
-  const userId = await getAuthUserId();
+  const userId = await getAuthUserId(owner);
   const { pairCode, myEmail } = getCoupleSettings();
   const updatedAt = options?.updatedAt ?? Date.now();
 
@@ -1018,7 +1020,7 @@ export async function pushSettingsToCloud(
       device_id: settings.deviceId || 'client',
       pair_code: pairCode || null,
       user_email: myEmail || null,
-    }, sanitizedSettings, updatedAt);
+    }, { ...sanitizedSettings, timerChanges: localTimers() }, updatedAt);
 
     if (!written) {
       if (!options?.skipQueue) queueForSync('settings', queuedPayload, owner);
@@ -1041,13 +1043,14 @@ export async function pushSettingsToCloud(
 export async function fetchCloudSettingsWithMeta(): Promise<{
   settings: AppSettings;
   moods: MoodRecord[];
+  timers: TimerChange[];
   updatedAt: number;
 } | null | undefined> {
   try {
     const supabase = getSupabaseClient();
     if (!supabase) return undefined;
 
-    const userId = await getAuthUserId();
+    const userId = await getAuthUserId(getActiveUserEmail());
     if (!userId) return undefined;
 
     const { data, error } = await supabase

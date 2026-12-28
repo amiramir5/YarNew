@@ -40,7 +40,7 @@ import {
   loadSettingsUpdatedAt,
   saveChecklist,
   loadTimerState,
-  saveTimerState,
+  type StoredTimerState,
   loadRestState,
   saveRestState,
   sanitizeRestReasons,
@@ -156,6 +156,7 @@ import {
   type MoodSlot,
 } from './lib/mood';
 import { timerElapsedMs } from './lib/timerElapsed';
+import { reconcileTimers, restoreTimerMode, saveTimerChange } from './lib/timerSync';
 import { shouldAskRestReason } from './lib/studyTimeline';
 import { getLiveTimerSeconds, setLiveTimerSeconds, useLiveTimerSeconds } from './lib/liveTimer';
 
@@ -431,6 +432,7 @@ export default function App() {
   const STALE_TIMER_SEVERE_MS = 16 * 60 * 60 * 1000;
   const timerPersistenceSkipRef = useRef(1);
   const timerOwnerRef = useRef(getActiveUserEmail());
+  const [timerModeRevision, setTimerModeRevision] = useState(0);
   const [staleTimer, setStaleTimer] = useState<{
     startedAt: number;
     accumulatedMs: number;
@@ -466,6 +468,14 @@ export default function App() {
   const [activeChapter, setActiveChapter] = useState('');
   const [activeGoftar, setActiveGoftar] = useState('');
   const [activeBook, setActiveBook] = useState('all');
+  const persistTimer = (state: StoredTimerState | null) => {
+    const owner = timerOwnerRef.current;
+    if (getActiveUserEmail() !== owner) return;
+    if (saveTimerChange(state && { ...state, book: activeBook, chapter: activeChapter, goftar: activeGoftar }) && owner) {
+      // The account-scoped journal retries on focus, reconnect and every pull.
+      void pushSettingsToCloud(loadSettings(owner), { updatedAt: loadSettingsUpdatedAt(owner), skipQueue: true });
+    }
+  };
 
   // AI Quiz Runner Modal state
   const [quizModalOpen, setQuizModalOpen] = useState(false);
@@ -565,12 +575,17 @@ export default function App() {
 
     if (saved) {
       if (saved.session_id && localSessions.some(session => session.id === saved.session_id)) {
-        saveTimerState(null);
+        persistTimer(null);
         setTimerPlanContext(null);
         settleIdleRest();
         return;
       }
       setActiveSubject(saved.subject || 'bio');
+      restoreTimerMode(saved);
+      setActiveBook(saved.book || 'all');
+      setActiveChapter(saved.chapter || '');
+      setActiveGoftar(saved.goftar || '');
+      setTimerTask(saved.planContext?.text || '');
       setTimerPlanContext(saved.planContext || null);
       setAccumulatedMs(saved.accumulated_ms || 0);
       if (saved.day) {
@@ -890,10 +905,10 @@ export default function App() {
     }
     if(staleTimer) return;
     const currentStatus = isTimerRunning ? 'running' : isTimerPaused ? 'paused' : 'idle';
-    if (currentStatus === 'idle') {
-      saveTimerState(null);
-    } else {
-      saveTimerState({
+    // Only an explicit finish/reset may clear a timer. Mount and sign-in
+    // can render idle while a saved or remote timer is being restored.
+    if (currentStatus !== 'idle' && loadTimerState()) {
+      persistTimer({
         subject: activeSubject,
         status: currentStatus,
         started_at: timerStartedAt,
@@ -903,16 +918,23 @@ export default function App() {
         planContext: timerPlanContext,
       });
     }
-  }, [isTimerRunning, isTimerPaused, timerStartedAt, accumulatedMs, activeSubject, timerDay, restStartedAt, timerPlanContext]);
+  }, [isTimerRunning, isTimerPaused, timerStartedAt, accumulatedMs, activeSubject, timerDay, restStartedAt, timerPlanContext, activeBook, activeChapter, activeGoftar]);
 
   useEffect(() => {
-    const receive = (event: StorageEvent) => {
+    const receive = (event: Event) => {
       if (getActiveUserEmail() !== timerOwnerRef.current) {
         window.location.reload();
         return;
       }
-      if (event.key !== getUserScopedKey(STORAGE_KEYS.TIMER_STATE)) return;
+      if (event.type === 'storage' && (event as StorageEvent).key !== getUserScopedKey(STORAGE_KEYS.TIMER_STATE)) return;
       const saved = loadTimerState();
+      restoreTimerMode(saved);
+      setTimerModeRevision(n => n + 1);
+      setRestPrompt(null);
+      setTimerTask(saved?.planContext?.text || '');
+      setActiveBook(saved?.book || 'all');
+      setActiveChapter(saved?.chapter || '');
+      setActiveGoftar(saved?.goftar || '');
       timerPersistenceSkipRef.current = 1;
       setStaleTimer(null);
       setFinishSessionOpen(false);
@@ -925,8 +947,21 @@ export default function App() {
         setActiveSubject(saved.subject);
         setTimerDay(saved.day);
       }
-      setElapsedSeconds(saved ? Math.floor(timerElapsedMs(saved.accumulated_ms, saved.started_at || Date.now(), Date.now(),
-        loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000) / 1000) : 0);
+      const now = Date.now();
+      const seconds = saved ? Math.floor(timerElapsedMs(saved.accumulated_ms, saved.started_at || now, now,
+        loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000) / 1000) : 0;
+      setElapsedSeconds(seconds);
+      setLiveTimerSeconds(seconds);
+      if (saved?.started_at && now - saved.started_at > STALE_TIMER_PROMPT_MS) {
+        const savedElapsedSecs = Math.floor(saved.accumulated_ms / 1000);
+        setIsTimerRunning(false);
+        setIsTimerPaused(savedElapsedSecs > 0);
+        setTimerStartedAt(null);
+        setElapsedSeconds(savedElapsedSecs);
+        setStaleTimer({ startedAt: saved.started_at, accumulatedMs: saved.accumulated_ms,
+          elapsedSecs: seconds, savedElapsedSecs, subject: saved.subject, day: saved.day,
+          severe: now - saved.started_at > STALE_TIMER_SEVERE_MS });
+      }
       const refreshed = loadSessions();
       sessionsRef.current = refreshed;
       setSessions(refreshed);
@@ -953,11 +988,28 @@ export default function App() {
       }
     };
     window.addEventListener('storage', receive);
-    return () => window.removeEventListener('storage', receive);
+    window.addEventListener('yar-timer-received', receive);
+    return () => {
+      window.removeEventListener('storage', receive);
+      window.removeEventListener('yar-timer-received', receive);
+    };
   }, []);
 
   // Timer control handlers with immediate Supabase broadcast & DB milestone persistence
+  const timerAccountReady = () => {
+    const email = getActiveUserEmail();
+    if (email === timerOwnerRef.current) return true;
+    if (email) window.location.reload();
+    else {
+      setAuthModalMode('signin');
+      setAuthInitialError('برای ادامهٔ پارت، دوباره وارد همان حساب شو.');
+      setAuthModalOpen(true);
+    }
+    return false;
+  };
+
   const startTimerNow = () => {
+    if (!timerAccountReady()) return;
     if (isTimerRunning) return; // already running — don't restart clock
     clearRest();
     const now = Date.now();
@@ -966,7 +1018,7 @@ export default function App() {
     setTimerStartedAt(now);
     setIsTimerRunning(true);
     setIsTimerPaused(false);
-    saveTimerState({
+    persistTimer({
       subject: activeSubject,
       status: 'running',
       started_at: now,
@@ -987,7 +1039,7 @@ export default function App() {
   };
 
   const handlePauseTimer = () => {
-    if (!timerStartedAt) return;
+    if (!timerStartedAt || !timerAccountReady()) return;
     const now = Date.now();
     const limit = loadSavedTimerMode()==='stopwatch' ? Infinity : loadSavedTargetMinutes()*60000;
     const newAccum = Math.max(elapsedSecondsRef.current * 1000, timerElapsedMs(accumulatedMs, timerStartedAt, now, limit));
@@ -997,7 +1049,7 @@ export default function App() {
     setIsTimerRunning(false);
     setIsTimerPaused(true);
     setElapsedSeconds(newElapsed);
-    saveTimerState({
+    persistTimer({
       subject: activeSubject,
       status: 'paused',
       started_at: null,
@@ -1011,13 +1063,14 @@ export default function App() {
   };
 
   const resumeTimerNow = () => {
+    if (!timerAccountReady()) return;
     if (isTimerRunning) return; // guard against double-tap resuming twice
     clearRest();
     const now = Date.now();
     setTimerStartedAt(now);
     setIsTimerRunning(true);
     setIsTimerPaused(false);
-    saveTimerState({
+    persistTimer({
       subject: activeSubject,
       status: 'running',
       started_at: now,
@@ -1072,6 +1125,7 @@ export default function App() {
   };
 
   const handleResetTimer = (skipStaleBroadcast = false) => {
+    if (!timerAccountReady()) return;
     setTimerTask('');
     setTimerPlanContext(null);
     const hadStudyTime = isTimerRunning || isTimerPaused || elapsedSeconds > 0;
@@ -1081,7 +1135,7 @@ export default function App() {
     setAccumulatedMs(0);
     setElapsedSeconds(0);
     setTimerDay(studyDayKey());
-    saveTimerState(null);
+    persistTimer(null);
     if (!skipStaleBroadcast && hadStudyTime) {
       persistRestStart(Date.now(), activeSubject);
     }
@@ -1106,6 +1160,7 @@ export default function App() {
 
   const [selectedMinutes,setSelectedMinutes]=useState('');
   const handleStaleTimerChoice = (mode: 'record' | 'continue' | 'keep') => {
+    if (!timerAccountReady()) return;
     const info = staleTimer;
     if (!info) return;
     const seconds=selectedMinutes ? Math.round(Number(selectedMinutes)*60) : info.elapsedSecs;
@@ -1123,7 +1178,7 @@ export default function App() {
       setIsTimerRunning(true);
       setIsTimerPaused(false);
       setElapsedSeconds(info.elapsedSecs);
-      saveTimerState({
+      persistTimer({
         subject: info.subject,
         status: 'running',
         started_at: info.startedAt,
@@ -1173,7 +1228,7 @@ export default function App() {
       setIsTimerPaused(true);
       setIsTimerRunning(false);
       setTimerStartedAt(null);
-      saveTimerState({
+      persistTimer({
         subject: info.subject,
         status: 'paused',
         started_at: null,
@@ -1191,6 +1246,7 @@ export default function App() {
   };
 
   const handleFinishTimer = () => {
+    if (!timerAccountReady()) return;
     const curNow = Date.now();
     const limit = loadSavedTimerMode() === 'stopwatch' ? Infinity : loadSavedTargetMinutes() * 60000;
     const liveElapsed = isTimerRunning && timerStartedAt
@@ -1221,6 +1277,7 @@ export default function App() {
   };
 
   const handleSaveFinishedSession = async (newSession: Session) => {
+    if (!timerAccountReady()) return;
     const updated = [newSession, ...loadSessions().filter(session => session.id !== newSession.id)];
     if (!saveSessions(updated).ok) return;
     sessionsRef.current = updated;
@@ -1772,10 +1829,11 @@ export default function App() {
         const cur = loadSettings(email);
         const localAt = loadSettingsUpdatedAt(email);
         if (cloud === undefined) return; // Failed read, not an empty account.
+        const timersNeedPush = reconcileTimers(cloud?.timers || [], new Set(loadSessions(email).map(s => s.id)));
         const localMoods = loadMoodRecords();
         if (!cloud) {
           // No cloud row yet: migrate locally saved settings with their real timestamp.
-          if (localAt > 0 || cur.studyPaths?.length || localMoods.length) void pushSettingsToCloud(cur, { updatedAt: localAt });
+          if (timersNeedPush || localAt > 0 || cur.studyPaths?.length || localMoods.length) void pushSettingsToCloud(cur, { updatedAt: localAt });
           return;
         }
         const moods = mergeMoodRecords(localMoods, cloud.moods);
@@ -1811,7 +1869,7 @@ export default function App() {
         };
         const updatedAt = Math.max(localAt, cloud.updatedAt);
         if (saveSettings(merged, email, updatedAt).ok) setSettings(merged);
-        if (pathsNeedPush || localAt > cloud.updatedAt || JSON.stringify(moods) !== JSON.stringify(cloud.moods)) {
+        if (timersNeedPush || pathsNeedPush || localAt > cloud.updatedAt || JSON.stringify(moods) !== JSON.stringify(cloud.moods)) {
           void pushSettingsToCloud({ ...merged, moodRecords: moods }, { updatedAt });
         }
       });
@@ -1848,6 +1906,7 @@ export default function App() {
     };
     document.addEventListener('visibilitychange', handleVisible);
     window.addEventListener('focus', handleFocus);
+    window.addEventListener('pageshow', handleFocus);
     window.addEventListener('online', handleOnline);
     const pollId = window.setInterval(() => {
       if (document.visibilityState === 'visible') maybePull(false);
@@ -1856,6 +1915,7 @@ export default function App() {
       window.clearInterval(pollId);
       document.removeEventListener('visibilitychange', handleVisible);
       window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('pageshow', handleFocus);
       window.removeEventListener('online', handleOnline);
     };
   }, []);
@@ -2043,6 +2103,7 @@ export default function App() {
 
           {activeView === 'timer' && (
             <TimerView
+              key={timerModeRevision}
               taskTitle={timerTask}
               planContext={timerPlanContext}
               studyPaths={studyPaths}
@@ -2075,6 +2136,7 @@ export default function App() {
               onSelectGoftar={setActiveGoftar}
               onStart={handleStartTimer}
               onPause={handlePauseTimer}
+              onModeChange={() => { const current = loadTimerState(); if (current) persistTimer(current); }}
               onResume={handleResumeTimer}
               onReset={handleResetTimer}
               onFinish={handleFinishTimer}
