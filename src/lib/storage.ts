@@ -552,7 +552,8 @@ export function loadSettings(customEmail?: string): AppSettings {
     observeIdbWrite(idbSetVal(sourceKey, current), sourceKey, 'coach history migration');
   }
   if (current && sourceKey !== scopedKey) {
-    current = {...current, coachMemory:'', ai:{...current.ai, coachPlanGoal:''}};
+    // Guest preferences can seed a profile, but its study history is private.
+    current = {...current, studyPaths: [], coachMemory:'', ai:{...current.ai, coachPlanGoal:''}};
   }
   const defaults = getDefaultSettings();
   const deviceId=current?.deviceId || localDeviceId(scopedKey,defaults.deviceId);

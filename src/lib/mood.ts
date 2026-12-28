@@ -82,11 +82,18 @@ function sanitizeMoodRecords(value: unknown): MoodRecord[] {
     const record: MoodRecord = { day: item.day, slot: item.slot, mood: item.mood, at: item.at };
     const key = item.day + ':' + item.slot;
     const existing = byKey.get(key);
-    if (!existing || record.at >= existing.at) byKey.set(key, record);
+    // Closing a stale prompt on a second device must never erase an answer.
+    if (!existing || (existing.mood === null && record.mood !== null) ||
+      ((existing.mood === null) === (record.mood === null) &&
+        (record.at > existing.at || (record.at === existing.at && String(record.mood) > String(existing.mood))))) byKey.set(key, record);
   });
   return Array.from(byKey.values())
-    .sort((a, b) => a.at - b.at)
+    .sort((a, b) => a.at - b.at || a.day.localeCompare(b.day) || a.slot.localeCompare(b.slot))
     .slice(-MAX_STORED_RECORDS);
+}
+
+export function mergeMoodRecords(...sets: unknown[]): MoodRecord[] {
+  return sanitizeMoodRecords(sets.flatMap(set => Array.isArray(set) ? set : []));
 }
 
 export function loadMoodRecords(): MoodRecord[] {
@@ -99,7 +106,7 @@ export function loadMoodRecords(): MoodRecord[] {
   }
 }
 
-function saveMoodRecords(records: MoodRecord[]): void {
+export function saveMoodRecords(records: MoodRecord[]): void {
   try {
     localStorage.setItem(getMoodStorageKey(), JSON.stringify(sanitizeMoodRecords(records)));
   } catch {
@@ -121,6 +128,8 @@ export function saveMoodAnswer(day: string, slot: MoodSlot, mood: MoodId, at = D
 }
 
 export function dismissMoodSlot(day: string, slot: MoodSlot, at = Date.now()): MoodRecord[] {
+  const records = loadMoodRecords();
+  if (records.some(r => r.day === day && r.slot === slot && r.mood)) return records;
   return upsertMoodRecord({ day, slot, mood: null, at });
 }
 

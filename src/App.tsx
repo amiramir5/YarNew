@@ -146,6 +146,9 @@ import { RestReasonModal } from './components/common/RestReasonModal';
 import { MoodCheckInModal } from './components/common/MoodCheckInModal';
 import {
   dismissMoodSlot,
+  loadMoodRecords,
+  mergeMoodRecords,
+  saveMoodRecords,
   getDueMoodSlot,
   getMoodSlotForDate,
   saveMoodAnswer,
@@ -1621,7 +1624,7 @@ export default function App() {
     const normalizedSettings: AppSettings = {
       ...newSettings,
       restReasons: sanitizeRestReasons(newSettings.restReasons),
-      studyPaths: normalizeStudyPaths(newSettings.studyPaths),
+      studyPaths: mergeStudyPaths(loadSettings().studyPaths, newSettings.studyPaths),
     };
     if (!saveSettings(normalizedSettings, undefined, now).ok) return;
     setSettings(normalizedSettings);
@@ -1629,7 +1632,12 @@ export default function App() {
   };
 
   const handleSaveStudyPaths = (paths: StudyPath[]) => {
-    handleUpdateSettings({ ...settings, studyPaths: normalizeStudyPaths(paths) });
+    const current = loadSettings();
+    const updatedAt = loadSettingsUpdatedAt();
+    const next = { ...current, studyPaths: mergeStudyPaths(current.studyPaths, paths) };
+    if (!saveSettings(next, undefined, updatedAt).ok) return;
+    setSettings(next);
+    void pushSettingsToCloud(next, { updatedAt });
   };
 
   useEffect(() => {
@@ -1763,16 +1771,18 @@ export default function App() {
         if (reqId !== refreshCounterRef.current || getActiveUserEmail() !== email) return;
         const cur = loadSettings(email);
         const localAt = loadSettingsUpdatedAt(email);
+        if (cloud === undefined) return; // Failed read, not an empty account.
+        const localMoods = loadMoodRecords();
         if (!cloud) {
           // No cloud row yet: migrate locally saved settings with their real timestamp.
-          if (localAt > 0) void pushSettingsToCloud(cur, { updatedAt: localAt });
+          if (localAt > 0 || cur.studyPaths?.length || localMoods.length) void pushSettingsToCloud(cur, { updatedAt: localAt });
           return;
         }
-        if (cloud.updatedAt < localAt) {
-          // Local settings are newer than the cloud row — push local instead
-          // of silently overwriting recent local changes with stale cloud data.
-          void pushSettingsToCloud(cur, { updatedAt: localAt });
-          return;
+        const moods = mergeMoodRecords(localMoods, cloud.moods);
+        if (JSON.stringify(localMoods) !== JSON.stringify(moods)) {
+          saveMoodRecords(moods);
+          setMoodRevision(value => value + 1);
+          setMoodPrompt(p => p && moods.some(m => m.day === p.day && m.slot === p.slot) ? null : p);
         }
         const cloudSettings = cloud.settings;
         // Study paths are stored inside the settings JSON, so merge them
@@ -1782,9 +1792,10 @@ export default function App() {
         const mergedPaths = mergeStudyPaths(cur.studyPaths, cloudSettings.studyPaths);
         const cloudPaths = normalizeStudyPaths(cloudSettings.studyPaths);
         const pathsNeedPush = JSON.stringify(mergedPaths) !== JSON.stringify(cloudPaths);
-        const merged: AppSettings = {
+        const merged: AppSettings = localAt > cloud.updatedAt ? { ...cur, studyPaths: mergedPaths } : {
           ...cur,
           ...cloudSettings,
+          deviceId: cur.deviceId,
           accentTheme: cloudSettings.accentTheme || cur.accentTheme,
           avatarId: cloudSettings.avatarId || cur.avatarId,
           restReasons: sanitizeRestReasons(cloudSettings.restReasons ?? cur.restReasons),
@@ -1798,12 +1809,10 @@ export default function App() {
             customKey: cur.ai.customKey,
           },
         };
-        if (pathsNeedPush) {
-          const pushStamp = Date.now();
-          if (saveSettings(merged, email, pushStamp).ok) setSettings(merged);
-          void pushSettingsToCloud(merged, { updatedAt: pushStamp });
-        } else if (saveSettings(merged, email, cloud.updatedAt).ok) {
-          setSettings(merged);
+        const updatedAt = Math.max(localAt, cloud.updatedAt);
+        if (saveSettings(merged, email, updatedAt).ok) setSettings(merged);
+        if (pathsNeedPush || localAt > cloud.updatedAt || JSON.stringify(moods) !== JSON.stringify(cloud.moods)) {
+          void pushSettingsToCloud({ ...merged, moodRecords: moods }, { updatedAt });
         }
       });
     }
@@ -1918,6 +1927,7 @@ export default function App() {
     const prompt = moodPrompt;
     if (!prompt) return;
     saveMoodAnswer(prompt.day, prompt.slot, mood);
+    if (getActiveUserEmail()) void pushSettingsToCloud(loadSettings(), { updatedAt: loadSettingsUpdatedAt() });
     setMoodPrompt(null);
     setMoodRevision((value) => value + 1);
     pushToast('حال‌وهوات ثبت شد؛ توی پیشنهادهای هوش مصنوعی لحاظش می‌کنم.', 'success');
@@ -1927,6 +1937,7 @@ export default function App() {
     const prompt = moodPrompt;
     if (!prompt) return;
     dismissMoodSlot(prompt.day, prompt.slot);
+    if (getActiveUserEmail()) void pushSettingsToCloud(loadSettings(), { updatedAt: loadSettingsUpdatedAt() });
     setMoodPrompt(null);
     setMoodRevision((value) => value + 1);
   };

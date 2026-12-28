@@ -56,7 +56,7 @@ export function normalizeStudyPaths(input: unknown): StudyPath[] {
     const old = byId.get(path.id);
     if (!old || path.updatedAt >= old.updatedAt) byId.set(path.id, path);
   }
-  return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+  return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
 }
 
 /**
@@ -69,13 +69,16 @@ export function mergeStudyPaths(local: unknown, remote: unknown): StudyPath[] {
   for (const path of normalizeStudyPaths(local)) byId.set(path.id, path);
   for (const path of normalizeStudyPaths(remote)) {
     const old = byId.get(path.id);
-    if (!old || path.updatedAt > old.updatedAt) byId.set(path.id, path);
-    else if (path.updatedAt === old.updatedAt) {
-      // Deterministic tie-break: keep the richer last position.
-      if (path.lastPosition.length > old.lastPosition.length) byId.set(path.id, path);
-    }
+    if (!old) { byId.set(path.id, path); continue; }
+    const remoteWins = path.updatedAt - old.updatedAt || Number(path.archivedAt) - Number(old.archivedAt) ||
+      path.lastPosition.length - old.lastPosition.length || JSON.stringify(path).localeCompare(JSON.stringify(old));
+    const winner = remoteWins > 0 ? path : old;
+    const other = winner === path ? old : path;
+    // A later rename/archive on an offline device need not have the latest position.
+    byId.set(path.id, other.lastUpdatedAt > winner.lastUpdatedAt
+      ? { ...winner, lastUpdatedAt: other.lastUpdatedAt, lastPosition: other.lastPosition } : winner);
   }
-  return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+  return [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
 }
 
 export function activeStudyPaths(paths: StudyPath[] | undefined, subject?: string): StudyPath[] {

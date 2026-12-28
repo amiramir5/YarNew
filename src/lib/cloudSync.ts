@@ -1,4 +1,6 @@
 ﻿import {withoutCoachHistory} from './coachMemory';
+import { loadMoodRecords, mergeMoodRecords, type MoodRecord } from './mood';
+import { unpackSettings, writePreferences, type CloudPreferences } from './settingsSync';
 import {
   Session,
   Exam,
@@ -978,19 +980,21 @@ export async function fetchCloudBackupVersionData(versionId: string): Promise<Cl
  * Push App Settings to Supabase (NEVER leaks API keys to cloud)
  */
 export async function pushSettingsToCloud(
-  settings: AppSettings,
+  settings: CloudPreferences,
   options?: { skipQueue?: boolean; updatedAt?: number }
 ): Promise<boolean> {
   const owner = getActiveUserEmail();
+  const moodRecords = mergeMoodRecords(settings.moodRecords, loadMoodRecords());
   const supabase = getSupabaseClient();
   const userId = await getAuthUserId();
   const { pairCode, myEmail } = getCoupleSettings();
-  const updatedAt = options?.updatedAt || Date.now();
+  const updatedAt = options?.updatedAt ?? Date.now();
 
   // A queued offline row is still sync staging data; keep the same secret
   // boundary as the immediate cloud payload so API keys never enter the outbox.
-  const sanitizedSettings: AppSettings = {
+  const sanitizedSettings: CloudPreferences = {
     ...withoutCoachHistory(settings),
+    moodRecords,
     restReasons: sanitizeRestReasons(settings.restReasons),
     ai: {
       ...settings.ai,
@@ -1009,17 +1013,14 @@ export async function pushSettingsToCloud(
 
   setSyncStatus('syncing');
   try {
-    const { error } = await upsertRowWithSchemaFallback(supabase, 'user_settings', 'user_id', {
+    const written = await writePreferences(supabase, () => getActiveUserEmail() === owner, {
       user_id: userId,
       device_id: settings.deviceId || 'client',
       pair_code: pairCode || null,
       user_email: myEmail || null,
-      settings: sanitizedSettings,
-      updated_at: updatedAt,
-    });
+    }, sanitizedSettings, updatedAt);
 
-    if (error) {
-      console.warn('Error pushing settings:', error.message);
+    if (!written) {
       if (!options?.skipQueue) queueForSync('settings', queuedPayload, owner);
       setSyncStatus('error');
       return false;
@@ -1039,14 +1040,15 @@ export async function pushSettingsToCloud(
  */
 export async function fetchCloudSettingsWithMeta(): Promise<{
   settings: AppSettings;
+  moods: MoodRecord[];
   updatedAt: number;
-} | null> {
+} | null | undefined> {
   try {
     const supabase = getSupabaseClient();
-    if (!supabase) return null;
+    if (!supabase) return undefined;
 
     const userId = await getAuthUserId();
-    if (!userId) return null;
+    if (!userId) return undefined;
 
     const { data, error } = await supabase
       .from('user_settings')
@@ -1058,19 +1060,15 @@ export async function fetchCloudSettingsWithMeta(): Promise<{
     if (error) {
       console.warn('Error fetching settings:', error.message);
       setSyncStatus('error');
-      return null;
+      return undefined;
     }
     reconcileSyncStatus();
     if (!data?.settings) return null;
-    const rawTs = Number((data as any).updated_at);
-    return {
-      settings: withoutCoachHistory(data.settings as AppSettings),
-      updatedAt: Number.isFinite(rawTs) ? rawTs : 0,
-    };
+    return unpackSettings(data);
   } catch (err) {
     console.warn('Network error fetching settings:', err);
     setSyncStatus('error');
-    return null;
+    return undefined;
   }
 }
 
@@ -1686,7 +1684,7 @@ export async function syncAllLocalDataToCloud(
     const settingsAt = loadSettingsUpdatedAt(owner);
     // A fresh device with untouched default settings must never stamp "now"
     // and overwrite the real settings already stored in the cloud.
-    if (settings && settingsAt > 0) {
+    if (settings && (settingsAt > 0 || settings.studyPaths?.length || loadMoodRecords().length)) {
       await push(pushSettingsToCloud(settings, { updatedAt: settingsAt }));
     }
 
