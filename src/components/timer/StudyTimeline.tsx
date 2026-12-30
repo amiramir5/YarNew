@@ -71,7 +71,7 @@ function StudyBlock({
   const { session: s, subjectColor } = item;
   const sub = getSubject(s.subject);
   const totalTests = (s.correct || 0) + (s.wrong || 0) + (s.blank || 0);
-  const timeRange = formatSessionTimeRange(s.created_at, s.seconds);
+  const timeRange = formatSessionTimeRange(s.created_at, s.seconds, s.first_started_at);
 
   return (
     <div

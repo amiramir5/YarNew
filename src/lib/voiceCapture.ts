@@ -23,12 +23,13 @@ export function createVoiceCapture(base: string, chunk: (pcm: Float32Array) => v
     async open() {
       if (closed) return;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, noiseSuppression: true, autoGainControl: true } });
         if (closed) { stream.getTracks().forEach(t => t.stop()); return; }
         await ctx.audioWorklet.addModule(`${base}capture-worklet.js`);
         if (closed) return;
         source = ctx.createMediaStreamSource(stream);
         node = new AudioWorkletNode(ctx, 'yar-dictation');
+        node.onprocessorerror = () => { if (!closed && !stopping) failed(); };
         node.port.onmessage = ({ data }) => {
           if (data === 'flushed') flushed?.();
           else if (!closed) chunk(data);

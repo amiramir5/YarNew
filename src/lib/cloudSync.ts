@@ -1,4 +1,5 @@
 ﻿import {withoutCoachHistory} from './coachMemory';
+import {cloudSessionNote, readSessionWindow} from './sessionWindow';
 import { loadMoodRecords, mergeMoodRecords, type MoodRecord } from './mood';
 import { unpackSettings, writePreferences, type CloudPreferences } from './settingsSync';
 import { localTimers, type TimerChange } from './timerSync';
@@ -378,7 +379,7 @@ export async function pushSessionToCloud(
       correct: session.correct || 0,
       wrong: session.wrong || 0,
       blank: session.blank || 0,
-      note: session.note || '',
+      note: cloudSessionNote(session),
       day: session.day,
       type: session.type,
     };
@@ -1415,7 +1416,7 @@ export async function fetchCloudData(customEmail?: string): Promise<{
       });
 
     return {
-      sessions: sessionsRes.error ? undefined : sessionsRes.rows,
+      sessions: sessionsRes.error ? undefined : sessionsRes.rows.map(readSessionWindow),
       exams: examsRes.error ? undefined : mappedExams,
       mistakes: mistakesRes.error ? undefined : mappedMistakes,
       plans: plansRes.error ? undefined : plansRes.rows,
@@ -1474,7 +1475,7 @@ export async function readPartnerSessions(
       console.warn('Error fetching partner sessions:', error);
       return null;
     }
-    return rows;
+    return rows.map(readSessionWindow);
   } catch {
     return null;
   }

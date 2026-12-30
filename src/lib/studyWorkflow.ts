@@ -33,7 +33,7 @@ export function studyHabitAdvice(sessions: Session[]) {
   if (recent.length < 3) return 'برای شناخت ساعت‌های معمول مطالعه، دست‌کم سه پارت ثبت کن.';
   const buckets = new Map<number, number>();
   for (const session of recent) {
-    const hour = new Date(session.created_at - session.seconds * 1000).getHours();
+    const hour = new Date(session.first_started_at || session.created_at - session.seconds * 1000).getHours();
     buckets.set(hour, (buckets.get(hour) || 0) + session.seconds);
   }
   const hour = [...buckets].sort((a,b) => b[1]-a[1])[0][0];

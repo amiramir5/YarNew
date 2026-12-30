@@ -19,6 +19,8 @@ function parseChange(value: any): TimerChange | null {
   return { id, at, state: {
     session_id: id, subject: s.subject, day: s.day, status: s.status, accumulated_ms: s.accumulated_ms,
     started_at: s.status === 'running' ? s.started_at : null,
+    first_started_at: Number.isSafeInteger(s.first_started_at) && s.first_started_at > 0
+      ? s.first_started_at : (s.started_at || s.paused_at || at) - Math.round(s.accumulated_ms),
     paused_at: s.status === 'paused' ? (Number.isSafeInteger(s.paused_at) && s.paused_at > 0 ? s.paused_at : at) : null,
     mode: ['pomodoro','custom'].includes(s.mode) ? s.mode : 'stopwatch',
     minutes: Number.isFinite(s.minutes) && s.minutes >= 5 && s.minutes <= 240 ? s.minutes : 25,
@@ -57,6 +59,7 @@ export function saveTimerChange(state: StoredTimerState | null) {
   if (old && !old.state) return false;
   const next = parseChange({id, at: Math.max(Date.now(), (old?.at || 0) + 1), state: state && {
     ...state, session_id: id, mode: loadSavedTimerMode(), minutes: loadSavedTargetMinutes(),
+    first_started_at: (prev?.session_id === id && prev.first_started_at) || state.first_started_at || undefined,
   }});
   if (!next || JSON.stringify(old?.state) === JSON.stringify(next.state)) return false;
   if (!saveTimerState(next.state).ok) return false;

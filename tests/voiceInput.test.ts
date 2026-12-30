@@ -110,12 +110,20 @@ describe('Offline voice ownership and field safety', () => {
     assert.equal(appendDictation('متن\n', ' اضافه '), 'متن\nاضافه');
   });
 
-  it('bounds slow-worker audio queues and stops the microphone on overload', async () => {
-    const h = harness(), owner = Symbol(); await h.service.start(owner, () => assert.fail());
+  it('drains slow-worker audio without losing the whole draft on overload', async () => {
+    const h = harness(), owner = Symbol(); let result=''; await h.service.start(owner, text => {result=text;});
     h.captures[0].chunk(new Float32Array(16000));
     h.captures[0].chunk(new Float32Array(80001));
-    assert.equal(h.service.snapshot().phase, 'error');
-    assert.ok(h.captures[0].stops > 0); assert.equal(h.workers[0].terminated, true);
+    assert.equal(h.service.snapshot().phase, 'listening');
+    h.captures[0].chunk(new Float32Array(399999));
+    await Promise.resolve();
+    assert.equal(h.service.snapshot().phase, 'processing');
+    assert.ok(h.captures[0].stops > 0);
+    for(let i=0;i<31;i++) h.workers[0].emit({type:'ack',id:1});
+    assert.equal(h.workers[0].sent.at(-1).type,'finish');
+    h.workers[0].emit({type:'result',id:1,text:'متن کامل'});
+    assert.equal(result,'متن کامل');
+    await h.service.start(owner,()=>{}); h.service.cancel(owner);
   });
 });
 

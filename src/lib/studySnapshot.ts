@@ -167,7 +167,7 @@ export function buildStudySnapshot(input: StudySnapshotInput): StudySnapshot {
 
   // ── Today ────────────────────────────────────────────────────────────────
   const todaySessions = liveSessions.filter((s) => normalizeStudyDay(s.day) === today);
-  const startTimes=todaySessions.filter(s=>Number.isFinite(s.created_at)&&Number.isFinite(s.seconds)&&s.seconds>0).map(s=>s.created_at-s.seconds*1000);
+  const startTimes=todaySessions.filter(s=>Number.isFinite(s.created_at)&&Number.isFinite(s.seconds)&&s.seconds>0).map(s=>s.first_started_at || s.created_at-s.seconds*1000);
   const todayStaticSeconds = todaySessions.reduce((acc, s) => acc + (s.seconds || 0), 0);
   const liveSeconds = input.isTimerRunning && (!input.timerDay || input.timerDay === today)
     ? Math.max(0, input.liveTimerSeconds || 0) : 0;
@@ -536,7 +536,7 @@ export function buildScheduleStudyContext(input: StudySnapshotInput): string {
     const detail = detailParts.length ? ` (${detailParts.join(' / ')})` : '';
     const totalTests = (s.correct || 0) + (s.wrong || 0) + (s.blank || 0);
     const tests = totalTests > 0 ? ` · ${faNum(totalTests)} تست` : '';
-    const timeRange = formatSessionTimeRange(s.created_at, s.seconds);
+    const timeRange = formatSessionTimeRange(s.created_at, s.seconds, s.first_started_at);
     const timeStr = timeRange ? ` [${timeRange}]` : '';
     return `- ${s.day}${timeStr}: ${subj}${detail} — ${faNum(mins)} دقیقه${tests}`;
   });

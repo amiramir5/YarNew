@@ -12,6 +12,11 @@ import {TimeField} from './TimeWheelModal';
 function Journal({day}:{day:string}){
   const [days,setDays]=useState(readDays);
   const [entry,setEntry]=useState<Checkin>(days[day]||{});
+  React.useEffect(()=>{
+    const refresh=()=>{const next=readDays();setDays(next);setEntry(old=>({...old,bed:next[day]?.bed,wake:next[day]?.wake}));};
+    window.addEventListener('yar-sleep-saved',refresh);
+    return ()=>window.removeEventListener('yar-sleep-saved',refresh);
+  },[day]);
   const [status,setStatus]=useState('');
   const edit=(patch:Checkin)=>{setEntry({...entry,...patch});setStatus('')};
   const minutes=sleepMinutes(entry);

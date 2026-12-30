@@ -23,8 +23,9 @@ reused (an interrupted individual file restarts rather than using HTTP ranges).
 
 Capture uses a mono AudioWorklet, resampled to 16 kHz float PCM. Recognition
 runs only in a dedicated single-thread SIMD WASM worker. One session owns the
-microphone; a bounded queue prevents memory growth on slower devices. A
-150-second limit finalizes the current dictation. The warm engine is released
+microphone. A 30-second processing backlog stops capture and drains the queued
+audio in batches of up to one second, preserving the draft. A 150-second limit
+also finalizes the current dictation. The warm engine is released
 after five idle minutes. Commit/replace/partial follow the actual upstream v10
 session API; partials are previews only. Final text is delivered once, using a
 functional field updater so edits made during recording are preserved.

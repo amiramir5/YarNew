@@ -97,7 +97,7 @@ function makeRestItem(
 
 /**
  * Build one chronological day timeline from study sessions. Session.created_at
- * is the end of the session, so start = created_at - seconds * 1000.
+ * is the end; only legacy sessions need start inferred from net duration.
  */
 export function buildStudyTimeline(
   sessions: Session[] | null | undefined,
@@ -113,7 +113,8 @@ export function buildStudyTimeline(
     .map((session) => {
       const end = Number(session.created_at);
       const durationMs = Math.max(0, Number(session.seconds) * 1000);
-      return { session, start: end - durationMs, end, durationMs };
+      const first = session.first_started_at;
+      return { session, start: first && first > 0 && first <= end ? first : end - durationMs, end, durationMs };
     })
     .sort((a, b) => a.start - b.start || a.end - b.end);
 

@@ -143,6 +143,9 @@ import { StaleTimerModal } from './components/common/StaleTimerModal';
 const AIQuizModal = lazy(() => import('./components/common/AIQuizModal').then(m => ({default:m.AIQuizModal})));
 import { ManualSessionModal } from './components/common/ManualSessionModal';
 import { FinishSessionModal } from './components/common/FinishSessionModal';
+import { SleepPrompt } from './components/common/SleepPrompt';
+import { markSleepAsked, sleepDue } from './lib/checkins';
+import { todayIso } from './lib/jalali';
 import { RestReasonModal } from './components/common/RestReasonModal';
 import { MoodCheckInModal } from './components/common/MoodCheckInModal';
 import {
@@ -466,6 +469,7 @@ export default function App() {
   const [manualSessionOpen, setManualSessionOpen] = useState(false);
   const [editingSession, setEditingSession] = useState<Session | null>(null);
   const [finishSessionOpen, setFinishSessionOpen] = useState(false);
+  const [finishWindow, setFinishWindow] = useState<{ start?: number; end: number }>();
   const [activeChapter, setActiveChapter] = useState('');
   const [activeGoftar, setActiveGoftar] = useState('');
   const [activeBook, setActiveBook] = useState('all');
@@ -1273,6 +1277,7 @@ export default function App() {
       );
     }
     // Use the same persisted pause and realtime notification as the pause button.
+    setFinishWindow({ start: loadTimerState()?.first_started_at, end: curNow });
     if (isTimerRunning) handlePauseTimer();
     setFinishSessionOpen(true);
   };
@@ -1939,6 +1944,20 @@ export default function App() {
   ).length;
 
   const todayPlan = mergePlansForDay(plans, studyDayKey());
+  const [sleepDay, setSleepDay] = useState('');
+  const lastSleepPrompt = useRef('');
+  const entryDay = useRef(todayIso());
+  useEffect(() => {
+    const entered = () => { if (!document.hidden) entryDay.current = todayIso(); };
+    document.addEventListener('visibilitychange', entered);
+    window.addEventListener('pageshow', entered);
+    return () => { document.removeEventListener('visibilitychange', entered); window.removeEventListener('pageshow', entered); };
+  }, []);
+  const saveWakeTime = (day: string, wake_time: string) => {
+    const now = Date.now();
+    const plan = mergePlansForDay(plans, day) || {id:uid(), day, items:[], created_at:now, device_id:'client', deleted_at:null};
+    return handleSavePlan({...plan, wake_time, updated_at:now});
+  };
 
   // Mood check-in scheduler: once per morning/noon/night slot, never during
   // active study or while another modal is open. Morning waits for wake time.
@@ -1948,17 +1967,24 @@ export default function App() {
       timeWheelOpen || Boolean(restPrompt) || Boolean(staleTimer) || finishSessionOpen ||
       manualSessionOpen || Boolean(editingSession) || authModalOpen || quizModalOpen ||
       cmdOpen || datePickerOpen || Boolean(lightboxSrc);
-    if (blocked || isTimerRunning || moodPrompt) return;
+    if (blocked || isTimerRunning || moodPrompt || sleepDay) return;
     const check = () => {
       if (typeof document !== 'undefined' && document.hidden) return;
       if (isTimerRunning || moodPrompt) return;
+      const day = todayIso();
+      if (entryDay.current === day && lastSleepPrompt.current !== day && sleepDue(day)) {
+        lastSleepPrompt.current = day;
+        markSleepAsked(day);
+        setSleepDay(day);
+        return;
+      }
       const due = getDueMoodSlot(new Date(), todayPlan?.wake_time);
       if (due) setMoodPrompt(due);
     };
     const initial = window.setTimeout(check, 900);
     const interval = window.setInterval(check, 30000);
     const onVisible = () => {
-      if (!document.hidden) window.setTimeout(check, 350);
+      if (!document.hidden) check();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -1969,7 +1995,7 @@ export default function App() {
   }, [
     recoverySettled, timeWheelOpen, restPrompt, staleTimer, finishSessionOpen,
     manualSessionOpen, editingSession, authModalOpen, quizModalOpen, cmdOpen,
-    datePickerOpen, lightboxSrc, isTimerRunning, moodPrompt, todayPlan?.wake_time,
+    datePickerOpen, lightboxSrc, isTimerRunning, moodPrompt, sleepDay, todayPlan?.wake_time,
   ]);
 
   const openMoodCheckIn = () => {
@@ -2372,28 +2398,12 @@ export default function App() {
         onOpenAuth={() => setAuthModalOpen(true)}
       />
 
+      {sleepDay && <SleepPrompt day={sleepDay} close={()=>setSleepDay('')} onWake={wake=>saveWakeTime(sleepDay,wake)}/>}
       <TimeWheelModal
         isOpen={timeWheelOpen}
         initialTime={timeWheelCurrent}
         onClose={() => setTimeWheelOpen(false)}
-        onSave={(timeStr) => {
-          const today = timeWheelDay;
-          const plan = mergePlansForDay(plans, today) || {
-            id: uid(),
-            day: today,
-            wake_time: '05:00',
-            items: [],
-            created_at: Date.now(),
-            updated_at: Date.now(),
-            device_id: 'client',
-            deleted_at: null,
-          };
-          handleSavePlan({
-            ...plan,
-            wake_time: timeStr,
-            updated_at: Date.now(),
-          });
-        }}
+        onSave={(timeStr) => { saveWakeTime(timeWheelDay,timeStr); }}
       />
 
       <JalaliDatePickerModal
@@ -2445,6 +2455,7 @@ export default function App() {
       />
 
       <FinishSessionModal
+        finishWindow={finishWindow}
         isOpen={finishSessionOpen}
         onClose={() => setFinishSessionOpen(false)}
         onSave={handleSaveFinishedSession}

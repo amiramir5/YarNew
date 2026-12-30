@@ -25,6 +25,7 @@ import { Subject3DIcon } from './Subject3DIcon';
 import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface FinishSessionModalProps {
+  finishWindow?: { start?: number; end: number };
   isOpen: boolean;
   onClose: () => void;
   onSave: (session: Session) => void;
@@ -40,6 +41,7 @@ interface FinishSessionModalProps {
 }
 
 export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
+  finishWindow,
   isOpen,
   onClose,
   onSave,
@@ -161,7 +163,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
 
     const session: Session = {
       id: sessionId,
-      created_at: now,
+      created_at: finishWindow?.end ?? now,
+      first_started_at: finishWindow?.start,
       updated_at: now,
       deleted_at: null,
       device_id: 'client',
@@ -253,12 +256,12 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
             <div className="flex items-center justify-between gap-2 flex-wrap text-[10.5px] font-bold text-[var(--ink-muted)]">
               <bdi dir="ltr" className="tabular-nums">{fmtClock(finalSeconds)}</bdi>
               {(() => {
-                const range = formatSessionTimeRange(Date.now(), finalSeconds);
+                const range = formatSessionTimeRange(finishWindow?.end ?? Date.now(), finalSeconds, finishWindow?.start);
                 return range ? <span className="tabular-nums">بازه: {range}</span> : null;
               })()}
             </div>
             <p className="text-[10px] leading-5 text-[var(--ink-muted)]">
-              اگر تایمر را فراموش کرده‌ای، مدت واقعی را همین‌جا اصلاح کن؛ زمان شروع و پایان بر همان اساس محاسبه می‌شود.
+              زمان مطالعه بدون توقف‌هاست. تغییر مدت، ساعت شروع و پایان را جابه‌جا نمی‌کند.
             </p>
           </div>
 

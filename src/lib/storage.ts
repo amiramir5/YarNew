@@ -671,6 +671,7 @@ export function saveChecklist(checklist: Record<string, boolean>, customEmail?: 
 }
 
 export interface StoredTimerState {
+  first_started_at?: number;
   book?: string;
   chapter?: string;
   goftar?: string;

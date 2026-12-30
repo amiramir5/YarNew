@@ -26,6 +26,8 @@ export interface SubjectInfo {
 }
 
 export interface Session {
+  /** Original wall-clock start, independent of net study seconds. */
+  first_started_at?: number;
   id: string;
   created_at: number;
   updated_at: number;

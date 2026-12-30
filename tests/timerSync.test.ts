@@ -2,6 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installLocalStorage } from './idbMockHarness';
 import { loadTimerState, saveTimerState } from '../src/lib/storage';
+import { formatSessionTimeRange } from '../src/lib/jalali';
+import { buildStudyTimeline } from '../src/lib/studyTimeline';
+import { cloudSessionNote, readSessionWindow } from '../src/lib/sessionWindow';
+import { markSleepAsked, sleepDue, saveDay } from '../src/lib/checkins';
+import type {Session} from '../src/types';
 import { localTimers, mergeTimers, reconcileTimers, saveTimerChange } from '../src/lib/timerSync';
 import { loadSavedTimerMode, loadSavedTargetMinutes, TIMER_MODE_STORAGE_KEY, TIMER_TARGET_STORAGE_KEY } from '../src/lib/timerDisplay';
 
@@ -12,6 +17,32 @@ function device() {
   window.dispatchEvent = () => true;
   localStorage.setItem('ky_authenticated_user_v2', JSON.stringify({email:'a@example.com'}));
 }
+
+test('original start survives pause, sync and resume; wall time and study time stay independent',()=>{
+  device();
+  const start = new Date(2026,11,30,13,1).getTime(), end = new Date(2026,11,30,15).getTime();
+  saveTimerChange({...state,started_at:start,accumulated_ms:0});
+  saveTimerChange({...state,status:'paused',started_at:null,paused_at:start+1800000,accumulated_ms:1800000});
+  const data = localTimers(); device(); reconcileTimers(data,new Set());
+  saveTimerChange({...state,started_at:end-2700000,accumulated_ms:1800000});
+  const first = loadTimerState()?.first_started_at;
+  assert.equal(first,start);
+  const row={id:'study',subject:'bio',first_started_at:first,created_at:end,seconds:4500,note:'فصل ۱'} as Session;
+  const restored=readSessionWindow({...row,first_started_at:undefined,note:cloudSessionNote(row)});
+  assert.deepEqual(restored,row);
+  assert.equal(formatSessionTimeRange(end,4500,first),'۱۳:۰۱ تا ۱۵:۰۰');
+  const [item]=buildStudyTimeline([restored]);
+  assert.deepEqual([item.start,item.end,item.durationMs],[start,end,4500000]);
+  assert.equal(formatSessionTimeRange(end,4500),'۱۳:۴۵ تا ۱۵:۰۰');
+});
+
+test('first daily entry asks once even if skipped, with separate users and existing journal entries',()=>{
+  device(); const d='2026-12-30';
+  assert.ok(sleepDue(d)); markSleepAsked(d); assert.ok(!sleepDue(d));
+  assert.ok(sleepDue('2026-12-31'));
+  localStorage.removeItem('ky_authenticated_user_v2'); assert.ok(sleepDue(d));
+  saveDay(d,{bed:'23:30',wake:'07:00'}); assert.ok(!sleepDue(d));
+});
 
 test('phone start, desktop pause, fresh login, resume, finish and offline replay share one identity', () => {
   device();

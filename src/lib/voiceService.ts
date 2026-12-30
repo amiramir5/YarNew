@@ -82,12 +82,18 @@ export class VoiceService {
     if (m.id !== undefined && m.id !== this.active.id) return;
     if (m.type === 'error') { this.fail(new Error(m.code)); return; }
     if (m.type === 'progress') {
-      this.set({ message: m.name === 'fa.tzf.gz.bin' ? 'دریافت مدل فارسی (حدود ۳۶ مگابایت)…' : 'دریافت موتور آفلاین…', progress: m.total ? Math.min(100, Math.round(m.received / m.total * 100)) : null });
+      const message = m.name === 'fa.tzf.gz.bin' ? 'دریافت مدل فارسی · ۳۶ مگابایت' : 'دریافت موتور آفلاین…';
+      const progress = m.total ? Math.min(100, Math.round(m.received / m.total * 100)) : null;
+      if (message !== this.state.message || progress !== this.state.progress) this.set({ message, progress });
       this.watchdog(90000);
     } else if (m.type === 'loading') {
       this.set({ message: 'بازکردن مدل روی دستگاه…', progress: null }); this.watchdog(90000);
-    } else if (m.type === 'preview') this.set({ preview: m.text });
-    else if (m.type === 'ack') { this.inFlight = false; this.drain(); }
+    } else if (m.type === 'preview') {
+      if (m.text !== this.state.preview) this.set({ preview: m.text });
+    } else if (m.type === 'ack') {
+      if (this.state.phase === 'processing') this.watchdog(45000);
+      this.inFlight = false; this.drain();
+    }
     else if (m.type === 'result') {
       const active = this.active; this.active = null;
       this.release();
@@ -115,9 +121,12 @@ export class VoiceService {
       this.capture = this.deps.capture(pcm => {
         if (this.active !== session) return;
         this.samples += pcm.length;
-        // At most five seconds waiting for the worker, never an unbounded recording.
-        if (this.samples > 80000) { this.fail(new Error('resources')); return; }
         this.pending.push(pcm); this.drain();
+        // A slower phone must not lose the whole draft. Finish at 30s backlog.
+        if (this.samples >= 30 * 16000 && this.state.phase === 'listening') {
+          void this.stop(owner);
+          this.set({ message: 'ضبط متوقف شد؛ در حال تبدیل صدای ضبط‌شده…' });
+        }
       }, () => { if (this.active === session) this.fail(new Error('capture')); });
       this.watchdog(90000);
       if (!this.worker) {
@@ -137,7 +146,7 @@ export class VoiceService {
       this.set({ phase: 'permission', message: 'اجازهٔ میکروفن را تأیید کن…', progress: null });
       await this.capture.open();
       if (this.active !== session) return false;
-      this.set({ phase: 'listening', message: 'در حال شنیدن؛ برای پایان دوباره بزن.' });
+      this.set({ phase: 'listening', message: 'گوش می‌دم…' });
       this.timer = setTimeout(() => this.stop(owner), 150000);
       return true;
     } catch (error) { if (this.active === session) this.fail(error); return false; }
@@ -145,9 +154,14 @@ export class VoiceService {
   private drain() {
     if (!this.active || this.inFlight) return;
     if (this.pending.length) {
-      const pcm = new Float32Array(this.samples);
-      let at = 0; for (const chunk of this.pending) { pcm.set(chunk, at); at += chunk.length; }
-      this.pending = []; this.samples = 0; this.inFlight = true;
+      const pcm = new Float32Array(Math.min(this.samples, 16000));
+      let at = 0;
+      while (at < pcm.length) {
+        const chunk = this.pending[0], n = Math.min(chunk.length, pcm.length - at);
+        pcm.set(chunk.subarray(0,n), at); at += n;
+        if (n === chunk.length) this.pending.shift(); else this.pending[0] = chunk.subarray(n);
+      }
+      this.samples -= pcm.length; this.inFlight = true;
       this.worker?.postMessage({ type: 'audio', id: this.active.id, pcm }, [pcm.buffer]);
     } else if (this.state.phase === 'processing' && this.captureStopped && !this.finishSent) {
       this.finishSent = true; this.send('finish', this.active.id);

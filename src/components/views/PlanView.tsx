@@ -889,7 +889,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                         }}
                         aria-label={`ویرایش جزئیات ${item.text || 'پارت بدون عنوان'}`}
                       >
-                        <span className={`block text-xs leading-5 truncate ${isFull ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)] font-bold'}`}>
+                        <span className={`plan-task-title ${isFull ? 'line-through text-[var(--ink-muted)]' : 'text-[var(--ink-primary)] font-bold'}`}>
                           {item.text || 'پارت بدون عنوان'}
                         </span>
                         <PlanTaskMeta item={item} paths={studyPaths} />

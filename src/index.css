@@ -9306,6 +9306,9 @@ textarea.planner-input { resize: vertical; min-height: 4.2rem; line-height: 1.9;
   -webkit-tap-highlight-color: transparent;
 }
 .plan-task-title {
+  width: 100%;
+  white-space: normal;
+  text-align: start;
   display: block;
   font-size: 12.5px;
   font-weight: 700;
@@ -9356,6 +9359,15 @@ textarea.planner-input { resize: vertical; min-height: 4.2rem; line-height: 1.9;
   color: var(--plan-ink, var(--ink-primary));
 }
 .plan-task-row .plan-task-timer { flex: 0 0 auto; }
+.plan-view .plan-task-row .plan-task-main { align-items: stretch; white-space: normal; min-width: 0; }
+.plan-view .plan-task-meta .plan-meta-item { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+@media (max-width: 560px) {
+  .plan-view .plan-task-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: .35rem .55rem; padding: .65rem .8rem; }
+  .plan-view .plan-task-row .plan-task-main { grid-column: 1 / -1; grid-row: 1; width:100%; gap:.35rem; }
+  .plan-view .plan-task-row .plan-task-title { font-size: 14px; line-height:1.85; }
+  .plan-view .plan-task-row .plan-status-chip { justify-self:start; }
+  .plan-view .plan-task-row .plan-task-more { grid-column:3; }
+}
 
 /* Empty states + folded details */
 .plan-empty-state {
@@ -9786,19 +9798,23 @@ body.weekly-dragging-active, body.weekly-dragging-active * {
 }
 /* Voice dictation uses the existing mic position; status stays inside phone edges. */
 .voice-status {
-  position: absolute;
-  z-index: 80;
-  bottom: calc(100% + 6px);
-  left: 0;
-  width: min(17rem, 70vw);
-  max-height: 15rem;
+  position: fixed;
+  z-index: 12000;
+  width: min(22rem, calc(100vw - 24px));
+  max-height: 45dvh;
   overflow: auto;
-  padding: .6rem .75rem;
-  border-radius: .75rem;
-  background: #17202e;
-  color: white;
-  font-size: 11px;
+  padding: .45rem .75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 1rem;
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  box-shadow: 0 6px 24px #13182724;
+  font-size: 13px;
   line-height: 1.8;
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.voice-status .voice-icon { display:grid;place-items:center;width:36px;height:40px;color:var(--ink-secondary); }
+.voice-status .voice-accept { background:var(--accent);color:white;border-radius:12px;padding:0 12px;min-height:40px;font-weight:800; }
+.voice-status p { border-top:1px solid var(--border-hairline);padding-top:6px;margin-top:5px;max-height:5.8em;overflow:auto; }
+.voice-status progress { accent-color:var(--accent);height:6px; }

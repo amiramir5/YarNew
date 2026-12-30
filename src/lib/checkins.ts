@@ -1,5 +1,9 @@
 import {getStored,getUserScopedKey,setStored} from './storage';
 import type {Checkin} from './rhythm';
+import {sleepMinutes} from './rhythm';
+const sleepKey = () => getUserScopedKey('yar_sleep_prompt_v1');
+export const sleepDue = (day: string) => getStored(sleepKey(), '') !== day && !sleepMinutes(readDays()[day]);
+export const markSleepAsked = (day: string) => setStored(sleepKey(),day).ok;
 export const readDays=()=>getStored<Record<string,Checkin>>(getUserScopedKey('yar_rhythm_v1'),{})||{};
 export const saveDay=(day:string,entry:Checkin)=>{
   const days={...readDays(),[day]:entry};

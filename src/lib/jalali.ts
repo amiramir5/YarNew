@@ -370,12 +370,13 @@ export function computeStreak(
  */
 export function formatSessionTimeRange(
   endedAtMs?: number | null,
-  seconds?: number | null
+  seconds?: number | null,
+  firstStart?: number
 ): string | null {
   if (!endedAtMs || !Number.isFinite(endedAtMs) || endedAtMs <= 0) return null;
   const durSec = Math.max(0, Math.round(seconds || 0));
   const endDt = new Date(endedAtMs);
-  const startDt = new Date(Math.max(0, endedAtMs - durSec * 1000));
+  const startDt = new Date(firstStart && firstStart > 0 && firstStart <= endedAtMs ? firstStart : Math.max(0, endedAtMs - durSec * 1000));
   const fmtHHMM = (d: Date) =>
     `${faNum(String(d.getHours()).padStart(2, '0'))}:${faNum(String(d.getMinutes()).padStart(2, '0'))}`;
   return `${fmtHHMM(startDt)} تا ${fmtHHMM(endDt)}`;
