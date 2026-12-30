@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { MotionConfig } from 'motion/react';
+import { toggleDayOff } from './lib/calendarDays';
 import { applyAccentThemeTokens } from './tokens/accentThemes';
 import { PageTransition } from './components/motion/MotionPrimitives';
 import { FocusSounds } from './components/FocusSounds';
@@ -1611,9 +1612,7 @@ export default function App() {
   const handleToggleDayOff = (day: string) => {
     const normalized = normalizeStudyDay(day);
     if (!normalized) return;
-    const current = Array.isArray(settings.daysOff) ? settings.daysOff : [];
-    const exists = current.includes(normalized);
-    const next = exists ? current.filter((d) => d !== normalized) : [...current, normalized];
+    const next = toggleDayOff(settings.daysOff, normalized);
     handleUpdateSettings({ ...settings, daysOff: next });
   };
 

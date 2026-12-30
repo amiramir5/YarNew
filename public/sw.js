@@ -166,6 +166,24 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  // TinyASR owns a versioned lazy cache. Never duplicate/prefetch its large assets
+  // in the app runtime cache; app upgrades must not remove the offline model.
+  if (url.origin === self.location.origin && url.pathname.startsWith(new URL('./tinyasr/', self.registration.scope).pathname)) {
+    // Large binaries are managed by assets.js (streaming progress, complete-only writes).
+    // Small module scripts must also boot offline, but never fetch them on install.
+    if (url.pathname.endsWith('.js')) event.respondWith((async () => {
+      let cache, hit;
+      try {
+        cache = await caches.open('tinyasr-yar-v1-c2e03f-fa-0b8ad96');
+        hit = await cache.match(request);
+      } catch { /* Private/quota-limited browsing must still work online. */ }
+      if (hit) return hit;
+      const response = await fetch(request);
+      if (response.ok && cache) try { await cache.put(request, response.clone()); } catch { /* quota */ }
+      return response;
+    })());
+    return;
+  }
   // Never cache Supabase, AI proxy or other backend traffic.
   if (isDataApi(url)) return;
 

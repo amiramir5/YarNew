@@ -63,6 +63,7 @@ import { isArchivedCard } from '../../lib/recall';
 import {TimeField} from '../common/TimeWheelModal';
 import { PoofyMascot } from '../common/PoofyMascot';
 import { VoiceMicButton } from '../common/VoiceMicButton';
+import { appendDictation } from '../../lib/voiceService';
 import {
   explainTopic,
   generateSlides,
@@ -142,6 +143,7 @@ export const AIView: React.FC<AIViewProps> = ({
   // Coach Chat State — smart first-time onboarding instead of pre-filled dummy data
   const [coachGoal, setCoachGoal] = useState(() => settings?.ai?.coachPlanGoal || '');
   const [chatInput, setChatInput] = useState('');
+  const [voiceDraft, setVoiceDraft] = useState(0);
   const [coachMemory, setCoachMemory] = useState(() => settings?.coachMemory || '');
   const [useRhythm,setUseRhythm]=useState(shareRhythm);
   const [localOnly,setLocalOnly]=useState(false);
@@ -483,7 +485,7 @@ export const AIView: React.FC<AIViewProps> = ({
     setShowPrompts(false);
     isNearBottomRef.current = true;
     setChatMessages(newHistory);
-    if (!mode) setChatInput('');
+    if (!mode) { setChatInput(''); setVoiceDraft(value => value + 1); }
     setIsCoachLoading(true);
     requestAnimationFrame(() => composer.current?.scrollIntoView({block:'nearest'}));
 
@@ -1153,8 +1155,9 @@ export const AIView: React.FC<AIViewProps> = ({
               className="ai-chat-input flex-1 min-w-0"
             />
             <VoiceMicButton
+              targetKey={`${activeTab}:${voiceDraft}`}
               onTranscript={(text) =>
-                setChatInput((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${text}`)
+                setChatInput(prev => appendDictation(prev, text))
               }
               title="تایپ صوتی سوال برای مشاور"
             />

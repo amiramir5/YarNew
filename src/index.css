@@ -9784,3 +9784,21 @@ body.weekly-dragging-active, body.weekly-dragging-active * {
   }
   .weekly-undo-bar { animation: none !important; }
 }
+/* Voice dictation uses the existing mic position; status stays inside phone edges. */
+.voice-status {
+  position: absolute;
+  z-index: 80;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: min(17rem, 70vw);
+  max-height: 15rem;
+  overflow: auto;
+  padding: .6rem .75rem;
+  border-radius: .75rem;
+  background: #17202e;
+  color: white;
+  font-size: 11px;
+  line-height: 1.8;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

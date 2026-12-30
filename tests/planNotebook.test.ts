@@ -21,18 +21,16 @@ describe('Planner notebook redesign contracts', () => {
     assert.match(plan, /<WeeklyPlanSheet/);
   });
 
-  it('orders the top banner action icons for RTL visual left-to-right calendar, clock, camera', () => {
+  it('keeps the calendar visible without a toggle and preserves banner camera/clock actions', () => {
     const plan = fs.readFileSync('src/components/views/PlanView.tsx', 'utf8');
     const camera = plan.indexOf('title="ثبت برنامه از عکس"');
     const clock = plan.indexOf('title={todayPlan.wake_time ?');
-    const calendar = plan.indexOf('title="تقویم ماه"');
-    assert.ok(camera > 0 && clock > camera && calendar > clock);
+    assert.ok(camera > 0 && clock > camera);
     assert.match(plan, /<Camera/);
     assert.match(plan, /<Clock/);
-    assert.match(plan, /<CalendarDays/);
-    // The full month calendar stays folded behind the banner toggle.
-    assert.match(plan, /aria-controls="plan-calendar"/);
-    assert.match(plan, /\{section === 'today' && calendarOpen && \(\s*<div id="plan-calendar" className="plan-calendar-wrap">/);
+    assert.match(plan, /icon: CalendarDays/);
+    assert.doesNotMatch(plan, /calendarOpen|setCalendarOpen/);
+    assert.match(plan, /\{section === 'today' && \(\s*<div id="plan-calendar" className="plan-calendar-wrap">/);
   });
 
   it('drives every planner surface from the active app accent theme instead of fixed teal colors', () => {

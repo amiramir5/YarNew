@@ -47,6 +47,7 @@ import { resolveMistakeImageUrl } from '../../lib/cloudSync';
 import { compressImage, shrinkImageDataUrl } from '../../lib/imageUtils';
 import { AnimatedDeleteButton } from '../AnimatedDeleteButton';
 import { VoiceMicButton } from '../common/VoiceMicButton';
+import { appendDictation } from '../../lib/voiceService';
 import { NoteEditor } from '../common/NoteEditor';
 import { FormattedNote } from '../common/FormattedNote';
 import {normalizeText} from '../../lib/rhythm';
@@ -261,6 +262,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
   const [cause, setCause] = useState(MISTAKE_CAUSES[0]);
   const [importance, setImportance] = useState(3);
   const [question, setQuestion] = useState('');
+  const [voiceDraft, setVoiceDraft] = useState(0);
   const [noteWarnings, setNoteWarnings] = useState<ReturnType<typeof similarNotes>>([]);
   const [approvedNote, setApprovedNote] = useState('');
   const [source, setSource] = useState('');
@@ -350,6 +352,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
     )
       return;
     setQuestion('');
+    setVoiceDraft(value => value + 1);
     setAnswer('');
     setNoteWarnings([]);
     setApprovedNote('');
@@ -1100,9 +1103,12 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                 />
                 <div className="absolute bottom-2 left-2">
                   <VoiceMicButton
-                    onTranscript={(text) =>
-                      setQuestion((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${text}`)
-                    }
+                    targetKey={`${activeTab}:${voiceDraft}`}
+                    onTranscript={(text) => {
+                      setQuestion(prev => appendDictation(prev, text));
+                      setNoteWarnings([]);
+                      setApprovedNote('');
+                    }}
                     title="گفتن صورت سوال با صدا"
                   />
                 </div>

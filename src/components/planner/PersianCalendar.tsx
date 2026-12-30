@@ -409,7 +409,7 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
             ) : (
               <button type="button" className="plan-calendar-link" onClick={() => {
                 playTap();
-                setMenuDay(selectedDate);
+                onToggleDayOff(selectedDate);
               }}>
                 {daysOff.includes(selectedDate) ? 'حذف تعطیلی' : 'ثبت تعطیلی'}
               </button>

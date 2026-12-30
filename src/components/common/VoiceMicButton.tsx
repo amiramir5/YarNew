@@ -1,115 +1,36 @@
-import React, { useEffect, useState } from 'react';
+import React, { useId } from 'react';
 import { Mic, MicOff, Loader2 } from 'lucide-react';
 import { useVoiceInput } from '../../hooks/useVoiceInput';
-import { useAudioRecorder } from '../../hooks/useAudioRecorder';
-import { isAiKeyConfigured, refineVoiceTranscript } from '../../lib/ai';
 
 interface VoiceMicButtonProps {
   onTranscript: (text: string) => void;
-  /** Run browser speech transcripts through AI to fix punctuation and mixed English terms. */
-  refine?: boolean;
+  targetKey?: string;
   className?: string;
   title?: string;
 }
-
-export const VoiceMicButton: React.FC<VoiceMicButtonProps> = ({
-  onTranscript,
-  refine = true,
-  className = '',
-  title,
-}) => {
-  const [isRefining, setIsRefining] = useState(false);
-  const [error, setError] = useState('');
-
-  const aiReady = isAiKeyConfigured();
-  const canRecordAudio =
-    aiReady &&
-    typeof window !== 'undefined' &&
-    typeof MediaRecorder !== 'undefined' &&
-    !!window.navigator?.mediaDevices?.getUserMedia;
-
-  useEffect(() => {
-    if (!error) return;
-    const timer = window.setTimeout(() => setError(''), 5000);
-    return () => window.clearTimeout(timer);
-  }, [error]);
-
-  const handleSpeechTranscript = async (text: string) => {
-    const clean = text.trim();
-    if (!clean) return;
-    if (!refine || !aiReady) {
-      onTranscript(clean);
-      return;
-    }
-    setIsRefining(true);
-    try {
-      const refined = await refineVoiceTranscript(clean);
-      onTranscript((refined || clean).trim());
-    } catch {
-      onTranscript(clean);
-    } finally {
-      setIsRefining(false);
-    }
-  };
-
-  const speech = useVoiceInput({
-    onTranscript: handleSpeechTranscript,
-    onError: (message) => setError(message),
-  });
-
-  const recorder = useAudioRecorder({
-    onTranscript: (text) => onTranscript(text.trim()),
-    onError: (message) => setError(message),
-  });
-
-  const busy = isRefining || recorder.isTranscribing;
-  const isListening = canRecordAudio ? recorder.isRecording : speech.isListening;
-  const supported = canRecordAudio || speech.isSupported;
-  const label = title || (isListening ? 'توقف ضبط صدا' : 'تایپ صوتی');
-
-  const handleClick = () => {
-    if (canRecordAudio) {
-      if (recorder.isRecording) recorder.stop();
-      else void recorder.start();
-    } else {
-      speech.toggle();
-    }
-  };
-
+export const VoiceMicButton: React.FC<VoiceMicButtonProps> = ({ onTranscript, targetKey, className = '', title }) => {
+  const voice = useVoiceInput({ onTranscript, targetKey });
+  const id = useId();
+  const busy = voice.active && !voice.isListening;
+  const label = voice.isListening ? 'توقف و تبدیل به متن' : busy ? 'لغو تایپ صوتی' : title || 'تایپ صوتی آفلاین';
   return (
     <span className="relative inline-flex shrink-0">
-      <button
-        type="button"
-        onClick={handleClick}
-        disabled={busy || !supported}
-        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-          isListening
-            ? 'bg-rose-500 text-white animate-pulse'
-            : 'yar-surface text-[var(--accent-ink)] hover:text-[var(--ink-primary)]'
-        } ${className}`}
-        title={
-          !supported
-            ? 'مرورگر از تایپ صوتی پشتیبانی نمی‌کند (Chrome را امتحان کن)'
-            : isListening
-            ? 'در حال شنیدن… برای پایان و تبدیل به متن کلیک کن'
-            : label
-        }
-        aria-label={label}
-      >
-        {busy ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : isListening ? (
-          <MicOff className="w-4 h-4" />
-        ) : (
-          <Mic className="w-4 h-4" />
-        )}
+      <button type="button" aria-label={label} aria-pressed={voice.active} aria-describedby={voice.message ? id : undefined}
+        onClick={() => voice.isListening ? voice.stop() : voice.active ? voice.cancel() : voice.start()}
+        className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+          voice.isListening ? 'bg-rose-500 text-white' : 'yar-surface text-[var(--accent-ink)] hover:text-[var(--ink-primary)]'
+        } ${className}`} title={label}>
+        {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : voice.isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
       </button>
-
-      {error && (
-        <span className="absolute bottom-full right-0 mb-1.5 w-56 rounded-xl bg-slate-900/95 text-white text-[10px] leading-relaxed px-2.5 py-1.5 shadow-lg z-20">
-          {error}
-        </span>
-      )}
+      {voice.message && <span id={id} className="voice-status" role="status" aria-live="polite" dir="rtl">
+        <span>{voice.message}</span>
+        {voice.progress !== null && <progress className="block w-full mt-1" value={voice.progress} max={100} aria-label="دریافت مدل فارسی" />}
+        {voice.interimText && <span className="block opacity-75 mt-1">پیش‌نویس: {voice.interimText}</span>}
+        {voice.active && <button type="button" className="underline min-h-9 px-2" onClick={voice.cancel}>لغو</button>}
+        {!voice.active && <button type="button" className="underline min-h-9 px-2" onClick={voice.dismiss}>بستن</button>}
+        {!voice.stored && <span className="block mt-1">ذخیرهٔ آفلاین ممکن نشد؛ فضای مرورگر را بررسی کن.</span>}
+        <a className="block underline mt-1" href={`${import.meta.env.BASE_URL}tinyasr/NOTICE.txt`} target="_blank" rel="noreferrer">TinyASR · پردازش محلی · مجوزها</a>
+      </span>}
     </span>
   );
 };

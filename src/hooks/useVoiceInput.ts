@@ -1,148 +1,50 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { VoiceService } from '../lib/voiceService';
+import { createVoiceCapture } from '../lib/voiceCapture';
 
-type SpeechRecognitionLike = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-  onresult: ((event: any) => void) | null;
-  onerror: ((event: any) => void) | null;
-  onend: (() => void) | null;
-  onstart: (() => void) | null;
-};
+const base = `${import.meta.env.BASE_URL}tinyasr/`;
+const supported = () => typeof window !== 'undefined' && window.isSecureContext &&
+  typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined' && typeof DecompressionStream !== 'undefined' &&
+  typeof AudioContext !== 'undefined' && 'audioWorklet' in AudioContext.prototype && !!navigator.mediaDevices?.getUserMedia;
+const service = new VoiceService({
+  supported,
+  worker: () => new Worker(`${base}worker.js`, { type: 'module' }),
+  capture: (chunk, failed) => createVoiceCapture(base, chunk, failed),
+});
 
-interface UseVoiceInputOptions {
-  lang?: string;
-  onTranscript?: (text: string) => void;
-  onError?: (message: string) => void;
-}
-
-function getRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
-  if (typeof window === 'undefined') return null;
-  const w = window as any;
-  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
-}
-
-const ERROR_MESSAGES: Record<string, string> = {
-  'not-allowed': 'دسترسی به میکروفون داده نشد. از تنظیمات مرورگر اجازه بده.',
-  'service-not-allowed': 'سرویس تبدیل گفتار در این مرورگر فعال نیست.',
-  'audio-capture': 'میکروفون پیدا نشد. اتصال میکروفون را بررسی کن.',
-  network: 'برای تبدیل گفتار به متن، اتصال اینترنت لازم است.',
-  'no-speech': 'صدایی شنیده نشد. دوباره امتحان کن.',
-  aborted: '',
-};
-
-export function useVoiceInput(options: UseVoiceInputOptions = {}) {
-  const { lang = 'fa-IR', onTranscript, onError } = options;
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const onTranscriptRef = useRef(onTranscript);
-  const onErrorRef = useRef(onError);
-  const [isSupported, setIsSupported] = useState(false);
-  const [isListening, setIsListening] = useState(false);
-  const [interimText, setInterimText] = useState('');
-
+interface Options { onTranscript?: (text: string) => void; targetKey?: string; }
+export function useVoiceInput({ onTranscript, targetKey = '' }: Options = {}) {
+  const owner = useRef(Symbol('dictation')).current;
+  const callback = useRef(onTranscript), target = useRef(targetKey);
+  const [error, setError] = useState('');
+  const state = useSyncExternalStore(service.subscribe, service.snapshot);
+  // A day/form can change without unmounting the button. Cancel before delivery to a new target.
+  useLayoutEffect(() => {
+    if (target.current !== targetKey) { service.cancel(owner); target.current = targetKey; setError(''); }
+    callback.current = onTranscript;
+  }, [targetKey, onTranscript, owner]);
   useEffect(() => {
-    onTranscriptRef.current = onTranscript;
-    onErrorRef.current = onError;
-  }, [onTranscript, onError]);
-
-  useEffect(() => {
-    setIsSupported(!!getRecognitionCtor());
-    return () => {
-      const recognition = recognitionRef.current;
-      if (recognition) {
-        recognition.onstart = recognition.onend = null;
-        recognition.onresult = recognition.onerror = null;
-      }
-      try {
-        recognitionRef.current?.abort();
-      } catch {
-        // ignore
-      }
-      recognitionRef.current = null;
-    };
-  }, []);
-
-  const stop = useCallback(() => {
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // ignore
-    }
-    setIsListening(false);
-    setInterimText('');
-  }, []);
-
+    const cancel = () => service.cancel(owner);
+    const hidden = () => { if (document.hidden) cancel(); };
+    window.addEventListener('pagehide', cancel);
+    document.addEventListener('visibilitychange', hidden);
+    return () => { cancel(); window.removeEventListener('pagehide', cancel); document.removeEventListener('visibilitychange', hidden); };
+  }, [owner]);
+  const mine = state.owner === owner;
+  const active = mine && ['preparing', 'permission', 'listening', 'processing'].includes(state.phase);
   const start = useCallback(() => {
-    const Ctor = getRecognitionCtor();
-    if (!Ctor) {
-      onErrorRef.current?.('مرورگر تو از تایپ صوتی پشتیبانی نمی‌کند. از Chrome استفاده کن.');
-      return;
-    }
-    try {
-      recognitionRef.current?.abort();
-    } catch {
-      // ignore
-    }
-
-    const recognition = new Ctor();
-    recognition.lang = lang;
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-
-    recognition.onstart = () => {
-      if (recognitionRef.current !== recognition) return;
-      setIsListening(true);
-      setInterimText('');
-    };
-
-    recognition.onresult = (event: any) => {
-      if (recognitionRef.current !== recognition) return;
-      let interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        const result = event.results[i];
-        const text = String(result?.[0]?.transcript || '').trim();
-        if (!text) continue;
-        if (result.isFinal) {
-          onTranscriptRef.current?.(text);
-        } else {
-          interim += `${text} `;
-        }
-      }
-      setInterimText(interim.trim());
-    };
-
-    recognition.onerror = (event: any) => {
-      if (recognitionRef.current !== recognition) return;
-      const code = String(event?.error || '');
-      const message = ERROR_MESSAGES[code] ?? 'خطا در تبدیل گفتار به متن. دوباره تلاش کن.';
-      if (message) onErrorRef.current?.(message);
-      setIsListening(false);
-      setInterimText('');
-    };
-
-    recognition.onend = () => {
-      if (recognitionRef.current !== recognition) return;
-      setIsListening(false);
-      setInterimText('');
-    };
-
-    recognitionRef.current = recognition;
-    try {
-      recognition.start();
-    } catch {
-      onErrorRef.current?.('شروع ضبط صدا ممکن نشد. کمی بعد دوباره تلاش کن.');
-    }
-  }, [lang]);
-
-  const toggle = useCallback(() => {
-    if (isListening) stop();
-    else start();
-  }, [isListening, start, stop]);
-
-  return { isSupported, isListening, interimText, start, stop, toggle };
+    setError('');
+    const currentTarget = target.current;
+    void service.start(owner, text => { if (target.current === currentTarget) callback.current?.(text); })
+      .then(ok => { if (!ok && service.snapshot().owner !== owner) setError('تایپ صوتی دیگری باز است؛ اول آن را متوقف کن.'); });
+  }, [owner]);
+  const stop = useCallback(() => { void service.stop(owner); }, [owner]);
+  const cancel = useCallback(() => service.cancel(owner), [owner]);
+  const dismiss = useCallback(() => { service.dismiss(owner); setError(''); }, [owner]);
+  return {
+    start, stop, cancel, dismiss, isSupported: supported(), isListening: mine && state.phase === 'listening', active,
+    phase: mine ? state.phase : 'idle', interimText: mine ? state.preview : '',
+    message: error || (mine ? state.message : ''), progress: mine ? state.progress : null,
+    stored: state.stored,
+  };
 }

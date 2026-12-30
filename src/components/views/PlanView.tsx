@@ -59,6 +59,7 @@ import { Subject3DIcon } from '../common/Subject3DIcon';
 import { PersianCalendar } from '../planner/PersianCalendar';
 import { PlanImportModal } from '../common/PlanImportModal';
 import { VoiceMicButton } from '../common/VoiceMicButton';
+import { appendDictation } from '../../lib/voiceService';
 import { latestSubjectProgress } from '../../lib/studyWorkflow';
 import {
   countPlanStatuses,
@@ -174,10 +175,10 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const [selectedDay, setSelectedDay] = useState<string>(today);
   const [section, setSection] = useState<PlanSection>('today');
   const [importOpen, setImportOpen] = useState(false);
-  const [calendarOpen, setCalendarOpen] = useState(false);
   const [chapterOpen, setChapterOpen] = useState(false);
   const [extraOpen, setExtraOpen] = useState(false);
   const [newTaskText, setNewTaskText] = useState('');
+  const [voiceDraft, setVoiceDraft] = useState(0);
   const [addDetailsOpen, setAddDetailsOpen] = useState(false);
   const [addSubject, setAddSubject] = useState('');
   const [addPathId, setAddPathId] = useState('');
@@ -316,6 +317,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
     };
     savePlanItems([...todayPlan.items, item]);
     setNewTaskText('');
+    setVoiceDraft(value => value + 1);
     setAddAmount('');
   };
 
@@ -595,21 +597,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
             >
               <Clock className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={2.3} />
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                playTap();
-                setSection('today');
-                setCalendarOpen((value) => !value);
-              }}
-              aria-expanded={calendarOpen}
-              aria-controls="plan-calendar"
-              className="plan-banner-action"
-              title="تقویم ماه"
-              aria-label="باز و بسته کردن تقویم ماه"
-            >
-              <CalendarDays className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={2.3} />
-            </button>
           </div>
         </div>
       </section>
@@ -632,7 +619,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
               onClick={() => {
                 playTap();
                 setSection(tab.id);
-                if (tab.id !== 'today') setCalendarOpen(false);
               }}
               className="plan-tab min-h-11 rounded-xl transition-all cursor-pointer text-xs inline-flex items-center justify-center gap-1.5"
             >
@@ -646,13 +632,12 @@ export const PlanView: React.FC<PlanViewProps> = ({
         })}
       </div>
 
-      {section === 'today' && calendarOpen && (
+      {section === 'today' && (
         <div id="plan-calendar" className="plan-calendar-wrap">
           <PersianCalendar
             selectedDate={selectedDay}
             onSelectDate={(date) => {
               setSelectedDay(date);
-              setCalendarOpen(false);
             }}
             dayStatusMap={dayStatusMap}
             daysOff={normalizedDaysOff}
@@ -717,7 +702,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
                     onClick={() => {
                       playTap();
                       setSelectedDay(day.iso);
-                      setCalendarOpen(false);
                     }}
                     className={`plan-week-day ${selected ? 'is-selected' : ''} ${isToday ? 'is-today' : ''} ${isOff ? 'is-off' : ''}`}
                   >
@@ -750,7 +734,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   className="plan-add-input flex-1 h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
                 />
                 <VoiceMicButton
-                  onTranscript={(text) => setNewTaskText((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${text}`)}
+                  targetKey={`${selectedDay}:${voiceDraft}`}
+                  onTranscript={(text) => setNewTaskText(prev => appendDictation(prev, text))}
                   title="گفتن پارت با صدا"
                 />
                 <button type="submit" className="w-10 h-10 rounded-xl neu-btn-primary flex items-center justify-center shrink-0 cursor-pointer" aria-label="افزودن پارت">
