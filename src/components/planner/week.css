@@ -1,18 +1,16 @@
-.week-actions {font-size:12px;color:var(--ink-muted);order:5}
-.week-actions summary {cursor:pointer;padding:8px 0}
-.week-actions>div {flex-wrap:wrap}
-.week-book,.week-modes {color:var(--ink-primary);font-size:13px;line-height:1.9}
-.week-book button,.week-modes button,.week-options select {cursor:pointer;min-height:42px;min-width:0;border-radius:10px}
-.week-modes,.week-ribbon {display:grid;grid-template-columns:1fr 1.65fr 1.25fr 1fr;gap:2px;font-size:12px;font-weight:700;background:var(--accent-soft);border-radius:13px;padding:3px}
-.week-modes [aria-pressed=true],.week-ribbon [aria-pressed=true] {color:white;background:var(--plan-accent,#315fea)}
-.week-ribbon {grid-template-columns:repeat(7,minmax(0,1fr));background:none;padding:0}
+.week-book {color:var(--ink-primary);font-size:13px;line-height:1.9}
+.week-book button,.week-toolbar button,.week-options select {cursor:pointer;min-height:42px;min-width:0;border-radius:10px}
+.week-toolbar {display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:13px}
+.plan-view .week-toolbar select,.plan-view .week-toolbar button {min-height:42px;width:auto;padding:4px 10px;color:var(--ink-primary);background:var(--plan-cell);border:1px solid var(--border-strong);border-radius:12px;box-shadow:none;font-size:13px}
+.week-toolbar button[aria-pressed=true],.week-ribbon [aria-pressed=true] {color:var(--accent-on-solid,white);background:var(--plan-accent,#315fea)}
+.week-ribbon {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;font-weight:700}
 .week-ribbon button {display:grid;line-height:1.5;padding:5px 0}
 .week-ribbon b {font-size:15px}
 .week-ribbon span {white-space:nowrap;font-weight:600;font-size:clamp(9px,2.55vw,12px)}
 .week-book small {font-size:11px;font-weight:500;color:var(--ink-muted)}
 .week-ribbon [aria-pressed=true] small {color:inherit}
-.week-book h3,.week-options,.week-copy div {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.week-book h3 {justify-content:space-between;font-weight:850;padding:12px 3px 8px;border-bottom:2px solid var(--border-strong)}
+.week-book h2,.week-options,.week-copy div {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.week-book h2 {justify-content:space-between;font-weight:850;padding:12px 3px 8px;border-bottom:2px solid var(--border-strong)}
 .week-line {display:flex;align-items:center;gap:3px;min-height:55px;border-bottom:1px solid var(--border-hairline)}
 .week-text {text-align:right;flex:1;padding:10px 0;white-space:pre-line;overflow-wrap:break-word;font-weight:600;font-size:14px}
 .week-text>* {display:inline-flex;vertical-align:middle}
@@ -37,4 +35,46 @@
 .weekly-undo-bar[role=status] {bottom:calc(5.75rem + env(safe-area-inset-bottom,0px));z-index:999}
 .weekly-drag-preview {z-index:1000}
 @media screen {.weekly-plan-print:has(.week-book){display:flex;flex-direction:column;gap:10px}.weekly-plan-print:has(.week-book)>*{margin-block:0}}
-@media(max-width:420px){.week-modes {font-size:11px}.week-line{gap:1px}.week-mark,.week-play{flex-basis:34px}}
+@media(max-width:420px){.week-line{gap:1px}.week-mark,.week-play{flex-basis:34px}}
+@media screen {
+  .plan-view .weekly-paper {min-width:calc(7 * clamp(15rem, 72vw, 19rem) + 3.5rem)}
+  .weekly-table-scroll {scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+  .weekly-paper thead th:not(:first-child) {scroll-snap-align:start;scroll-margin-inline-start:3.5rem}
+  .weekly-paper tr > th:first-child {position:sticky;inset-inline-start:0;z-index:3}
+  .plan-view .weekly-report-days {grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px}
+  .weekly-report-days .weekly-rday :is(.weekly-rday-name,.weekly-rday-meta,.weekly-rday-date) {font-size:12px;color:var(--ink-primary)}
+  .weekly-report-days .weekly-rday-bar {height:32px}
+}
+
+.plan-view { --ink-muted: #505f76; }
+.dark .plan-view { --ink-muted: #bdcadc; }
+.plan-view .plan-tab-count {background:transparent;color:inherit;font-size:11px;opacity:1}
+.plan-view .plan-tab[aria-pressed=true],.plan-view .planner-primary-btn,.plan-view .week-ribbon [aria-pressed=true],.plan-view .week-toolbar button[aria-pressed=true] {background:color-mix(in srgb, var(--plan-accent) 74%, #111827);color:white}
+.plan-view .plan-task-meta .plan-meta-item {font-size:11px;line-height:1.6}
+.plan-view .plan-task-more {min-width:42px;min-height:42px}
+.plan-view .transfer-pages li {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;overflow-wrap:anywhere}
+.plan-view .transfer-pages li strong {flex-shrink:0;font-size:12px}
+.plan-view .transfer-pages li button {display:grid;place-items:center;flex:0 0 44px;min-height:44px}
+.plan-view .plan-calendar-day:disabled {opacity:.4;cursor:default}
+.plan-view .plan-calendar-link {min-height:40px}
+.plan-view .weekly-nav-range {font-size:12px;direction:rtl}
+.plan-view .week-ribbon span {font-size:clamp(9.5px,2.7vw,12px)}
+.plan-view :is(textarea,input,select) {scroll-margin-block:110px}
+.plan-view .plan-details-toggle {flex:0 0 40px;min-height:42px;justify-content:center;padding:0;border-radius:12px}
+.plan-view .plan-add-details .planner-input.planner-unit-input {width:42%;flex:0 0 42%;min-width:0}
+.plan-view .plan-add-details input[aria-label="حجم هدف"] {min-width:0;width:0;flex:1 1 0;padding-inline:.2rem}
+.plan-view .plan-path-groups .plan-path-row {overflow-wrap:anywhere}
+@media(max-width:600px){
+  .plan-view .plan-banner {padding-block:4px}
+  .plan-view .plan-calendar-foot {margin-top:3px;padding-block:2px}
+  .plan-view .plan-calendar-toolbar {padding-bottom:3px}
+  .plan-view .plan-calendar-wrap {margin-block-end:8px}
+  .plan-view .plan-today-head {align-items:center}
+  .plan-view .plan-today-card .plan-progress {height:6px}
+  .plan-view .plan-today-card .plan-add-input {font-size:16px}
+  .plan-view .plan-calendar-day {height:35px;min-height:35px}
+  .plan-view .plan-tabs {padding:4px}
+  .plan-view .plan-today-card {padding:12px}
+  .plan-view .plan-today-card > * {margin-block-end:8px}
+  .plan-view .plan-task-row {box-shadow:0 1px 0 var(--plan-border)}
+}

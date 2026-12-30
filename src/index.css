@@ -9427,7 +9427,7 @@ textarea.planner-input { resize: vertical; min-height: 4.2rem; line-height: 1.9;
   box-shadow: 2px 2px 0 var(--plan-shadow, #17191f);
 }
 .plan-view .plan-path-row.is-archived {
-  opacity: 0.78;
+  opacity: 1;
   border-style: dashed;
   border-color: color-mix(in srgb, var(--plan-ink, #141923) 40%, transparent);
   box-shadow: none;
@@ -9503,7 +9503,14 @@ textarea.planner-input { resize: vertical; min-height: 4.2rem; line-height: 1.9;
 .planner-primary-btn svg, .planner-ghost-btn svg, .planner-danger-btn svg, .planner-icon-btn svg { flex-shrink: 0; }
 
 /* Task editor modal (portal) */
-.planner-task-editor { overflow: hidden auto; }
+.planner-task-editor.rn-modal-panel { overflow: hidden; max-height: 94dvh; }
+.planner-task-editor .planner-editor-head { flex-shrink: 0; }
+.planner-task-editor .planner-editor-actions {
+  flex-shrink: 0;
+  padding: .65rem .8rem max(.7rem, env(safe-area-inset-bottom));
+  background: var(--bg-surface);
+}
+.planner-task-editor .planner-editor-actions button { padding-inline: .7rem; min-height: 44px; }
 .planner-editor-head {
   background: color-mix(in srgb, var(--plan-accent, var(--accent)) 7%, var(--bg-surface, #fff));
   border-bottom: 1px solid var(--border-hairline, rgba(0, 0, 0, 0.1));

@@ -65,12 +65,9 @@ export function ChapterCoverage({
                     </span>
                   )}
                 </div>
-              ) : (
-                <p className="chapter-empty text-[11px] leading-6 text-[var(--ink-muted)]">
-                  هنوز فصلی برای این کتاب ثبت نکرده‌ای
-                </p>
-              )}
+              ) : null}
 
+              {row.known && <>
               <div className="plan-progress h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden" aria-hidden="true">
                 <div className="plan-progress-fill h-full bg-[var(--accent)] transition-[width] duration-300" style={{ width: `${row.percent}%` }} />
               </div>
@@ -78,7 +75,7 @@ export function ChapterCoverage({
                 {faNum(row.completed)} از {faNum(row.total)} فصل کامل · {faNum(row.remaining)} فصل باقی‌مانده
                 {row.skippedChapters.length > 0 && ` · ${faNum(row.skippedChapters.length)} اسکیپ‌شده`}
               </p>
-
+              </>}
               {onToggleSkippedChapter && (
                 <details className="yar-details pt-1 border-t border-[var(--border-hairline)]">
                   <summary className="text-[11px] font-bold text-[var(--accent-ink)] py-1.5 min-h-10">
@@ -87,7 +84,7 @@ export function ChapterCoverage({
                     </span>
                     <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
                   </summary>
-                  <div className="mt-1.5 max-h-56 overflow-y-auto space-y-1 pr-0.5">
+                  <div className="mt-1.5 space-y-1 pr-0.5">
                     {row.chapters.map((chapter, index) => {
                       const isSkipped = row.skippedChapters.includes(chapter);
                       const isCurrent = row.chapter === chapter;

@@ -17,7 +17,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import type { DailyPlan, PlanItem, Session, StudyPath, TimerPlanContext } from '../../types';
-import { formatPersianDate, getWeekDays, normalizeStudyDay, faNum } from '../../lib/jalali';
+import { formatPersianDate, getWeekDays, normalizeStudyDay, faNum, studyDayKey } from '../../lib/jalali';
 import { uid } from '../../lib/storage';
 import { getSubject } from '../../lib/constants';
 import { parseChapterPosition } from '../../lib/chapterPosition';
@@ -151,7 +151,7 @@ interface UndoMove {
 const REPORT_RULE = '──────────────';
 
 export function WeeklyPlanSheet({
-  day,
+  day: anchorDay, onDayChange: setAnchorDay, draft, setDraft,
   plans,
   sessions,
   daysOff = [],
@@ -162,6 +162,9 @@ export function WeeklyPlanSheet({
   soundEnabled = true,
 }: {
   day: string;
+  onDayChange: (iso: string) => void;
+  draft: string;
+  setDraft: (text: string) => void;
   plans: DailyPlan[];
   sessions: Session[];
   daysOff?: string[];
@@ -172,7 +175,7 @@ export function WeeklyPlanSheet({
   soundEnabled?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
-  const [anchorDay, setAnchorDay] = useState(() => normalizeStudyDay(day) || day);
+  const day = studyDayKey();
   const [reportDay, setReportDay] = useState<string | null>(null);
   const [editingCell, setEditingCell] = useState<{ day: string; index: number } | null>(null);
   const [undoMove, setUndoMove] = useState<UndoMove | null>(null);
@@ -186,15 +189,10 @@ export function WeeklyPlanSheet({
     return ()=>{window.removeEventListener('beforeprint',before);window.removeEventListener('afterprint',after)};
   },[]);
   const [mode,setMode]=useState<'day'|'edit'|'all'|'grid'>('day');
+  const [gridReorder, setGridReorder] = useState(false);
   const cancelDrag=useRef<(()=>void)|undefined>(undefined);
   useEffect(()=>()=>cancelDrag.current?.(),[plans,mode,anchorDay]);
   const playTap = () => playSound('tap', soundEnabled);
-
-  // Follow the selected day whenever the plan view changes it.
-  useEffect(() => {
-    const normalized = normalizeStudyDay(day) || day;
-    setAnchorDay(normalized);
-  }, [day]);
 
   const baseWeekStart = useMemo(() => getWeekDays(day)[0]?.iso || day, [day]);
   const days = useMemo(() => getWeekDays(anchorDay), [anchorDay]);
@@ -243,20 +241,7 @@ export function WeeklyPlanSheet({
 
   const rowCount = useMemo(() => Math.max(7, ...columns.map((column) => column.rows.length)), [columns]);
 
-  // When browsing another week, pick a sensible day to show in the report.
-  useEffect(() => {
-    const isos = days.map((d) => d.iso);
-    if (reportDay && isos.includes(reportDay)) return;
-    if (isos.includes(normalizedPropDay)) {
-      setReportDay(normalizedPropDay);
-      return;
-    }
-    const withActivity = [...days]
-      .reverse()
-      .find((d) => (sessionsByDay.get(d.iso) || []).length > 0 || (plansByDay.get(d.iso) || []).length > 0);
-    setReportDay((withActivity || days[days.length - 1])?.iso || isos[0] || null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [days, normalizedPropDay, sessionsByDay, plansByDay]);
+  useEffect(() => setReportDay(anchorDay), [anchorDay]);
 
   const dayReports: DayReport[] = useMemo(
     () =>
@@ -626,49 +611,13 @@ export function WeeklyPlanSheet({
 
   return (
     <section className="editorial-card p-3 sm:p-4 space-y-4 weekly-plan-print" aria-label="برنامهٔ تایپ‌شدهٔ هفتگی">
-      <details className="week-actions print:hidden"><summary>چاپ و گزارش هفته</summary>
-        <div className="flex gap-2 print:hidden">
-          {undoMove && (
-            <button type="button" className="weekly-undo-inline" onClick={handleUndo}>
-              <Undo2 size={15} aria-hidden="true" />
-              برگرداندن
-            </button>
-          )}
-          <button
-            type="button"
-            className="yar-surface rounded-xl p-3 text-xs flex gap-2 cursor-pointer"
-            onClick={async () => {
-              playTap();
-              try {
-                await navigator.clipboard.writeText(report);
-                setCopied(true);
-              } catch {
-                setCopied(false);
-              }
-            }}
-          >
-            {copied ? <Check size={16} /> : <Copy size={16} />} کپی گزارش کار
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              playTap();
-              window.print();
-            }}
-            className="yar-surface rounded-xl p-3 text-xs flex gap-2 cursor-pointer"
-          >
-            <Printer size={16} /> چاپ / PDF
-          </button>
-        </div>
-      </details>
-
       <div className="weekly-nav print:hidden" role="group" aria-label="جابه‌جایی بین هفته‌ها">
         <button
           type="button"
           className="weekly-nav-btn cursor-pointer"
           onClick={() => {
             playTap();
-            setAnchorDay((current) => shiftIsoDay(current, -7));
+            setAnchorDay(shiftIsoDay(anchorDay, -7));
           }}
           aria-label="هفتهٔ قبل"
         >
@@ -688,7 +637,7 @@ export function WeeklyPlanSheet({
               }}
             >
               <RotateCcw className="w-3 h-3" />
-              برگشت به هفتهٔ انتخابی
+              برگشت به این هفته
             </button>
           )}
         </div>
@@ -697,7 +646,7 @@ export function WeeklyPlanSheet({
           className="weekly-nav-btn cursor-pointer"
           onClick={() => {
             playTap();
-            setAnchorDay((current) => shiftIsoDay(current, 7));
+            setAnchorDay(shiftIsoDay(anchorDay, 7));
           }}
           aria-label="هفتهٔ بعد"
         >
@@ -706,13 +655,30 @@ export function WeeklyPlanSheet({
         </button>
       </div>
 
-      <div className="week-modes print:hidden">
-        {(['day','edit','all','grid'] as const).map((m,i)=><button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)}>{['روز','برنامه‌چینی','کل هفته','جدول'][i]}</button>)}
+      <div className="week-toolbar print:hidden">
+        <select aria-label="نمای برنامه هفتگی" value={mode === 'edit' ? 'day' : mode}
+          onChange={e => {
+            setGridReorder(false);
+            setMode(e.target.value as 'day' | 'all' | 'grid');
+          }}>
+          <option value="day">روز به روز</option>
+          <option value="all">کل هفته</option>
+          <option value="grid">جدول هفتگی</option>
+        </select>
+        {mode === 'day' || mode === 'edit' ? (
+          <button aria-pressed={mode === 'edit'} onClick={() => setMode(mode === 'edit' ? 'day' : 'edit')}>
+            {mode === 'edit' ? 'پایان چیدمان' : 'چیدمان و تکرار'}
+          </button>
+        ) : mode === 'grid' ? (
+          <button aria-pressed={gridReorder} onClick={() => setGridReorder(value => !value)}>
+            {gridReorder ? 'پایان چیدمان' : 'جابه‌جایی پارت‌ها'}
+          </button>
+        ) : <button onClick={() => setMode('day')}>بازگشت به روز</button>}
       </div>
-      {mode!=='grid' && <WeekNotebook {...{columns,anchorDay,setAnchorDay,mode,studyPaths,onSave,onTask,cycleStatus,openEditorFor,handleDragHandlePointerDown,handleHandleKeyDown}}/>}
+      {mode !== 'grid' && <WeekNotebook {...{columns,anchorDay,setAnchorDay,mode,draft,setDraft,studyPaths,onSave,onTask,cycleStatus,openEditorFor,handleDragHandlePointerDown,handleHandleKeyDown}}/>}
       {(mode==='grid'||printing) && <div>
       <p className="weekly-hint-line text-xs text-[var(--ink-muted)] print:hidden">
-        هر خانه را مستقیم ویرایش کن؛ برای درس، مسیر، حجم و زمان روی «جزئیات» بزن.
+        {gridReorder ? 'دسته را روی پارت مقصد بکش.' : 'برای دیدن روزهای دیگر، جدول را به طرفین بکش.'}
       </p>
 
       <div className="weekly-table-scroll overflow-x-auto">
@@ -726,7 +692,6 @@ export function WeeklyPlanSheet({
                     {formatPersianDate(date.iso, 'weekday')}
                     {isHolidayDay(date.iso) && <span className="weekly-th-off">تعطیل</span>}
                   </span>
-                  <small className="weekly-th-date">{formatPersianDate(date.iso, 'short')}</small>
                 </th>
               ))}
             </tr>
@@ -808,7 +773,7 @@ export function WeeklyPlanSheet({
                         data-week-day={column.date.iso}
                         data-week-row={index}
                       >
-                        {row && (
+                        {row && gridReorder && (
                           <div
                             role="button"
                             tabIndex={0}
@@ -894,20 +859,46 @@ export function WeeklyPlanSheet({
       <details className="yar-details text-xs leading-7 mt-3 pt-3 border-t border-[var(--border-hairline)]">
         <summary className="font-bold min-h-10 rounded-xl px-3 py-2 bg-[var(--plan-cell)] border-[1.5px] border-[var(--plan-border)] shadow-[2px_2px_0_var(--plan-shadow)]">
           <span className="yar-summary-main">
-            <span>گزارش کار هفتگی</span>
+            <span>گزارش و چاپ هفته</span>
             <span className="weekly-report-summary-pill">{weekLabel}</span>
           </span>
           <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
         </summary>
 
         <div className="weekly-report mt-3 space-y-3">
-          <div className="weekly-report-head flex flex-wrap items-center justify-between gap-2 print:hidden">
-            <div className="min-w-0">
-              <div className="font-extrabold text-[var(--ink-primary)]">گزارش {weekLabel}</div>
-              <bdi dir="ltr" className="text-[10.5px] font-semibold text-[var(--ink-muted)]">{weekRangeLabel}</bdi>
-            </div>
-            <span className="weekly-report-hint">روی هر روز بزن تا جزئیات همان روز را ببینی</span>
-          </div>
+        <div className="flex flex-wrap gap-2 print:hidden">
+          {undoMove && (
+            <button type="button" className="weekly-undo-inline" onClick={handleUndo}>
+              <Undo2 size={15} aria-hidden="true" />
+              برگرداندن
+            </button>
+          )}
+          <button
+            type="button"
+            className="yar-surface rounded-xl p-3 text-xs flex gap-2 cursor-pointer"
+            onClick={async () => {
+              playTap();
+              try {
+                await navigator.clipboard.writeText(report);
+                setCopied(true);
+              } catch {
+                setCopied(false);
+              }
+            }}
+          >
+            {copied ? <Check size={16} /> : <Copy size={16} />} کپی گزارش کار
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              playTap();
+              window.print();
+            }}
+            className="yar-surface rounded-xl p-3 text-xs flex gap-2 cursor-pointer"
+          >
+            <Printer size={16} /> چاپ / PDF
+          </button>
+        </div>
 
           <div className="weekly-report-stats">
             <div className="weekly-rstat is-time">
@@ -935,7 +926,7 @@ export function WeeklyPlanSheet({
             </div>
           </div>
 
-          <div className="weekly-report-days print:hidden" role="tablist" aria-label="روزهای هفته">
+          <div className="weekly-report-days print:hidden" role="group" aria-label="روزهای هفته">
             {dayReports.map((dayReport) => {
               const active = selectedReport?.date.iso === dayReport.date.iso;
               const barPct = dayReport.daySeconds > 0 ? Math.max(8, Math.round((dayReport.daySeconds / maxDaySeconds) * 100)) : 0;
@@ -943,8 +934,7 @@ export function WeeklyPlanSheet({
                 <button
                   key={dayReport.date.iso}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => {
                     playTap();
                     setReportDay(dayReport.date.iso);
@@ -952,7 +942,7 @@ export function WeeklyPlanSheet({
                   className={`weekly-rday cursor-pointer ${active ? 'is-active' : ''} ${dayReport.isOff ? 'is-off' : ''}`}
                 >
                   <span className="weekly-rday-name">{formatPersianDate(dayReport.date.iso, 'weekday').split('،')[0]}</span>
-                  <span className="weekly-rday-date">{formatPersianDate(dayReport.date.iso, 'short')}</span>
+                  <span className="weekly-rday-date">{faNum(dayReport.date.dayNum)}</span>
                   <span className="weekly-rday-bar" aria-hidden="true"><i style={{ height: `${barPct}%` }} /></span>
                   <span className="weekly-rday-meta">
                     {dayReport.daySeconds > 0

@@ -1,4 +1,5 @@
 import React, {useMemo, useState} from 'react';
+import {PlannerDate} from './PlannerDate';
 import {chapterQueue} from '../../lib/smartStudy';
 import {faNum, formatPersianDate, studyDayKey} from '../../lib/jalali';
 import {mergePlansForDay} from '../../lib/planMerge';
@@ -32,7 +33,7 @@ export function ChapterSuggestions({sessions,plans,flags,toggle,save,studyPaths}
   }
   const due=visible.filter(q=>q.due<=today).length;
   return <details className="editorial-card p-3 text-xs leading-7">
-    <summary className="cursor-pointer font-bold">مرور فصل‌ها · {due ? `${faNum(due)} موعد رسیده` : `${faNum(visible.length)} پیشنهاد`}</summary>
+    <summary className="cursor-pointer font-bold min-h-11 py-2">مرور فصل‌ها · {due ? `${faNum(due)} موعد رسیده` : `${faNum(visible.length)} پیشنهاد`}</summary>
     {visible.length>0 && <p>برای یک پارت مشترک، چند فصل را با هم انتخاب کن.</p>}
     {visible.map(q=><div className="flex items-center gap-2 border-b border-[var(--border-hairline)] py-1" key={q.key}>
       <label className="flex flex-1 items-center gap-2"><input type="checkbox" checked={selected.includes(q.key)} onChange={e=>{
@@ -41,7 +42,7 @@ export function ChapterSuggestions({sessions,plans,flags,toggle,save,studyPaths}
       <button className="min-h-10" onClick={()=>toggle(q.key)}>رد پیشنهاد</button>
     </div>)}
     {!!chosen.length && <div className="flex flex-wrap gap-2 mt-2 items-center">
-      <input type="date" aria-label="تاریخ مرور" min={today} value={day} onChange={e=>setDate(e.target.value)} className="bg-transparent min-h-10"/>
+      <PlannerDate label="تاریخ مرور" min={today} value={day} onChange={setDate} />
       <button className="planner-primary-btn" disabled={day<today} onClick={insert}>افزودن یک پارت · {formatPersianDate(day,'short')}</button>
     </div>}
     <p role="status">{message}</p>

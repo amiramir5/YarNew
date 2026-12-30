@@ -3,6 +3,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 describe('Planner notebook redesign contracts', () => {
+  it('shares the selected date and keeps week drafts above the view switch', () => {
+    const plan = fs.readFileSync('src/components/views/PlanView.tsx', 'utf8');
+    const sheet = fs.readFileSync('src/components/planner/WeeklyPlanSheet.tsx', 'utf8');
+    const book = fs.readFileSync('src/components/planner/WeekNotebook.tsx', 'utf8');
+    assert.match(plan, /onDayChange=\{setSelectedDay\}/);
+    assert.match(plan, /weekDraft, setWeekDraft\] = useDayDraft\(selectedDay/);
+    assert.match(plan, /initialDay=\{selectedDay\}/);
+    assert.doesNotMatch(sheet, /week-modes|role="tablist"/);
+    assert.match(book, /value=\{draft\}/);
+    assert.match(book, /editing \? <button className="week-grip"/);
+  });
   it('keeps the notebook hero, three primary tabs and the folded chapter map', () => {
     const plan = fs.readFileSync('src/components/views/PlanView.tsx', 'utf8');
     assert.match(plan, /className="plan-banner relative overflow-hidden rounded-\[22px\] border-2/);
@@ -11,11 +22,11 @@ describe('Planner notebook redesign contracts', () => {
     assert.match(plan, /id: 'today' as const, label: 'امروز'/);
     assert.match(plan, /id: 'paths' as const, label: 'مسیرها'/);
     assert.match(plan, /id: 'week' as const, label: 'هفته'/);
-    assert.match(plan, /role="tablist"/);
+    assert.match(plan, /role="group" aria-label="بخش‌های برنامه"/);
     assert.match(plan, /className="plan-tabs grid grid-cols-3/);
     assert.match(plan, /id="plan-chapter-coverage"/);
     assert.match(plan, /onToggle=\{\(event\) => setChapterOpen\(event\.currentTarget\.open\)\}/);
-    assert.match(plan, /plan-week-strip/);
+    assert.doesNotMatch(plan, /plan-week-strip/);
     assert.match(plan, /plan-status-counts/);
     assert.match(plan, /plan-task-row/);
     assert.match(plan, /<WeeklyPlanSheet/);

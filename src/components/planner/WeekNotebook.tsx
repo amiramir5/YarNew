@@ -12,22 +12,21 @@ import './week.css';
 type Column={date:ReturnType<typeof getWeekDays>[number];rows:Row[];dayPlans:DailyPlan[]};
 interface Props {
   columns:Column[];anchorDay:string;setAnchorDay:(s:string)=>void;mode:'day'|'all'|'edit';
+  draft:string; setDraft:(text:string)=>void;
   studyPaths:StudyPath[];onSave:(p:DailyPlan)=>void;onTask?:(context:TimerPlanContext)=>void;
   cycleStatus:(r:Row)=>void;openEditorFor:(day:string,index:number)=>void;
   handleDragHandlePointerDown:(e:React.PointerEvent,r:Row,d:string,i:number)=>void;
   handleHandleKeyDown:(e:React.KeyboardEvent,r:Row,d:string,i:number)=>void;
 }
 
-export function WeekNotebook({columns,anchorDay,setAnchorDay,mode,studyPaths,onSave,onTask,cycleStatus,openEditorFor,handleDragHandlePointerDown,handleHandleKeyDown}:Props){
+export function WeekNotebook({columns,draft,setDraft,anchorDay,setAnchorDay,mode,studyPaths,onSave,onTask,cycleStatus,openEditorFor,handleDragHandlePointerDown,handleHandleKeyDown}:Props){
   const editing=mode==='edit';
-  const [drafts,setDrafts]=useState<Record<string,string>>({});
   const [insert,setInsert]=useState<number>();
   const [copy,setCopy]=useState<number>();
   const [undo,setUndo]=useState<{day:string;items:PlanItem[]}>();
   const input=useRef<HTMLTextAreaElement>(null);
   const active=columns.find(c=>c.date.iso===anchorDay) || columns[0];
-  const draft=drafts[anchorDay] || '';
-  React.useEffect(()=>{setCopy(undefined);setInsert(undefined)},[anchorDay]);
+  React.useEffect(()=>{setCopy(undefined);setInsert(undefined)},[anchorDay,mode]);
   function save(col:Column,items:PlanItem[]){
     const now=Date.now();
     const plan=col.dayPlans[0] || {id:uid(),day:col.date.iso,created_at:now,device_id:'client',wake_time:'',deleted_at:null};
@@ -41,7 +40,7 @@ export function WeekNotebook({columns,anchorDay,setAnchorDay,mode,studyPaths,onS
   function submit(){
     const lines=draft.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
     add(active,lines.map(text=>({id:uid(),text,done:false,status:'unread',...inferTask(text,studyPaths)})),insert);
-    setDrafts({...drafts,[anchorDay]:''});setInsert(undefined);input.current?.focus();
+    setDraft('');setInsert(undefined);input.current?.focus();
   }
   const undoCol=columns.find(c=>c.date.iso===undo?.day);
   const canUndo=undo && undoCol && undo.items.every(i=>undoCol.rows.some(r=>r.item.id===i.id && JSON.stringify(r.item)===JSON.stringify(i)));
@@ -53,16 +52,17 @@ export function WeekNotebook({columns,anchorDay,setAnchorDay,mode,studyPaths,onS
       </button>)}
     </div>}
     {(mode==='all'?columns:[active]).map(({date,rows})=><section key={date.iso}>
-      <h3>{formatPersianDate(date.iso,'weekday')}<small>{faNum(rows.length)} پارت</small></h3>
-      {editing && <>
+      <h2>{formatPersianDate(date.iso,'weekday')}<small>{faNum(rows.length)} پارت</small></h2>
+      {mode !== 'all' && <>
         <form className="week-write" onSubmit={e=>{e.preventDefault();submit();}}>
           <textarea ref={input} rows={2} aria-label="افزودن پارت" enterKeyHint="next" placeholder="هر خط یک پارت؛ با اینتر ثبت کن" value={draft}
             onFocus={e=>e.currentTarget.scrollIntoView({block:'center'})}
             onKeyDown={e=>{if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();submit();}}}
-            onChange={e=>setDrafts({...drafts,[anchorDay]:e.target.value})}/>
+            onChange={e=>setDraft(e.target.value)}/>
           <button aria-label="ثبت پارت‌ها" disabled={!draft.trim()}><Plus size={20}/></button>
         </form>
-        <div className="week-options">
+        {(editing || canUndo) && <div className="week-options">
+          {editing && <>
           <select aria-label="محل درج" value={insert??''} onChange={e=>setInsert(e.target.value===''?undefined:Number(e.target.value))}>
             <option value="">آخر روز</option>{rows.map((r,i)=><option key={i} value={i}>قبل پارت {faNum(i+1)}</option>)}
           </select>
@@ -70,9 +70,10 @@ export function WeekNotebook({columns,anchorDay,setAnchorDay,mode,studyPaths,onS
             <option value="" disabled>تکرار…</option><option value="-1">کل روز</option>
             {rows.map((r,i)=><option key={i} value={i}>پارت {faNum(i+1)} · {r.item.text.slice(0,25)}</option>)}
           </select>}
+          </>}
           {canUndo && <button onClick={()=>{save(undoCol,undoCol.rows.filter(r=>!undo.items.some(i=>i.id===r.item.id)).map(r=>r.item));setUndo(undefined);}}>لغو افزودن</button>}
-        </div>
-        {copy!==undefined && <div className="week-copy">{copy===-1?'کل روز':`پارت ${faNum(copy+1)}`} به انتهای کدام روز اضافه شود؟
+        </div>}
+        {editing && copy!==undefined && <div className="week-copy">{copy===-1?'کل روز':`پارت ${faNum(copy+1)}`} به انتهای کدام روز اضافه شود؟
           <div>{columns.map(c=><button key={c.date.iso} onClick={()=>{
             const list=rows.filter((r,i)=>copy===-1||i===copy).map(({item})=>{
               const {reviewKeys,completedDay,progressAmount,startedAt,holidayStudy,...rest}=item;
@@ -80,7 +81,7 @@ export function WeekNotebook({columns,anchorDay,setAnchorDay,mode,studyPaths,onS
             });add(c,list);setCopy(undefined);
           }}>{formatPersianDate(c.date.iso,'weekday').split('،')[0]}</button>)}<button onClick={()=>setCopy(undefined)}>لغو</button></div>
         </div>}
-        <p className="text-[11px] text-[var(--ink-muted)]">برای جابه‌جایی، دسته را روی پارت یا روز مقصد بکش. با لمس متن، جزئیات باز می‌شود.</p>
+        {editing && <p className="text-xs text-[var(--ink-muted)]">دسته را روی پارت یا روز مقصد بکش.</p>}
       </>}
       {!rows.length && !editing && <p className="py-3 text-xs">هنوز پارتی ندارد.</p>}
       {rows.map((row,i)=>{

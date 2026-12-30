@@ -147,6 +147,18 @@ function PlanTaskMeta({ item, paths }: { item: PlanItem; paths: StudyPath[] }) {
   );
 }
 
+// Keep unfinished input isolated by date while navigating between planner views.
+function useDayDraft<T>(day: string, initial: T) {
+  const [values, setValues] = useState<Record<string, T>>({});
+  const update = (next: React.SetStateAction<T>) => setValues(previous => ({
+    ...previous,
+    [day]: typeof next === 'function'
+      ? (next as (value: T) => T)(previous[day] ?? initial)
+      : next,
+  }));
+  return [values[day] ?? initial, update] as const;
+}
+
 export const PlanView: React.FC<PlanViewProps> = ({
   reviewFlags, toggleReview,
   plans,
@@ -177,18 +189,20 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const [importOpen, setImportOpen] = useState(false);
   const [chapterOpen, setChapterOpen] = useState(false);
   const [extraOpen, setExtraOpen] = useState(false);
-  const [newTaskText, setNewTaskText] = useState('');
+  const [newTaskText, setNewTaskText] = useDayDraft(selectedDay, '');
   const [voiceDraft, setVoiceDraft] = useState(0);
-  const [addDetailsOpen, setAddDetailsOpen] = useState(false);
-  const [addSubject, setAddSubject] = useState('');
-  const [addPathId, setAddPathId] = useState('');
-  const [addAmount, setAddAmount] = useState('');
-  const [addUnit, setAddUnit] = useState('تست');
-  const [addMinutes, setAddMinutes] = useState('');
-  const [addPriority, setAddPriority] = useState<PlanPriority | ''>('');
+  const [addDetailsOpen, setAddDetailsOpen] = useDayDraft(selectedDay, false);
+  const [addSubject, setAddSubject] = useDayDraft(selectedDay, '');
+  const [addPathId, setAddPathId] = useDayDraft(selectedDay, '');
+  const [addAmount, setAddAmount] = useDayDraft(selectedDay, '');
+  const [addUnit, setAddUnit] = useDayDraft(selectedDay, 'تست');
+  const [addMinutes, setAddMinutes] = useDayDraft(selectedDay, '');
+  const [addPriority, setAddPriority] = useDayDraft<PlanPriority | ''>(selectedDay, '');
   const [editor, setEditor] = useState<{ index: number; item: PlanItem } | null>(null);
   const [copyMode, setCopyMode] = useState('next');
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [creatingPath, setCreatingPath] = useState(false);
+  const [weekDraft, setWeekDraft] = useDayDraft(selectedDay, '');
   const [pathSubject, setPathSubject] = useState('bio');
   const [pathName, setPathName] = useState('');
   const [pathPosition, setPathPosition] = useState('');
@@ -200,11 +214,11 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const [pathEditPosition, setPathEditPosition] = useState('');
   const [pathEditMinutes, setPathEditMinutes] = useState('');
   const [openPathSubjects, setOpenPathSubjects] = useState<Record<string, boolean>>({});
-  const [progSubject, setProgSubject] = useState('bio');
-  const [progBook, setProgBook] = useState(() => defaultBookFor('bio'));
-  const [progChapter, setProgChapter] = useState('');
-  const [progNote, setProgNote] = useState('');
-  const [newNoteText, setNewNoteText] = useState('');
+  const [progSubject, setProgSubject] = useDayDraft(selectedDay, 'bio');
+  const [progBook, setProgBook] = useDayDraft(selectedDay, defaultBookFor('bio'));
+  const [progChapter, setProgChapter] = useDayDraft(selectedDay, '');
+  const [progNote, setProgNote] = useDayDraft(selectedDay, '');
+  const [newNoteText, setNewNoteText] = useDayDraft(selectedDay, '');
 
   const normalizedDaysOff = useMemo(() => daysOff.map((d) => normalizeStudyDay(d)).filter(Boolean), [daysOff]);
   const isSelectedDayOff = normalizedDaysOff.includes(selectedDay);
@@ -247,7 +261,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
   );
 
   const summary = useMemo(() => summarizePlanProgress(todayPlan.items), [todayPlan.items]);
-  const weekDays = useMemo(() => getWeekDays(selectedDay), [selectedDay]);
   const preview = toolsOpen ? copySchedule(todayPlan, plans, normalizedDaysOff, copyMode) : [];
   const progBookOptions = SUBJECT_BOOK_OPTIONS[progSubject] || [{ id: 'all', title: 'همه مباحث' }];
   const progChapterOptions = getChaptersForSubjectAndBook(progSubject, progBook);
@@ -413,6 +426,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       defaultMinutes: toInt(pathMinutes, 0),
     });
     onSaveStudyPaths?.(upsertStudyPath(studyPaths, path));
+    setCreatingPath(false);
     setPathName('');
     setPathPosition('');
     setPathMinutes('');
@@ -565,7 +579,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
           <div className="flex min-w-0 items-center gap-2">
             <CalendarCheck className="h-5 w-5 shrink-0 text-[var(--plan-ink)]" strokeWidth={2.3} aria-hidden="true" />
             <div className="min-w-0">
-              <h1 className="truncate text-[15px] font-black leading-6 text-[var(--plan-ink)] sm:text-lg">برنامه روزانه</h1>
+              <h1 className="truncate text-[15px] font-black leading-6 text-[var(--plan-ink)] sm:text-lg">{section === 'week' ? 'برنامه هفتگی' : section === 'paths' ? 'مسیرهای مطالعه' : 'برنامه روزانه'}</h1>
               <p className="mt-0.5 truncate text-[10.5px] font-semibold text-[var(--plan-ink)]/75 sm:text-[11px]">
                 {formatPersianDate(selectedDay, 'weekday')}
               </p>
@@ -602,7 +616,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
       </section>
 
       {/* Primary navigation: three clear jobs */}
-      <div className="plan-tabs grid grid-cols-3 gap-1 rounded-2xl p-1.5 text-xs font-bold" role="tablist" aria-label="بخش‌های برنامه">
+      <div className="plan-tabs grid grid-cols-3 gap-1 rounded-2xl p-1.5 text-xs font-bold" role="group" aria-label="بخش‌های برنامه">
         {([
           { id: 'today' as const, label: 'امروز', icon: CalendarCheck },
           { id: 'paths' as const, label: 'مسیرها', icon: BookOpen },
@@ -613,8 +627,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
             <button
               key={tab.id}
               type="button"
-              role="tab"
-              aria-selected={section === tab.id}
               aria-pressed={section === tab.id}
               onClick={() => {
                 playTap();
@@ -623,7 +635,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               className="plan-tab min-h-11 rounded-xl transition-all cursor-pointer text-xs inline-flex items-center justify-center gap-1.5"
             >
               <Icon size={15} aria-hidden="true" />
-              {tab.label}
+              {tab.id === 'today' && selectedDay !== today ? 'روزانه' : tab.label}
               {tab.id === 'today' && summary.total > 0 && (
                 <span className="plan-tab-count">{faNum(summary.full)}/{faNum(summary.total)}</span>
               )}
@@ -647,7 +659,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
         </div>
       )}
 
-      {section !== 'paths' && reviewFlags && toggleReview && <ChapterSuggestions studyPaths={studyPaths} sessions={sessions} plans={plans} flags={reviewFlags} toggle={toggleReview} save={onSavePlan} />}
       {section === 'today' && (
         <>
           <section className="editorial-card plan-today-card p-3.5 sm:p-4 space-y-3" aria-label="کارهای روز">
@@ -687,35 +698,6 @@ export const PlanView: React.FC<PlanViewProps> = ({
               </div>
             )}
 
-            <div className="plan-week-strip" role="group" aria-label="روزهای هفته">
-              {weekDays.map((day) => {
-                const selected = day.iso === selectedDay;
-                const isToday = day.iso === today;
-                const dayInfo = dayStatusMap[day.iso];
-                const isOff = normalizedDaysOff.includes(day.iso);
-                return (
-                  <button
-                    key={day.iso}
-                    type="button"
-                    aria-pressed={selected}
-                    aria-label={`${formatPersianDate(day.iso, 'weekday')}${isToday ? '، امروز' : ''}${isOff ? '، تعطیل' : ''}`}
-                    onClick={() => {
-                      playTap();
-                      setSelectedDay(day.iso);
-                    }}
-                    className={`plan-week-day ${selected ? 'is-selected' : ''} ${isToday ? 'is-today' : ''} ${isOff ? 'is-off' : ''}`}
-                  >
-                    <span className="plan-week-name">{formatPersianDate(day.iso, 'weekday').split('،')[0]}</span>
-                    <b>{faNum(day.dayNum)}</b>
-                    <i
-                      className={`plan-week-dot ${(dayInfo?.total || 0) > 0 ? 'has-plan' : ''} ${dayInfo?.activity ? 'has-activity' : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                );
-              })}
-            </div>
-
             {isSelectedDayOff && (
               <div className="plan-dayoff-note rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                 این روز تعطیل است؛ کارهایی که اینجا اضافه کنی با «می‌خونم» ثبت می‌شوند.
@@ -723,16 +705,22 @@ export const PlanView: React.FC<PlanViewProps> = ({
             )}
 
             <form onSubmit={handleAddItem} className="plan-add-form space-y-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <input
                   type="text"
                   value={newTaskText}
                   onChange={(event) => setNewTaskText(event.target.value)}
                   aria-label="پارت جدید"
                   style={{ minWidth: 0 }}
-                  placeholder="چه کاری؟ مثلاً: ۶۰ تست زیست یا ادامه ویدیو ج۴"
+                  placeholder="مثلاً ۶۰ تست زیست"
                   className="plan-add-input flex-1 h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
                 />
+                <button type="button" aria-label="درس، مسیر، حجم و زمان" title="جزئیات پارت"
+                  className="plan-details-toggle" aria-expanded={addDetailsOpen}
+                  aria-controls={addDetailsOpen ? 'plan-add-details' : undefined}
+                  onClick={() => { playTap(); setAddDetailsOpen(value => !value); }}>
+                  <SlidersHorizontal size={17} aria-hidden="true" />
+                </button>
                 <VoiceMicButton
                   targetKey={`${selectedDay}:${voiceDraft}`}
                   onTranscript={(text) => setNewTaskText(prev => appendDictation(prev, text))}
@@ -742,24 +730,9 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    playTap();
-                    setAddDetailsOpen((value) => !value);
-                  }}
-                  aria-expanded={addDetailsOpen}
-                  aria-controls="plan-add-details"
-                  className="plan-details-toggle"
-                >
-                  <SlidersHorizontal size={14} aria-hidden="true" />
-                  {addDetailsOpen ? 'بستن جزئیات' : 'درس، مسیر، حجم و زمان (اختیاری)'}
-                </button>
-                {selectedPath?.lastPosition && (
-                  <span className="plan-add-last">آخرین موقعیت: {selectedPath.lastPosition}</span>
-                )}
-              </div>
+              {selectedPath?.lastPosition && (
+                <p className="plan-add-last">آخرین موقعیت: {selectedPath.lastPosition}</p>
+              )}
               {addDetailsOpen && (
                 <div id="plan-add-details" className="plan-add-details grid grid-cols-2 gap-2 rounded-2xl p-2.5 sm:grid-cols-4">
                   <label className="planner-field">
@@ -817,7 +790,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                         value={addUnit}
                         onChange={(event) => setAddUnit(event.target.value)}
                         maxLength={18}
-                        className="planner-input w-16 shrink-0 text-center"
+                        className="planner-input planner-unit-input text-center"
                         aria-label="واحد حجم"
                       />
                     </div>
@@ -923,6 +896,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
               )}
             </div>
 
+            {reviewFlags && toggleReview && <ChapterSuggestions studyPaths={studyPaths} sessions={sessions} plans={plans} flags={reviewFlags} toggle={toggleReview} save={onSavePlan} />}
             <details
               className="plan-tools yar-details"
               onToggle={(event) => setToolsOpen(event.currentTarget.open)}
@@ -1044,7 +1018,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                     <BookOpen className="w-4 h-4 text-[var(--accent-ink)]" />
                     <h3 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">ثبت پیشرفت فصول</h3>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label="آخرین مبحث خوانده‌شده در هر درس">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="آخرین مبحث خوانده‌شده در هر درس">
                     {subjectPreviews.map((entry) => (
                       <article key={entry.subject} className="plan-snippet rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 min-w-0">
                         <div className="flex items-center gap-2 mb-2">
@@ -1060,6 +1034,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                   <form onSubmit={handleAddProgressEntry} className="space-y-2.5 text-xs">
                     <div className="grid grid-cols-2 gap-2">
                       <select
+                        aria-label="درس برای ثبت پیشرفت"
                         value={progSubject}
                         onChange={(event) => {
                           const nextSubject = event.target.value;
@@ -1111,7 +1086,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                       </button>
                     </div>
                   </form>
-                  <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)] max-h-48 overflow-y-auto">
+                  <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)]">
                     {todayProgressList.length === 0 ? (
                       <p className="text-center py-3 text-xs text-[var(--ink-muted)]">برای این روز پیشرفتی ثبت نشده است.</p>
                     ) : (
@@ -1122,8 +1097,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
                             <div className="flex items-center gap-2 min-w-0">
                               <Subject3DIcon subject={subj} size="xs" />
                               <div className="min-w-0">
-                                <span className="font-bold text-xs text-[var(--ink-primary)] block truncate">{subj.name} — {p.chapter}</span>
-                                {p.note && <p className="text-[10.5px] text-[#767C86] truncate">{p.note}</p>}
+                                <span className="font-bold text-xs text-[var(--ink-primary)] block break-words">{subj.name} — {p.chapter}</span>
+                                {p.note && <p className="text-xs text-[var(--ink-muted)] break-words">{p.note}</p>}
                               </div>
                             </div>
                             <AnimatedDeleteButton onDelete={() => onDeleteProgress(p.id)} size="sm" title="حذف" />
@@ -1154,7 +1129,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                     </form>
                     <div className="space-y-1.5">
                       {todayNotesList.length === 0 ? (
-                        <p className="text-center py-2.5 text-xs text-[#767C86]">یادداشتی ثبت نشده است.</p>
+                        <p className="text-center py-2.5 text-xs text-[var(--ink-muted)]">یادداشتی ثبت نشده است.</p>
                       ) : (
                         todayNotesList.map((note) => (
                           <div key={note.id} className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between gap-2">
@@ -1172,19 +1147,19 @@ export const PlanView: React.FC<PlanViewProps> = ({
                     </h3>
                     <div className="grid grid-cols-2 gap-2 text-xs">
                       <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">
-                        <span className="text-[#767C86]">مطالعه</span>
+                        <span className="text-[var(--ink-muted)]">مطالعه</span>
                         <span className="font-mono font-bold tabular-nums" dir="ltr">{fmtHM(totalMinutes)}</span>
                       </div>
                       <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">
-                        <span className="text-[#767C86]">تست‌ها</span>
+                        <span className="text-[var(--ink-muted)]">تست‌ها</span>
                         <span className="font-mono font-bold tabular-nums">{faNum(totalTests)}</span>
                       </div>
                       <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">
-                        <span className="text-[#767C86]">درست/غلط</span>
+                        <span className="text-[var(--ink-muted)]">درست/غلط</span>
                         <span className="font-mono font-bold tabular-nums">{faNum(totalCorrect)}/{faNum(totalWrong)}</span>
                       </div>
                       <div className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between">
-                        <span className="text-[#767C86]">درصد</span>
+                        <span className="text-[var(--ink-muted)]">درصد</span>
                         <span className="font-mono font-black text-[var(--accent-ink)] tabular-nums">
                           {totalTests > 0 ? fmtPercent(masteryPercent) : '—'}
                         </span>
@@ -1201,16 +1176,12 @@ export const PlanView: React.FC<PlanViewProps> = ({
       {section === 'paths' && (
         <div className="plan-paths space-y-3">
           <section className="editorial-card p-3.5 sm:p-4 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-black text-[var(--ink-primary)]">مسیرهای مطالعه</h2>
-                <p className="mt-1 text-[11px] leading-5 text-[var(--ink-muted)]">
-                  برای هر درس منبع‌های مستقل بساز؛ آخرین جایی که رسیدی همین‌جا می‌ماند و با «ادامه» تایمر از همان درس و مسیر پر می‌شود.
-                </p>
-              </div>
-            </div>
-
-            <form onSubmit={handleCreatePath} className="plan-path-form rounded-2xl p-2.5 space-y-2">
+            {groups.length > 0 && (
+              <button type="button" className="planner-ghost-btn w-full" aria-expanded={creatingPath} onClick={() => setCreatingPath(open => !open)}>
+                {creatingPath ? 'بستن فرم' : <><Plus size={16} /> مسیر جدید</>}
+              </button>
+            )}
+            {(creatingPath || !groups.length) && (<form onSubmit={handleCreatePath} className="plan-path-form rounded-2xl p-2.5 space-y-2">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                 <label className="planner-field sm:col-span-3">
                   <span>درس</span>
@@ -1273,7 +1244,7 @@ export const PlanView: React.FC<PlanViewProps> = ({
                 </button>
               </div>
               {pathError && <p className="planner-field-error" role="alert">{pathError}</p>}
-            </form>
+            </form>)}
 
             {groups.length === 0 ? (
               <div className="plan-empty-state">
@@ -1414,7 +1385,11 @@ export const PlanView: React.FC<PlanViewProps> = ({
       )}
 
       {section === 'week' && (
+        <>
         <WeeklyPlanSheet
+          onDayChange={setSelectedDay}
+          draft={weekDraft}
+          setDraft={setWeekDraft}
           onTask={onTask}
           day={selectedDay}
           plans={plans}
@@ -1425,6 +1400,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
           onSavePlans={onSavePlans}
           soundEnabled={soundEnabled}
         />
+        {reviewFlags && toggleReview && <ChapterSuggestions studyPaths={studyPaths} sessions={sessions} plans={plans} flags={reviewFlags} toggle={toggleReview} save={onSavePlan} />}
+        </>
       )}
 
       {editor && (
@@ -1442,6 +1419,8 @@ export const PlanView: React.FC<PlanViewProps> = ({
       )}
 
       <PlanImportModal
+        key={selectedDay}
+        initialDay={selectedDay}
         isOpen={importOpen}
         onClose={() => setImportOpen(false)}
         plans={plans}

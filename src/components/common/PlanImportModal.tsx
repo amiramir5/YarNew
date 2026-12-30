@@ -17,9 +17,11 @@ import { getSubject } from '../../lib/constants';
 import { compressImage, shrinkImageDataUrl } from '../../lib/imageUtils';
 import { parsePlanFromImage, isAiKeyConfigured } from '../../lib/ai';
 import { getWeekDays, studyDayKey, formatPersianDate, normalizeStudyDay } from '../../lib/jalali';
+import { PlannerDate } from '../planner/PlannerDate';
 import { useModalA11y } from '../../hooks/useModalA11y';
 
 interface PlanImportModalProps {
+  initialDay?: string;
   isOpen: boolean;
   onClose: () => void;
   plans: DailyPlan[];
@@ -29,6 +31,7 @@ interface PlanImportModalProps {
 }
 
 export const PlanImportModal: React.FC<PlanImportModalProps> = ({
+  initialDay = studyDayKey(),
   isOpen,
   onClose,
   plans,
@@ -47,7 +50,7 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
   const [title, setTitle] = useState('');
   const [warnings, setWarnings] = useState<string[]>([]);
   const [reviewed, setReviewed] = useState(false);
-  const [targetWeek, setTargetWeek] = useState(() => getWeekDays(studyDayKey())[0].iso);
+  const [targetWeek, setTargetWeek] = useState(() => getWeekDays(initialDay)[0].iso);
 
   const reset = () => {
     requestVersion.current++;
@@ -211,9 +214,12 @@ export const PlanImportModal: React.FC<PlanImportModalProps> = ({
             onChange={handlePick}
             className="hidden"
           />
-          <label className="block text-xs font-bold">تاریخ هفتهٔ برنامه
-            <input type="date" value={targetWeek} onChange={e => { if(e.target.value) { requestVersion.current++; setIsParsing(false); setIsProcessing(false); setTargetWeek(e.target.value); setParsedDays([]); } }} className="block mt-2 w-full p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)]" />
-          </label>
+          <PlannerDate label="هفتهٔ برنامه" value={targetWeek} onChange={iso => {
+            if (getWeekDays(iso)[0].iso === weekStart) return;
+            requestVersion.current++;
+            setIsParsing(false); setIsProcessing(false); setReviewed(false);
+            setTargetWeek(getWeekDays(iso)[0].iso); setParsedDays([]);
+          }} />
 
           {!imageData ? (
             <button

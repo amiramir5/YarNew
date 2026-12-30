@@ -164,7 +164,7 @@ export const PlanTaskEditor: React.FC<PlanTaskEditorProps> = ({
         tabIndex={-1}
         className="planner-task-editor rn-modal-panel relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl outline-none sm:rounded-3xl"
       >
-        <header className="planner-editor-head flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3.5">
+        <div className="planner-editor-head flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3.5">
           <div className="flex items-center gap-2.5">
             <span className="planner-editor-icon" aria-hidden="true"><SlidersHorizontal size={17} /></span>
             <div>
@@ -175,9 +175,10 @@ export const PlanTaskEditor: React.FC<PlanTaskEditorProps> = ({
           <button type="button" onClick={onClose} className="planner-icon-btn" aria-label="بستن جزئیات پارت">
             <X size={18} />
           </button>
-        </header>
+        </div>
 
-        <form onSubmit={handleSubmit} className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+        <form onSubmit={handleSubmit} className="flex flex-col min-h-0 text-xs">
+          <div className="space-y-4 overflow-y-auto p-4">
           <label className="planner-field block">
             <span>متن پارت</span>
             <textarea
@@ -346,7 +347,7 @@ export const PlanTaskEditor: React.FC<PlanTaskEditorProps> = ({
               {!knownDay && <p className="mt-1 text-[10px] text-[var(--ink-muted)]">این پارت خارج از هفتهٔ نمایش‌داده‌شده است.</p>}
             </div>
           )}
-
+          </div>
           <div className="planner-editor-actions flex flex-wrap items-center justify-between gap-2 pt-1">
             {onDelete ? (
               <button
@@ -363,7 +364,7 @@ export const PlanTaskEditor: React.FC<PlanTaskEditorProps> = ({
             ) : <span />}
             <div className="flex items-center gap-2">
               <button type="button" onClick={onClose} className="planner-ghost-btn">انصراف</button>
-              <button type="submit" className="planner-primary-btn">ذخیرهٔ تغییرات</button>
+              <button type="submit" className="planner-primary-btn">ذخیره</button>
             </div>
           </div>
         </form>

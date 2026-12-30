@@ -20,6 +20,7 @@ interface DayStatusInfo {
 }
 
 interface PersianCalendarProps {
+  min?: string;
   selectedDate: string;
   onSelectDate: (iso: string) => void;
   dayStatusMap: Record<string, DayStatusInfo>;
@@ -36,6 +37,7 @@ const RING_COUNT = 18;
  * Keeps the existing month/week modes and day-off interactions.
  */
 export const PersianCalendar: React.FC<PersianCalendarProps> = ({
+  min,
   selectedDate,
   onSelectDate,
   dayStatusMap,
@@ -267,7 +269,8 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                     <button
                       key={cell.iso}
                       type="button"
-                      {...dayActions(cell.iso)}
+                      disabled={!!min && cell.iso < min}
+                      {...(onToggleDayOff ? dayActions(cell.iso) : {})}
                       aria-pressed={isSelected}
                       aria-current={isToday ? 'date' : undefined}
                       aria-label={`${formatPersianDate(cell.iso, 'short')}${hasTasks || status?.activity ? '، دارای فعالیت' : ''}${daysOff.includes(cell.iso) ? '، تعطیل' : ''}`}
@@ -332,7 +335,8 @@ export const PersianCalendar: React.FC<PersianCalendarProps> = ({
                   <button
                     key={iso}
                     type="button"
-                    {...dayActions(iso)}
+                    disabled={!!min && iso < min}
+                    {...(onToggleDayOff ? dayActions(iso) : {})}
                     aria-pressed={active}
                     aria-current={isToday ? 'date' : undefined}
                     onClick={() => {
