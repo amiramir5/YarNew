@@ -254,6 +254,8 @@ export default function App() {
   const [exams, setExams] = useState<Exam[]>(() => loadExams());
   const [mistakes, setMistakes] = useState<MistakeCard[]>(() => loadMistakes());
   const [plans, setPlans] = useState<DailyPlan[]>(() => loadPlans());
+  const draftOwner = getActiveUserEmail();
+  const plannerDrafts = useMemo(() => new Map<string, unknown>(), [draftOwner]);
   const [notes, setNotes] = useState<QuickNote[]>(() => loadNotes());
   const [progressList, setProgressList] = useState<ProgressEntry[]>(() => loadProgress());
   const [checklist, setChecklist] = useState<Record<string, boolean>>(() => loadChecklist());
@@ -1016,6 +1018,9 @@ export default function App() {
   const startTimerNow = () => {
     if (!timerAccountReady()) return;
     if (isTimerRunning) return; // already running — don't restart clock
+    if (timerPlanContext?.itemId && timerPlanContext.planDay) {
+      markPlanItemStarted(timerPlanContext.planDay, timerPlanContext.itemId);
+    }
     clearRest();
     const now = Date.now();
     const day = studyDayKey();
@@ -1311,16 +1316,15 @@ export default function App() {
       if (daily) {
         let changed = false;
         const items = daily.items.map((it) => {
-          if (it.id !== newSession.planItemId) return it;
+          if (it.id !== newSession.planItemId || (it.subject && it.subject !== newSession.subject)) return it;
           changed = true;
           let nextItem = withPlanItemStatus(it, newSession.planOutcome as PlanTaskStatus, newSession.day);
-          if (newSession.planOutcome === 'partial') {
+          if (newSession.planOutcome === 'partial' || newSession.planAchievedAmount) {
             const achieved = Number(newSession.planAchievedAmount);
             if (Number.isFinite(achieved) && achieved > 0) {
-              const target = Number(nextItem.targetAmount);
               nextItem = {
                 ...nextItem,
-                progressAmount: Math.min(target > 0 ? target : Infinity, (it.progressAmount || 0) + achieved),
+                progressAmount: (it.progressAmount || 0) + achieved,
                 startedAt: nextItem.startedAt || newSession.created_at,
               };
             } else if (!nextItem.startedAt) {
@@ -1587,7 +1591,7 @@ export default function App() {
     if (!daily) return;
     let changed = false;
     const items = daily.items.map((it) => {
-      if (it.id !== itemId) return it;
+      if (it.id !== itemId || (it.subject && it.subject !== activeSubject)) return it;
       const next = startPlanItem(it);
       if (next !== it) changed = true;
       return next;
@@ -1607,7 +1611,6 @@ export default function App() {
       setActiveChapter(fields.chapter);
       setActiveGoftar(fields.goftar);
       setTimerPlanContext(context);
-      if (context.itemId && context.planDay) markPlanItemStarted(context.planDay, context.itemId);
     } else {
       pushToast('اول پارت فعلی را تمام کن. تایمر همان پارت باز است.');
     }
@@ -2227,6 +2230,8 @@ export default function App() {
 
           {activeView === 'plan' && (
             <PlanView
+              key={draftOwner || 'guest'}
+              drafts={plannerDrafts}
               reviewFlags={checklist}
               toggleReview={handleToggleChecklistItem}
               onTask={handleStartPlanTask}
@@ -2455,6 +2460,7 @@ export default function App() {
       />
 
       <FinishSessionModal
+        key={draftOwner || 'guest'}
         finishWindow={finishWindow}
         isOpen={finishSessionOpen}
         onClose={() => setFinishSessionOpen(false)}

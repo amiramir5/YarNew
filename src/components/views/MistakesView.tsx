@@ -258,6 +258,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
 
   const [subject, setSubject] = useState('bio');
   const [grade, setGrade] = useState<'دهم' | 'یازدهم' | 'دوازدهم'>('دهم');
+  const [gradeChosen, setGradeChosen] = useState(false);
   const [chapter, setChapter] = useState('');
   const [cause, setCause] = useState(MISTAKE_CAUSES[0]);
   const [importance, setImportance] = useState(3);
@@ -339,7 +340,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
         deleted_at: null,
         device_id: 'client',
         subject,
-        chapter: chapter || undefined,
+        chapter: chapter || (gradeChosen ? grade : undefined),
         cause,
         question: question.trim() + (answer.trim() ? answerMarker + answer.trim() : ''),
         source: source.trim() || undefined,
@@ -986,6 +987,7 @@ export const MistakesView: React.FC<MistakesViewProps> = ({
                     type="button"
                     onClick={() => {
                       setGrade(g);
+                      setGradeChosen(true);
                       setChapter('');
                     }}
                     className={`leitner-seg-btn cursor-pointer ${grade === g ? 'is-active' : ''}`}

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { testTotals } from '../../lib/sessionTotals';
 import { useLiveTimerSeconds } from '../../lib/liveTimer';
 import {
   BarChart3,
@@ -146,14 +147,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const totalTodaySeconds = todayStaticSeconds + (timerDay === today ? liveTimerSeconds : 0);
   const currentMinutes = Math.round(totalTodaySeconds / 60);
 
-  const todayTests = useMemo(
-    () =>
-      todaySessions.reduce(
-        (sum, s) => sum + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
-        0
-      ),
-    [todaySessions]
-  );
+  const todayTests = useMemo(() => testTotals(todaySessions).total, [todaySessions]);
 
   const targetMinutes = settings.dailyGoalMinutes || 360;
   const goalPercent = Math.min(100, Math.round((currentMinutes / Math.max(1, targetMinutes)) * 100));

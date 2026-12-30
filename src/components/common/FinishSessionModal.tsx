@@ -77,9 +77,21 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
   const [taskOutcome, setTaskOutcome] = useState<'full' | 'partial' | 'keep'>('partial');
   const [achievedAmount, setAchievedAmount] = useState('');
 
-  // Sync initial values when opened
+  const draftId = React.useRef<string | undefined>(undefined);
+  const lastDuration = React.useRef('');
+  const planLinked = !!planContext?.itemId && subject === (planContext.subject || initialSubject);
+  // Keep edits when reopening the same paused timer. Follow elapsed time unless manually edited.
   useEffect(() => {
     if (isOpen) {
+      const duration = String(Math.max(1, Math.round(elapsedSeconds / 60)));
+      if (initialSessionId && draftId.current === initialSessionId) {
+        const previous = lastDuration.current;
+        setDurationMinutes(value => value === previous ? duration : value);
+        lastDuration.current = duration;
+        return;
+      }
+      draftId.current = initialSessionId;
+      lastDuration.current = duration;
       setSessionId(initialSessionId || uid());
       setSubject(initialSubject);
       setBook(initialBook || 'all');
@@ -91,7 +103,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       setBlank('0');
       setNote('');
       setQuality({focus:'',energy:'',cause:'',resource:''});
-      setDurationMinutes(String(Math.max(1, Math.round(elapsedSeconds / 60))));
+      setDurationMinutes(duration);
       const linkedPath = findStudyPath(studyPaths, planContext?.pathId);
       setPathDraft(startPathDraft(linkedPath?.id || ''));
       const reviewing=studyInfo(planContext?.text || '').review;
@@ -154,7 +166,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       finalChapter = finalChapter ? `${finalChapter} (${goftar.trim()})` : goftar.trim();
     }
 
-    const linkedPath = findStudyPath(studyPaths, pathId);
+    const path = findStudyPath(studyPaths, pathId);
+    const linkedPath = path?.subject === subject ? path : undefined;
     const reached = cleanReached;
     const achieved = toInt(achievedAmount, 0);
     const testsTotal = cNum + wNum + bNum;
@@ -179,13 +192,14 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
       note: [note.trim() || `پارت تمرکز زمان‌سنج — ${finalChapter || currentSubj.name}`,
         quality.focus&&`تمرکز: ${quality.focus}/۵`,quality.energy&&`انرژی: ${quality.energy}/۵`,
         quality.cause&&`حواس‌پرتی: ${quality.cause}`,quality.resource.trim()&&`منبع: ${quality.resource.trim()}`,
+        planLinked && taskOutcome !== 'keep' && targetForTests && achieved > 0 && !testsTotal && `حجم بدون تفکیک: ${achieved} تست`,
         linkedPath && `مسیر: ${linkedPath.name}${reached ? ` · تا ${reached}` : ''}`].filter(Boolean).join(' · '),
       day,
       type,
-      ...(planContext?.itemId ? { planItemId: planContext.itemId, planDay: planContext.planDay || day } : {}),
+      ...(planLinked ? { planItemId: planContext.itemId, planDay: planContext.planDay || day } : {}),
       ...(linkedPath ? { pathId: linkedPath.id, pathName: linkedPath.name } : {}),
       ...(linkedPath && reached ? { pathPosition: reached, updatePathPosition } : {}),
-      ...(planContext?.itemId ? { planOutcome: taskOutcome, planAchievedAmount: resolvedAchieved > 0 ? resolvedAchieved : undefined } : {}),
+      ...(planLinked ? { planOutcome: taskOutcome, planAchievedAmount: taskOutcome !== 'keep' && resolvedAchieved > 0 ? resolvedAchieved : undefined } : {}),
     };
 
     onSave(session);
@@ -228,7 +242,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
         </div>
 
         {/* Content Form */}
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 text-xs">
+        <form onSubmit={handleSubmit} className="flex flex-col min-h-0 text-xs">
+          <div className="p-4 sm:p-5 space-y-4 overflow-y-auto min-h-0">
           {/* Time summary card — duration is editable before saving */}
           <div className="p-3.5 rounded-2xl bg-[var(--accent-soft)]/55 border border-[var(--border-strong)] space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -289,7 +304,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
             <div className="flex items-center gap-2">
               <Subject3DIcon subject={currentSubj} size="sm" />
               <select
-                value={subject}
+                aria-label="درس مطالعه‌شده" value={subject}
                 onChange={(e) => {
                   const nextSubject = e.target.value;
                   setSubject(nextSubject);
@@ -353,7 +368,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
               فصل کتاب درسی
             </label>
             <select
-              value={chapter}
+              aria-label="فصل" value={chapter}
               onChange={(e) => {
                 setChapter(e.target.value);
                 setGoftar('');
@@ -390,7 +405,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
             </div>
             {availableTopics.length > 0 ? (
               <select
-                value={goftar}
+                aria-label="گفتار یا مبحث" value={goftar}
                 onChange={(e) => setGoftar(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-medium focus:outline-none focus:border-[var(--accent)]"
               >
@@ -408,7 +423,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
             ) : (
               <input
                 type="text"
-                value={goftar}
+                aria-label="گفتار یا مبحث" value={goftar}
                 onChange={(e) => setGoftar(e.target.value)}
                 placeholder="اختیاری — مثلاً گفتار ۱، استوکیومتری یا نکته‌نویسی تستی"
                 className="w-full px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
@@ -493,7 +508,8 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
           </div>
 
           {/* Link back to the planned part and fair partial progress */}
-          {planContext?.itemId && (
+          {planContext?.itemId && !planLinked && <p role="status">درس عوض شده؛ وضعیت پارت برنامه تغییر نمی‌کند.</p>}
+          {planLinked && (
             <div className="finish-plan-box rounded-2xl border border-[var(--border-strong)] bg-[var(--accent-soft)]/45 p-3.5 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -542,7 +558,6 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                     <input
                       type="number"
                       min="0"
-                      max={Number(planContext.targetAmount) || undefined}
                       inputMode="numeric"
                       value={achievedAmount}
                       onChange={(e) => setAchievedAmount(e.target.value)}
@@ -569,7 +584,10 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
                 <button
                   key={t}
                   type="button"
-                  onClick={() => {setType(t);if(t==='مرور مبحث')setUpdatePathPosition(false);}}
+                  onClick={() => {
+                    if ((type === 'مرور مبحث') !== (t === 'مرور مبحث')) setUpdatePathPosition(t !== 'مرور مبحث');
+                    setType(t);
+                  }}
                   className={`py-2 px-2.5 rounded-xl text-center font-bold transition-all cursor-pointer truncate ${
                     type === t
                       ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] shadow-xs'
@@ -645,7 +663,7 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
             </label>
             <input
               type="text"
-              value={note}
+              aria-label="یادداشت پارت" value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="مثلاً: مرور شکل‌های صفحات ۵۲ تا ۵۵ کتاب و حل ۲۰ تست دامی"
               className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)]"
@@ -659,14 +677,14 @@ export const FinishSessionModal: React.FC<FinishSessionModalProps> = ({
             <label>منبع یا صفحه<input maxLength={80} className="w-full" value={quality.resource} onChange={e=>setQuality({...quality,resource:e.target.value})}/></label></div>
             <p>این موارد به یادداشت پارت اضافه می‌شوند.</p>
           </details>
-          {/* Actions */}
-          <div className="pt-2 flex items-center justify-end gap-2.5">
+          </div>
+          <div className="shrink-0 p-3 border-t border-[var(--border-hairline)] flex items-center justify-end gap-2.5">
             <button
               type="button"
               onClick={onClose}
               className="px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] font-bold cursor-pointer"
             >
-              انصراف
+              بازگشت
             </button>
             <button
               type="submit"

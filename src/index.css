@@ -9825,3 +9825,23 @@ body.weekly-dragging-active, body.weekly-dragging-active * {
 .voice-status .voice-accept { background:var(--accent);color:white;border-radius:12px;padding:0 12px;min-height:40px;font-weight:800; }
 .voice-status p { border-top:1px solid var(--border-hairline);padding-top:6px;margin-top:5px;max-height:5.8em;overflow:auto; }
 .voice-status progress { accent-color:var(--accent);height:6px; }
+@media (max-height: 830px) {
+  .focus-stage .focus-hint { display: none; }
+  .focus-stage .timer-plan-strip { margin-top: .4rem; padding: .45rem .7rem; }
+  .focus-stage .focus-dial { margin-block: .45rem; }
+  .focus-stage .focus-dial > div { width: 164px; height: 164px; }
+}
+@media (max-height: 530px) and (min-width: 620px) {
+  .focus-stage.focus-zen {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    padding: max(.6rem, env(safe-area-inset-top)) 1rem max(.6rem, env(safe-area-inset-bottom));
+    gap: .5rem 1rem;
+    align-content: center;
+  }
+  .focus-zen .focus-heading, .focus-zen .timer-plan-strip { grid-column: 1; align-self: center; }
+  .focus-zen .focus-dial { grid-column: 2; grid-row: 1; }
+  .focus-zen .focus-actions { grid-column: 2; grid-row: 2; }
+  .focus-zen .focus-actions > :first-child { margin-bottom: .25rem; }
+  .focus-zen .focus-actions > :last-child { padding-block: .3rem; }
+}

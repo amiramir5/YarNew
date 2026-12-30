@@ -305,6 +305,12 @@ export const TimerView: React.FC<TimerViewProps> = ({
     }
   };
 
+  // The fullscreen portal sits above both the finish form and reset confirmation.
+  const finishFromStage = () => {
+    if (isZenMode) handleToggleZen();
+    onFinish();
+  };
+
   const season: SeasonId = seasonPref === 'auto' ? autoSeason : seasonPref;
   const seasonTheme = SEASON_THEMES[season];
 
@@ -396,9 +402,9 @@ export const TimerView: React.FC<TimerViewProps> = ({
 
   const timerStage = (
     <div
-      className={`relative overflow-hidden bg-[#10152B] text-white flex flex-col justify-between transition-colors duration-500 ${
+      className={`focus-stage relative overflow-hidden bg-[#10152B] text-white flex flex-col justify-between transition-colors duration-500 ${
         isZenMode
-          ? 'w-full h-full rounded-none border-0 shadow-none px-4 sm:px-8 md:px-10 py-5 sm:py-8'
+          ? 'focus-zen w-full min-h-full rounded-none border-0 shadow-none px-4 sm:px-8 md:px-10 py-5 sm:py-8'
           : `rounded-3xl border ${seasonTheme.borderClass} p-3 sm:p-6`
       }`}
     >
@@ -406,7 +412,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
       <SeasonalScene season={season} />
 
       {/* Top Controls + Single-Row 4-Season Switcher */}
-      <div className={`relative z-10 w-full space-y-3 ${isZenMode ? 'max-w-2xl mx-auto' : ''}`}>
+      <div className={`focus-heading relative z-10 w-full space-y-3 ${isZenMode ? 'max-w-2xl mx-auto' : ''}`}>
         <div className="grid grid-cols-[44px_minmax(0,1fr)_44px] sm:grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-2 w-full">
           <button
             type="button"
@@ -527,7 +533,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
           )}
           {(Number.isFinite(plannedTargetAmount) && plannedTargetAmount > 0) ||
           (Number.isFinite(plannedMinutes) && plannedMinutes > 0) ? (
-            <p className="mt-2 text-[10.5px] font-medium leading-5 text-white/70">
+            <p className={`${pastPlannedTime ? '' : 'focus-hint'} mt-2 text-[10.5px] font-medium leading-5 text-white/80`}>
               {pastPlannedTime
                 ? 'از زمان پیشنهادی گذشتی؛ هر وقت آماده بودی ثبتش کن. هیچ فشاری نیست.'
                 : 'هرچقدر پیش بروی، در پایان ثبت می‌شود؛ لازم نیست تا آخرِ هدف بمانی.'}
@@ -537,7 +543,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
       )}
 
       {/* Circular Glowing Ring Timer */}
-      <div className="relative z-10 flex flex-col items-center justify-center my-4">
+      <div className="focus-dial relative z-10 flex flex-col items-center justify-center my-4">
         <div className="relative size-[clamp(184px,54vw,228px)] flex items-center justify-center">
           <svg
             className="w-full h-full -rotate-90 drop-shadow-[0_6px_24px_rgba(0,0,0,0.38)]"
@@ -594,7 +600,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
               type="button"
               onClick={() => {
                 playSound('click', soundEnabled);
-                onFinish();
+                finishFromStage();
               }}
               className="px-4 py-2 rounded-xl bg-white text-[#10152B] text-xs font-extrabold hover:bg-white/90 transition-colors cursor-pointer"
             >
@@ -605,7 +611,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
               onClick={() => {
                 playSound('click', soundEnabled);
                 setTargetReached(false);
-                onFinish();
+                finishFromStage();
               }}
               className="px-4 py-2 rounded-xl bg-black/30 border border-white/25 text-xs font-bold hover:bg-black/45 transition-colors cursor-pointer"
             >
@@ -616,13 +622,16 @@ export const TimerView: React.FC<TimerViewProps> = ({
       )}
 
       {/* Tactile Controls + Subject Strip */}
-      <div className="relative z-10 space-y-4">
+      <div className="focus-actions relative z-10 space-y-4">
         <div className="flex items-end justify-center gap-4">
           <div className="flex flex-col items-center gap-1">
             <button
               type="button"
               onClick={() => {
-                if (elapsedSeconds > 0) setConfirmResetOpen(true);
+                if (elapsedSeconds > 0) {
+                  if (isZenMode) handleToggleZen();
+                  setConfirmResetOpen(true);
+                }
               }}
               disabled={elapsedSeconds === 0 && !isRunning}
               className="w-12 h-12 rounded-full bg-black/30 hover:bg-black/45 backdrop-blur-md border border-white/18 disabled:opacity-40 flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer"
@@ -657,7 +666,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
               type="button"
               onClick={() => {
                 playSound('click', soundEnabled);
-                onFinish();
+                finishFromStage();
               }}
               disabled={elapsedSeconds === 0}
               className={`w-12 h-12 rounded-full bg-black/30 ${seasonTheme.finishHoverClass} backdrop-blur-md border border-white/18 disabled:opacity-40 flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer`}
@@ -700,7 +709,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.2, ease: EASE_SMOOTH }}
-        className="fixed inset-0 z-[9999] w-screen h-dvh m-0 p-0 rounded-none border-0 overflow-hidden"
+        className="fixed inset-0 z-[9999] w-screen h-dvh m-0 p-0 rounded-none border-0 overflow-y-auto overscroll-contain"
       >
         {timerStage}
       </motion.div>,
@@ -950,7 +959,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                         پایه / کتاب
                       </label>
                       <select
-                        value={selectedBook}
+                        aria-label="پایه" value={selectedBook}
                         onChange={(e) => {
                           setInternalBook(e.target.value);
                           onSelectBook?.(e.target.value);
@@ -977,7 +986,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                         فصل
                       </label>
                       <select
-                        value={activeChapter}
+                        aria-label="فصل" value={activeChapter}
                         onChange={(e) => {
                           onSelectChapter?.(e.target.value);
                           onSelectGoftar?.('');
@@ -1000,7 +1009,7 @@ export const TimerView: React.FC<TimerViewProps> = ({
                         مبحث / گفتار (اختیاری)
                       </label>
                       <select
-                        value={activeGoftar}
+                        aria-label="گفتار یا مبحث" value={activeGoftar}
                         onChange={(e) => onSelectGoftar?.(e.target.value)}
                         className="w-full h-10 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] focus:outline-none focus:border-[var(--accent)] transition-colors appearance-none px-3"
                       >

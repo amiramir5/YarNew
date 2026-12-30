@@ -96,6 +96,7 @@ function defaultBookFor(subject: string): string {
 type PlanSection = 'today' | 'paths' | 'week';
 
 interface PlanViewProps {
+  drafts?: Map<string, unknown>;
   reviewFlags?: Record<string,boolean>;
   toggleReview?: (key:string)=>void;
   plans: DailyPlan[];
@@ -148,8 +149,11 @@ function PlanTaskMeta({ item, paths }: { item: PlanItem; paths: StudyPath[] }) {
 }
 
 // Keep unfinished input isolated by date while navigating between planner views.
-function useDayDraft<T>(day: string, initial: T) {
-  const [values, setValues] = useState<Record<string, T>>({});
+function useDayDraft<T>(day: string, initial: T, drafts?: Map<string, unknown>, field = '') {
+  const [values, setValues] = useState<Record<string, T>>(() => (drafts?.get(field) as Record<string,T>) || {});
+  React.useLayoutEffect(() => {
+    drafts?.set(field, values);
+  }, [drafts, field, values]);
   const update = (next: React.SetStateAction<T>) => setValues(previous => ({
     ...previous,
     [day]: typeof next === 'function'
@@ -160,6 +164,7 @@ function useDayDraft<T>(day: string, initial: T) {
 }
 
 export const PlanView: React.FC<PlanViewProps> = ({
+  drafts,
   reviewFlags, toggleReview,
   plans,
   progressList,
@@ -189,20 +194,20 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const [importOpen, setImportOpen] = useState(false);
   const [chapterOpen, setChapterOpen] = useState(false);
   const [extraOpen, setExtraOpen] = useState(false);
-  const [newTaskText, setNewTaskText] = useDayDraft(selectedDay, '');
+  const [newTaskText, setNewTaskText] = useDayDraft(selectedDay, '', drafts, 'task');
   const [voiceDraft, setVoiceDraft] = useState(0);
-  const [addDetailsOpen, setAddDetailsOpen] = useDayDraft(selectedDay, false);
-  const [addSubject, setAddSubject] = useDayDraft(selectedDay, '');
-  const [addPathId, setAddPathId] = useDayDraft(selectedDay, '');
-  const [addAmount, setAddAmount] = useDayDraft(selectedDay, '');
-  const [addUnit, setAddUnit] = useDayDraft(selectedDay, 'تست');
-  const [addMinutes, setAddMinutes] = useDayDraft(selectedDay, '');
-  const [addPriority, setAddPriority] = useDayDraft<PlanPriority | ''>(selectedDay, '');
+  const [addDetailsOpen, setAddDetailsOpen] = useDayDraft(selectedDay, false, drafts, 'details');
+  const [addSubject, setAddSubject] = useDayDraft(selectedDay, '', drafts, 'subject');
+  const [addPathId, setAddPathId] = useDayDraft(selectedDay, '', drafts, 'path');
+  const [addAmount, setAddAmount] = useDayDraft(selectedDay, '', drafts, 'amount');
+  const [addUnit, setAddUnit] = useDayDraft(selectedDay, 'تست', drafts, 'unit');
+  const [addMinutes, setAddMinutes] = useDayDraft(selectedDay, '', drafts, 'minutes');
+  const [addPriority, setAddPriority] = useDayDraft<PlanPriority | ''>(selectedDay, '', drafts, 'priority');
   const [editor, setEditor] = useState<{ index: number; item: PlanItem } | null>(null);
   const [copyMode, setCopyMode] = useState('next');
   const [toolsOpen, setToolsOpen] = useState(false);
   const [creatingPath, setCreatingPath] = useState(false);
-  const [weekDraft, setWeekDraft] = useDayDraft(selectedDay, '');
+  const [weekDraft, setWeekDraft] = useDayDraft(selectedDay, '', drafts, 'week');
   const [pathSubject, setPathSubject] = useState('bio');
   const [pathName, setPathName] = useState('');
   const [pathPosition, setPathPosition] = useState('');
@@ -214,11 +219,11 @@ export const PlanView: React.FC<PlanViewProps> = ({
   const [pathEditPosition, setPathEditPosition] = useState('');
   const [pathEditMinutes, setPathEditMinutes] = useState('');
   const [openPathSubjects, setOpenPathSubjects] = useState<Record<string, boolean>>({});
-  const [progSubject, setProgSubject] = useDayDraft(selectedDay, 'bio');
-  const [progBook, setProgBook] = useDayDraft(selectedDay, defaultBookFor('bio'));
-  const [progChapter, setProgChapter] = useDayDraft(selectedDay, '');
-  const [progNote, setProgNote] = useDayDraft(selectedDay, '');
-  const [newNoteText, setNewNoteText] = useDayDraft(selectedDay, '');
+  const [progSubject, setProgSubject] = useDayDraft(selectedDay, 'bio', drafts, 'progressSubject');
+  const [progBook, setProgBook] = useDayDraft(selectedDay, defaultBookFor('bio'), drafts, 'book');
+  const [progChapter, setProgChapter] = useDayDraft(selectedDay, '', drafts, 'chapter');
+  const [progNote, setProgNote] = useDayDraft(selectedDay, '', drafts, 'progressNote');
+  const [newNoteText, setNewNoteText] = useDayDraft(selectedDay, '', drafts, 'note');
 
   const normalizedDaysOff = useMemo(() => daysOff.map((d) => normalizeStudyDay(d)).filter(Boolean), [daysOff]);
   const isSelectedDayOff = normalizedDaysOff.includes(selectedDay);

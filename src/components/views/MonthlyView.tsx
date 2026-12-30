@@ -1,4 +1,5 @@
 import React, { memo, useMemo, useState } from 'react';
+import { testTotals } from '../../lib/sessionTotals';
 import {
   Clock,
   Target,
@@ -80,16 +81,13 @@ const MonthlyViewComponent: React.FC<MonthlyViewProps> = ({ sessions, exams }) =
 
   const { monthMinutes, monthTests, avgExamScore, activeDays } = useMemo(() => {
     const minutes = Math.round(selectedBucket.sessions.reduce((sum, s) => sum + s.seconds, 0) / 60);
-    const tests = selectedBucket.sessions.reduce(
-      (sum, s) => sum + s.correct + s.wrong + s.blank,
-      0
-    );
+    const tests = testTotals(selectedBucket.sessions).total;
     const monthExamsList = selectedBucket.exams.filter(e=>!written(e));
     const avg =
       monthExamsList.length > 0
         ? monthExamsList.reduce((sum, e) => sum + e.percent, 0) / monthExamsList.length
         : null;
-    const active = new Set(selectedBucket.sessions.map((s) => normalizeStudyDay(s.day))).size;
+    const active = new Set(selectedBucket.sessions.filter(s => s.seconds > 0).map((s) => normalizeStudyDay(s.day))).size;
     return { monthMinutes: minutes, monthTests: tests, avgExamScore: avg, activeDays: active };
   }, [selectedBucket]);
 

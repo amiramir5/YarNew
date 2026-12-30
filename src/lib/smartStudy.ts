@@ -10,13 +10,28 @@ const alias = (text:string) => normalizeText(text).replace(/آی‌?کیو|ای�
 export function studyInfo(input:string) {
   const text = normalizePositionText(input).replace(/[+؛]/g,' ');
   const pos = parseChapterPosition(text);
-  const book = text.match(/(?:زیست(?:‌شناسی)?|ریاضی|فیزیک|شیمی)\s*([123])(?!\d|\s*(?:تست|دقیقه|ساعت|صفحه))/);
+  const book = text.match(/(?:زیست(?:‌شناسی)?|ریاضی|فیزیک|شیمی)\s*([123])(?![\d.:٫]|\s*(?:تست|دقیقه|ساعت|صفحه))/);
   const numericGrade=text.match(/(?:پایه|زیست|شیمی|فیزیک|ریاضی)\s*(10|11|12)(?!\d|\s*(?:تست|صفحه|دقیقه))/);
   const grade = pos.grade || (book ? grades[Number(book[1])-1] : numericGrade ? grades[Number(numericGrade[1])-10] : undefined);
   const review = /مرور|جمع‌بندی|جمع بندی/.test(text);
-  const finished = !/نشد|نکرد|نرسید|نیست|ناتمام|ناقص|باید|قراره|می[‌ ]?خوا|تا پایان|تا آخر|هدف|برای اتمام|\?|؟/.test(text) &&
+  const unfinished = /به[‌ ]?جز|بجز|غیر از|به استثنا|منهای|باقی[‌ ]?(?:مان|موند|است|هست)|جا ماند|مونده|مانده|هنوز|نشد|نکرد|نرسید|نیست|ناتمام|ناقص|باید|قراره|می[‌ ]?خوا|تا پایان|تا آخر|هدف|برای اتمام|\?|؟/;
+  const finished = !unfinished.test(text) &&
     /(?:اتمام|پایان|تکمیل)\s*(?:مرور\s*)?(?:فصل|ف\s*\d)|(?:فصل\s*\S+|ف\s*\d+)\s*(?:رو |را )?(?:تموم|تمام|کامل)(?: شد| کردم|$)|^(?:اتمام|پایان)\s*مرور$/.test(text);
   return {...pos, grade, review, finished};
+}
+
+function durationMinutes(raw:string) {
+  const hours = raw.match(/(?:^|[^\d.٫:])(\d+(?:[.٫]\d+)?|یک|نیم)\s*ساعت(?:\s*و\s*(نیم|ربع))?/);
+  const minutes = raw.match(/(?:^|[^\d.٫:])(\d+)\s*دقیقه/);
+  if (hours || minutes) {
+    const h = hours?.[1];
+    const value = h === 'یک' ? 1 : h === 'نیم' ? 0.5 : Number(h?.replace('٫','.') || 0);
+    return Math.round(value * 60) + (hours?.[2] === 'نیم' ? 30 : hours?.[2] === 'ربع' ? 15 : 0) + Number(minutes?.[1] || 0);
+  }
+  // A standalone H:MM can be a duration. Explicit clock times are not durations.
+  if (/(?:ساعت|از|تا|شروع|پایان)\s*\d+:|\d+:\d+\s*(?:صبح|شب|عصر|ظهر|تا|[-–])/.test(raw)) return 0;
+  const clock = raw.match(/(?:^|[\s+،])(\d{1,2}):([0-5]\d)(?=$|[\s+،])/);
+  return clock ? Number(clock[1])*60 + Number(clock[2]) : 0;
 }
 
 export function inferTask(text:string, paths:StudyPath[], explicit?:string):Partial<PlanItem> {
@@ -26,7 +41,7 @@ export function inferTask(text:string, paths:StudyPath[], explicit?:string):Part
     [p.name, p.name.replace(/^(?:زیست(?:‌شناسی)?|شیمی|فیزیک|ریاضی)\s*/, '')].some(name=>alias(name).length>=2 && alias(raw).includes(alias(name))));
   const path = candidates.length===1 ? candidates[0] : undefined;
   const amount = raw.match(/(?:^|[\s+،])(\d+)\s*(تست|صفحه|سؤال|سوال)(?![\p{L}])/u);
-  const minutes = Number(raw.match(/(\d+)\s*دقیقه/)?.[1]||0) + 60*Number(raw.match(/(\d+)\s*ساعت/)?.[1]||0);
+  const minutes = durationMinutes(raw);
   return {
     ...(subject || path ? {subject:subject || path?.subject}:{}),
     ...(path ? {pathId:path.id}:{}),

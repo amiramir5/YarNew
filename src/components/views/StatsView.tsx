@@ -1,4 +1,5 @@
 import React, { memo, useState, useEffect, useMemo, useRef } from 'react';
+import { testTotals } from '../../lib/sessionTotals';
 import {
   Sparkles,
   RefreshCw,
@@ -108,18 +109,12 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
     [filteredSessions]
   );
 
-  const totalTests = useMemo(
-    () =>
-      filteredSessions.reduce(
-        (sum, s) => sum + (s.correct || 0) + (s.wrong || 0) + (s.blank || 0),
-        0
-      ),
-    [filteredSessions]
-  );
+  const { total: totalTests, answered, blank, unscored } = useMemo(() => testTotals(filteredSessions), [filteredSessions]);
+  const goalDays = dateWindow.filter(day => !offDaySet.has(day)).length;
 
   const goalCompletionPct = Math.min(
     100,
-    Math.round((totalMinutes / Math.max(1, dailyGoalMinutes * daysCount)) * 100)
+    goalDays ? Math.round((totalMinutes / Math.max(1, dailyGoalMinutes * goalDays)) * 100) : 0
   );
 
   const activeDaysCount = useMemo(() => {
@@ -127,7 +122,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
       const mins = filteredSessions
         .filter((s) => normalizeStudyDay(s.day) === iso)
         .reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
-      return mins >= 30;
+      return mins > 0;
     }).length;
   }, [dateWindow, filteredSessions]);
 
@@ -147,7 +142,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
         ? validExams.filter(e=>!written(e))
         : validExams.flatMap(sectionsOf).filter((e) => e.subject === subjectFilter);
     if (list.length === 0) return null;
-    return Math.round(list.reduce((sum, e) => sum + e.percent, 0) / list.length);
+    return list.reduce((sum, e) => sum + e.percent, 0) / list.length;
   }, [validExams, subjectFilter]);
 
   const barChartData = useMemo(() => {
@@ -167,7 +162,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
         .filter((s) => normalizeStudyDay(s.day) === iso)
         .reduce((sum, s) => sum + (s.seconds || 0) / 60, 0);
       return {
-        label: iso.slice(5),
+        label: formatPersianDate(iso, 'short').slice(5),
         hours: Math.round((mins / 60) * 10) / 10,
       };
     });
@@ -290,7 +285,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
                   onClick={() => setRange(r)}
                   className={`stats-range-btn cursor-pointer ${range === r ? 'is-active' : ''}`}
                 >
-                  {r === '7d' ? '۷ روز اخیر' : '۱۴ روز اخیر'}
+                  {r === '7d' ? 'شنبه تا جمعه' : '۱۴ روز اخیر'}
                 </button>
               ))}
             </div>
@@ -327,7 +322,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
         <div className="text-center min-w-0">
           <div className="flex items-center justify-center gap-1.5 text-xs font-black text-[var(--ink-primary)]">
             <CalendarRange className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            {weekOffset === 0 ? 'هفته جاری' : `${faNum(Math.abs(weekOffset))} هفته قبل`}
+            {weekOffset === 0 ? (range === '7d' ? 'هفته جاری' : '۱۴ روز تا امروز') : `${faNum(Math.abs(weekOffset))} هفته قبل`}
           </div>
           <div className="text-[10px] text-[var(--ink-muted)] tabular-nums mt-0.5" dir="ltr">
             {formatPersianDate(dateWindow[0], 'short')} — {formatPersianDate(dateWindow[dateWindow.length - 1], 'short')}
@@ -382,7 +377,7 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
 
         <Card padding="sm" className="stats-stat is-violet space-y-1.5">
           <div className="stats-stat-head">
-            <span className="stats-stat-label">تست‌های تکمیل‌شده</span>
+            <span className="stats-stat-label">تست‌های ثبت‌شده</span>
             <span className="stats-stat-icon" aria-hidden="true">
               <ListChecks className="w-4 h-4" />
             </span>
@@ -391,7 +386,8 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
             <CountUpNumber value={totalTests} /> <span className="stats-stat-unit">تست</span>
           </div>
           <div className="stats-stat-sub is-positive tabular-nums">
-            میانگین درصد تستی: {avgExamPercent !== null ? fmtPercent(avgExamPercent) : '—'}
+            {totalTests > 0 && <div>{faNum(answered)} پاسخ · {faNum(blank)} نزده{unscored ? ` · ${faNum(unscored)} بدون تفکیک` : ''}</div>}
+            میانگین آزمون: {avgExamPercent !== null ? fmtPercent(avgExamPercent) : '—'}
           </div>
         </Card>
 
@@ -403,11 +399,12 @@ const StatsViewComponent: React.FC<StatsViewProps> = ({
             </span>
           </div>
           <div className="stats-stat-value tabular-nums">
-            <CountUpNumber value={goalCompletionPct} />٪
+            {goalDays ? <><CountUpNumber value={goalCompletionPct} />٪</> : 'بدون هدف'}
           </div>
           <div className="stats-goal-bar" role="presentation">
             <span style={{ width: `${goalCompletionPct}%` }} />
           </div>
+          {goalDays < daysCount && <div className="stats-stat-sub">هدف برای {faNum(goalDays)} روز غیرتعطیل</div>}
         </Card>
 
         <Card padding="sm" className="stats-stat is-amber space-y-1.5">

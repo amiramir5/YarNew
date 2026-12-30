@@ -3,9 +3,30 @@ import assert from 'node:assert/strict';
 import {chapterQueue,inferTask,studyInfo,timerFields} from '../src/lib/smartStudy';
 import {createStudyPath} from '../src/lib/studyPaths';
 import {movePlanItem} from '../src/lib/planMerge';
+import {testTotals} from '../src/lib/sessionTotals';
 import type {Session,DailyPlan,PlanItem} from '../src/types';
 
 const day='2026-12-01';
+test('durations distinguish decimals, fractional hours, durations and appointments',()=>{
+  for (const text of ['زیست ۳ ۱.۵ ساعت','شیمی ۲ ۱ ساعت و نیم','۱٫۵ ساعت','فیزیک ۳۰ تست ۱:۳۰','یک ساعت و ۳۰ دقیقه']) {
+    assert.equal(inferTask(text,[]).plannedMinutes,90,text);
+  }
+  assert.equal(inferTask('نیم ساعت',[]).plannedMinutes,30);
+  for (const text of ['ساعت ۸:۳۰','از ۸:۳۰ تا ۱۰:۰۰','۱:۶۰']) assert.equal(inferTask(text,[]).plannedMinutes,undefined);
+});
+
+test('exceptions to completion do not schedule a whole chapter',()=>{
+  for(const note of ['زیست دوازدهم اتمام فصل ۳ به جز گفتار آخر','زیست یازدهم اتمام فصل ۴ باقی ماند','پایان ف۳ بجز گ۲']) {
+    assert.equal(studyInfo(note).finished,false);
+  }
+  assert.equal(studyInfo('زیست دوازدهم اتمام فصل ۳').finished,true);
+});
+
+test('volume and answer counts are distinct and never double counted',()=>{
+  const note='زیست · حجم بدون تفکیک: 20 تست · مسیر: پایه';
+  assert.deepEqual(testTotals([{correct:10,wrong:5,blank:15,note},{correct:0,wrong:0,blank:0,note}]),
+    {total:50,answered:15,blank:15,unscored:20});
+});
 const session=(note:string,extra:Partial<Session>={})=>({subject:'bio',book:'دوازدهم',chapter:'فصل ۳',seconds:1200,day,note,...extra} as Session);
 const plan=(item:PlanItem,date=day)=>({id:'a',day:date,items:[item],wake_time:''} as DailyPlan);
 

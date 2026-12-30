@@ -178,7 +178,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                 درس
               </label>
               <select
-                value={subject}
+                aria-label="درس" value={subject}
                 onChange={(e) => {
                   setSubject(e.target.value);
                   setBook('all');
@@ -210,7 +210,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                   کتاب و پایه درسی
                 </label>
                 <select
-                  value={book}
+                  aria-label="کتاب و پایه درسی" value={book}
                   onChange={(e) => {
                     setBook(e.target.value);
                     setChapter('');
@@ -231,7 +231,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                   فصل یا مبحث
                 </label>
                 <select
-                  value={chapter}
+                  aria-label="فصل کتاب" value={chapter}
                   onChange={(e) => {
                     setChapter(e.target.value);
                     setGoftar('');
@@ -257,7 +257,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                   فصل کتاب
                 </label>
                 <select
-                  value={chapter}
+                  aria-label="فصل کتاب" value={chapter}
                   onChange={(e) => {
                     setChapter(e.target.value);
                     setGoftar('');
@@ -279,7 +279,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                 </label>
                 {availableTopics.length > 0 ? (
                   <select
-                    value={goftar}
+                    aria-label="گفتار یا مبحث" value={goftar}
                     onChange={(e) => setGoftar(e.target.value)}
                     className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
                   >
@@ -293,7 +293,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                 ) : (
                   <input
                     type="text"
-                    value={goftar}
+                    aria-label="گفتار یا مبحث" value={goftar}
                     onChange={(e) => setGoftar(e.target.value)}
                     placeholder="اختیاری — گفتار یا موضوع"
                     className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
@@ -353,7 +353,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                 نوع جلسه
               </label>
               <select
-                value={type}
+                aria-label="نوع مطالعه" value={type}
                 onChange={(e) => setType(e.target.value)}
                 className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
               >
@@ -373,7 +373,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                 type="number"
                 min="1"
                 max={Math.max(1440,Math.ceil((editingSession?.seconds||0)/60))}
-                value={minutes}
+                aria-label="مدت مطالعه به دقیقه" value={minutes}
                 onChange={(e) => setMinutes(e.target.value)}
                 required
                 className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500 font-mono"
@@ -395,7 +395,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                 <input
                   type="number"
                   min="0"
-                  value={correct}
+                  aria-label="تعداد درست" value={correct}
                   onChange={(e) => setCorrect(e.target.value)}
                   className="w-full px-2 py-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] font-mono font-bold text-emerald-600 dark:text-emerald-400"
                   dir="ltr"
@@ -409,7 +409,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                 <input
                   type="number"
                   min="0"
-                  value={wrong}
+                  aria-label="تعداد غلط" value={wrong}
                   onChange={(e) => setWrong(e.target.value)}
                   className="w-full px-2 py-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-mono font-bold text-rose-600 dark:text-rose-400"
                   dir="ltr"
@@ -423,7 +423,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
                 <input
                   type="number"
                   min="0"
-                  value={blank}
+                  aria-label="تعداد نزده" value={blank}
                   onChange={(e) => setBlank(e.target.value)}
                   className="w-full px-2 py-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] font-mono text-slate-500"
                   dir="ltr"
@@ -439,7 +439,7 @@ export const ManualSessionModal: React.FC<ManualSessionModalProps> = ({
             </label>
             <input
               type="text"
-              value={note}
+              aria-label="یادداشت جلسه" value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="مثلاً: حل تست‌های کنکور ۹۸ تا ۱۴۰۲ فصل ۲"
               className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[#202328] text-[#141619] dark:text-[#F3F4F6] focus:outline-none focus:border-blue-500"
