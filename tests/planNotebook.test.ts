@@ -25,6 +25,9 @@ describe('Planner notebook redesign contracts', () => {
     assert.match(plan, /role="group" aria-label="بخش‌های برنامه"/);
     assert.match(plan, /className="plan-tabs grid grid-cols-3/);
     assert.match(plan, /id="plan-chapter-coverage"/);
+    assert.ok(plan.indexOf('id="plan-chapter-coverage"') < plan.indexOf('id="plan-calendar"'));
+    assert.match(plan, /<ChapterCoverage subject=\{progSubject\} grade=\{progBook\}/);
+    assert.ok(plan.indexOf('onSubmit={handleAddProgressEntry}') < plan.indexOf('<ChapterCoverage'));
     assert.match(plan, /onToggle=\{\(event\) => setChapterOpen\(event\.currentTarget\.open\)\}/);
     assert.doesNotMatch(plan, /plan-week-strip/);
     assert.match(plan, /plan-status-counts/);

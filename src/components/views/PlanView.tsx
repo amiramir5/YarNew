@@ -650,6 +650,125 @@ export const PlanView: React.FC<PlanViewProps> = ({
       </div>
 
       {section === 'today' && (
+          <details className="chapter-book" onToggle={(event) => setChapterOpen(event.currentTarget.open)}>
+            <summary>
+              <BookOpen size={19} aria-hidden="true" />
+              <span><strong>نقشه پیشرفت فصل‌ها</strong>
+                {subjectPreviews[0] && <small>آخرین ثبت: {getSubject(subjectPreviews[0].subject).name} · {subjectPreviews[0].chapter}</small>}
+              </span>
+              <b>ثبت و مشاهده</b><ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            {chapterOpen && (
+              <div id="plan-chapter-coverage">
+                <div className="chapter-entry">
+                  <h2 className="text-xs font-bold">ثبت پیشرفت · {formatPersianDate(selectedDay,'short')}</h2>
+                  <form onSubmit={handleAddProgressEntry} className="space-y-2.5 text-xs">
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        aria-label="درس برای ثبت پیشرفت"
+                        value={progSubject}
+                        onChange={(event) => {
+                          const nextSubject = event.target.value;
+                          setProgSubject(nextSubject);
+                          setProgBook(defaultBookFor(nextSubject));
+                          setProgChapter('');
+                        }}
+                        className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold"
+                      >
+                        <optgroup label="دروس اختصاصی">
+                          {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </optgroup>
+                        <optgroup label="دروس عمومی">
+                          {FINAL_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </optgroup>
+                      </select>
+                      <select
+                        value={progBook}
+                        onChange={(event) => {
+                          setProgBook(event.target.value);
+                          setProgChapter('');
+                        }}
+                        aria-label="کتاب و پایه"
+                        className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                      >
+                        {progBookOptions.map((book) => <option key={book.id} value={book.id}>{book.title}</option>)}
+                      </select>
+                    </div>
+                    <select
+                      value={progChapter}
+                      onChange={(event) => setProgChapter(event.target.value)}
+                      aria-label="فصل"
+                      className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                    >
+                      <option value="">— انتخاب فصل —</option>
+                      {progChapterOptions.map((ch, idx) => <option key={idx} value={ch}>{ch}</option>)}
+                    </select>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text" aria-label="توضیح یا موقعیت"
+                        value={progNote}
+                        onChange={(event) => setProgNote(event.target.value)}
+                        placeholder="توضیح یا موقعیت: گ۳ ف۴…"
+                        className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                      />
+                      <button type="submit" disabled={!progChapter && !progNote.trim()} className="h-9 px-3.5 rounded-xl neu-btn-primary font-bold flex items-center gap-1 cursor-pointer shrink-0">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>ثبت</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+                <ChapterCoverage subject={progSubject} grade={progBook}
+                  entries={progressList}
+                  sessions={sessions}
+                  day={selectedDay}
+                  skippedChapters={skippedChapters}
+                  onToggleSkippedChapter={onToggleSkippedChapter}
+                  soundEnabled={soundEnabled}
+                />
+                <details className="chapter-history"><summary>ثبت‌های این روز ({faNum(todayProgressList.length)})</summary>
+                  <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)]">
+                    {todayProgressList.length === 0 ? (
+                      <p className="text-center py-3 text-xs text-[var(--ink-muted)]">برای این روز پیشرفتی ثبت نشده است.</p>
+                    ) : (
+                      todayProgressList.map((p) => {
+                        const subj = getSubject(p.subject);
+                        return (
+                          <div key={p.id} className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Subject3DIcon subject={subj} size="xs" />
+                              <div className="min-w-0">
+                                <span className="font-bold text-xs text-[var(--ink-primary)] block break-words">{subj.name} — {p.chapter}</span>
+                                {p.note && <p className="text-xs text-[var(--ink-muted)] break-words">{p.note}</p>}
+                              </div>
+                            </div>
+                            <AnimatedDeleteButton onDelete={() => onDeleteProgress(p.id)} size="sm" title="حذف" />
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </details>
+                {subjectPreviews.length > 0 && <details className="chapter-history"><summary>آخرین مبحث هر درس</summary>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="آخرین مبحث خوانده‌شده در هر درس">
+                    {subjectPreviews.map((entry) => (
+                      <article key={entry.subject} className="plan-snippet rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 min-w-0">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Subject3DIcon subject={getSubject(entry.subject)} size="xs" />
+                          <strong className="text-xs">{getSubject(entry.subject).name}</strong>
+                          <span className="text-[10px] text-[var(--ink-muted)] mr-auto">{formatPersianDate(entry.day, 'short')}</span>
+                        </div>
+                        <p className="text-xs font-bold leading-6 break-words">{entry.chapter}</p>
+                        {entry.note && <p className="text-xs leading-6 text-[var(--ink-muted)] break-words">{entry.note}</p>}
+                      </article>
+                    ))}
+                  </div>
+                </details>}
+              </div>
+            )}
+          </details>
+      )}
+      {section === 'today' && (
         <div id="plan-calendar" className="plan-calendar-wrap">
           <PersianCalendar
             selectedDate={selectedDay}
@@ -988,132 +1107,14 @@ export const PlanView: React.FC<PlanViewProps> = ({
 
           <details
             className="editorial-card plan-more yar-details"
-            onToggle={(event) => setChapterOpen(event.currentTarget.open)}
-          >
-            <summary>
-              <span className="plan-more-title"><BookOpen size={16} aria-hidden="true" /> نقشه پیشرفت فصل‌ها</span>
-              <span className="yar-summary-icon" aria-hidden="true"><ChevronDown size={16} /></span>
-            </summary>
-            {chapterOpen && (
-              <div id="plan-chapter-coverage" className="pt-3">
-                <ChapterCoverage
-                  entries={progressList}
-                  sessions={sessions}
-                  day={selectedDay}
-                  skippedChapters={skippedChapters}
-                  onToggleSkippedChapter={onToggleSkippedChapter}
-                  soundEnabled={soundEnabled}
-                />
-              </div>
-            )}
-          </details>
-
-          <details
-            className="editorial-card plan-more yar-details"
             onToggle={(event) => setExtraOpen(event.currentTarget.open)}
           >
             <summary>
-              <span className="plan-more-title"><StickyNote size={16} aria-hidden="true" /> ثبت پیشرفت، یادداشت و خلاصهٔ روز</span>
+              <span className="plan-more-title"><StickyNote size={16} aria-hidden="true" /> یادداشت و خلاصهٔ روز</span>
               <span className="yar-summary-icon" aria-hidden="true"><ChevronDown size={16} /></span>
             </summary>
             {extraOpen && (
-              <div className="plan-extra-grid pt-3 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2 pb-2 border-b border-[var(--border-hairline)]">
-                    <BookOpen className="w-4 h-4 text-[var(--accent-ink)]" />
-                    <h3 className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">ثبت پیشرفت فصول</h3>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="آخرین مبحث خوانده‌شده در هر درس">
-                    {subjectPreviews.map((entry) => (
-                      <article key={entry.subject} className="plan-snippet rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 min-w-0">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Subject3DIcon subject={getSubject(entry.subject)} size="xs" />
-                          <strong className="text-xs">{getSubject(entry.subject).name}</strong>
-                          <span className="text-[10px] text-[var(--ink-muted)] mr-auto">{formatPersianDate(entry.day, 'short')}</span>
-                        </div>
-                        <p className="text-xs font-bold leading-6 break-words">{entry.chapter}</p>
-                        {entry.note && <p className="text-xs leading-6 text-[var(--ink-muted)] break-words">{entry.note}</p>}
-                      </article>
-                    ))}
-                  </div>
-                  <form onSubmit={handleAddProgressEntry} className="space-y-2.5 text-xs">
-                    <div className="grid grid-cols-2 gap-2">
-                      <select
-                        aria-label="درس برای ثبت پیشرفت"
-                        value={progSubject}
-                        onChange={(event) => {
-                          const nextSubject = event.target.value;
-                          setProgSubject(nextSubject);
-                          setProgBook(defaultBookFor(nextSubject));
-                          setProgChapter('');
-                        }}
-                        className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)] font-bold"
-                      >
-                        <optgroup label="دروس اختصاصی">
-                          {KONKOOR_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </optgroup>
-                        <optgroup label="دروس عمومی">
-                          {FINAL_SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </optgroup>
-                      </select>
-                      <select
-                        value={progBook}
-                        onChange={(event) => {
-                          setProgBook(event.target.value);
-                          setProgChapter('');
-                        }}
-                        aria-label="کتاب و پایه"
-                        className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
-                      >
-                        {progBookOptions.map((book) => <option key={book.id} value={book.id}>{book.title}</option>)}
-                      </select>
-                    </div>
-                    <select
-                      value={progChapter}
-                      onChange={(event) => setProgChapter(event.target.value)}
-                      aria-label="فصل"
-                      className="w-full h-9 px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
-                    >
-                      <option value="">— انتخاب فصل —</option>
-                      {progChapterOptions.map((ch, idx) => <option key={idx} value={ch}>{ch}</option>)}
-                    </select>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={progNote}
-                        onChange={(event) => setProgNote(event.target.value)}
-                        placeholder="توضیح یا موقعیت: گ۳ ف۴…"
-                        className="flex-1 h-9 px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F7F7F5] dark:bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
-                      />
-                      <button type="submit" className="h-9 px-3.5 rounded-xl neu-btn-primary font-bold flex items-center gap-1 cursor-pointer shrink-0">
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>ثبت</span>
-                      </button>
-                    </div>
-                  </form>
-                  <div className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)]">
-                    {todayProgressList.length === 0 ? (
-                      <p className="text-center py-3 text-xs text-[var(--ink-muted)]">برای این روز پیشرفتی ثبت نشده است.</p>
-                    ) : (
-                      todayProgressList.map((p) => {
-                        const subj = getSubject(p.subject);
-                        return (
-                          <div key={p.id} className="p-2.5 rounded-xl editorial-card-subtle flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <Subject3DIcon subject={subj} size="xs" />
-                              <div className="min-w-0">
-                                <span className="font-bold text-xs text-[var(--ink-primary)] block break-words">{subj.name} — {p.chapter}</span>
-                                {p.note && <p className="text-xs text-[var(--ink-muted)] break-words">{p.note}</p>}
-                              </div>
-                            </div>
-                            <AnimatedDeleteButton onDelete={() => onDeleteProgress(p.id)} size="sm" title="حذف" />
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-                </div>
-
+              <div className="plan-extra-grid pt-3 grid grid-cols-1 gap-4">
                 <div className="space-y-4">
                   <div className="space-y-3">
                     <div className="flex items-center gap-2 pb-2 border-b border-[var(--border-hairline)]">

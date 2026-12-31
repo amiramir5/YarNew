@@ -1,6 +1,7 @@
 ﻿import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Clock } from 'lucide-react';
+import { ClockEditor } from './ClockEditor';
 import { faNum } from '../../lib/jalali';
 import { useModalA11y } from '../../hooks/useModalA11y';
 
@@ -24,30 +25,18 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
   onSave,
 }) => {
   const [h,m]=(/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(initialTime)?initialTime:'05:00').split(':').map(Number);
-  const [hour,setHour]=useState(h);
-  const [minute,setMinute]=useState(m);
-  React.useLayoutEffect(()=>{if(isOpen){setHour(h);setMinute(m)}},[isOpen,h,m]);
-
+  const initial = [h,m].map(n=>String(n).padStart(2,'0')).join(':');
+  const [formatted,setTime]=useState(initial);
+  React.useLayoutEffect(()=>{if(isOpen)setTime(initial)},[isOpen,initial]);
+  const valid = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(formatted);
   const panelRef = useModalA11y<HTMLDivElement>(isOpen, onClose);
-  React.useLayoutEffect(()=>{
-    if(!isOpen)return;
-    panelRef.current?.querySelectorAll<HTMLElement>('.max-h-48').forEach((list,i)=>{
-      const item=list.children[i===0?h:m] as HTMLElement;
-      if (!item) return;
-      list.scrollTop=item.offsetTop-(list.clientHeight-item.offsetHeight)/2;
-    });
-  },[isOpen,h,m,panelRef]);
-
   if (!isOpen) return null;
 
   const handleSave = () => {
-    const formatted = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    if(!valid)return;
     onSave(formatted);
     onClose();
   };
-
-  const hours = Array.from({ length: 24 }, (_, i) => i);
-  const minutes = Array.from({ length: 60 }, (_, i) => i);
 
   return createPortal(
     <div
@@ -82,67 +71,8 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
           </button>
         </div>
 
-        {/* Big Preview */}
-        <div className="text-center py-4 px-6 bg-[var(--bg-subtle)] rounded-2xl border border-[var(--border-hairline)] mb-6">
-          <span className="text-3xl font-black tracking-wider font-mono text-[var(--accent-ink)]" dir="ltr">
-            {faNum(String(hour).padStart(2, '0'))}:{faNum(String(minute).padStart(2, '0'))}
-          </span>
-          <span className="block text-xs text-[var(--ink-muted)] mt-1">{hint}</span>
-        </div>
-
-        {/* Quick Stepper Wheels */}
-        <div dir="ltr" className="grid grid-cols-2 gap-4 mb-6">
-          {/* Hour Selector */}
-          <div>
-            <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-2 text-center">
-              ساعت
-            </label>
-            <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border-hairline)] p-1 space-y-1">
-              {hours.map((h) => (
-                <button
-                  key={h}
-                  aria-pressed={hour===h}
-                  aria-label={`ساعت ${faNum(h)}`}
-                  type="button"
-                  onClick={() => setHour(h)}
-                  className={`w-full py-1.5 rounded-lg text-xs font-mono font-bold transition-colors ${
-                    hour === h
-                      ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] shadow-xs'
-                      : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]'
-                  }`}
-                >
-                  {faNum(String(h).padStart(2, '0'))}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Minute Selector */}
-          <div>
-            <label className="block text-xs font-bold text-[var(--ink-secondary)] mb-2 text-center">
-              دقیقه
-            </label>
-            <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border-hairline)] p-1 space-y-1">
-              {minutes.map((m) => (
-                <button
-                  key={m}
-                  aria-pressed={minute===m}
-                  aria-label={`${faNum(m)} دقیقه`}
-                  type="button"
-                  onClick={() => setMinute(m)}
-                  className={`w-full py-1.5 rounded-lg text-xs font-mono font-bold transition-colors ${
-                    minute === m
-                      ? 'bg-[var(--accent)] text-[var(--accent-on-solid)] shadow-xs'
-                      : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)]'
-                  }`}
-                >
-                  {faNum(String(m).padStart(2, '0'))}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
+        <ClockEditor label={title} value={formatted} change={setTime}/>
+        <p className="text-center text-xs my-4 text-[var(--ink-secondary)]">{valid ? hint : 'ساعت را به شکل ۲۴ ساعته وارد کن.'}</p>
         {allowClear && <button type="button" className="mb-2 w-full min-h-11 text-sm" onClick={()=>{onSave('');onClose()}}>پاک کردن ساعت</button>}
         <div className="flex items-center gap-2">
           <button
@@ -154,7 +84,7 @@ export const TimeWheelModal: React.FC<TimeWheelModalProps> = ({
           </button>
           <button
             type="button"
-            onClick={handleSave}
+            disabled={!valid} onClick={handleSave}
             className="flex-1 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--accent-on-solid)] text-xs font-bold shadow-md hover:bg-[var(--accent-hover)] transition-colors"
           >
             ذخیره ساعت

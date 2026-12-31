@@ -578,8 +578,8 @@ export const TimerView: React.FC<TimerViewProps> = ({
             />
           </svg>
 
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <div role="timer" dir="ltr" className="text-[clamp(32px,9vw,40px)] font-extrabold tracking-[-0.03em] leading-none tabular-nums drop-shadow-[0_2px_10px_rgba(0,0,0,0.4)]">
+          <div className="dial-face absolute inset-0 flex flex-col items-center justify-center text-center">
+            <div role="timer" dir="ltr" className="font-extrabold tracking-[-0.03em] leading-none tabular-nums drop-shadow-[0_2px_10px_rgba(0,0,0,0.4)]" style={{fontSize: `min(40px, ${122 / fmtClock(displaySeconds).length}cqw)`}}>
               {fmtClock(displaySeconds)}
             </div>
             <div className={`text-xs mt-2 font-semibold drop-shadow-sm ${seasonTheme.accentTextClass}`}>

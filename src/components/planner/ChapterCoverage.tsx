@@ -8,6 +8,8 @@ import {faNum} from '../../lib/jalali';
 import {playSound} from '../../lib/audio';
 
 interface ChapterCoverageProps {
+  subject: string;
+  grade: string;
   entries: ProgressEntry[];
   sessions: Session[];
   day: string;
@@ -17,6 +19,7 @@ interface ChapterCoverageProps {
 }
 
 export function ChapterCoverage({
+  subject, grade,
   entries,
   sessions,
   day,
@@ -24,19 +27,14 @@ export function ChapterCoverage({
   onToggleSkippedChapter,
   soundEnabled = true,
 }: ChapterCoverageProps) {
-  const rows = chapterCoverage(entries, sessions, day, skippedChapters);
+  const rows = React.useMemo(() => chapterCoverage(entries, sessions, day, skippedChapters),
+    [entries, sessions, day, skippedChapters]).filter(row => row.subject === subject)
+    .sort((a,b)=>Number(b.grade===grade)-Number(a.grade===grade));
+  if (!rows.length) return null;
 
   return (
-    <section className="editorial-card p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-bold text-sm">نقشهٔ فصل‌ها</h2>
-        <span className="text-[10px] text-[var(--ink-muted)]">برآورد مطالعه، نه سنجش تسلط</span>
-      </div>
-      <p className="text-xs text-[var(--ink-muted)] leading-6">
-        هر فصل قبل از آخرین موقعیت ثبت‌شده خودکار خوانده‌شده حساب می‌شود. اگر فصلی را جا انداخته‌ای،
-        روی همان فصل بزن تا «اسکیپ‌شده» شود و بعداً جدا از فصل‌های خوانده‌شده بماند.
-      </p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <section aria-label="پیشرفت به تفکیک پایه">
+      <div className="grid gap-2 lg:grid-cols-3 items-start">
         {rows.map((row) => {
           const bookTitle = getSubject(row.subject).name;
           const currentIndex = row.chapters.findIndex((chapter) => chapter === row.chapter);
@@ -44,7 +42,7 @@ export function ChapterCoverage({
             ? chapterNumberFromCanonical(row.chapter) ?? (currentIndex >= 0 ? currentIndex + 1 : null)
             : null;
           return (
-            <article key={`${row.subject}-${row.grade}`} className="yar-surface p-3 rounded-xl space-y-2.5">
+            <article key={`${row.subject}-${row.grade}`} data-selected={row.grade===grade} className="p-3 rounded-xl space-y-2">
               <div className="flex items-center justify-between gap-2 text-xs font-bold">
                 <span className="min-w-0 truncate">
                   {bookTitle} <span className="text-[10px] font-semibold text-[var(--ink-muted)]">· {row.grade}</span>
@@ -67,31 +65,32 @@ export function ChapterCoverage({
                 </div>
               ) : null}
 
-              {row.known && <>
-              <div className="plan-progress h-1.5 rounded-full bg-[var(--border-hairline)] overflow-hidden" aria-hidden="true">
-                <div className="plan-progress-fill h-full bg-[var(--accent)] transition-[width] duration-300" style={{ width: `${row.percent}%` }} />
+              <div className="chapter-track" aria-hidden="true">
+                {row.chapters.map(ch => <span key={ch} className={row.skippedChapters.includes(ch)?'skipped':ch===row.chapter?'current':row.readChapters.includes(ch)?'read':''}/>)}
               </div>
+              {row.known && <>
               <p className="text-[11px] text-[var(--ink-muted)] leading-5">
-                {faNum(row.completed)} از {faNum(row.total)} فصل کامل · {faNum(row.remaining)} فصل باقی‌مانده
-                {row.skippedChapters.length > 0 && ` · ${faNum(row.skippedChapters.length)} اسکیپ‌شده`}
+                {faNum(row.completed)} از {faNum(row.total)} فصل خوانده‌شده · {faNum(row.remaining)} فصل باقی‌مانده
+                {row.skippedChapters.length > 0 && ` · ${faNum(row.skippedChapters.length)} جاافتاده`}
               </p>
               </>}
               {onToggleSkippedChapter && (
                 <details className="yar-details pt-1 border-t border-[var(--border-hairline)]">
                   <summary className="text-[11px] font-bold text-[var(--accent-ink)] py-1.5 min-h-10">
                     <span className="yar-summary-main">
-                      <span>مدیریت فصل‌ها و اسکیپ</span>
+                      <span>فصل‌ها و جاافتاده‌ها ({faNum(row.skippedChapters.length)})</span>
                     </span>
                     <span className="yar-summary-icon" aria-hidden="true"><ChevronDown /></span>
                   </summary>
                   <div className="mt-1.5 space-y-1 pr-0.5">
+                    <p className="text-xs leading-6">روی فصل بزن تا از برآورد کم شود یا دوباره حساب شود.</p>
                     {row.chapters.map((chapter, index) => {
                       const isSkipped = row.skippedChapters.includes(chapter);
                       const isCurrent = row.chapter === chapter;
                       const isRead = row.readChapters.includes(chapter);
                       const number = chapterNumberFromCanonical(chapter) ?? index + 1;
                       const state = isSkipped
-                        ? 'اسکیپ‌شده'
+                          ? 'جاافتاده'
                         : isCurrent
                           ? row.goftarNumber
                             ? 'در حال مطالعه'
@@ -119,7 +118,7 @@ export function ChapterCoverage({
                                   : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-muted)]'
                           }`}
                         >
-                          <span className="min-w-0 truncate font-extrabold">فصل {faNum(number)}</span>
+                          <span className="min-w-0 font-extrabold">{chapter}</span>
                           <span className="shrink-0 font-bold">{state}</span>
                         </button>
                       );
@@ -131,6 +130,7 @@ export function ChapterCoverage({
           );
         })}
       </div>
+      <p className="mt-2 text-[11px] text-[var(--ink-secondary)] leading-5">درصدها برآوردند؛ فصل‌های قبل از دورترین ثبت هم حساب می‌شوند، مگر آن‌ها را جاافتاده علامت بزنی.</p>
     </section>
   );
 }
